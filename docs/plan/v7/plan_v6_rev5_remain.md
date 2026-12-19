@@ -104,6 +104,8 @@
 
 D1–D9 were answered on 2026-12-15 (V6 §0.5). D14 is answered by this request (§1). The rest are open or need confirming.
 
+**Answers recorded by P-03 (2026-12-19; quotes and sources in `docs/plan/v6/rev5/QUESTIONS.md`):** D10 = A, D11 = all 12 ids, D12 = adopt Revision 4 (all three already in `handoffs/P0-red-list.md:62`, 2026-12-17) · D13 = declined, **T4a gate stays and is reported FAIL**, U-09 DROPPED by the owner · D15 = 250 ms not approved (F-01 restores 150 / 100) · D16 = highest sample in the window · D17 = 2 · D18 = K-01 approved · D19 = (f) retro-approved · D20 = approved · D21 = accept + record `$BASE` · D22 = retro-approved · D23 = accept as is (**conflicts with the later "approve all"; P-06 asks again**) · D24 = two displays (the owner connects the second display) · D25 = empty `HOME` · D27 = record only · D26 = asked after P-07.
+
 | # | Question | Options | Recommended | Blocks |
 |---|---|---|---|---|
 | D10 | F-HIST-11: A or B (V6 §9). | A / B | confirm the answer used in P0 | P-01 (confirm only) |

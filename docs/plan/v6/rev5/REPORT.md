@@ -6,7 +6,7 @@ Plan: `docs/plan/v7/plan_v6_rev5_remain.md` §10. One section per card: criteria
 
 | Done | Current | Next (what the owner follows) |
 |---|---|---|
-| P-01 | P-03 (asking the open decisions of `QUESTIONS.md` §B) | F-02 (docs only, no answer needed), then P-02 once D24 and D25 are answered |
+| P-01, P-03 | P-02 (measuring environment) | F-02, F-01, P-04 (no measuring), then P-05 / P-07 / P-08 / P-09 once P-02 is DONE; the owner connects the 2560×1440 display (D24) |
 
 ---
 
@@ -43,3 +43,31 @@ Plan: `docs/plan/v7/plan_v6_rev5_remain.md` §10. One section per card: criteria
 **Edge cases (convention §17.2.4) for a documents-only card.** Invalid/empty: the count script exits non-zero if a part has no rows (it prints 0 and the total would not be 139). Boundary: the 57-card count equals the plan's own §7.2 figure. Failure path: a missing handoff is a finding (N-19), not a silent DONE.
 
 **Commit:** see `git log --grep 'V6-rev5-P-01'` (the hash is not printed here: a file cannot hold the hash of its own commit).
+
+---
+
+## P-03 · Owner decision batch
+
+**Criteria (plan P-03).** Every Dn is answered with its quote and date in `QUESTIONS.md`, or still listed as open with the cards it blocks; the plan's §3.2 and the ledger are updated and the cards the answers name are unblocked.
+
+**Method.** Three dialogs (13 questions, plan §9 plus Q-D13b) on 2026-12-19, then the owner's message "all your suggest is good, approve all".
+
+| Question | Answer (quoted from the dialog) | Effect |
+|---|---|---|
+| Q-D24 displays | "Two displays (Recommended)" | P-02 / P-06 need the 2560×1440 display connected by the owner |
+| Q-D25 Keychain | "Empty HOME (Recommended)" | every timed run uses an empty `HOME` |
+| Q-D16 T1a rule | "Highest sample (Recommended)" | P-04 step 2 |
+| Q-D15 T3e gate | "Not approved (Recommended)" | F-01 restores 150 / 100; E-09's T3e becomes FAIL |
+| Q-D20 marks | "Approve (Recommended)" | P-05 |
+| Q-D18 capture copy | "New card K-01 (Recommended)" | K-01 after P-05 |
+| Q-D22 L8 tool | "Retro-approve (Recommended)" | P-08 |
+| Q-D21 profile | "Accept + record $BASE (Recommended)" | P-09 |
+| Q-D23 repro band | "Accept as is" | **not** the recommendation; the later "approve all" points the other way: kept as answered, asked again before P-06 |
+| Q-D19 S2 (f) | "Retro-approve (Recommended)" | U-03 (f) stays |
+| Q-D27 icons | "Record only (Recommended)" | F-04 writes the finding only |
+| Q-D13b T4a gate | "Gate stays, FAIL reported (Recommended)" | U-09 DROPPED by the owner; T4a is FAIL in every report |
+| Q-D17, Q-C1 … Q-C4 | "all your suggest is good, approve all" | D17 = 2; the four confirmations are recorded as confirmed (Q-C3 names no option, so the state of the code stands) |
+
+**Verdict: PASS** for P-03. **Why.** `QUESTIONS.md` has an answer, quote and date per item; `evidence/P-03-count.txt` shows 139 rows and 57 cards; the plan's §3.2 carries the answers. Q-D26 is not asked yet by design (after P-07).
+
+**Assumed.** That "approve all" covers the items I had not yet asked (D17, C1 … C4) and does not override the explicit D23 choice. **Left open.** D23 (asked again at P-06), Q-D26 (after P-07), and the unclear sentence "send message to retry again" (read as: report a failing step and retry it within the budget of 2; the owner may correct this).

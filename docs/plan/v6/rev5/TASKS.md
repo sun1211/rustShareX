@@ -6,21 +6,20 @@
 - **Attempt budget:** 2 (plan D17 default until answered).
 - **States:** `DONE` · `PARTIAL` · `NOT STARTED` · `IN PROGRESS` · `BLOCKED-BY <x>` · `STUCK` · `NOT VERIFIED` · `awaiting-verdict`. `DONE` needs every RP line of V6 §12.2 shown PASS (V6 §12.1 rule 1); a row with a missing RP line is `PARTIAL` and the missing line has its own row in Part C (plan RK-1, R10).
 
-## Checkpoint (P-01 written, 2026-12-19)
+## Checkpoint (after P-03, 2026-12-19)
 
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
-| DONE | 11 | 1 (P-01) | 0 |
+| DONE | 11 | 2 (P-01, P-03) | 0 |
 | PARTIAL | 23 | 0 | 0 |
-| IN PROGRESS | 0 | 1 (P-03) | 0 |
-| NOT STARTED | 10 | 27 | 19 |
-| BLOCKED-BY | 19 (I-02) | 27 (19 by I-02, 8 by D15, D18, D20, D21, D22, D23+D24, D26+P-07, D27) | 0 |
-| NEW (plan state of U-09, no work yet) | 0 | 1 | 0 |
+| NOT STARTED | 10 | 32 | 19 |
+| BLOCKED-BY | 19 (I-02) | 22 (19 by I-02; P-06 by P-02+P-04; K-01 by P-02+P-05; F-03 by P-07+D26) | 0 |
+| DROPPED (owner, quoted) | 0 | 1 (U-09) | 0 |
 | **Total** | **63** | **57** | **19** |
 
-Counts are produced by a script over this file (`rev5/evidence/P-01-count.txt`), not by hand.
+Counts are produced by a script over this file (`rev5/evidence/P-03-count.txt`; the P-01 counts are in `P-01-count.txt`), not by hand.
 
-Total rows = 63 + 57 + 19 = **139**. Previous total (plan §7 on paper) = 63 + 57 = 120; the 19 new rows are N-01 … N-19 (Part C), each from a missing RP line found by P-01.
+Total rows = 63 + 57 + 19 = **139** (unchanged by P-03). Previous total (plan §7 on paper) = 63 + 57 = 120; the 19 new rows are N-01 … N-19 (Part C), each from a missing RP line found by P-01.
 
 ---
 
@@ -103,28 +102,28 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | id | title | req | depends on | state | attempts | last failure | reason | evidence | next |
 |---|---|---|---|---|---|---|---|---|---|
 | P-01 | ledger reconciliation | SP-1 | — | DONE | 1/2 | — | this file | `rev5/evidence/P-01-*.txt` | — |
-| P-02 | measuring environment | SP-2..4 | P-01, D24, D25 | NOT STARTED | 0/2 | — | the five TOOLS and `~/sharex-v6-tools` no longer exist (worktree removed before the merge, `target-verdict/README.md` §6): rebuild from V6 Appendix D | — | after the D24/D25 answers |
-| P-03 | decision batch | R3 | — | IN PROGRESS | 0/2 | — | D10, D11, D12, D14 and part of D13 are answered in the repo (`QUESTIONS.md` §A); the rest is open | `rev5/QUESTIONS.md` | ask §B |
-| P-04 | harness fixes | SP-5 | P-01, D16 | NOT STARTED | 0/2 | — | — | — | step 1 and 3 need no answer; step 2 needs D16 |
-| P-05 | T3e split marks | T3e | D20, P-02 | BLOCKED-BY D20 | 0/2 | — | new marks need approval | — | |
-| P-06 | re-baseline + HEAD snapshot | PROC2 | P-02, P-04, D23, D24 | BLOCKED-BY D23, D24 | 0/2 | — | — | — | |
+| P-02 | measuring environment | SP-2..4 | P-01, D24, D25 | NOT STARTED | 0/2 | — | D24 = two displays, D25 = empty HOME answered; the PF lines that read the machine run first; `displays=2` needs the owner to connect the 2560×1440 display | — | start: rebuild TOOLS, PF lines, quiet check |
+| P-03 | decision batch | R3 | — | DONE | 1/2 | — | 13 questions answered 2026-12-19 (dialog + "approve all"); Q-D26 is asked after P-07 | `rev5/QUESTIONS.md` §B, §C | — |
+| P-04 | harness fixes | SP-5 | P-01, D16 | NOT STARTED | 0/2 | — | D16 = highest sample in the window (answered) | — | after P-02 |
+| P-05 | T3e split marks | T3e | D20, P-02 | NOT STARTED | 0/2 | — | D20 approved (answered) | — | after P-02 |
+| P-06 | re-baseline + HEAD snapshot | PROC2 | P-02, P-04, D23, D24 | BLOCKED-BY P-02, P-04 | 0/2 | — | D24 answered (two displays); D23 answered "accept as is" but the later "approve all" would mean the 10-run re-run: asked again before P-06 runs | — | after P-02, P-04 |
 | P-07 | soak growth attribution | T1c | P-02 | NOT STARTED | 0/2 | — | — | — | |
-| P-08 | L8 step 1 finish | T1a | P-02, D22 | BLOCKED-BY D22 | 0/2 | — | — | — | |
-| P-09 | `$BASE` profile | T3a | D21, P-02 | BLOCKED-BY D21 | 0/2 | — | — | — | |
-| F-01 | budgets = spec (T3e) | PROC1 | D15 | BLOCKED-BY D15 | 0/2 | — | — | — | |
+| P-08 | L8 step 1 finish | T1a | P-02, D22 | NOT STARTED | 0/2 | — | D22 retro-approved (answered) | — | after P-02 |
+| P-09 | `$BASE` profile | T3a | D21, P-02 | NOT STARTED | 0/2 | — | D21 = accept + record `$BASE` (answered) | — | after P-02 |
+| F-01 | budgets = spec (T3e) | PROC1 | D15 | NOT STARTED | 0/2 | — | D15 = 250 ms not approved: restore 150 / 100 (answered) | — | next after P-02 (docs/config only, no measuring) |
 | F-02 | V6 corrections appendix | CC-4 | P-01 | NOT STARTED | 0/2 | — | independent | — | first card after P-01 (docs only) |
 | F-03 | soak growth fix | T1c | P-07, D26 | BLOCKED-BY P-07, D26 | 0/2 | — | — | — | |
-| F-04 | icon buffers | — | D27 | BLOCKED-BY D27 | 0/2 | — | — | — | |
-| K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | BLOCKED-BY D18 | 0/2 | — | — | — | |
+| F-04 | icon buffers | — | D27 | NOT STARTED | 0/2 | — | D27 = record only (answered): write the finding, no code | — | record in REPORT.md |
+| K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | BLOCKED-BY P-02, P-05 | 0/2 | — | D18 = new card K-01 approved (answered) | — | after P-05 |
 | U-01 | Z2 | T4a | P-01, P-02 | NOT STARTED | 0/2 | — | E-24 DONE in HEAD (fat LTO accepted, `482e40c0`) | `handoffs/E-24.md` | CHECK expected: DONE, no change |
 | U-02 | L3 | T1c, INV1 | P-07 | NOT STARTED | 0/2 | — | E-26 in HEAD (`5d3e06b7`); soak +11.0 vs ≤ +10 MB | `handoffs/E-26.md` | N-15 holds the open lines |
-| U-03 | S2 a–f | T3a | P-02, P-09, D19 | NOT STARTED ((f) BLOCKED-BY D19) | 0/2 | — | (f) already in HEAD (`9683b82d`, `befb9f69`); (a)–(e) `awaiting-verdict` | `handoffs/E-27.md` | D19 becomes a retro-approval (QUESTIONS §B) |
+| U-03 | S2 a–f | T3a | P-02, P-09, D19 | NOT STARTED | 0/2 | — | (f) retro-approved (D19, answered); (a)–(e) `awaiting-verdict` | `handoffs/E-27.md` | CHECK: (f) is in HEAD |
 | U-04 | G3 | T1d | P-01 | NOT STARTED | 0/2 | — | E-28 DONE in HEAD, no change | `handoffs/E-28-E-29.md` | CHECK expected: DONE, no change |
 | U-05 | G4 | T2c | P-01 | NOT STARTED | 0/2 | — | E-29 PARTIAL in HEAD; real check NOT VERIFIED | `handoffs/E-28-E-29.md` | N-17 |
 | U-06 | C5 | — | P-01 | NOT STARTED | 0/2 | — | no commit with `Refs: V6-C5` | — | independent: real work |
 | U-07 | Z3 | T4a | U-01 | NOT STARTED | 0/2 | — | E-31 analysed in HEAD, no change | `handoffs/E-31-E-32.md` | |
 | U-08 | Z4 | T4a | U-01 | NOT STARTED | 0/2 | — | E-32 analysed in HEAD, no change | `handoffs/E-31-E-32.md` | |
-| U-09 | emoji table | T4a | U-01, D13 | NEW | 0/2 | — | D13: "kept" / "declined" by the owner (`target-verdict/README.md` §4, §5); the gate T4a was not changed | — | open: does T4a stay 38 MB? (QUESTIONS Q-D13b) |
+| U-09 | emoji table | T4a | U-01, D13 | DROPPED | — | — | owner decision D13: declined ("compress or download the emoji table (−7 MB, declined as D13)", `target-verdict/README.md:70`) and, 2026-12-19 dialog, "Gate stays, FAIL reported": T4a stays 38 MB and is reported FAIL | `rev5/QUESTIONS.md` Q-D13b | none |
 | U-10 | X1 | T4d | F-01 | NOT STARTED | 0/2 | — | — | — | |
 | U-11 | X3-a | T1c | U-02, F-03 | NOT STARTED | 0/2 | — | — | — | |
 | U-12 | B2 | INV2 | P-01 | NOT STARTED | 0/2 | — | independent: real work | — | |
