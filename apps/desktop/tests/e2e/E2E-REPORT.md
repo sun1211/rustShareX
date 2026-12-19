@@ -220,38 +220,38 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a quick drag saves exactly the dragged rectangle | | | pass | not run | not run | 2026-12-18 |
-| an annotation drawn in the overlay is flattened into the saved file | | | pass | not run | not run | 2026-12-18 |
-| the overlay appears within 150 ms of the request | | | pass | not run | not run | 2026-12-18 |
-| a double click inside the selection confirms it | | | pass | not run | not run | 2026-12-18 |
-| a right click with nothing selected cancels | | | pass | not run | not run | 2026-12-18 |
-| a right press while creating cancels only the creation | | | pass | not run | not run | 2026-12-18 |
-| a tiny drag on a window captures the window | | | pass | not run | not run | 2026-12-18 |
+| a quick drag saves exactly the dragged rectangle | | | pass | not run | not run | 2026-12-19 |
+| an annotation drawn in the overlay is flattened into the saved file | | | pass | not run | not run | 2026-12-19 |
+| the overlay appears within 150 ms of the request | | | not run | not run | not run | 2026-12-18 |
+| a double click inside the selection confirms it | | | pass | not run | not run | 2026-12-19 |
+| a right click with nothing selected cancels | | | pass | not run | not run | 2026-12-19 |
+| a right press while creating cancels only the creation | | | pass | not run | not run | 2026-12-19 |
+| a tiny drag on a window captures the window | | | pass | not run | not run | 2026-12-19 |
 | active monitor mode shows one overlay | | | not run | not run | not run | |
-| adjust mode moves the selection and enter saves it | | | pass | not run | not run | 2026-12-18 |
-| arrow keys warp the cursor | | | pass | not run | not run | 2026-12-18 |
-| ctrl moves the selection while it is created | | | pass | not run | not run | 2026-12-18 |
-| delete and escape clear then cancel | | | pass | not run | not run | 2026-12-18 |
-| dragging a resize node changes the size | | | pass | not run | not run | 2026-12-18 |
-| keys in the first 500 ms are ignored | | | pass | not run | not run | 2026-12-18 |
-| last region repeats the last rectangle | | | pass | not run | not run | 2026-12-18 |
-| last region without a memory opens the overlay | | | pass | not run | not run | 2026-12-18 |
-| shift makes the selection square | | | pass | not run | not run | 2026-12-18 |
-| space captures the whole virtual screen | | | pass | not run | not run | 2026-12-18 |
-| tab selects the region tool and ctrl h toggles the toolbar | | | pass | not run | not run | 2026-12-18 |
-| the crosshair draws lines through the pointer | | | pass | not run | not run | 2026-12-18 |
-| the dim strength darkens the frame | | | pass | not run | not run | 2026-12-18 |
-| the info text expands a custom format | | | pass | not run | not run | 2026-12-18 |
-| the magnifier can be switched off | | | pass | not run | not run | 2026-12-18 |
-| the middle button swaps the tool type | | | pass | not run | not run | 2026-12-18 |
-| the selection label shows the size | | | pass | not run | not run | 2026-12-18 |
-| the smallest window wins and a click captures it | | | pass | not run | not run | 2026-12-18 |
-| the wheel changes the magnifier pixel count | | | pass | not run | not run | 2026-12-18 |
-| tilde captures the display under the pointer | | | pass | not run | not run | 2026-12-18 |
-| with control detection off only the window is found | | | pass | not run | not run | 2026-12-18 |
-| with window detection off nothing is highlighted | | | pass | not run | not run | 2026-12-18 |
-| x1 saves the whole virtual screen | | | pass | not run | not run | 2026-12-18 |
-| x2 saves the clicked display | | | pass | not run | not run | 2026-12-18 |
+| adjust mode moves the selection and enter saves it | | | pass | not run | not run | 2026-12-19 |
+| arrow keys warp the cursor | | | pass | not run | not run | 2026-12-19 |
+| ctrl moves the selection while it is created | | | pass | not run | not run | 2026-12-19 |
+| delete and escape clear then cancel | | | pass | not run | not run | 2026-12-19 |
+| dragging a resize node changes the size | | | pass | not run | not run | 2026-12-19 |
+| keys in the first 500 ms are ignored | | | pass | not run | not run | 2026-12-19 |
+| last region repeats the last rectangle | | | pass | not run | not run | 2026-12-19 |
+| last region without a memory opens the overlay | | | pass | not run | not run | 2026-12-19 |
+| shift makes the selection square | | | pass | not run | not run | 2026-12-19 |
+| space captures the whole virtual screen | | | pass | not run | not run | 2026-12-19 |
+| tab selects the region tool and ctrl h toggles the toolbar | | | pass | not run | not run | 2026-12-19 |
+| the crosshair draws lines through the pointer | | | pass | not run | not run | 2026-12-19 |
+| the dim strength darkens the frame | | | pass | not run | not run | 2026-12-19 |
+| the info text expands a custom format | | | pass | not run | not run | 2026-12-19 |
+| the magnifier can be switched off | | | pass | not run | not run | 2026-12-19 |
+| the middle button swaps the tool type | | | pass | not run | not run | 2026-12-19 |
+| the selection label shows the size | | | pass | not run | not run | 2026-12-19 |
+| the smallest window wins and a click captures it | | | pass | not run | not run | 2026-12-19 |
+| the wheel changes the magnifier pixel count | | | pass | not run | not run | 2026-12-19 |
+| tilde captures the display under the pointer | | | pass | not run | not run | 2026-12-19 |
+| with control detection off only the window is found | | | pass | not run | not run | 2026-12-19 |
+| with window detection off nothing is highlighted | | | pass | not run | not run | 2026-12-19 |
+| x1 saves the whole virtual screen | | | pass | not run | not run | 2026-12-19 |
+| x2 saves the clicked display | | | pass | not run | not run | 2026-12-19 |
 
 ## capture-scrolling  (Rust: apps/desktop/tests/e2e/capture_scrolling.rs · card R8-10 · $TS: apps/desktop/e2e/capture-scrolling.test.ts)
 
@@ -1046,8 +1046,8 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | an overlay that showed a frame is made again after the idle delay and the next region capture works on the new page | F-RGN-01 PERF-SOAK | Ignored: needs the region overlay: B-12 (blocked on OI-B1) | not run | not run | not run | |
 | without the hook an e2e run never refreshes the overlay | F-RGN-01 PERF-SOAK | Ignored: needs the region overlay: B-12 (blocked on OI-B1) | not run | not run | not run | |
 | after a toast and the idle delay the toast page is a new process and the next toast shows on it | F-TASK-10 PERF-SOAK | Ignored: the Rust toast is one egui window, not a web page to recreate; the soak check is B-52 | not run | not run | not run | |
-| thirty five captures grow the footprint by at most 20 MB | PERF-SOAK | 35 captures of the plan's mix (15 of 1080p, 15 of 4K, 5 of 5760 x 2160) through a three-display fake screen with their toasts, then 90 s: the footprint is at most 20 MB over its value 30 s after the start. Plan v6 card L1; ids to be given by card X3-a (E-34). Before the thumbnails: +1693.0 MB; after: +11.0 MB | pass | not run | not run | 2026-12-19 |
-| five editor sessions grow the footprint by at most 5 MB | PERF-SOAK | Five sessions of the editor on a 4K picture (open, File > Exit), then 90 s: the footprint is at most 5 MB over its value 30 s after the start. Plan v6 card L5 (row E-20); ids to be given by card X3-a (E-34). **Red:** +77, +212, +17 MB in three runs (the last with the user at the Mac for 55 of 130 s). Root cause (vmmap, malloc stack logging): `libFontParser` `CopyDecryptedData` grows a CFData up to a 31.7 MiB font block through the system malloc each time a normal window shows its title bar and menu text, and the freed blocks stay in the allocator's cache as "Malloc Large (empty)" (118 MB after one session, 192 MB after five); textures are released (the 33 MB canvas goes at the close). `malloc_zone_pressure_relief` at the release did not return them (192 MB after). Owner decision D14 | fail | not run | not run | 2026-12-19 |
+| thirty five captures grow the footprint by at most 20 MB | PERF-SOAK | 35 captures of the plan's mix (15 of 1080p, 15 of 4K, 5 of 5760 x 2160) through a three-display fake screen with their toasts, then 90 s: the footprint is at most 20 MB over its value 30 s after the start. Plan v6 card L1; ids to be given by card X3-a (E-34). Before the thumbnails: +1693.0 MB; after: +11.0 MB | not run | not run | not run | 2026-12-19 |
+| five editor sessions grow the footprint by at most 5 MB | PERF-SOAK | Five sessions of the editor on a 4K picture (open, File > Exit), then 90 s: the footprint is at most 5 MB over its value 30 s after the start. Plan v6 card L5 (row E-20); ids to be given by card X3-a (E-34). **Red:** +77, +212, +17 MB in three runs (the last with the user at the Mac for 55 of 130 s). Root cause (vmmap, malloc stack logging): `libFontParser` `CopyDecryptedData` grows a CFData up to a 31.7 MiB font block through the system malloc each time a normal window shows its title bar and menu text, and the freed blocks stay in the allocator's cache as "Malloc Large (empty)" (118 MB after one session, 192 MB after five); textures are released (the 33 MB canvas goes at the close). `malloc_zone_pressure_relief` at the release did not return them (192 MB after). Owner decision D14 | not run | not run | not run | 2026-12-19 |
 
 ## image-effects-operations  (Rust: apps/desktop/tests/e2e/image_effects_operations.rs · card R6-07 · $TS: apps/desktop/e2e/image-effects-operations.test.ts)
 
@@ -2544,3 +2544,5 @@ pictures against the Electron baselines; the result per state is in `target/pari
 The pass counter of `ui.inspect` (every viewport) stays still while nothing on screen moves; a toast draws a frame every 33 ms only while it fades.
 ## idle-frames  (Rust: apps/desktop/tests/e2e/idle_frames.rs · plan v6 card C2 (row E-19), gate T2c · no `$TS` counterpart)
 
+| a toast draws frames only while it fades | | | not run | not run | not run | |
+| five seconds after start no frame is drawn | | | not run | not run | not run | |

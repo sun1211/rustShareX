@@ -19,6 +19,45 @@ const FAKE_FFMPEG: &str = "target/fake-ffmpeg";
 /// Marker of a row nobody has ported yet.
 const PLACEHOLDER: &str = "(not ported)";
 
+/// The e2e cases that measure the app (a footprint, a latency, a count of frames) and so count only in a quiet environment
+/// (row N-28, owner answer S5 of 2026-12-19): `(suite, test)`. Each carries `#[ignore = "quiet environment only ..."]`, so a
+/// normal run reports it as not run; `cargo xtask e2e --quiet` runs exactly these after the quiet check.
+pub const QUIET_ONLY: &[(&str, &str)] = &[
+    (
+        "idle_release",
+        "thirty_five_captures_grow_the_footprint_by_at_most_20_mb",
+    ),
+    (
+        "idle_release",
+        "five_editor_sessions_grow_the_footprint_by_at_most_5_mb",
+    ),
+    ("idle_frames", "five_seconds_after_start_no_frame_is_drawn"),
+    ("idle_frames", "a_toast_draws_frames_only_while_it_fades"),
+    (
+        "capture_overlay",
+        "the_overlay_appears_within_150_ms_of_the_request",
+    ),
+];
+
+/// The arguments after `--` that make libtest run exactly the quiet-only cases of `suite` (none for another suite).
+pub fn quiet_run_args(suite: &str) -> Vec<String> {
+    // The quiet-only cases of this suite, in the order of the list
+    let names: Vec<&str> = QUIET_ONLY
+        .iter()
+        .filter(|(listed, _)| *listed == suite)
+        .map(|(_, name)| *name)
+        .collect();
+    // A suite without any has nothing to run
+    if names.is_empty() {
+        return Vec::new();
+    }
+    // `--ignored` runs the marked cases, `--exact` keeps a longer name from matching, one test at a time
+    let mut args: Vec<String> = vec!["--ignored".to_owned(), "--exact".to_owned()];
+    args.extend(names.iter().map(|name| (*name).to_owned()));
+    args.push("--test-threads=1".to_owned());
+    args
+}
+
 /// What one test did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
@@ -240,6 +279,8 @@ pub struct Options {
     pub visual: bool,
     /// `--update-baselines`: visual baselines are rewritten (owner review required).
     pub update_baselines: bool,
+    /// `--quiet`: run only the quiet-only cases, after the quiet check (row N-28).
+    pub quiet: bool,
 }
 
 /// Reads the arguments of `cargo xtask e2e`.
@@ -256,10 +297,11 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
             }
             "--visual" => options.visual = true,
             "--update-baselines" => options.update_baselines = true,
+            "--quiet" => options.quiet = true,
             other => {
                 // An unknown flag is an error with the usage line
                 return Err(format!(
-                    "unknown argument {other}\nusage: cargo xtask e2e [--suite <name>]... [--visual] [--update-baselines]"
+                    "unknown argument {other}\nusage: cargo xtask e2e [--suite <name>]... [--visual] [--update-baselines] [--quiet]"
                 ));
             }
         }
@@ -279,8 +321,24 @@ pub fn select(options: &Options, available: &[String]) -> Result<Vec<String>, St
             ));
         }
     }
+    // The suites that have a quiet-only case
+    let quiet_suites: Vec<&str> = QUIET_ONLY.iter().map(|(suite, _)| *suite).collect();
+    // `--quiet` with a named suite that has none is an error, not an empty run
+    if options.quiet {
+        // Each named suite is looked up in the list
+        for wanted in &options.suites {
+            // A suite without a quiet-only case has nothing for `--quiet` to run
+            if !quiet_suites.contains(&wanted.as_str()) {
+                return Err(format!(
+                    "suite `{wanted}` has no quiet-only case (quiet-only suites: {})",
+                    quiet_suites.join(", ")
+                ));
+            }
+        }
+    }
     let chosen: Vec<String> = available
         .iter()
+        .filter(|s| !options.quiet || quiet_suites.contains(&s.as_str()))
         .filter(|s| options.suites.is_empty() || options.suites.contains(s))
         .filter(|s| !options.visual || s.starts_with("visual_"))
         .cloned()
@@ -389,6 +447,14 @@ fn stop_leftovers(dir: &Path) {
 pub fn run(args: &[String]) -> Result<(), String> {
     let options = parse_args(args)?;
     let suites = select(&options, &available_suites()?)?;
+    // The quiet-only cases count only on a quiet machine (row N-28): otherwise nothing is built or run and the verdict is NOT VERIFIED
+    if options.quiet {
+        crate::resource::quiet::require_quiet(
+            &crate::resource::sample::MacSampler,
+            "e2e --quiet",
+            &format!("cargo xtask e2e {}", args.join(" ")),
+        )?;
+    }
     // 1. One e2e build; the profile keeps debug assertions (architect §18)
     println!("$ cargo build --profile e2e -p sharex-desktop --features e2e");
     let built = Command::new("cargo")
@@ -427,8 +493,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let pids = out.join("pids").join(suite);
         let _ = std::fs::remove_dir_all(&pids);
         let started = Instant::now();
+        // The arguments after `--`: every case of the suite, or only its quiet-only cases
+        let tail: Vec<String> = if options.quiet {
+            quiet_run_args(suite)
+        } else {
+            vec!["--test-threads=1".to_owned()]
+        };
         println!(
-            "$ cargo test --profile e2e -p sharex-desktop --features e2e --test {suite} -- --test-threads=1"
+            "$ cargo test --profile e2e -p sharex-desktop --features e2e --test {suite} -- {}",
+            tail.join(" ")
         );
         let mut command = Command::new("cargo");
         command
@@ -443,8 +516,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 "--test",
                 suite,
                 "--",
-                "--test-threads=1",
             ])
+            .args(&tail)
             .env("SHAREX_E2E_PID_DIR", &pids)
             .env("SHAREX_E2E_FAILURES", out.join("failures"));
         // Baselines are only rewritten when asked for
@@ -598,5 +671,97 @@ mod tests {
             .is_err()
         );
         assert!(select(&Options::default(), &[]).is_err());
+    }
+
+    /// Covers: row N-28: `--quiet` selects only the suites that have quiet-only cases; a named suite without one is refused
+    #[test]
+    fn the_quiet_flag_selects_only_suites_that_have_quiet_only_cases() {
+        let available: Vec<String> = ["app_lifecycle", "capture_overlay", "idle_frames", "idle_release"]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect();
+        let options = parse_args(&["--quiet".to_owned()]).unwrap();
+        assert!(options.quiet);
+        // The three suites with quiet-only cases, in the order of the available list
+        assert_eq!(
+            select(&options, &available).unwrap(),
+            vec!["capture_overlay", "idle_frames", "idle_release"]
+        );
+        // A suite that has none is an error naming the reason, not a silent empty run
+        let named = parse_args(&[
+            "--quiet".to_owned(),
+            "--suite".to_owned(),
+            "app_lifecycle".to_owned(),
+        ])
+        .unwrap();
+        let message = select(&named, &available).unwrap_err();
+        assert!(message.contains("quiet-only"), "{message}");
+    }
+
+    /// Covers: row N-28: a quiet run asks libtest for exactly the ignored quiet cases of the suite and nothing else
+    #[test]
+    fn a_quiet_run_asks_libtest_for_exactly_the_ignored_quiet_cases_of_the_suite() {
+        assert_eq!(
+            quiet_run_args("idle_release"),
+            vec![
+                "--ignored",
+                "--exact",
+                "thirty_five_captures_grow_the_footprint_by_at_most_20_mb",
+                "five_editor_sessions_grow_the_footprint_by_at_most_5_mb",
+                "--test-threads=1"
+            ]
+        );
+        // A suite without quiet-only cases has nothing to run
+        assert!(quiet_run_args("app_lifecycle").is_empty());
+    }
+
+    /// Covers: row N-28: the list and the sources cannot drift: every listed case is `#[ignore]`d with the command that runs it,
+    /// and no other case carries the quiet-only mark
+    #[test]
+    fn the_quiet_only_list_matches_the_ignored_cases_in_the_sources() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../apps/desktop/tests/e2e");
+        let mut found: Vec<(String, String)> = Vec::new();
+        // Every suite file of the folder is scanned
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            // Only the Rust files are suites or helpers
+            if path.extension().and_then(|e| e.to_str()) != Some("rs") {
+                continue;
+            }
+            let suite = path.file_stem().unwrap().to_string_lossy().into_owned();
+            let text = std::fs::read_to_string(&path).unwrap();
+            let lines: Vec<&str> = text.lines().collect();
+            // The mark is an `#[ignore = "quiet environment only ..."]` line above the function
+            for (at, line) in lines.iter().enumerate() {
+                // Any other attribute or line is not the mark
+                if !line
+                    .trim_start()
+                    .starts_with("#[ignore = \"quiet environment only")
+                {
+                    continue;
+                }
+                // The reason names the command that runs the case
+                let command = format!("cargo xtask e2e --quiet --suite {suite}");
+                assert!(
+                    line.contains(&command),
+                    "{suite}: the reason lacks `{command}`: {line}"
+                );
+                // The function is the next `fn` line
+                let name = lines[at + 1..]
+                    .iter()
+                    .find_map(|l| l.trim_start().strip_prefix("fn "))
+                    .and_then(|rest| rest.split('(').next())
+                    .unwrap();
+                found.push((suite.clone(), name.to_owned()));
+            }
+        }
+        found.sort();
+        let mut listed: Vec<(String, String)> = QUIET_ONLY
+            .iter()
+            .map(|(suite, name)| ((*suite).to_owned(), (*name).to_owned()))
+            .collect();
+        listed.sort();
+        // Same cases both ways
+        assert_eq!(found, listed);
     }
 }

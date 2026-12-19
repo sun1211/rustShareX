@@ -194,6 +194,7 @@ fn an_annotation_drawn_in_the_overlay_is_flattened_into_the_saved_file() {
 
 /// Covers: [F-RGN-01] the overlay is on screen within 150 ms of the request (measured with the fake capture)
 #[test]
+#[ignore = "quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite capture_overlay`"]
 fn the_overlay_appears_within_150_ms_of_the_request() {
     run_test(&APP, &options(), "capture_overlay", "latency", |s| {
         when_idle(&mut s.client)?;

@@ -138,6 +138,7 @@ fn soak(session: &mut Session) -> Result<(), String> {
 /// 35 captures of the plan's mix, then 90 s: the footprint is at most 20 MB over its start (the thumbnails of card L1; before
 /// them every toast kept its capture's file, its decoded pixels and a texture).
 #[test]
+#[ignore = "quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_release`"]
 fn thirty_five_captures_grow_the_footprint_by_at_most_20_mb() {
     let layout = std::env::temp_dir().join(format!("sx-soak-layout-{}", std::process::id()));
     write_layout(&layout).expect("the layout is written");
@@ -223,6 +224,7 @@ fn editor_cycles(session: &mut Session) -> Result<(), String> {
 /// Five editor sessions on a 4K picture, then 90 s: the footprint is at most 5 MB over its start (card L5: the closed editor lets
 /// go of its textures after a minute).
 #[test]
+#[ignore = "quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_release`"]
 fn five_editor_sessions_grow_the_footprint_by_at_most_5_mb() {
     let options = SessionOptions {
         app: env!("CARGO_BIN_EXE_sharex-desktop").into(),

@@ -1,0 +1,28 @@
+== break-it: a quiet-only case loses its ignore mark (idle_frames)
+test e2e::tests::the_quiet_only_list_matches_the_ignored_cases_in_the_sources ... FAILED
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.02s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.55s
+restored: apps/desktop/tests/e2e/idle_frames.rs identical
+== break-it: the quiet run does not ask for the ignored cases
+test e2e::tests::a_quiet_run_asks_libtest_for_exactly_the_ignored_quiet_cases_of_the_suite ... FAILED
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.02s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.72s
+restored: xtask/src/e2e.rs identical
+== break-it: --quiet selects every suite
+test e2e::tests::the_quiet_flag_selects_only_suites_that_have_quiet_only_cases ... FAILED
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.02s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.85s
+restored: xtask/src/e2e.rs identical
+== break-it: e2e --quiet never asks for the quiet check
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.04s
+test an_e2e_quiet_run_on_a_busy_machine_is_not_verified_and_builds_nothing ... FAILED
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 631.12s
+restored: xtask/src/e2e.rs identical
+== NOTE: the first try of the break-it below hung for 631 s (the test had no timeout and the broken xtask built and ran a real suite); the test now has a 60 s limit, stops the process group and the busy fixture is dropped on a panic. Redone:
+== break-it (redone): e2e --quiet never asks for the quiet check
+test an_e2e_quiet_run_on_a_busy_machine_is_not_verified_and_builds_nothing has been running for over 60 seconds
+test an_e2e_quiet_run_on_a_busy_machine_is_not_verified_and_builds_nothing ... FAILED
+xtask ["e2e", "--quiet", "--suite", "idle_release"] did not answer within 60s: it ran past the quiet check
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 60.05s
+took 63 s
+restored: e2e.rs identical

@@ -1,0 +1,47 @@
+   Compiling xtask v0.0.0 (/Users/tam/data/ai/shareX_Rust/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.81s
+     Running unittests src/main.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/34bbec0eee39548d/out/xtask-34bbec0eee39548d)
+
+running 10 tests
+test e2e::tests::civil_date_converts_days ... ok
+test e2e::tests::slug_matches_a_title_to_its_rust_name ... ok
+test e2e::tests::rewrite_ignores_a_suite_without_a_section ... ok
+test e2e::tests::libtest_lines_become_statuses ... ok
+test e2e::tests::arguments_and_selection ... ok
+test e2e::tests::rewrite_sets_the_os_column_and_date_of_a_known_row ... ok
+test e2e::tests::rewrite_adds_unknown_tests_and_is_idempotent ... ok
+test e2e::tests::a_quiet_run_asks_libtest_for_exactly_the_ignored_quiet_cases_of_the_suite ... FAILED
+test e2e::tests::the_quiet_flag_selects_only_suites_that_have_quiet_only_cases ... FAILED
+test e2e::tests::the_quiet_only_list_matches_the_ignored_cases_in_the_sources ... FAILED
+
+failures:
+
+---- e2e::tests::a_quiet_run_asks_libtest_for_exactly_the_ignored_quiet_cases_of_the_suite stdout ----
+
+thread 'e2e::tests::a_quiet_run_asks_libtest_for_exactly_the_ignored_quiet_cases_of_the_suite' (25410359) panicked at xtask/src/e2e.rs:644:9:
+assertion `left == right` failed
+  left: []
+ right: ["--ignored", "--exact", "thirty_five_captures_grow_the_footprint_by_at_most_20_mb", "five_editor_sessions_grow_the_footprint_by_at_most_5_mb", "--test-threads=1"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- e2e::tests::the_quiet_flag_selects_only_suites_that_have_quiet_only_cases stdout ----
+
+thread 'e2e::tests::the_quiet_flag_selects_only_suites_that_have_quiet_only_cases' (25410367) panicked at xtask/src/e2e.rs:628:59:
+called `Result::unwrap()` on an `Err` value: "unknown argument --quiet\nusage: cargo xtask e2e [--suite <name>]... [--visual] [--update-baselines]"
+
+---- e2e::tests::the_quiet_only_list_matches_the_ignored_cases_in_the_sources stdout ----
+
+thread 'e2e::tests::the_quiet_only_list_matches_the_ignored_cases_in_the_sources' (25410368) panicked at xtask/src/e2e.rs:699:9:
+assertion `left == right` failed
+  left: []
+ right: [("capture_overlay", "the_overlay_appears_within_150_ms_of_the_request"), ("idle_frames", "a_toast_draws_frames_only_while_it_fades"), ("idle_frames", "five_seconds_after_start_no_frame_is_drawn"), ("idle_release", "five_editor_sessions_grow_the_footprint_by_at_most_5_mb"), ("idle_release", "thirty_five_captures_grow_the_footprint_by_at_most_20_mb")]
+
+
+failures:
+    e2e::tests::a_quiet_run_asks_libtest_for_exactly_the_ignored_quiet_cases_of_the_suite
+    e2e::tests::the_quiet_flag_selects_only_suites_that_have_quiet_only_cases
+    e2e::tests::the_quiet_only_list_matches_the_ignored_cases_in_the_sources
+
+test result: FAILED. 7 passed; 3 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p xtask --bin xtask`

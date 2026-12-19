@@ -65,6 +65,7 @@ fn frame_gaps(session: &mut Session, window: Duration) -> Result<Vec<u128>, Stri
 
 /// Covers: [C2-5] [T2c] five seconds after the app is up and idle no frame is drawn.
 #[test]
+#[ignore = "quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`"]
 fn five_seconds_after_start_no_frame_is_drawn() {
     run_test(&APP, &options(), "idle_frames", "start", |s| {
         when_idle(&mut s.client)?;
@@ -96,6 +97,7 @@ fn sleep_until(since: Instant, seconds: f64) {
 
 /// Covers: [C2-2] [C2-3] [T2c] a toast draws no frame while it is only shown, one every 33 ms while it fades, none after.
 #[test]
+#[ignore = "quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`"]
 fn a_toast_draws_frames_only_while_it_fades() {
     run_test(&APP, &options(), "idle_frames", "toast", |s| {
         when_idle(&mut s.client)?;
