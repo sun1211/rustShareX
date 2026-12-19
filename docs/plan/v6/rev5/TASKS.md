@@ -10,6 +10,46 @@
 
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
+| DONE | 12 | 13 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10) | 5 |
+| PARTIAL | 23 | 2 | 1 |
+| NOT STARTED | 9 | 21 | 20 |
+| BLOCKED-BY | 19 | 20 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **28** |
+
+Total rows = 63 + 57 + 28 = **148**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 12 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-10) | 5 |
+| PARTIAL | 23 | 2 | 1 |
+| NOT STARTED | 9 | 22 | 20 |
+| BLOCKED-BY | 19 | 20 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **28** |
+
+Total rows = 63 + 57 + 28 = **148**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 11 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-10) | 5 |
+| PARTIAL | 23 | 2 | 1 |
+| NOT STARTED | 9 | 23 | 20 |
+| BLOCKED-BY | 19 | 20 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **28** |
+
+Total rows = 63 + 57 + 28 = **148**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 10 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-10) | 5 |
+| PARTIAL | 23 | 2 | 1 |
+| NOT STARTED | 9 | 24 | 20 |
+| BLOCKED-BY | 19 | 20 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **28** |
+
+Total rows = 63 + 57 + 28 = **148**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
 | DONE | 12 | 9 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-10) | 5 |
 | PARTIAL | 23 | 2 | 1 |
 | NOT STARTED | 9 | 25 | 20 |
@@ -355,14 +395,14 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | F-03 | soak growth fix | T1c | P-07, D26 | BLOCKED-BY P-07, D26 | 0/2 | — | — | — | |
 | F-04 | icon buffers | — | D27 | DONE | 1/2 | — | D27 = record only (owner dialog 2026-12-19): the finding is written in REPORT.md, no code | REPORT.md section F-04; E-05 table row 1,048,576 to 1,048,592 B, 5 to 11 buffers | none; a fix needs a new card if the owner asks |
 | K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | PARTIAL | 1/2 | — | code and unit tests done (commit above): peak 24,883,216 B (3 frames) -> 1 frame; the real runs (RR-13, RR-5 with the P-05 marks, idle-real footprint with 2 displays) count only on a quiet machine (S5) and e2e capture_kinds/pipeline/--visual still to run | logs/K-01-red.txt, K-01-green.txt, K-01-breakit.txt | e2e capture_kinds + pipeline_*; then the quiet runs: RR-13, RR-5, idle-real |
-| U-01 | Z2 | T4a | P-01, P-02 | NOT STARTED | 0/2 | — | E-24 DONE in HEAD (fat LTO accepted, `482e40c0`) | `handoffs/E-24.md` | CHECK expected: DONE, no change |
+| U-01 | Z2 | T4a | P-01, P-02 | DONE | 1/2 | — | CHECK: no change. Cargo.toml [profile.release] has lto=fat, codegen-units=1, strip=true with a comment per setting (commit 482e40c0, owner accepted fat LTO 2026-12-19); the release build of 4adcb05f is 49,884,128 B against the table's 49,867,568 B (E-24); the panic-boundary test passes (logs/U-01-check.txt) | handoffs/E-24.md tables; rev5 logs/U-01-check.txt; evidence/P-06/head/size.txt | none; T4a stays FAIL at 49.88 MB against 38 (D13b); the (d) break-it is quoted from E-24 section 3, not re-run (it rebuilds every dependency with panic=abort) |
 | U-02 | L3 | T1c, INV1 | P-07 | NOT STARTED | 0/2 | — | E-26 in HEAD (`5d3e06b7`); soak +11.0 vs ≤ +10 MB | `handoffs/E-26.md` | N-15 holds the open lines |
 | U-03 | S2 a–f | T3a | P-02, P-09, D19 | NOT STARTED | 0/2 | — | (f) retro-approved (D19, answered); (a)–(e) `awaiting-verdict` | `handoffs/E-27.md` | CHECK: (f) is in HEAD |
-| U-04 | G3 | T1d | P-01 | NOT STARTED | 0/2 | — | E-28 DONE in HEAD, no change | `handoffs/E-28-E-29.md` | CHECK expected: DONE, no change |
+| U-04 | G3 | T1d | P-01 | DONE | 1/2 | — | CHECK: no change. E-28 measured memory hints 0 MB and power preference +2 MB (power 0), not kept; HEAD has neither; a re-measure of T1d is a measurement and counts only on a quiet machine (S5) | handoffs/E-28-E-29.md section 3 | none; T1d is judged by P-06 on a quiet machine |
 | U-05 | G4 | T2c | P-01 | NOT STARTED | 0/2 | — | E-29 PARTIAL in HEAD; real check NOT VERIFIED | `handoffs/E-28-E-29.md` | N-17 |
 | U-06 | C5 | — | P-01 | NOT STARTED | 0/2 | — | no commit with `Refs: V6-C5` | — | independent: real work |
-| U-07 | Z3 | T4a | U-01 | NOT STARTED | 0/2 | — | E-31 analysed in HEAD, no change | `handoffs/E-31-E-32.md` | |
-| U-08 | Z4 | T4a | U-01 | NOT STARTED | 0/2 | — | E-32 analysed in HEAD, no change | `handoffs/E-31-E-32.md` | |
+| U-07 | Z3 | T4a | U-01 | DONE | 1/2 | — | CHECK: no change. E-31 analysed: skia features (a) need a prebuilt or a Skia build from source, rxing formats (d) at most 0.3 MB, (b) nothing to do, (c) not changed; no measured saving justifies a change | handoffs/E-31-E-32.md section 4 | none; T4a stays FAIL (D13b) |
+| U-08 | Z4 | T4a | U-01 | DONE | 1/2 | — | CHECK: no change. E-32 analysed: (a) kept for the emoji picker, (b) script fonts about 0.3 MB not measured (the card calls it optional), (c) skipped by the card's rule | handoffs/E-31-E-32.md section 4 | none; T4a stays FAIL (D13b) |
 | U-09 | emoji table | T4a | U-01, D13 | DROPPED | — | — | owner decision D13: declined ("compress or download the emoji table (−7 MB, declined as D13)", `target-verdict/README.md:70`) and, 2026-12-19 dialog, "Gate stays, FAIL reported": T4a stays 38 MB and is reported FAIL | `rev5/QUESTIONS.md` Q-D13b | none |
 | U-10 | X1 | T4d | F-01 | DONE | 1/2 | — | scope column on all 20 rows, check --scope ci (ci rows fail, local rows warn), resource job in bench.yml, architect.md §16; 3 tests red then green, 4 break-its red, real runs incl. +3 MB red check; the GitHub run is NOT VERIFIED (owner); S4 asks what should fail a PR today | `rev5/logs/U-10-*.txt`, `rev5/evidence/U-10-run/` | owner answers S4 |
 | U-11 | X3-a | T1c | U-02, F-03 | NOT STARTED | 0/2 | — | — | — | |
