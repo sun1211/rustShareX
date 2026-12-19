@@ -10,6 +10,26 @@
 
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
+| DONE | 11 | 5 (P-01, P-03, P-04, F-01, F-02) | 2 |
+| PARTIAL | 23 | 0 | 0 |
+| NOT STARTED | 10 | 29 | 20 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **22** |
+
+Total rows = 63 + 57 + 22 = **142**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 11 | 4 (P-01, P-03, F-01, F-02) | 2 |
+| PARTIAL | 23 | 0 | 0 |
+| NOT STARTED | 10 | 30 | 20 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **22** |
+
+Total rows = 63 + 57 + 22 = **142**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
 | DONE | 11 | 4 (P-01, P-03, F-01, F-02) | 1 |
 | PARTIAL | 23 | 0 | 0 |
 | NOT STARTED | 10 | 30 | 19 |
@@ -144,7 +164,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | P-01 | ledger reconciliation | SP-1 | — | DONE | 1/2 | — | this file | `rev5/evidence/P-01-*.txt` | — |
 | P-02 | measuring environment | SP-2..4 | P-01, D24, D25 | NOT STARTED | 0/2 | — | D24 = two displays, D25 = empty HOME answered; the PF lines that read the machine run first; `displays=2` needs the owner to connect the 2560×1440 display | — | start: rebuild TOOLS, PF lines, quiet check |
 | P-03 | decision batch | R3 | — | DONE | 1/2 | — | 13 questions answered 2026-12-19 (dialog + "approve all"); Q-D26 is asked after P-07 | `rev5/QUESTIONS.md` §B, §C | — |
-| P-04 | harness fixes | SP-5 | P-01, D16 | NOT STARTED | 0/2 | — | D16 = highest sample in the window (answered) | — | after P-02 |
+| P-04 | harness fixes | SP-5 | P-01, D16 | DONE | 1/2 | — | T1a by D16 (highest sample from +30 s) already in the code, now held by a test with two break-its; check lines print min / median / max; idle-matrix threads are stored and printed for every variant (the 0 was the hand-made E-09 table); real run on $BASE: 20 / 19 / 19 / 19 | `rev5/logs/P-04-*.txt`, `rev5/evidence/P-04-*` | — |
 | P-05 | T3e split marks | T3e | D20, P-02 | NOT STARTED | 0/2 | — | D20 approved (answered) | — | after P-02 |
 | P-06 | re-baseline + HEAD snapshot | PROC2 | P-02, P-04, D23, D24 | BLOCKED-BY P-02, P-04 | 0/2 | — | D24 answered (two displays); D23 answered "accept as is" but the later "approve all" would mean the 10-run re-run: asked again before P-06 runs | — | after P-02, P-04 |
 | P-07 | soak growth attribution | T1c | P-02 | NOT STARTED | 0/2 | — | — | — | |
@@ -229,6 +249,8 @@ Every row must be `DONE` or `NOT VERIFIED (+ command)` before I-01 (plan RK-1). 
 | N-18 | E-16 | no ratchet value is written (`--update-ratchet` is "a human's command"); T4d reads `ok` without it | `cargo xtask resource --check` | NOT STARTED | `handoffs/E-16.md` §6 |
 | N-19 | E-01, E-11, E-25 | no `handoffs/E-01.md`, `E-11.md`, `E-25.md` (V6 §12.1 rule 1f: handoff and board row in the same commit) | `ls docs/plan/v6/handoffs/` | NOT STARTED | `rev5/evidence/P-01-handoff-states.txt` |
 | N-20 | F-01 step 4 | the budgets row `T4c` has `goal = 38.0`; V6:196 gives the hard gate "≤ binary + 2 MB" and the goal "–" (no number): a value the spec does not have (R2) | extend `the_budgets_file_matches_the_plan_gates` with T4c (no goal), red first, then remove the goal | DONE | `rev5/logs/N-20-*.txt`, `rev5/evidence/N-20-check.txt` |
+| N-21 | P-02 step 3, D25 | `cargo xtask resource` launched the app with the real `HOME` (`spawn` set only the four `SHAREX_*` variables), so a new release binary stops on a Keychain dialog inside the latency being measured; D25 (owner, 2026-12-19) says every timed launch gets an empty `HOME` | test `a_timed_launch_runs_with_an_empty_home_of_its_own` red first, then `HOME=<workspace>/h` in `launch_env`; real run shows the variable on the running process | DONE | `rev5/logs/N-21-*.txt`, `rev5/evidence/N-21-launch-env.txt` |
+| N-22 | P-04 real run | the `commit` field of every results JSON is `git rev-parse --short HEAD` of the checkout that runs xtask (`xtask/src/resource/mod.rs:180`), not the commit of the binary given with `--bin`: the real run of P-04 measured a `$BASE` build (`48df4d2a`) and its JSON says `9150aab3`; P-06 compares `$BASE` and HEAD tables | label by the binary: a `--commit <id>` flag, or the binary's own version string if it carries one; test first, then fix before P-06 | NOT STARTED | `rev5/evidence/P-04-matrix/idle-matrix.json` |
 
 ---
 

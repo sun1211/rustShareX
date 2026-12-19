@@ -1,0 +1,8 @@
+### -silent
+| threads_100s | 20.00 | 20.00 | 20.00 |
+### -silent -NSAppSleepDisabled YES
+| threads_100s | 19.00 | 19.00 | 19.00 |
+### -silent -multi
+| threads_100s | 19.00 | 19.00 | 19.00 |
+### -silent -multi -NSAppSleepDisabled YES
+| threads_100s | 19.00 | 19.00 | 19.00 |

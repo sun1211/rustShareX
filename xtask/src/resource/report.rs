@@ -130,6 +130,10 @@ pub(crate) struct Verdict {
     pub lines: Vec<String>,
 }
 
+/// What `check` knows of one gate id: the median, the scenario it came from, and the minimum and maximum of the runs when the
+/// results file has them (older files have neither).
+type Measured = (f64, String, Option<(f64, f64)>);
+
 /// A number of a TOML row, integer or float.
 fn number(row: &toml::Value, key: &str) -> Option<f64> {
     let value = row.get(key)?;
@@ -143,7 +147,7 @@ fn number(row: &toml::Value, key: &str) -> Option<f64> {
 pub(crate) fn check(budget: &str, results: &[String]) -> Result<Verdict, String> {
     let doc: toml::Table = budget.parse().map_err(|e| format!("budget file: {e}"))?;
     // 1. The medians by gate id, from every result file
-    let mut measured: BTreeMap<String, (f64, String)> = BTreeMap::new();
+    let mut measured: BTreeMap<String, Measured> = BTreeMap::new();
     // Each results file contributes the medians of its scenario
     for text in results {
         let file: Value = serde_json::from_str(text).map_err(|e| format!("results file: {e}"))?;
@@ -154,7 +158,13 @@ pub(crate) fn check(budget: &str, results: &[String]) -> Result<Verdict, String>
             for (id, value) in median {
                 // Only numbers count; a `null` median is a metric nobody measured
                 if let Some(value) = value.as_f64() {
-                    measured.entry(id.clone()).or_insert((value, scenario.clone()));
+                    // The spread of the runs, only when both ends were written (older files have neither)
+                    let spread = file["min"][id.as_str()]
+                        .as_f64()
+                        .zip(file["max"][id.as_str()].as_f64());
+                    measured
+                        .entry(id.clone())
+                        .or_insert((value, scenario.clone(), spread));
                 }
             }
         }
@@ -176,30 +186,36 @@ pub(crate) fn check(budget: &str, results: &[String]) -> Result<Verdict, String>
         let unit = row.get("unit").and_then(toml::Value::as_str).unwrap_or("");
         let metric = row.get("metric").and_then(toml::Value::as_str).unwrap_or(id);
         // A gate nobody measured is reported, never passed silently
-        let Some((value, scenario)) = measured.get(metric) else {
+        let Some((value, scenario, spread)) = measured.get(metric) else {
             lines.push(format!("skip  {id}: not measured"));
             continue;
         };
         let (hard, goal, ratchet) = (number(row, "hard"), number(row, "goal"), number(row, "ratchet"));
         // A ratchet may carry a tolerance in the row's unit (the size ratchet allows 0.1 MB = 100 KB)
         let tolerance = number(row, "tolerance").unwrap_or(0.0);
+        // What follows the scenario name in every line: a borderline verdict (V6 §1.2) is read from the three numbers
+        let spread = spread.map_or(String::new(), |(min, max)| {
+            format!("; min {min:.2} / median {value:.2} / max {max:.2}")
+        });
         // The hard gate and the ratchet fail the check; the goal only warns
         if let Some(limit) = hard.filter(|limit| value > limit) {
             failed = true;
             lines.push(format!(
-                "FAIL  {id}: {value:.2} {unit} is above the hard gate {limit} {unit} (scenario {scenario})"
+                "FAIL  {id}: {value:.2} {unit} is above the hard gate {limit} {unit} (scenario {scenario}{spread})"
             ));
         } else if let Some(limit) = ratchet.filter(|limit| *value > limit + tolerance) {
             failed = true;
             lines.push(format!(
-                "FAIL  {id}: {value:.2} {unit} is above the ratchet {limit} {unit} + {tolerance} {unit} (scenario {scenario})"
+                "FAIL  {id}: {value:.2} {unit} is above the ratchet {limit} {unit} + {tolerance} {unit} (scenario {scenario}{spread})"
             ));
         } else if let Some(limit) = goal.filter(|limit| value > limit) {
             lines.push(format!(
-                "warn  {id}: {value:.2} {unit} is above the goal {limit} {unit} (scenario {scenario})"
+                "warn  {id}: {value:.2} {unit} is above the goal {limit} {unit} (scenario {scenario}{spread})"
             ));
         } else {
-            lines.push(format!("ok    {id}: {value:.2} {unit} (scenario {scenario})"));
+            lines.push(format!(
+                "ok    {id}: {value:.2} {unit} (scenario {scenario}{spread})"
+            ));
         }
     }
     Ok(Verdict {

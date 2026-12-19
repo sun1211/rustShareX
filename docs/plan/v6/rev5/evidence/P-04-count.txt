@@ -1,0 +1,5 @@
+part A: 63 rows {'DONE': 11, 'PARTIAL': 23, 'NOT STARTED': 10, 'BLOCKED-BY': 19}
+part B: 57 rows {'DONE': 5, 'NOT STARTED': 29, 'BLOCKED-BY': 22, 'DROPPED': 1}
+part C: 22 rows {'NOT STARTED': 20, 'DONE': 2}
+total rows: 142
+part B ids P/F/K/U/I/C: [9, 4, 1, 31, 6, 6]

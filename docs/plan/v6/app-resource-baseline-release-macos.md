@@ -92,6 +92,8 @@ The four launch variants of `idle-matrix`, three launches each, a **60 s** windo
 | `-silent -multi` | 0.0000 % | 0.03 /s | 0 |
 | `-silent -multi -NSAppSleepDisabled YES` | 0.0328 % | 0.00 /s | 0 |
 
+> **Correction 2026-12-19 (card P-04 of Rev 5, finding G-14).** The last column of this table is wrong, not the app. `idle-matrix` samples the process at **+100 s** (`MATRIX_OFFSET`), so its results hold `threads_100s` and have no `threads_30s`; the hand-made table asked for the missing key and printed 0. The real values, medians of the three launches of each variant from `baseline-raw/pass1-idle-matrix.json` (min / median / max in brackets): `-silent` **20** [19 / 20 / 20], `-silent -NSAppSleepDisabled YES` **19** [19 / 19 / 20], `-silent -multi` **18** [18 / 18 / 18], `-silent -multi -NSAppSleepDisabled YES` **19** [18 / 19 / 19] threads at +100 s. All four are above the T2d hard gate of 12. The harness itself was right: `cargo xtask resource` writes the key for every variant and `report.md` prints it (test `idle_matrix_reports_threads_for_every_variant`). The old column is kept above.
+
 **Verdict on card C1.** The variants with `-multi` (no single-instance loop) are at 0.0000 % and 0.03 wake-ups per second or 0.0328 % and 0.00 per second; the variants without it are at 0.0656 % and 0.0986 % and up to 1.58 wake-ups per second. The single-instance accept loop is therefore worth about **0.07 to 0.1 % of a core and about 1.5 wake-ups per second**: that is what `E-08` removed (its build reads 0.0033 % and 0.01 to 0.02 per second on the same quiet machine, `E-08.md` §4c). The App Nap switch alone changes the wake-up count (the OS coalesces timers), not the cause.
 
 

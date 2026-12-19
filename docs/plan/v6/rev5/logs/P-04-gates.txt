@@ -1,0 +1,11 @@
+$ cargo fmt --all -- --check
+exit=0
+$ cargo clippy -p xtask --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.48s
+$ cargo test -p xtask
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.17s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+$ cargo xtask comments
+xtask comments: ok (2087 files, 0 baseline exceptions)

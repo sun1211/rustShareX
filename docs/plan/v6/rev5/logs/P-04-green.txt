@@ -1,0 +1,12 @@
+## P-04 green: all three tests with the implementation
+test resource_cases::reads_cpu_wakeups_and_power_from_a_top_window ... ok
+test resource_cases::t1a_is_reduced_by_the_rule_of_d16 ... ok
+test resource_cases::reads_the_footprint_and_malloc_large_from_footprint_output ... ok
+test resource_cases::idle_matrix_runs_each_flag_combination_exactly_once ... ok
+test resource_cases::wakeups_of_a_window_are_the_growth_of_the_counter_between_the_two_samples ... ok
+test resource_cases::check_names_the_metric_that_breaks_a_hard_gate ... ok
+test resource_cases::idle_matrix_reports_threads_for_every_variant ... ok
+test resource_cases::check_prints_min_median_and_max_of_the_runs ... ok
+test resource_cases::the_budgets_file_matches_the_plan_gates ... ok
+test resource_cases::only_idle_first_run_leaves_the_start_screen_on ... ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

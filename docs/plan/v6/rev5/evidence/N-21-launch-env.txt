@@ -1,0 +1,5 @@
+HOME=<tmp>/sx-resource-47740-0/h
+SHAREX_DOCUMENTS_FOLDER=<tmp>/sx-resource-47740-0/d
+SHAREX_PERF=1
+SHAREX_PERF_FILE=<tmp>/sx-resource-47740-0/perf.txt
+SHAREX_PERSONAL_FOLDER=<tmp>/sx-resource-47740-0/p

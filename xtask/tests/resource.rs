@@ -18,9 +18,14 @@ mod resource;
 
 /// The cases, in a module whose name holds `resource` so `cargo test -p xtask resource` (the plan's command) runs them.
 mod resource_cases {
-    use super::resource::report::check;
-    use super::resource::sample::{parse_footprint, parse_top_samples, wakeups_in_window};
-    use super::resource::scenario::{Scenario, idle_matrix_args, launch_args, seed_personal_folder};
+    use super::resource::report::{Metrics, Outcome, Run, check, render_report, results_json};
+    use super::resource::sample::{
+        Footprint, ProcessSample, parse_footprint, parse_top_samples, rows_under_header, wakeups_in_window,
+    };
+    use super::resource::scenario::{
+        Scenario, Workspace, gate_metrics, idle_matrix_args, launch_args, launch_env, record,
+        seed_personal_folder,
+    };
 
     /// One mebibyte: `footprint` prints its sizes in powers of 1024.
     const MIB: u64 = 1024 * 1024;
@@ -283,5 +288,173 @@ PID    %CPU IDLEW POWER #TH #PORTS
         assert!(t4c.get("goal").is_none(), "T4c: the plan has no goal");
         // 18 gates + T4c + T4d: a row the plan does not name would be a gate nobody approved
         assert_eq!(rows.len(), 20, "rows in the budgets file");
+    }
+
+    /// Real `ps -M -p <pid>` output (the Finder of this Mac, 2026-12-19; only the user name is replaced): the first row is the
+    /// header, the second is the process with its first thread, every other row is one more thread: 10 threads.
+    const PS_M_TEN_THREADS: &str = "\
+USER   PID   TT   %CPU STAT PRI     STIME     UTIME COMMAND
+user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+       801         0.0 S    46T   2:48.11   2:41.78 
+       801         0.0 S    31T   0:00.01   0:00.00 
+       801         3.7 R     4T   0:52.87   0:34.04 
+       801         0.0 S    37T   0:13.54   0:09.83 
+       801         0.3 S    31T   0:03.55   0:02.29 
+       801         0.0 S    20T   0:00.28   0:00.17 
+       801         8.0 S    20T   0:01.61   0:00.99 
+       801         0.3 R    20T   0:00.53   0:00.37 
+       801         0.0 S    46T   0:00.00   0:00.00 
+";
+
+    /// Covers: [T2d][PROC2] card P-04 / G-14: the threads of every `idle-matrix` variant reach the report as a non-zero number.
+    /// The real `ps -M` output is counted, stored by `record`, grouped by `results_json` and printed by `render_report`.
+    #[test]
+    fn idle_matrix_reports_threads_for_every_variant() {
+        // 1. The count itself: the real output above lists 10 threads, a header alone or nothing lists none
+        assert_eq!(rows_under_header(PS_M_TEN_THREADS), 10);
+        assert_eq!(
+            rows_under_header("USER PID TT %CPU STAT PRI STIME UTIME COMMAND\n"),
+            0
+        );
+        assert_eq!(rows_under_header(""), 0);
+        assert_eq!(rows_under_header("\n\n"), 0);
+        // 2. One run per variant of the matrix, sampled at +100 s like the scenario does, with the real thread count
+        let footprint = Footprint {
+            total_bytes: 60 << 20,
+            categories: Default::default(),
+        };
+        let process = ProcessSample {
+            rss_kb: 150_000,
+            cpu_ms: 400,
+            threads: rows_under_header(PS_M_TEN_THREADS),
+            fds: 40,
+        };
+        let mut outcome = Outcome::default();
+        // Every argument set of the matrix gets a run, as `matrix` does
+        for args in idle_matrix_args() {
+            let mut metrics = Metrics::new();
+            record(&mut metrics, "test", "100s", &footprint, &process);
+            outcome.runs.push(Run {
+                label: args.join(" "),
+                metrics,
+            });
+        }
+        // 3. The JSON groups: every variant has a thread median that is not 0 (the E-09 table showed 0 for all four)
+        let json = results_json("idle-matrix", "x", "x", "x", &outcome);
+        let groups = json["groups"]
+            .as_object()
+            .expect("four variants make four groups");
+        assert_eq!(groups.len(), 4, "{groups:?}");
+        // One group per variant
+        for (label, group) in groups {
+            assert_eq!(
+                group["median"]["threads_100s"].as_f64(),
+                Some(10.0),
+                "variant {label}"
+            );
+        }
+        // 4. The Markdown report prints that row under each variant, so the reader sees it without opening the JSON
+        let report = render_report(&[json], None);
+        assert_eq!(
+            report.matches("| threads_100s | 10.00 | 10.00 | 10.00 |").count(),
+            4,
+            "{report}"
+        );
+    }
+
+    /// The metrics of an `idle-real` run as `record` writes them: the footprint (MB) at each sample and at the end.
+    fn idle_real_metrics(samples: [(&str, f64); 6]) -> Metrics {
+        // One entry per sample, under the names the report reads
+        samples
+            .into_iter()
+            .map(|(name, mb)| (name.to_owned(), Some(mb)))
+            .collect()
+    }
+
+    /// Covers: [T1a][T1b] decision D16 (owner, 2026-12-19): T1a is the highest footprint from +30 s to the end of the window;
+    /// the +5 s and +15 s samples belong to T1b and never to T1a
+    #[test]
+    fn t1a_is_reduced_by_the_rule_of_d16() {
+        // The E-09 base runs: 74 MB at +30 s and +60 s, 57 at +90 s, 49 at the end; 100 MB at +5 s and 87 at +15 s
+        let mut metrics = idle_real_metrics([
+            ("footprint_5s_mb", 100.0),
+            ("footprint_15s_mb", 87.0),
+            ("footprint_30s_mb", 74.0),
+            ("footprint_60s_mb", 74.0),
+            ("footprint_90s_mb", 57.0),
+            ("footprint_end_mb", 49.0),
+        ]);
+        gate_metrics(Scenario::IdleReal, &[5, 15, 30, 60, 90], &mut metrics);
+        // The highest sample of the window, not the settled end value (49) and not the early spike (100)
+        assert_eq!(metrics["T1a"], Some(74.0));
+        assert_eq!(metrics["T1b"], Some(100.0));
+        // When the end of the window is the highest sample it counts: a late growth must not hide
+        let mut late = idle_real_metrics([
+            ("footprint_5s_mb", 50.0),
+            ("footprint_15s_mb", 45.0),
+            ("footprint_30s_mb", 40.0),
+            ("footprint_60s_mb", 41.0),
+            ("footprint_90s_mb", 42.0),
+            ("footprint_end_mb", 48.0),
+        ]);
+        gate_metrics(Scenario::IdleReal, &[5, 15, 30, 60, 90], &mut late);
+        assert_eq!(late["T1a"], Some(48.0));
+    }
+
+    /// Covers: [T1a] a `--check` line carries the minimum, the median and the maximum of the runs (V6 §1.2 borderline rule)
+    #[test]
+    fn check_prints_min_median_and_max_of_the_runs() {
+        // Three runs of idle-real: 46, 47 and 52 MB; the median 47 is what the gate reads
+        let results = r#"{"scenario":"idle-real","runs":[],"min":{"T1a":46.0},"median":{"T1a":47.0},"max":{"T1a":52.0},"p50":{},"p95":{}}"#;
+        let verdict = check(&budget(40), &[results.to_owned()]).unwrap();
+        // The failing line names the gate and shows the spread, so a borderline verdict can be read from it
+        assert!(
+            verdict
+                .lines
+                .iter()
+                .any(|l| l.contains("T1a") && l.contains("min 46.00 / median 47.00 / max 52.00")),
+            "{:?}",
+            verdict.lines
+        );
+        // A results file without min and max (older runs) still gets a line, with the median only
+        let old = check(&budget(40), &[RESULTS_47.to_owned()]).unwrap();
+        assert!(
+            old.lines
+                .iter()
+                .any(|l| l.contains("47.00") && !l.contains("min ")),
+            "{:?}",
+            old.lines
+        );
+    }
+
+    /// Covers: [PROC2] owner decision D25 (2026-12-19): every timed launch gets an EMPTY `HOME`, so a new release binary never
+    /// waits on a Keychain dialog (N-21); the seeded personal and documents folders stay as RR-2 says
+    #[test]
+    fn a_timed_launch_runs_with_an_empty_home_of_its_own() {
+        let ws = Workspace::new().unwrap();
+        let env: std::collections::BTreeMap<_, _> = launch_env(&ws).into_iter().collect();
+        // 1. HOME is there, is a folder the harness created, holds nothing, and is not the home of the person running the test
+        let home = std::path::PathBuf::from(env.get("HOME").expect("a timed launch must set HOME"));
+        assert!(home.is_dir(), "{home:?}");
+        assert_eq!(
+            std::fs::read_dir(&home).unwrap().count(),
+            0,
+            "{home:?} must start empty"
+        );
+        let real = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        assert_ne!(
+            Some(home.clone()),
+            real,
+            "the launch must not inherit the real HOME"
+        );
+        // 2. It lives inside the workspace, so dropping the workspace removes it with everything else
+        assert!(home.starts_with(&ws.root), "{home:?} is outside {:?}", ws.root);
+        // 3. The rest of RR-2 is unchanged: the seeded folders and the two perf variables
+        assert_eq!(
+            env.get("SHAREX_PERSONAL_FOLDER").map(std::path::PathBuf::from),
+            Some(ws.personal())
+        );
+        assert!(env.contains_key("SHAREX_DOCUMENTS_FOLDER") && env.contains_key("SHAREX_PERF_FILE"));
+        assert_eq!(env.get("SHAREX_PERF").and_then(|v| v.to_str()), Some("1"));
     }
 }

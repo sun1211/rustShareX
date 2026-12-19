@@ -1,0 +1,14 @@
+## P-04 first run: tests A and B (behaviour exists), C (min/median/max not printed yet)
+test resource_cases::ps_m_output_gives_one_thread_per_row_under_the_header ... ok
+test resource_cases::idle_matrix_runs_each_flag_combination_exactly_once ... ok
+test resource_cases::reads_cpu_wakeups_and_power_from_a_top_window ... ok
+test resource_cases::t1a_is_reduced_by_the_rule_of_d16 ... ok
+test resource_cases::reads_the_footprint_and_malloc_large_from_footprint_output ... ok
+test resource_cases::wakeups_of_a_window_are_the_growth_of_the_counter_between_the_two_samples ... ok
+test resource_cases::check_names_the_metric_that_breaks_a_hard_gate ... ok
+test resource_cases::the_budgets_file_matches_the_plan_gates ... ok
+test resource_cases::check_prints_min_median_and_max_of_the_runs ... FAILED
+test resource_cases::only_idle_first_run_leaves_the_start_screen_on ... ok
+thread 'resource_cases::check_prints_min_median_and_max_of_the_runs' (23849760) panicked at xtask/tests/resource.rs:367:9:
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`

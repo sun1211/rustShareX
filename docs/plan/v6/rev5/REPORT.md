@@ -134,3 +134,47 @@ Plan: `docs/plan/v7/plan_v6_rev5_remain.md` §10. One section per card: criteria
 | gates | fmt, clippy `-p xtask`, `cargo test -p xtask`, `cargo xtask comments` | `exit=0`, `exit=0`, `103 + 7 + 7 + 4 passed`, `ok (2087 files, 0 baseline exceptions)` | `logs/N-20-gates.txt` |
 
 **Verdict: PASS.** **Why:** the test fails when the number is there and passes when it is not; the real check still treats T4c as "not measured", so no verdict of any run changes. **Assumed:** the 38.0 was never read by a verdict (T4c has no producer until R9-11). **Left open:** the `.app` size itself is C-03 / NOT VERIFIED (owner). F-01 is DONE with this row.
+
+---
+
+## P-04 · Harness: reduction rule of D16, matrix threads, min / median / max
+
+**Criteria (plan card P-04, SP-5).** (1) T1a is reduced by D16 (a): the highest sample from +30 s to the end of the window. (2) The `idle-matrix` thread column is not 0 for any variant. (3) Every gate line of `--check` shows min, median and max.
+
+**What the evidence says about the plan's premises.** Two of the three steps were already true in the code, so the tests are guards and their proof is the break-its below:
+- *Step 2:* `gate_metrics` already took `max_of(footprint_30s … footprint_end)`, which is D16 (a). Nothing to change.
+- *Step 1 / G-14:* the harness never had an empty column. `idle-matrix` samples at +100 s (`MATRIX_OFFSET`) and stores `threads_100s`, `threads_end` and `top_threads` per variant; `report.md` prints them. The "Threads at +30 s … 0" table of E-09 §5 was typed by hand from a key (`threads_30s`) that the matrix does not write. The plan allows "rename the column to the time it is sampled" as the smaller change: the E-09 table now carries a dated correction (`app-resource-baseline-release-macos.md` under §5) with the real medians 20 / 19 / 18 / 19.
+- *Step 3:* new. `check` lines end with `; min a / median b / max c` when the results file holds both ends.
+
+| Step | Command | Output (verbatim, trimmed) | File |
+|---|---|---|---|
+| tests first | `cargo test -p xtask --test resource` with the three new tests | the two guards `ok`; `check_prints_min_median_and_max_of_the_runs ... FAILED` (red: no spread printed) | `logs/P-04-red.txt` |
+| green | same, with `Measured` and `{spread}` in `report.rs` | `test result: ok. 10 passed; 0 failed` | `logs/P-04-green.txt` |
+| break-it 1 (the plan's): T1a takes the first settled sample | same | `left: Some(40.0) right: Some(48.0)` · FAILED; restored, `diff -q` silent | `logs/P-04-breakit.txt` |
+| break-it 2: T1a takes the last sample | same | `left: Some(49.0) right: Some(74.0)` · FAILED; restored | same |
+| break-it 3: the hard-gate line prints no spread | same | `check_prints_min_median_and_max_of_the_runs ... FAILED`; restored (a first attempt did not compile and is marked invalid in the log) | same |
+| break-it 4: `record` forgets the threads | same | `idle_matrix_reports_threads_for_every_variant ... FAILED` (`left: None right: Some(10.0)`); restored | same |
+| break-it 5: `record` writes the descriptor count as threads | same | `left: Some(40.0) right: Some(10.0)` · FAILED; restored | same |
+| real run | `cargo xtask resource --scenario idle-matrix --runs 1 --window 10 --bin target-base/release/sharex-desktop` (the `$BASE` release build of `48df4d2a`) | `threads 20`, `19`, `19`, `19` at +100 s; `report.md`: `\| threads_100s \| 20.00 \| 20.00 \| 20.00 \|` and the same for the other variants; `exit=0`; no app process left | `logs/P-04-real-run.txt`, `evidence/P-04-matrix/`, `evidence/P-04-threads-column.txt` |
+| gates | fmt, clippy `-p xtask --all-targets -D warnings`, `cargo test -p xtask`, `cargo xtask comments` | `exit=0`, `Finished`, `103 + 11 + 7 + 4 passed`, `ok (2087 files, 0 baseline exceptions)` | `logs/P-04-gates.txt` |
+
+**Verdict: PASS** for criteria 1 to 3. **Why:** the D16 test fails both for "first" and for "last" and passes only for "highest"; the thread test pushes a real `ps -M` listing (10 threads, recorded from this Mac) through `record`, `results_json` and `render_report`, and fails when the count is dropped or replaced; the real run shows 19-20 where the report said 0.
+
+**Not valid, and not used:** the CPU, wake-up and power figures of that real run. The quiet check of P-02 still fails (Finder at 62-82 % CPU), and the window was 10 s, not 60 s or 5 min. Only the thread counts and the footprints (which are not read for any verdict) are quoted. **Assumed:** thread counts do not depend on the quiet state. **Left open:** `cargo xtask ci` in full (N-04); N-22 (the `commit` field names the checkout, not the binary: this run's JSON says `9150aab3` for a `48df4d2a` binary).
+
+---
+
+## N-21 · Every timed launch gets an empty `HOME` (owner decision D25)
+
+**Criteria.** The app that `cargo xtask resource` starts has `HOME` set to an empty folder of the run's own workspace; the seeded folders and perf variables are unchanged.
+
+| Step | Command | Output (verbatim, trimmed) | File |
+|---|---|---|---|
+| red | `launch_env` extracted with the old four variables, test `a_timed_launch_runs_with_an_empty_home_of_its_own` | `a timed launch must set HOME` · FAILED | `logs/N-21-red.txt` |
+| fix | `HOME=<workspace>/h` in `launch_env`; the workspace creates `h` | - | `xtask/src/resource/scenario.rs` |
+| green | same test, whole file | `test result: ok. 11 passed` | `logs/N-21-green-breakit.txt` |
+| break-it 1: `HOME` removed | same | `a timed launch must set HOME` · FAILED; restored | same |
+| break-it 2: `HOME` is the real one | same | `"/Users/tam" must start empty` · FAILED; restored | same |
+| real run | `ps eww -p <pid>` of the app the P-04 run started | `HOME=.../sx-resource-47740-0/h`, `SHAREX_PERSONAL_FOLDER=.../p`, `SHAREX_PERF=1`; the `h` folder was empty at +20 s | `evidence/N-21-launch-env.txt` |
+
+**Verdict: PASS.** **NOT VERIFIED:** that the empty `HOME` removes the Keychain wait on a binary the OS has not seen (the P-02 break-it, which needs a new binary and a quiet machine). **Why this is a row of its own:** plan P-02 step 3 asks for the environment of "every timed run", but the harness set no `HOME`; the plan did not list that change (R10).

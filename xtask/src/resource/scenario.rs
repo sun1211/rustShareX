@@ -204,27 +204,28 @@ pub(crate) struct Ctx<'a> {
 }
 
 /// A fresh personal and documents folder under the OS temp folder, removed again when dropped.
-struct Workspace {
-    root: PathBuf,
+pub(crate) struct Workspace {
+    /// The folder that holds everything of this run; dropping the workspace removes it.
+    pub(crate) root: PathBuf,
 }
 
 impl Workspace {
-    /// Creates `<temp>/sx-resource-<pid>-<n>/{p,d}`.
-    fn new() -> Result<Workspace, String> {
+    /// Creates `<temp>/sx-resource-<pid>-<n>/{p,d,h}`.
+    pub(crate) fn new() -> Result<Workspace, String> {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let root = std::env::temp_dir().join(format!("sx-resource-{}-{n}", std::process::id()));
         // A folder left by an earlier run of the same pid would seed the wrong state
         let _ = std::fs::remove_dir_all(&root);
-        // Both folders the app is given must exist before the launch
-        for sub in ["p", "d"] {
+        // The folders the app is given must exist before the launch; `h` is its empty HOME (owner decision D25)
+        for sub in ["p", "d", "h"] {
             std::fs::create_dir_all(root.join(sub)).map_err(|e| format!("{}: {e}", root.display()))?;
         }
         Ok(Workspace { root })
     }
 
     /// The personal folder (`SHAREX_PERSONAL_FOLDER`).
-    fn personal(&self) -> PathBuf {
+    pub(crate) fn personal(&self) -> PathBuf {
         self.root.join("p")
     }
 
@@ -248,16 +249,26 @@ struct App {
     ws: Workspace,
 }
 
+/// The variables a timed launch gets (RR-2): the seeded personal and documents folders and the perf marks, plus an empty
+/// `HOME` of its own (owner decision D25): with the real one a new release binary stops on a Keychain dialog before the
+/// tray is up, and the wait lands in the latency being measured.
+pub(crate) fn launch_env(ws: &Workspace) -> Vec<(&'static str, std::ffi::OsString)> {
+    vec![
+        ("HOME", ws.root.join("h").into_os_string()),
+        ("SHAREX_PERSONAL_FOLDER", ws.personal().into_os_string()),
+        ("SHAREX_DOCUMENTS_FOLDER", ws.root.join("d").into_os_string()),
+        ("SHAREX_PERF", "1".into()),
+        ("SHAREX_PERF_FILE", ws.perf_file().into_os_string()),
+    ]
+}
+
 /// Starts `bin args…` in the environment of RR-2; `started` is taken just before the spawn.
 fn spawn(bin: &Path, args: &[String], ws: &Workspace) -> Result<(Child, Instant), String> {
     let log = std::fs::File::create(ws.root.join("app.log")).map_err(|e| e.to_string())?;
     let started = Instant::now();
     let child = Command::new(bin)
         .args(args)
-        .env("SHAREX_PERSONAL_FOLDER", ws.personal())
-        .env("SHAREX_DOCUMENTS_FOLDER", ws.root.join("d"))
-        .env("SHAREX_PERF", "1")
-        .env("SHAREX_PERF_FILE", ws.perf_file())
+        .envs(launch_env(ws))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(log)
@@ -344,7 +355,13 @@ impl Drop for App {
 }
 
 /// Records the sample taken `at` seconds after the launch under the names the report uses, and prints it.
-fn record(metrics: &mut Metrics, tag: &str, at: &str, footprint: &Footprint, process: &ProcessSample) {
+pub(crate) fn record(
+    metrics: &mut Metrics,
+    tag: &str,
+    at: &str,
+    footprint: &Footprint,
+    process: &ProcessSample,
+) {
     // Everything one sample tells, stored under the names the report and the gates use
     let large = footprint.categories.get("Malloc Large").copied().unwrap_or(0);
     let mut put = |name: String, value: f64| {
@@ -443,7 +460,7 @@ fn idle_run(
 }
 
 /// Adds the gate ids (`T1a` …) of the scenarios that are gate runs; the diagnostic scenarios keep their raw names only.
-fn gate_metrics(scenario: Scenario, offsets: &[u64], metrics: &mut Metrics) {
+pub(crate) fn gate_metrics(scenario: Scenario, offsets: &[u64], metrics: &mut Metrics) {
     // Footprint and thread names at +30 s or later, plus the last sample: the state after the allocator settled
     let settled: Vec<String> = offsets
         .iter()

@@ -1,0 +1,23 @@
+xtask resource: idle-matrix on /Users/tam/sharex-rev5/target-base/release/sharex-desktop (1 run(s))
+[idle-matrix] set `-silent`, run 1 of 1
+[idle-matrix -silent] pid 47741, arguments ["-silent"]
+[idle-matrix -silent] +100s: footprint 49.0 MB, Malloc Large 7.5 MB, rss 128.0 MB, cpu 630 ms, threads 20, fds 44
+[idle-matrix -silent] window 11.0 s: cpu 10 ms (0.0913 %), top cpu 0.1 %, wake-ups 9 in 10 s (0.90/s, 107 since the start), power 0.1
+[idle-matrix -silent] +end: footprint 49.0 MB, Malloc Large 7.5 MB, rss 128.0 MB, cpu 640 ms, threads 20, fds 44
+[idle-matrix] set `-silent -NSAppSleepDisabled YES`, run 1 of 1
+[idle-matrix -silent -NSAppSleepDisabled YES] pid 49491, arguments ["-silent", "-NSAppSleepDisabled", "YES"]
+[idle-matrix -silent -NSAppSleepDisabled YES] +100s: footprint 57.0 MB, Malloc Large 15.0 MB, rss 134.8 MB, cpu 640 ms, threads 19, fds 44
+[idle-matrix -silent -NSAppSleepDisabled YES] window 11.0 s: cpu 160 ms (1.4572 %), top cpu 1.5 %, wake-ups 6 in 10 s (0.60/s, 183 since the start), power 1.5
+[idle-matrix -silent -NSAppSleepDisabled YES] +end: footprint 57.0 MB, Malloc Large 15.0 MB, rss 134.8 MB, cpu 800 ms, threads 20, fds 44
+[idle-matrix] set `-silent -multi`, run 1 of 1
+[idle-matrix -silent -multi] pid 51134, arguments ["-silent", "-multi"]
+[idle-matrix -silent -multi] +100s: footprint 72.0 MB, Malloc Large 30.0 MB, rss 150.7 MB, cpu 600 ms, threads 19, fds 43
+[idle-matrix -silent -multi] window 11.0 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 0 in 10 s (0.00/s, 0 since the start), power 0
+[idle-matrix -silent -multi] +end: footprint 72.0 MB, Malloc Large 30.0 MB, rss 150.7 MB, cpu 600 ms, threads 19, fds 43
+[idle-matrix] set `-silent -multi -NSAppSleepDisabled YES`, run 1 of 1
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] pid 52740, arguments ["-silent", "-multi", "-NSAppSleepDisabled", "YES"]
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] +100s: footprint 70.0 MB, Malloc Large 30.0 MB, rss 148.5 MB, cpu 530 ms, threads 19, fds 43
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] window 11.0 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 0 in 10 s (0.00/s, 4 since the start), power 0
+[idle-matrix -silent -multi -NSAppSleepDisabled YES] +end: footprint 70.0 MB, Malloc Large 30.0 MB, rss 148.5 MB, cpu 530 ms, threads 19, fds 43
+xtask resource: wrote docs/plan/v6/rev5/evidence/P-04-matrix/idle-matrix.json
+exit=0

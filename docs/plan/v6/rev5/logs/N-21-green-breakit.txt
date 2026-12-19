@@ -1,0 +1,21 @@
+## N-21 green: HOME added
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+## break-it 1: HOME removed again
+test resource_cases::a_timed_launch_runs_with_an_empty_home_of_its_own ... FAILED
+panicked at xtask/tests/resource.rs:437:61:
+a timed launch must set HOME
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## break-it 2: HOME is the real HOME
+test resource_cases::a_timed_launch_runs_with_an_empty_home_of_its_own ... FAILED
+panicked at xtask/tests/resource.rs:439:9:
+assertion `left == right` failed: "/Users/tam" must start empty
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## after the restores
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

@@ -1,0 +1,7 @@
+## N-21 red: launch_env extracted with the old content (no HOME)
+   --> xtask/src/resource/scenario.rs:227:19
+test resource_cases::a_timed_launch_runs_with_an_empty_home_of_its_own ... FAILED
+panicked at xtask/tests/resource.rs:437:61:
+a timed launch must set HOME
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`

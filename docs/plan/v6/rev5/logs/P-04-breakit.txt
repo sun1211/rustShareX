@@ -1,0 +1,50 @@
+## 1. D16 reducer returns the FIRST settled sample (the plan's break-it)
+test resource_cases::t1a_is_reduced_by_the_rule_of_d16 ... FAILED
+panicked at xtask/tests/resource.rs:400:9:
+  left: Some(40.0)
+ right: Some(48.0)
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## 2. D16 reducer returns the LAST sample (the old "settled" reading)
+test resource_cases::t1a_is_reduced_by_the_rule_of_d16 ... FAILED
+panicked at xtask/tests/resource.rs:388:9:
+  left: Some(49.0)
+ right: Some(74.0)
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## 3. (first attempt did not compile: invalid evidence, redone below as 3b)
+
+## 4. record() forgets the threads
+test resource_cases::idle_matrix_reports_threads_for_every_variant ... FAILED
+panicked at xtask/tests/resource.rs:349:13:
+  left: None
+ right: Some(10.0)
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## 5. record() writes the descriptor count where the threads belong
+test resource_cases::idle_matrix_reports_threads_for_every_variant ... FAILED
+panicked at xtask/tests/resource.rs:349:13:
+  left: Some(40.0)
+ right: Some(10.0)
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## after all restores
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+## 3b. the hard-gate line of check prints no spread
+test resource_cases::check_prints_min_median_and_max_of_the_runs ... FAILED
+panicked at xtask/tests/resource.rs:410:9:
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## after the restore
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
