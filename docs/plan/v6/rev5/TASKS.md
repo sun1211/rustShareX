@@ -6,10 +6,83 @@
 - **Attempt budget:** 2 (plan D17 default until answered).
 - **States:** `DONE` · `PARTIAL` · `NOT STARTED` · `IN PROGRESS` · `BLOCKED-BY <x>` · `STUCK` · `NOT VERIFIED` · `awaiting-verdict`. `DONE` needs every RP line of V6 §12.2 shown PASS (V6 §12.1 rule 1); a row with a missing RP line is `PARTIAL` and the missing line has its own row in Part C (plan RK-1, R10).
 
-## Checkpoint (after U-12)
+## Checkpoint (after C-02..C-04 and N-24)
 
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
+| DONE | 12 | 16 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10, C-02, C-03, C-04) | 6 |
+| PARTIAL | 24 | 3 | 3 |
+| NOT STARTED | 6 | 15 | 21 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| NOT VERIFIED | 2 | 0 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 16 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10, C-02, C-03, C-04) | 6 |
+| PARTIAL | 24 | 3 | 3 |
+| NOT STARTED | 6 | 15 | 21 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| NOT VERIFIED | 2 | 0 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 16 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10, C-02, C-03, C-04) | 6 |
+| PARTIAL | 24 | 3 | 3 |
+| NOT STARTED | 7 | 15 | 21 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| NOT VERIFIED | 1 | 0 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 16 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10, C-02, C-03, C-04) | 6 |
+| PARTIAL | 24 | 3 | 3 |
+| NOT STARTED | 8 | 15 | 21 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 15 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10, C-02, C-03) | 6 |
+| PARTIAL | 24 | 3 | 3 |
+| NOT STARTED | 8 | 16 | 21 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 14 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10, C-02) | 6 |
+| PARTIAL | 24 | 3 | 3 |
+| NOT STARTED | 8 | 17 | 21 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 13 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10) | 6 |
+| PARTIAL | 24 | 3 | 3 |
+| NOT STARTED | 8 | 18 | 21 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
 | DONE | 12 | 13 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10) | 5 |
 | PARTIAL | 24 | 3 | 3 |
 | NOT STARTED | 8 | 18 | 22 |
@@ -408,8 +481,8 @@ Total rows = 63 + 57 + 19 = **139** (unchanged by P-03). Previous total (plan §
 | E-56 | G2 toast/dialog only while shown | BLOCKED-BY I-02 | wave 4′ | — | U-30 |
 | E-57 | X4-2 docs upkeep (4′) | BLOCKED-BY I-02 | wave 4′ | — | U-31 |
 | E-58 | P6 final measurement | NOT STARTED | `target-verdict/README.md` is an earlier measurement, not P6 | — | C-01 |
-| E-59 | G5 Windows pack | NOT STARTED | — | — | C-02 |
-| E-60 | Z6 `.app` pack | NOT STARTED | — | — | C-03 |
+| E-59 | G5 Windows pack | NOT VERIFIED | pack written (C-02); Windows measurement is the owner's | docs/plan/v6/handoffs/G5.md | C-02 |
+| E-60 | Z6 `.app` pack | NOT VERIFIED | pack written (C-03); needs R9-11 | docs/plan/v6/handoffs/Z6.md | C-03 |
 | E-61 | C6 | DONE | owner D5 = no (2026-12-15), V6 §0.5 | `PLAN_v6_improve_resource_consume.md:132-141` | C-04 |
 | E-62 | final report | NOT STARTED | — | — | C-06 |
 
@@ -473,9 +546,9 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | I-04b | STEP 2 re-run after U-01 … U-12 | all | U-01 … U-12 | NOT STARTED | 0/2 | — | — | — | |
 | I-04c | STEP 2 re-run after wave 4 or 4′ | all | wave 4 or 4′ | NOT STARTED | 0/2 | — | — | — | |
 | C-01 | final measurement | all | I-04c | NOT STARTED | 0/2 | — | — | — | |
-| C-02 | G5 pack | — | — | NOT STARTED | 0/2 | — | — | — | |
-| C-03 | Z6 pack | — | — | NOT STARTED | 0/2 | — | — | — | |
-| C-04 | C6 closed | — | — | NOT STARTED | 0/2 | — | — | — | |
+| C-02 | G5 pack | — | — | DONE | 1/2 | — | pack written; E-59 stays NOT VERIFIED (owner) | docs/plan/v6/handoffs/G5.md; rev5/REPORT.md section C-02 | owner runs the pack on Windows |
+| C-03 | Z6 pack | — | — | DONE | 1/2 | — | pack written; E-60 stays NOT VERIFIED (owner) until R9-11 | docs/plan/v6/handoffs/Z6.md; logs/C-02-size-command.txt | owner runs the pack after R9-11 |
+| C-04 | C6 closed | — | — | DONE | 1/2 | — | the V6 board row already says D5 = no | PLAN_v6_improve_resource_consume.md:973 and :941; rev5/REPORT.md section C-04 |  |
 | C-05 | sign-offs | INV2 | cards | NOT STARTED | — | — | owner | — | |
 | C-06 | final report | all | C-01 … C-05 | NOT STARTED | 0/2 | — | — | — | |
 
@@ -512,7 +585,7 @@ Every row must be `DONE` or `NOT VERIFIED (+ command)` before I-01 (plan RK-1). 
 | N-21 | P-02 step 3, D25 | `cargo xtask resource` launched the app with the real `HOME` (`spawn` set only the four `SHAREX_*` variables), so a new release binary stops on a Keychain dialog inside the latency being measured; D25 (owner, 2026-12-19) says every timed launch gets an empty `HOME` | test `a_timed_launch_runs_with_an_empty_home_of_its_own` red first, then `HOME=<workspace>/h` in `launch_env`; real run shows the variable on the running process | DONE | `rev5/logs/N-21-*.txt`, `rev5/evidence/N-21-launch-env.txt` |
 | N-22 | P-04 real run | the `commit` field of every results JSON is `git rev-parse --short HEAD` of the checkout that runs xtask (`xtask/src/resource/mod.rs:180`), not the commit of the binary given with `--bin`: the real run of P-04 measured a `$BASE` build (`48df4d2a`) and its JSON says `9150aab3`; P-06 compares `$BASE` and HEAD tables | label by the binary: a `--commit <id>` flag, or the binary's own version string if it carries one; test first, then fix before P-06 | DONE | `rev5/logs/N-22-*.txt` |
 | N-23 | P-05 (code reading, then the e2e red) | `overlay_first_frame` was marked when the overlay's windows were **built** (`announce()` in `render_open`), not when a window drew content: `show_immediate` makes the OS window in a creation pass that draws nothing and draws the content in a later pass. The mark's own doc says "the first pass that drew a region overlay window". So T3e (real hotkey → `overlay_first_frame`, E-09: 246.7 ms) stopped before the window creation and the first draw | test first: the e2e order test with a gap of at least 1 ms between `overlay_window_created` and `overlay_first_frame` (red: 0.2 ms); then the flag `drawn` set in the content closure | DONE | `rev5/logs/P-05-red-gap.txt`, `P-05-green-gap.txt`, `P-05-breakit-e2e.txt` |
-| N-24 | P-05 gates | `cargo clippy -p sharex-desktop --features e2e --all-targets -- -D warnings` fails in `apps/desktop/tests/e2e/idle_release.rs` (5 `println!` in helper functions, lines 128, 192, 203, 212, 213; `print_stdout` is deny, tests inside a `#[test]` fn are allowed); commit `ce05673b`, not touched by P-05 | the helpers print through the test harness's own channel or carry a reasoned `#[allow]`; red first = the clippy line | NOT STARTED | `rev5/logs/P-05-gates.txt` |
+| N-24 | P-05 gates | `cargo clippy -p sharex-desktop --features e2e --all-targets -- -D warnings` fails in `apps/desktop/tests/e2e/idle_release.rs` (5 `println!` in helper functions, lines 128, 192, 203, 212, 213; `print_stdout` is deny, tests inside a `#[test]` fn are allowed); commit `ce05673b`, not touched by P-05 | the helpers print through the test harness's own channel or carry a reasoned `#[allow]`; red first = the clippy line | DONE | rev5/REPORT.md section N-24; logs/U-12-clippy-e2e.txt (red), logs/N-24-clippy-green.txt |
 | N-25 | P-05 real run | in the tray state (main window hidden) a real hotkey takes **p50 397.6 ms** (second pass 389.5) to the first overlay frame; the same binary with the main window open takes 113.0 ms. `pressed→received` is a flat 101 ms (spread 1 ms) against 0.4 ms with the window open; `done→window_created` 65.5 against 10.5 ms; `created→first_frame` 140.5 against 22.2 ms. Hypothesis (not proven): a hidden root window runs frames only on a slow cadence, so each hand-off of the capture waits for one | decide the B8 ladder rung with U-21 from these marks; before that, read eframe 0.37's handling of a hidden root viewport and show it with a `ctx.request_repaint` timing test | NOT STARTED (belongs to U-21) | `rev5/evidence/P-05-t3e-split.txt`, `P-05-t3e-split-2.txt`, `P-05-t3e-split-window-open.txt` |
 | N-26 | P-07 step 1 | the harness cannot take the P-07 samples: `soak-35` runs the 35 captures and the 5 editor cycles in one session and samples only the footprint total at S0 and S0'. P-07 needs `footprint -p` categories and `vmmap -summary` at S0, after the 35 captures only, after the 5 editor cycles only and after both (three sessions), saved as files | add a phase option to `--scenario soak-35` (`captures`, `editor`, `both`) that saves the two outputs at each point; test first (red), break-it; then take the P-07 samples; still to run: `cargo xtask resource --scenario soak-35 --phase captures` | PARTIAL (code and tests done, commit `843a213c`: 6 tests red then green, 5 break-its; the real run with the sample files is queued for a quiet machine, `logs/Q-supervisor.txt`) | `REPORT.md` P-07 |
 | N-27 | owner answer S5 (2026-12-19): "change test case and condition to running in quiet env only" | every `cargo xtask resource` scenario except `size` counted whatever the machine was doing; now it reads `top` for 3 s and measures only when no other process uses more than 5 % CPU (plan P-02 step 2); otherwise it prints NOT VERIFIED, the busy processes and the command, writes no file and exits with 3; `--quiet-check` only reads the machine; the CI idle-real step turns exit 3 into a warning | the quiet path of a real scenario (`quiet check ok`) needs a quiet machine; still to run: `cargo xtask resource --scenario idle-real --runs 1 --window 30` on a quiet machine | PARTIAL (code, 7 + 1 tests red then green, 8 break-its, commits `70a45c51` and `56606fef`; busy path shown on the real machine, `evidence/N-27/N-27-real-run.txt`; quiet path queued) | `QUESTIONS.md` S5 |

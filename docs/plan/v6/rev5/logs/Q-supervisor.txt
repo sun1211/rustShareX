@@ -65,3 +65,4 @@
 [05:19] WAITING, not quiet: Finder (pid 801) 48.8 %, Code Helper (pid 50884) 12.7 %, kernel_task (pid 0) 10.6 %, Code Helper (Ren (pid 50842) 9.8 %, fseventsd (pid 130) 5.7 % (next look in 5 min)
 [05:20] PAUSED by the main session: U-12 visual_shell suite (normal machine)
 [05:20] RESUMED by the main session: the U-12 visual_shell run is over (or still compiling: see the log)
+[05:25] WAITING, not quiet: xz (pid 17162) 81.1 %, Finder (pid 801) 50.3 %, rustc (pid 17761) 13.0 %, rustc (pid 17762) 11.3 %, kernel_task (pid 0) 9.2 % (next look in 5 min)
