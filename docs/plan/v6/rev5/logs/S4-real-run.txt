@@ -1,0 +1,22 @@
+## S4 real run, the folder now holds only the real size.json (the padded copy is in padded/)
+$ cargo xtask resource --check --scope ci --out evidence/U-10-run
+warn  T4a: 49.88 MB is above the hard gate 38 MB (scenario size; min 49.88 / median 49.88 / max 49.88; scope local: only a warning in this job)
+warn  T4b-gzip: 21.81 MB is above the hard gate 17 MB (scenario size; min 21.81 / median 21.81 / max 21.81; scope local: only a warning in this job)
+warn  T4b-xz: 14.57 MB is above the hard gate 11 MB (scenario size; min 14.57 / median 14.57 / max 14.57; scope local: only a warning in this job)
+ok    T4d: 49.88 MB (scenario size; min 49.88 / median 49.88 / max 49.88)
+exit=0
+
+$ cargo xtask resource --check --out evidence/U-10-run   (no scope: every row)
+FAIL  T4a: 49.88 MB is above the hard gate 38 MB (scenario size; min 49.88 / median 49.88 / max 49.88)
+FAIL  T4b-gzip: 21.81 MB is above the hard gate 17 MB (scenario size; min 21.81 / median 21.81 / max 21.81)
+FAIL  T4b-xz: 14.57 MB is above the hard gate 11 MB (scenario size; min 14.57 / median 14.57 / max 14.57)
+ok    T4d: 49.88 MB (scenario size; min 49.88 / median 49.88 / max 49.88)
+xtask resource: a hard gate or a ratchet is broken (lines marked FAIL above)
+exit=1
+
+## the padded copy (+3 MB) with the real budgets file (its T4d has no ratchet number yet, so it cannot fail)
+warn  T4a: 53.03 MB is above the hard gate 38 MB (scenario size; min 53.03 / median 53.03 / max 53.03; scope local: only a warning in this job)
+warn  T4b-gzip: 21.81 MB is above the hard gate 17 MB (scenario size; min 21.81 / median 21.81 / max 21.81; scope local: only a warning in this job)
+warn  T4b-xz: 14.57 MB is above the hard gate 11 MB (scenario size; min 14.57 / median 14.57 / max 14.57; scope local: only a warning in this job)
+ok    T4d: 53.03 MB (scenario size; min 53.03 / median 53.03 / max 53.03)
+exit=0

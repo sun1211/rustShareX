@@ -1,0 +1,22 @@
+## S4 green
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.42s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+
+## real run: --check --scope ci on the real binary of 4adcb05f (size.json from U-10) with the real budgets file
+warn  T4a: 53.03 MB is above the hard gate 38 MB (scenario size; min 53.03 / median 53.03 / max 53.03; scope local: only a warning in this job)
+warn  T4b-gzip: 21.81 MB is above the hard gate 17 MB (scenario size; min 21.81 / median 21.81 / max 21.81; scope local: only a warning in this job)
+warn  T4b-xz: 14.57 MB is above the hard gate 11 MB (scenario size; min 14.57 / median 14.57 / max 14.57; scope local: only a warning in this job)
+ok    T4d: 53.03 MB (scenario size; min 53.03 / median 53.03 / max 53.03)
+exit=0
+
+## the same without a scope (the owner machine): every row
+FAIL  T4a: 53.03 MB is above the hard gate 38 MB (scenario size; min 53.03 / median 53.03 / max 53.03)
+FAIL  T4b-gzip: 21.81 MB is above the hard gate 17 MB (scenario size; min 21.81 / median 21.81 / max 21.81)
+FAIL  T4b-xz: 14.57 MB is above the hard gate 11 MB (scenario size; min 14.57 / median 14.57 / max 14.57)
+ok    T4d: 53.03 MB (scenario size; min 53.03 / median 53.03 / max 53.03)
+xtask resource: a hard gate or a ratchet is broken (lines marked FAIL above)
+exit=1
+
+# NOTE (added later): the two real-run blocks above read the folder docs/plan/v6/rev5/evidence/U-10-run, which still held the +3 MB padded copy (size-padded.json); the check reads every results file in the folder, so they show 53.03 MB. They are superseded by logs/S4-real-run.txt, run after the padded copy was moved to U-10-run/padded/.

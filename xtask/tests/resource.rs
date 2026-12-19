@@ -536,7 +536,9 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
     fn every_gate_row_has_the_scope_of_plan_x1() {
         let doc: toml::Table = BUDGETS.parse().unwrap();
         let rows = doc["gate"].as_array().unwrap();
-        // The scope of each id, typed from X1 (not read from the file): the rows named by its list are `ci`
+        // The scope of each id, typed from X1 (not read from the file): the rows named by its list are `ci`, except the three
+        // absolute size rows, which the owner moved to `local` on 2026-12-19 (QUESTIONS S4, answer "only no-regression
+        // rows"): a binary that is 49.9 MB against 38 MB would keep the job red; the ratchet row T4d is what guards size in CI
         let expected = [
             ("T1a", "ci"),
             ("T1b", "ci"),
@@ -553,9 +555,9 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
             ("T3d", "local"),
             ("T3e", "local"),
             ("T3f", "local"),
-            ("T4a", "ci"),
-            ("T4b-gzip", "ci"),
-            ("T4b-xz", "ci"),
+            ("T4a", "local"),
+            ("T4b-gzip", "local"),
+            ("T4b-xz", "local"),
             ("T4c", "ci"),
             ("T4d", "ci"),
         ];

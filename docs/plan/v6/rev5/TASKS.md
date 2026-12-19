@@ -10,6 +10,26 @@
 
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
+| DONE | 12 | 8 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, U-10) | 4 |
+| PARTIAL | 23 | 0 | 0 |
+| NOT STARTED | 9 | 27 | 21 |
+| BLOCKED-BY | 19 | 21 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **25** |
+
+Total rows = 63 + 57 + 25 = **145**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 8 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, U-10) | 4 |
+| PARTIAL | 23 | 0 | 0 |
+| NOT STARTED | 9 | 27 | 21 |
+| BLOCKED-BY | 19 | 21 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **25** |
+
+Total rows = 63 + 57 + 25 = **145**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
 | DONE | 12 | 7 (P-01, P-03, P-04, P-05, F-01, F-02, U-10) | 4 |
 | PARTIAL | 23 | 1 | 0 |
 | NOT STARTED | 9 | 27 | 21 |
@@ -272,7 +292,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | id | title | req | depends on | state | attempts | last failure | reason | evidence | next |
 |---|---|---|---|---|---|---|---|---|---|
 | P-01 | ledger reconciliation | SP-1 | — | DONE | 1/2 | — | this file | `rev5/evidence/P-01-*.txt` | — |
-| P-02 | measuring environment | SP-2..4 | P-01, D24, D25 | PARTIAL | 1/2 | — | tools built, PF lines PASS, displays=2, RR-2 tray launch ok (tray_ready +432 ms, no dialog); the quiet check is waived by the owner (S1, 2026-12-19); open: Keychain break-it (S2, recommended NOT VERIFIED) | `rev5/evidence/P-02-*.txt`, `rev5/logs/P-02-build-release.txt` | owner answers S2 |
+| P-02 | measuring environment | SP-2..4 | P-01, D24, D25 | DONE | 1/2 | — | PF lines PASS, env and RR-2 launch PASS, break-it PASS (tray_ready +675 ms with an empty HOME, +8736 ms with the real HOME); the quiet check FAILED and is waived by the owner (S1) | `rev5/evidence/P-02-*.txt` | — |
 | P-03 | decision batch | R3 | — | DONE | 1/2 | — | 13 questions answered 2026-12-19 (dialog + "approve all"); Q-D26 is asked after P-07 | `rev5/QUESTIONS.md` §B, §C | — |
 | P-04 | harness fixes | SP-5 | P-01, D16 | DONE | 1/2 | — | T1a by D16 (highest sample from +30 s) already in the code, now held by a test with two break-its; check lines print min / median / max; idle-matrix threads are stored and printed for every variant (the 0 was the hand-made E-09 table); real run on $BASE: 20 / 19 / 19 / 19 | `rev5/logs/P-04-*.txt`, `rev5/evidence/P-04-*` | — |
 | P-05 | T3e split marks | T3e | D20, P-02 | DONE | 1/2 | — | six marks in order (e2e red then green, 5 break-its), N-23 fixed; real run in the tray state x10 twice: T3e p50 397.6 / 389.5 ms (observation: gate 150 FAIL), A/B with the window open 113.0 ms; strings app.counters = 0 | `rev5/logs/P-05-*.txt`, `rev5/evidence/P-05-*` | — |
@@ -284,7 +304,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | F-02 | V6 corrections appendix | CC-4 | P-01 | DONE | 1/2 | — | Appendix F (R5-1 … R5-4) added to the V6 plan with pointers at §0.2 item 0, C-11, F1, F5 and §2.2 reading 3 | `PLAN_v6_improve_resource_consume.md` Appendix F; `rev5/logs/F-02-checks.txt` | — |
 | F-03 | soak growth fix | T1c | P-07, D26 | BLOCKED-BY P-07, D26 | 0/2 | — | — | — | |
 | F-04 | icon buffers | — | D27 | NOT STARTED | 0/2 | — | D27 = record only (answered): write the finding, no code | — | record in REPORT.md |
-| K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | NOT STARTED | 0/2 | — | D18 = new card K-01 approved; P-05 gives the grab share: 87 ms of the 390 ms (2 displays), so K-01 cannot reach T3e alone | — | after P-02 (now only S2) |
+| K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | NOT STARTED | 0/2 | — | D18 = new card K-01 approved; P-05 gives the grab share: 87 ms of the 390 ms (2 displays), so K-01 cannot reach T3e alone | — | P-06 |
 | U-01 | Z2 | T4a | P-01, P-02 | NOT STARTED | 0/2 | — | E-24 DONE in HEAD (fat LTO accepted, `482e40c0`) | `handoffs/E-24.md` | CHECK expected: DONE, no change |
 | U-02 | L3 | T1c, INV1 | P-07 | NOT STARTED | 0/2 | — | E-26 in HEAD (`5d3e06b7`); soak +11.0 vs ≤ +10 MB | `handoffs/E-26.md` | N-15 holds the open lines |
 | U-03 | S2 a–f | T3a | P-02, P-09, D19 | NOT STARTED | 0/2 | — | (f) retro-approved (D19, answered); (a)–(e) `awaiting-verdict` | `handoffs/E-27.md` | CHECK: (f) is in HEAD |
@@ -356,7 +376,7 @@ Every row must be `DONE` or `NOT VERIFIED (+ command)` before I-01 (plan RK-1). 
 | N-15 | E-26 | RR-12 on a release build; soak +11.0 MB against ≤ S0 + 10 MB; a soak with failing uploads | RR-12; e2e `idle_release` | NOT STARTED | `handoffs/E-26.md` §4 |
 | N-16 | E-27 | (a)–(e) `awaiting-verdict` → I-03; the full `cargo xtask e2e` the row asks for | `cargo xtask e2e` | NOT STARTED | `handoffs/E-27.md` §3, §4 |
 | N-17 | E-29 | "0 frames while occluded" with the window behind Finder, `-NSAppSleepDisabled YES` | e2e `ui.inspect` frame counter over 5 s; Finder activated by `osascript` | NOT STARTED | `handoffs/E-28-E-29.md` §2 |
-| N-18 | E-16 | no ratchet value is written (`--update-ratchet` is "a human's command"); T4d reads `ok` without it | `cargo xtask resource --check` | NOT STARTED | `handoffs/E-16.md` §6 |
+| N-18 | E-16 | no ratchet value is written (`--update-ratchet` is "a human's command"); T4d reads `ok` without it (owner answer S4, 2026-12-19: T4d is the size guard of the CI job, so until a person runs `cargo xtask resource --scenario size --update-ratchet` on the accepted release the job cannot fail on size; the +3 MB copy passes, `logs/S4-real-run.txt`) | `cargo xtask resource --check` | NOT STARTED | `handoffs/E-16.md` §6 |
 | N-19 | E-01, E-11, E-25 | no `handoffs/E-01.md`, `E-11.md`, `E-25.md` (V6 §12.1 rule 1f: handoff and board row in the same commit) | `ls docs/plan/v6/handoffs/` | NOT STARTED | `rev5/evidence/P-01-handoff-states.txt` |
 | N-20 | F-01 step 4 | the budgets row `T4c` has `goal = 38.0`; V6:196 gives the hard gate "≤ binary + 2 MB" and the goal "–" (no number): a value the spec does not have (R2) | extend `the_budgets_file_matches_the_plan_gates` with T4c (no goal), red first, then remove the goal | DONE | `rev5/logs/N-20-*.txt`, `rev5/evidence/N-20-check.txt` |
 | N-21 | P-02 step 3, D25 | `cargo xtask resource` launched the app with the real `HOME` (`spawn` set only the four `SHAREX_*` variables), so a new release binary stops on a Keychain dialog inside the latency being measured; D25 (owner, 2026-12-19) says every timed launch gets an empty `HOME` | test `a_timed_launch_runs_with_an_empty_home_of_its_own` red first, then `HOME=<workspace>/h` in `launch_env`; real run shows the variable on the running process | DONE | `rev5/logs/N-21-*.txt`, `rev5/evidence/N-21-launch-env.txt` |

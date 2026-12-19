@@ -1,0 +1,6 @@
+$ cargo fmt --all -- --check
+exit=0
+$ cargo clippy -p xtask --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.86s
+$ cargo xtask comments
+xtask comments: ok (2088 files, 0 baseline exceptions)

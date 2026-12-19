@@ -8,6 +8,10 @@
 #            fails only for the rows of scope "ci" (the gates that do not depend on the speed of the machine: footprints,
 #            wake-ups, frames, threads, binary size); a "local" row (latency, CPU share, CPU time) only warns there. Without
 #            `--scope`, on the owner's machine, every row is enforced. A row without a scope is "local".
+#            Owner decision 2026-12-19 (rev5 question S4): the three absolute size rows (T4a, T4b-gzip, T4b-xz) are "local" for now,
+#            because the binary is 49.9 MB against 38 MB and a job that is red on every pull request is soon ignored. The size
+#            guard in CI is the ratchet row T4d (no growth over the last accepted build); a person sets it with
+#            `cargo xtask resource --scenario size --update-ratchet` on the build they accept.
 # Units: T1* are MiB (the "MB" of `footprint -p`); T4* are decimal megabytes (10^6 bytes); T3* milliseconds except T3f (s).
 # Gates that two numbers bound in the plan (T3a 200 / 250 ms, T1d 55 / 70 MB at 1x / Retina, T4b gzip / xz) carry the
 # first number here; the second one (p95, Retina) is read from the same results file by the report of card P4 / E-58.
@@ -136,7 +140,7 @@ goal = 0.15
 id = "T4a"
 what = "stripped binary"
 unit = "MB"
-scope = "ci"
+scope = "local"
 hard = 38.0
 goal = 30.0
 
@@ -144,7 +148,7 @@ goal = 30.0
 id = "T4b-gzip"
 what = "binary, gzip -9"
 unit = "MB"
-scope = "ci"
+scope = "local"
 hard = 17.0
 goal = 14.0
 
@@ -152,7 +156,7 @@ goal = 14.0
 id = "T4b-xz"
 what = "binary, xz -9e"
 unit = "MB"
-scope = "ci"
+scope = "local"
 hard = 11.0
 goal = 9.0
 
