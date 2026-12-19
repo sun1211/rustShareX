@@ -1,0 +1,18 @@
+   Compiling xtask v0.0.0 (/Users/tam/data/ai/shareX_Rust/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.38s
+     Running unittests src/main.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/34bbec0eee39548d/out/xtask-34bbec0eee39548d)
+
+running 10 tests
+test e2e::tests::a_quiet_run_asks_libtest_for_exactly_the_ignored_quiet_cases_of_the_suite ... ok
+test e2e::tests::civil_date_converts_days ... ok
+test e2e::tests::slug_matches_a_title_to_its_rust_name ... ok
+test e2e::tests::arguments_and_selection ... ok
+test e2e::tests::rewrite_ignores_a_suite_without_a_section ... ok
+test e2e::tests::the_quiet_flag_selects_only_suites_that_have_quiet_only_cases ... ok
+test e2e::tests::libtest_lines_become_statuses ... ok
+test e2e::tests::rewrite_sets_the_os_column_and_date_of_a_known_row ... ok
+test e2e::tests::rewrite_adds_unknown_tests_and_is_idempotent ... ok
+test e2e::tests::the_quiet_only_list_matches_the_ignored_cases_in_the_sources ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.08s
+

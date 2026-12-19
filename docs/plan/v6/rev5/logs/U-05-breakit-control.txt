@@ -1,0 +1,34 @@
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+warning: unused import: `Value`
+  --> apps/desktop/tests/e2e/idle_frames.rs:14:18
+   |
+14 | use serde_json::{Value, json};
+   |                  ^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `sharex-desktop` (test "idle_frames") generated 1 warning (run `cargo fix --test "idle_frames" -p sharex-desktop` to apply 1 suggestion)
+    Finished `e2e` profile [optimized] target(s) in 4m 55s
+     Running tests/e2e/idle_frames.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/4cdafd358bf5b06a/out/idle_frames-4cdafd358bf5b06a)
+
+running 1 test
+test a_window_covered_by_another_app_draws_no_frames ... FAILED
+
+failures:
+
+---- a_window_covered_by_another_app_draws_no_frames stdout ----
+
+thread 'a_window_covered_by_another_app_draws_no_frames' (26260073) panicked at apps/desktop/tests/e2e/idle_frames.rs:332:13:
+called `Result::unwrap()` on an `Err` value: "0 passes in 5 s after the cover went: the app does not draw again"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_window_covered_by_another_app_draws_no_frames
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 19.76s
+
+error: test failed, to rerun pass `-p sharex-desktop --test idle_frames`
+exit=101
+restored

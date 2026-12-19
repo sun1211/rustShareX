@@ -1,0 +1,20 @@
+== break-it: the main window's place is left out (x)
+test bridge::tests::window_state_of_the_main_window_says_where_it_is ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+restored: identical
+== break-it: occluded is left out of the main window's reply
+test bridge::tests::window_state_of_the_main_window_says_where_it_is ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+restored: identical
+== break-it: the root pass count is wrong (total passes instead)
+test bridge::tests::window_state_of_the_main_window_says_where_it_is ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+restored: identical
+== break-it: the repaint delay of a listed window is dropped
+test bridge::tests::window_state_of_the_main_window_says_where_it_is ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+restored: identical
+== break-it: the window list is empty
+test bridge::tests::window_state_of_the_main_window_says_where_it_is ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+restored: identical

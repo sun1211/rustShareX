@@ -1,0 +1,18 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4m 36s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test idle_frames -- --test-threads=1
+
+running 3 tests
+test a_toast_draws_frames_only_while_it_fades ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`
+test a_window_covered_by_another_app_draws_no_frames ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`
+test five_seconds_after_start_no_frame_is_drawn ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`
+
+test result: ok. 0 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 7.90s
+     Running tests/e2e/idle_frames.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/4cdafd358bf5b06a/out/idle_frames-4cdafd358bf5b06a)
+xtask e2e: 1 suite(s), 3 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated

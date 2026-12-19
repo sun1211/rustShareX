@@ -1,0 +1,23 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.62s
+     Running unittests src/main.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/34bbec0eee39548d/out/xtask-34bbec0eee39548d)
+
+running 1 test
+test e2e::tests::the_quiet_only_list_matches_the_ignored_cases_in_the_sources ... FAILED
+
+failures:
+
+---- e2e::tests::the_quiet_only_list_matches_the_ignored_cases_in_the_sources stdout ----
+
+thread 'e2e::tests::the_quiet_only_list_matches_the_ignored_cases_in_the_sources' (25865099) panicked at xtask/src/e2e.rs:765:9:
+assertion `left == right` failed
+  left: [("capture_overlay", "the_overlay_appears_within_150_ms_of_the_request"), ("idle_frames", "a_toast_draws_frames_only_while_it_fades"), ("idle_frames", "a_window_covered_by_another_app_draws_no_frames"), ("idle_frames", "five_seconds_after_start_no_frame_is_drawn"), ("idle_release", "five_editor_sessions_grow_the_footprint_by_at_most_5_mb"), ("idle_release", "thirty_five_captures_grow_the_footprint_by_at_most_20_mb")]
+ right: [("capture_overlay", "the_overlay_appears_within_150_ms_of_the_request"), ("idle_frames", "a_toast_draws_frames_only_while_it_fades"), ("idle_frames", "five_seconds_after_start_no_frame_is_drawn"), ("idle_release", "five_editor_sessions_grow_the_footprint_by_at_most_5_mb"), ("idle_release", "thirty_five_captures_grow_the_footprint_by_at_most_20_mb")]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    e2e::tests::the_quiet_only_list_matches_the_ignored_cases_in_the_sources
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 105 filtered out; finished in 0.11s
+
+error: test failed, to rerun pass `-p xtask --bin xtask`

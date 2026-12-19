@@ -1,0 +1,37 @@
+(first attempt discarded: the cover started at the content's top edge and left the title bar in view; this file is the second attempt, cover from 40 points above the content)
+owner=observer pid=87566 layer=0 alpha=1 x=600 y=1268 w=300 h=282
+(window list above: the observer's own bounds)
+== cover level=screensaver on (590,1260,320,340) at 56
+owner=cover pid=87630 layer=1000 alpha=1 x=590 y=1260 w=320 h=340
+owner=observer pid=87566 layer=0 alpha=1 x=600 y=1268 w=300 h=282
+== cover removed at 01
+== cover level=floating on (590,1260,320,340) at 04
+owner=cover pid=87761 layer=3 alpha=1 x=590 y=1260 w=320 h=340
+owner=observer pid=87566 layer=0 alpha=1 x=600 y=1268 w=300 h=282
+== cover removed at 09
+== cover level=normal on (590,1260,320,340) at 12
+owner=cover pid=87935 layer=0 alpha=1 x=590 y=1260 w=320 h=340
+owner=observer pid=87566 layer=0 alpha=1 x=600 y=1268 w=300 h=282
+== cover removed at 17
+== observer output (EVENT lines are the OS telling the window):
+start occlusionState.visible=false isVisible=true
+EVENT occlusionState.visible=true isVisible=true
+EVENT occlusionState.visible=false isVisible=true
+tick occlusionState.visible=false isVisible=true
+tick occlusionState.visible=false isVisible=true
+tick occlusionState.visible=false isVisible=true
+tick occlusionState.visible=false isVisible=true
+tick occlusionState.visible=false isVisible=true
+EVENT occlusionState.visible=true isVisible=true
+EVENT occlusionState.visible=false isVisible=true
+tick occlusionState.visible=false isVisible=true
+tick occlusionState.visible=false isVisible=true
+tick occlusionState.visible=false isVisible=true
+tick occlusionState.visible=false isVisible=true
+tick occlusionState.visible=false isVisible=true
+EVENT occlusionState.visible=true isVisible=true
+EVENT occlusionState.visible=false isVisible=true
+tick occlusionState.visible=false isVisible=true
+tick occlusionState.visible=false isVisible=true
+tick occlusionState.visible=false isVisible=true
+== ticks: 27 in all, 15 with visible=false

@@ -1,0 +1,22 @@
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.23s
+     Running unittests src/lib.rs (/Users/tam/sharex-rev5/target-xt/debug/build/sx-control/ea0a48101cb26ff6/out/sx_control-ea0a48101cb26ff6)
+
+running 1 test
+test bridge::tests::window_state_of_the_main_window_says_where_it_is ... FAILED
+
+failures:
+
+---- bridge::tests::window_state_of_the_main_window_says_where_it_is stdout ----
+
+thread 'bridge::tests::window_state_of_the_main_window_says_where_it_is' (26168675) panicked at crates/control/src/bridge.rs:1128:9:
+{"height":600.0,"occluded":true,"passes":7,"title":null,"topmost":false,"visible":true,"width":800.0,"windows":[{"name":"dialog","occluded":false,"title":"Dialog"},{"name":"main","occluded":true,"title":"ShareX"}],"x":100.0,"y":80.0}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    bridge::tests::window_state_of_the_main_window_says_where_it_is
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sx-control --lib`

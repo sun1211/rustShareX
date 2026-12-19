@@ -1,0 +1,20 @@
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.16s
+     Running tests/e2e/idle_frames.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/4cdafd358bf5b06a/out/idle_frames-4cdafd358bf5b06a)
+
+running 1 test
+test a_window_covered_by_another_app_draws_no_frames ... 
+thread 'a_window_covered_by_another_app_draws_no_frames' (25875465) panicked at apps/desktop/tests/e2e/idle_frames.rs:332:13:
+called `Result::unwrap()` on an `Err` value: "unknown method app.windowshot"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    a_window_covered_by_another_app_draws_no_frames
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 6.27s
+
+error: test failed, to rerun pass `-p sharex-desktop --test idle_frames`
+exit=101

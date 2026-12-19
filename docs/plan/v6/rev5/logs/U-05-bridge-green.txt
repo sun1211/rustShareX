@@ -1,0 +1,86 @@
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.17s
+     Running unittests src/lib.rs (/Users/tam/sharex-rev5/target-xt/debug/build/sx-control/ea0a48101cb26ff6/out/sx_control-ea0a48101cb26ff6)
+
+running 11 tests
+test config::tests::a_missing_or_bad_value_disables_it ... ok
+test config::tests::both_variables_enable_the_listener ... ok
+test router::tests::the_extension_answers_fake_methods_before_they_are_unsupported ... ok
+test bridge::tests::window_state_of_the_main_window_says_where_it_is ... ok
+test router::tests::the_extension_answers_its_methods_only ... ok
+test tests::base64_matches_the_rfc_4648_vectors ... ok
+test tests::png_has_the_signature ... ok
+test bridge::tests::a_focus_command_never_leaves_the_pass_but_the_other_commands_do ... ok
+test bridge::tests::the_tree_of_a_closed_viewport_is_forgotten ... ok
+test bridge::tests::a_window_gets_one_focus_event_when_it_is_first_shown_and_again_when_it_is_reopened ... ok
+test bridge::tests::the_ui_is_not_settled_before_the_root_window_ended_its_first_pass ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+
+     Running tests/app_counters.rs (/Users/tam/sharex-rev5/target-xt/debug/build/sx-control/da7dc3be12a9e80c/out/app_counters-da7dc3be12a9e80c)
+
+running 1 test
+test app_counters_lists_every_registered_name_at_zero ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/channel.rs (/Users/tam/sharex-rev5/target-xt/debug/build/sx-control/d510f5ebfe31c75d/out/channel-d510f5ebfe31c75d)
+
+running 17 tests
+test base64_helper_is_public_for_the_client ... ok
+test a_first_request_other_than_auth_closes_the_connection ... ok
+test a_wrong_token_closes_the_connection ... ok
+test bad_json_and_unknown_methods_give_errors_and_keep_the_channel ... ok
+test a_line_over_one_mib_is_refused_and_the_channel_stays_alive ... ok
+test quit_calls_the_app_and_unbuilt_fakes_say_so ... ok
+test an_idle_connection_is_closed ... ok
+test a_line_of_exactly_one_mib_is_accepted_as_a_line ... ok
+test engine_calls_run_on_the_ui_thread_and_come_back ... ok
+test without_a_token_nothing_listens ... ok
+test clicking_an_unknown_id_names_it ... ok
+test settle_times_out_and_lists_what_is_busy ... ok
+test clicking_by_id_and_by_text_reaches_the_widget ... FAILED
+test clicking_a_button_below_the_fold_scrolls_to_it_and_reaches_it ... FAILED
+test hovering_and_blurring_queue_input_without_clicking ... FAILED
+test ui_inspect_lists_widgets_by_stable_id ... FAILED
+test typing_goes_to_the_focused_field ... FAILED
+
+failures:
+
+---- clicking_by_id_and_by_text_reaches_the_widget stdout ----
+
+thread 'clicking_by_id_and_by_text_reaches_the_widget' (26001202) panicked at crates/control/tests/channel.rs:371:42:
+settle: "settle timed out; still busy: ui"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- clicking_a_button_below_the_fold_scrolls_to_it_and_reaches_it stdout ----
+
+thread 'clicking_a_button_below_the_fold_scrolls_to_it_and_reaches_it' (26001176) panicked at crates/control/tests/channel.rs:391:42:
+settle: "settle timed out; still busy: ui"
+
+---- hovering_and_blurring_queue_input_without_clicking stdout ----
+
+thread 'hovering_and_blurring_queue_input_without_clicking' (26001210) panicked at crates/control/tests/channel.rs:405:42:
+settle: "settle timed out; still busy: ui"
+
+---- ui_inspect_lists_widgets_by_stable_id stdout ----
+
+thread 'ui_inspect_lists_widgets_by_stable_id' (26001232) panicked at crates/control/tests/channel.rs:354:42:
+settle: "settle timed out; still busy: ui"
+
+---- typing_goes_to_the_focused_field stdout ----
+
+thread 'typing_goes_to_the_focused_field' (26001228) panicked at crates/control/tests/channel.rs:427:42:
+settle: "settle timed out; still busy: ui"
+
+
+failures:
+    clicking_a_button_below_the_fold_scrolls_to_it_and_reaches_it
+    clicking_by_id_and_by_text_reaches_the_widget
+    hovering_and_blurring_queue_input_without_clicking
+    typing_goes_to_the_focused_field
+    ui_inspect_lists_widgets_by_stable_id
+
+test result: FAILED. 12 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.40s
+
+error: test failed, to rerun pass `-p sx-control --test channel`

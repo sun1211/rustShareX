@@ -1,0 +1,23 @@
+== with my change, normal priority, one thread
+test a_first_request_other_than_auth_closes_the_connection ... ok
+test a_line_of_exactly_one_mib_is_accepted_as_a_line ... ok
+test a_line_over_one_mib_is_refused_and_the_channel_stays_alive ... ok
+test a_wrong_token_closes_the_connection ... ok
+test an_idle_connection_is_closed ... ok
+test bad_json_and_unknown_methods_give_errors_and_keep_the_channel ... ok
+test base64_helper_is_public_for_the_client ... ok
+test clicking_a_button_below_the_fold_scrolls_to_it_and_reaches_it ... ok
+test clicking_an_unknown_id_names_it ... ok
+test clicking_by_id_and_by_text_reaches_the_widget ... ok
+test engine_calls_run_on_the_ui_thread_and_come_back ... ok
+test hovering_and_blurring_queue_input_without_clicking ... ok
+test quit_calls_the_app_and_unbuilt_fakes_say_so ... ok
+test settle_times_out_and_lists_what_is_busy ... ok
+test typing_goes_to_the_focused_field ... ok
+test ui_inspect_lists_widgets_by_stable_id ... ok
+test without_a_token_nothing_listens ... ok
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.67s
+== note: the same five tests (clicking_by_id_and_by_text_reaches_the_widget, clicking_a_button_below_the_fold_scrolls_to_it_and_reaches_it,
+== hovering_and_blurring_queue_input_without_clicking, ui_inspect_lists_widgets_by_stable_id, typing_goes_to_the_focused_field) failed once with
+== "settle timed out; still busy: ui" when run in parallel under `taskpolicy -b` on a machine at load 8+ (logs/U-05-bridge-green.txt); none of them calls
+== window.state, and at normal priority with one thread all 17 pass. They are timing-sensitive under load, not changed by the bridge edit.

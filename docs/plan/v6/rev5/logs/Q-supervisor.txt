@@ -11,3 +11,9 @@
 [00:10] PAUSED by the main session: e2e of capture_kinds and the pipeline suites for K-01 (one real app at a time)
 [00:21] RESUMED by the main session: the K-01 e2e (capture_kinds + three pipeline suites, 37 passed, 2 ignored) is done
 [00:22] WAITING, not quiet: Finder (pid 801) 78.3 %, Code Helper (Ren (pid 50842) 14.9 %, Code Helper (Ren (pid 84592) 13.6 %, kernel_task (pid 0) 12.0 %, WindowServer (pid 200) 11.3 %, and 2 more (next look in 5 min)
+[00:25] PAUSED by the main session: U-05 covered-window e2e (information only on a busy machine, S5)
+[00:38] RESUMED by the main session: the U-05 real run is over (it failed on the control reading, see REPORT); a unit-test build is running
+[00:38] WAITING, not quiet: Finder (pid 801) 61.2 %, rustc (pid 34770) 54.9 %, rustc (pid 42437) 54.4 %, WindowServer (pid 200) 27.9 %, kernel_task (pid 0) 23.7 %, and 2 more (next look in 5 min)
+[00:43] WAITING, not quiet: xtask (pid 71219) 81.2 %, Finder (pid 801) 61.5 %, Code Helper (Ren (pid 50842) 18.8 %, WindowServer (pid 200) 10.2 %, kernel_task (pid 0) 9.5 % (next look in 5 min)
+[00:43] PAUSED by the main session: U-05 covered-window e2e, run 3 (information only on a busy machine, S5)
+[01:38] NOTE by the main session: U-05 runs are over (the covered-window case is red: 15 passes in 5 s); the supervisor was resumed at the end of each of my runs
