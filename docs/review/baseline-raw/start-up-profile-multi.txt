@@ -1,0 +1,74 @@
+samples 379, main thread 325, T0 (first sample in run) at 921.7 ms of the trace
+window T0..T0+179 ms: main thread sampled 109 ms of CPU
+before run (dyld and runtime start): 9 ms of CPU in 9 samples, from 907.7 to 921.7 ms
+
+main thread, level 1 under run (ms of CPU in the window):
+      87  show
+       8  sx_platform::native::macos::displays::MacPlatform::displays
+       5  sharex_desktop::compose::compose_in
+       3  sharex_desktop::compose::native_platform
+       2  sharex_desktop::logging::Logger::info
+       1  format
+       1  drop_glue
+       1  sx_platform::native::shell::single_instance::NativeSingleInstance::single_instan
+
+main thread, level 2:
+      85  run_native
+       8  sx_platform::native::macos::support::screens
+       3  sx_platform::native::platform::platform
+       3  sx_kernel::builder::KernelBuilder::build
+       2  sx_kernel::redact::redact
+       2  sharex_desktop::app::dock_icon
+       1  map_or_else alloc::string::String>
+       1  core::ptr::drop_glue::sx_config::paths::folders
+       1  listen
+       1  sharex_desktop::video_host::video_adapters
+       1  sx_feature_tasks::Tasks::new
+
+main thread, level 3:
+      85  eframe::run_native_ext
+       8  cocoa_screens
+       3  sx_platform::native::shell::history_db::NativeHistoryDb::open
+       2  closure
+       2  deref<alloc::vec::Vec, fn() -> alloc::vec::Vec>
+       2  sx_menu_model::tray_icon::render_logo
+       1  drop_glue<alloc::collections::btree::map::BTreeMap>
+       1  sx_feature_recording::ffmpeg::state::FfmpegDeps::new
+       1  new
+       1  sx_feature_appearance::Appearance::sx_kernel::feature::Feature::install
+       1  sx_feature_recovery::Recovery::sx_kernel::feature::Feature::install
+       1  sx_feature_tools_image::ToolsImage::sx_kernel::feature::Feature::install
+
+other threads in the window (ms of CPU):
+       9  bin-e25
+
+main thread, by innermost own frame (ms of CPU in the window):
+      63  sharex_desktop::run
+      10  sharex_desktop::show
+       8  sx_platform::native::macos::support::screens
+       3  sx_platform::native::shell::history_db::NativeHistoryDb::open
+       3  sx_menu_model::tray_icon::render_logo
+       2  sx_kernel::redact::COMPILED::core::ops::function
+       2  sx_platform::native::desktop::secure_store::NativeSecureStore::secure_store
+       1  sx_platform::native::shell::single_instance::NativeSingleInstance::single_instance
+       1  sx_feature_recording::ffmpeg::state::FfmpegDeps::new
+       1  sx_feature_tasks::pipeline::settings::PipelineSettings::core::default
+       1  sx_feature_appearance::Appearance::sx_kernel::feature::Feature::install
+       1  sx_feature_recovery::Recovery::sx_kernel::feature::Feature::install
+       1  sx_feature_tools_image::commands::install
+       1  ?
+       1  sx_ui_kit::fonts::install_for_app
+       1  sx_sharex_json::value::Object::insert::sx_config
+
+main thread slept (no sample for more than 2.5 ms): gap, what ran before, what ran after
+  17 gaps, 80 ms in all
+     9.0 ms at +   39  before: sx_feature_tasks::pipeline::settings::PipelineSettings::core::default | after: sx_feature_appearance::Appearance::sx_kernel::feature::Feature::install
+     9.0 ms at +   15  before: sx_platform::native::shell::single_instance::NativeSingleInstance::single_instance | after: sx_platform::native::macos::support::screens
+     6.0 ms at +  123  before: sharex_desktop::run | after: sharex_desktop::run
+     6.0 ms at +  139  before: sharex_desktop::run | after: sharex_desktop::run
+     6.0 ms at +   50  before: sx_feature_recovery::Recovery::sx_kernel::feature::Feature::install | after: sx_feature_tools_image::commands::install
+     5.0 ms at +   72  before: sharex_desktop::run | after: sharex_desktop::run
+     5.0 ms at +    5  before: sx_kernel::redact::COMPILED::core::ops::function | after: sx_platform::native::shell::history_db::NativeHistoryDb::open
+     4.0 ms at +   83  before: sharex_desktop::run | after: sharex_desktop::run
+     4.0 ms at +   33  before: sx_platform::native::macos::support::screens | after: sx_platform::native::macos::support::screens
+     4.0 ms at +  129  before: sharex_desktop::run | after: sharex_desktop::run
