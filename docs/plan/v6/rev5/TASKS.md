@@ -6,10 +6,20 @@
 - **Attempt budget:** 2 (plan D17 default until answered).
 - **States:** `DONE` · `PARTIAL` · `NOT STARTED` · `IN PROGRESS` · `BLOCKED-BY <x>` · `STUCK` · `NOT VERIFIED` · `awaiting-verdict`. `DONE` needs every RP line of V6 §12.2 shown PASS (V6 §12.1 rule 1); a row with a missing RP line is `PARTIAL` and the missing line has its own row in Part C (plan RK-1, R10).
 
-## Checkpoint (after P-03, 2026-12-19)
+## Checkpoint (updated)
 
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
+| DONE | 11 | 3 (P-01, P-03, F-02) | 0 |
+| PARTIAL | 23 | 0 | 0 |
+| NOT STARTED | 10 | 31 | 19 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **19** |
+
+Total rows = 63 + 57 + 19 = **139**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
 | DONE | 11 | 2 (P-01, P-03) | 0 |
 | PARTIAL | 23 | 0 | 0 |
 | NOT STARTED | 10 | 32 | 19 |
@@ -111,7 +121,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | P-08 | L8 step 1 finish | T1a | P-02, D22 | NOT STARTED | 0/2 | — | D22 retro-approved (answered) | — | after P-02 |
 | P-09 | `$BASE` profile | T3a | D21, P-02 | NOT STARTED | 0/2 | — | D21 = accept + record `$BASE` (answered) | — | after P-02 |
 | F-01 | budgets = spec (T3e) | PROC1 | D15 | NOT STARTED | 0/2 | — | D15 = 250 ms not approved: restore 150 / 100 (answered) | — | next after P-02 (docs/config only, no measuring) |
-| F-02 | V6 corrections appendix | CC-4 | P-01 | NOT STARTED | 0/2 | — | independent | — | first card after P-01 (docs only) |
+| F-02 | V6 corrections appendix | CC-4 | P-01 | DONE | 1/2 | — | Appendix F (R5-1 … R5-4) added to the V6 plan with pointers at §0.2 item 0, C-11, F1, F5 and §2.2 reading 3 | `PLAN_v6_improve_resource_consume.md` Appendix F; `rev5/logs/F-02-checks.txt` | — |
 | F-03 | soak growth fix | T1c | P-07, D26 | BLOCKED-BY P-07, D26 | 0/2 | — | — | — | |
 | F-04 | icon buffers | — | D27 | NOT STARTED | 0/2 | — | D27 = record only (answered): write the finding, no code | — | record in REPORT.md |
 | K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | BLOCKED-BY P-02, P-05 | 0/2 | — | D18 = new card K-01 approved (answered) | — | after P-05 |

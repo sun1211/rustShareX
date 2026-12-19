@@ -6,7 +6,7 @@ Plan: `docs/plan/v7/plan_v6_rev5_remain.md` §10. One section per card: criteria
 
 | Done | Current | Next (what the owner follows) |
 |---|---|---|
-| P-01, P-03 | P-02 (measuring environment) | F-02, F-01, P-04 (no measuring), then P-05 / P-07 / P-08 / P-09 once P-02 is DONE; the owner connects the 2560×1440 display (D24) |
+| P-01, P-03, F-02 | P-02 (measuring environment): tools built, PF lines PASS, `displays=2`; **the quiet check fails (Finder 62–77 % CPU)**, HEAD release build running | F-01, P-04 (no measuring), then P-05 / P-07 / P-08 / P-09 once the quiet check passes |
 
 ---
 
@@ -71,3 +71,23 @@ Plan: `docs/plan/v7/plan_v6_rev5_remain.md` §10. One section per card: criteria
 **Verdict: PASS** for P-03. **Why.** `QUESTIONS.md` has an answer, quote and date per item; `evidence/P-03-count.txt` shows 139 rows and 57 cards; the plan's §3.2 carries the answers. Q-D26 is not asked yet by design (after P-07).
 
 **Assumed.** That "approve all" covers the items I had not yet asked (D17, C1 … C4) and does not override the explicit D23 choice. **Left open.** D23 (asked again at P-06), Q-D26 (after P-07), and the unclear sentence "send message to retry again" (read as: report a failing step and retry it within the budget of 2; the owner may correct this).
+
+---
+
+## F-02 · Correct the V6 text that evidence has refuted
+
+**Criteria.** (1) V6 has a dated appendix with one row per correction (C-11, F1, F5, §2.2 reading 3): was / is / quoted evidence. (2) §0.2 item 0 and C-11 point to it. (3) No row is deleted. (4) The doc checks of `cargo xtask ci` are green. (5) The `V6:<n>` anchors of the plan's §3.1 still point at the same lines.
+
+**Method / commands / output.**
+
+| Check | Command | Output (verbatim) |
+|---|---|---|
+| appendix and pointers | `git diff --stat docs/plan/v6/PLAN_v6_improve_resource_consume.md` | `21 insertions(+), 5 deletions(-)`: the 5 changed lines are the five pointer lines (appended on the same line); the 21 insertions are Appendix F |
+| anchors did not move | the 31 `sed -n "<n>p"` lines of `evidence/P-01-refs.txt`, printed again, then `diff -q` | `anchors unchanged (diff -q prints nothing)` |
+| static checks of `ci` | `cargo xtask orig-check layers boundaries contracts duplicates comments ui-rule settings-readers i18n deny`, one by one | `orig-check: ok`, `layers: ok (78 scanned)`, `boundaries: ok (78 scanned)`, `contracts: ok (32 scanned)`, `duplicates: ok (1 scanned)`, `comments: ok (2087 files, 0 baseline exceptions)`, `ui-rule: ok (293 files)`, `settings-readers: ok (261 paths, 1335 files, 6 allowed)`, `i18n: ok (2 crate(s), 57 key(s))`, `bans ok, licenses ok, sources ok` (`logs/F-02-checks.txt`) |
+
+**Verdict: PASS** for criteria 1 to 5, with one limit: the **full** `cargo xtask ci` was not run (it holds the 70-minute e2e suites and the Mac is not quiet, see P-02); the static checks above are the same set E-10 ran. Full `ci` is row N-04.
+
+**Why the evidence supports it.** Each "Is" cell quotes the file that shows it (`alloc-trace-start-up.md`, `app-resource-baseline-release-macos.md`, `handoffs/E-02.md`, `handoffs/E-12.md`); the old text is untouched, so a reader of C-11, F1, F5 or reading 3 sees the pointer next to the claim; the `diff -q` shows no cited line moved.
+
+**Assumed.** That E-09's "same build" in its Conditions row means `$BASE`. **Left open.** Break-it is n/a for a documents card; the plan's other "Today" cells are re-measured by P-06.

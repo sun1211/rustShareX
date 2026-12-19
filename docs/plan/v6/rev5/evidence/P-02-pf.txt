@@ -1,0 +1,28 @@
+# P-02 PF lines re-run 2026-12-19 18:20:29 on macOS 27.3, Apple M1
+
+## PF-1  command -v <tools>
+      24
+
+## PF-3 / PF-4  preflight
+screen_recording_granted=true
+accessibility_trusted=true
+display 2: 2560x1440 scale=1.0 main=true
+display 1: 1080x1920 scale=1.0 main=false
+displays=2
+
+## PF-5  df -h
+Filesystem      Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk4s5   367Gi   211Gi   129Gi    62%    2.9M  1.4G    0%   /System/Volumes/Data
+/dev/disk4s5   367Gi   211Gi   129Gi    62%    2.9M  1.4G    0%   /System/Volumes/Data
+/dev/disk3s1    93Gi    39Gi    54Gi    42%    354k  568M    0%   /Users/tam/data
+
+## PF-13  pgrep -fl sharex-desktop
+nothing running
+
+## PF-15  sudo -n true
+sudo: a password is required
+
+## PF-17  git rev-list --count e77f4460..HEAD
+198
+## PF-18  cargo xtask trace --card V6-L7 (gate validity, EC12)
+trace (card, unit): 0 ids checked, 0 with gaps

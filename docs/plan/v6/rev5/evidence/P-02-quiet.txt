@@ -1,0 +1,24 @@
+# P-02 quiet check 2026-12-19 18:20:55  (plan step 2: a process above 5 % CPU means not quiet)
+$ ps -A -o pid,%cpu,comm | sort -k2 -nr | head -8   (ps %cpu is a decayed average since process start)
+  801  76.5 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+ 5616  10.6 claude
+23171   8.8 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.8154.107/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)
+  200   8.3 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+74141   6.8 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.8154.107/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)
+84592   5.4 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code Helper (Renderer)
+50753   5.3 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+84589   3.9 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper
+
+$ top -l 2 -s 5 -n 8 -o cpu -stats pid,command,cpu   (second sample = the last 5 s)
+PID    COMMAND          %CPU
+801    Finder           62.1
+84592  Code Helper (Ren 20.2
+50842  Code Helper (Ren 12.6
+200    WindowServer     10.9
+0      kernel_task      10.7
+84589  Code Helper      4.0 
+50753  Google Chrome    3.5 
+1607   Stats            3.4 
+
+$ ioreg -c IOHIDSystem | grep HIDIdleTime  (ns since the last keyboard/mouse input)
+HIDIdle=65.2 s

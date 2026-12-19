@@ -1,0 +1,32 @@
+$ cargo xtask orig-check
+xtask orig-check: ok (6f1119d1:docs/reseach/shareX_old = f40d43e760a10967eddce19db2e0e79b0cc0bd23)
+exit=0
+$ cargo xtask layers
+xtask layers: ok (78 scanned)
+exit=0
+$ cargo xtask boundaries
+xtask boundaries: ok (78 scanned)
+exit=0
+$ cargo xtask contracts
+xtask contracts: ok (32 scanned)
+exit=0
+$ cargo xtask duplicates
+xtask duplicates: ok (1 scanned)
+exit=0
+$ cargo xtask comments
+xtask comments: ok (2087 files, 0 baseline exceptions)
+exit=0
+$ cargo xtask ui-rule
+xtask ui-rule: ok (293 files)
+exit=0
+$ cargo xtask settings-readers
+xtask settings-readers: ok (261 paths, 1335 files, 6 allowed)
+exit=0
+$ cargo xtask i18n
+xtask i18n: ok (2 crate(s), 57 key(s))
+exit=0
+$ cargo xtask deny
+          └── zvariant_derive v5.15.1 (*)
+
+bans ok, licenses ok, sources ok
+exit=0
