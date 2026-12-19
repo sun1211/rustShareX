@@ -229,7 +229,7 @@ PID    %CPU IDLEW POWER #TH #PORTS
     /// The hard gate and the goal of each gate id, typed from the table of plan v6 §1.2
     /// (`docs/plan/v6/PLAN_v6_improve_resource_consume.md` lines 179 to 197), never read from the budgets file.
     /// T1d and T3a carry the first number of their pair (1x display, p50); T4b is split into gzip and xz.
-    /// T4c ("≤ binary + 2 MB", no goal) and T4d (the ratchet) have no number to type and are not in this list.
+    /// T4c ("≤ binary + 2 MB", no goal) and T4d (the ratchet) have no number to type; the test checks that they carry none.
     const PLAN_GATES: [(&str, f64, f64); 18] = [
         ("T1a", 40.0, 30.0),
         ("T1b", 60.0, 40.0),
@@ -277,6 +277,10 @@ PID    %CPU IDLEW POWER #TH #PORTS
         let t4d = rows.iter().find(|r| r["id"].as_str() == Some("T4d")).unwrap();
         assert_eq!(t4d["metric"].as_str(), Some("T4a"));
         assert!(t4d.get("hard").is_none() && t4d.get("goal").is_none());
+        // T4c is "≤ binary + 2 MB" with the goal "–" (V6:196): the plan gives no number, so the row has neither a hard gate nor a goal
+        let t4c = rows.iter().find(|r| r["id"].as_str() == Some("T4c")).unwrap();
+        assert!(t4c.get("hard").is_none(), "T4c: the plan has no hard number");
+        assert!(t4c.get("goal").is_none(), "T4c: the plan has no goal");
         // 18 gates + T4c + T4d: a row the plan does not name would be a gate nobody approved
         assert_eq!(rows.len(), 20, "rows in the budgets file");
     }

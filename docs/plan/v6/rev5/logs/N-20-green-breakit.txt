@@ -1,0 +1,11 @@
+## N-20 green after removing `goal = 38.0` from T4c
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+## N-20 break-it: the goal put back
+thread 'resource_cases::the_budgets_file_matches_the_plan_gates' (23832313) panicked at xtask/tests/resource.rs:283:9:
+T4c: the plan has no goal
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+restored: diff -q prints nothing
+
+## after the restore
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s

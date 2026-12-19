@@ -138,7 +138,7 @@ goal = 9.0
 id = "T4c"
 what = ".app on disk (du -sk)"
 unit = "MB"
-goal = 38.0
+# Plan v6 §1.2 T4c: hard gate "≤ binary + 2 MB" (relative, so no number here), goal "–". Not measured until R9-11 exists.
 
 # T4d is the ratchet on T4a: `cargo xtask resource --scenario size --update-ratchet` (a human runs it, after accepting a build)
 # writes the size of the last accepted build into `ratchet` below, and never raises it. `tolerance` is the 100 KB a build may

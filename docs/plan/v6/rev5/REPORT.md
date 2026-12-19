@@ -6,7 +6,7 @@ Plan: `docs/plan/v7/plan_v6_rev5_remain.md` §10. One section per card: criteria
 
 | Done | Current | Next (what the owner follows) |
 |---|---|---|
-| P-01, P-03, F-02 | P-02 (measuring environment): tools built, PF lines PASS, `displays=2`; **the quiet check fails (Finder 62–77 % CPU)**, HEAD release build running | F-01, P-04 (no measuring), then P-05 / P-07 / P-08 / P-09 once the quiet check passes |
+| P-01, P-03, F-02, F-01, N-20 | P-02 (measuring environment): tools built, PF lines PASS, `displays=2`; **the quiet check fails (Finder 62–77 % CPU)**, HEAD release build running | P-04 (no measuring), then P-05 / P-07 / P-08 / P-09 once the quiet check passes |
 
 ---
 
@@ -117,3 +117,20 @@ Plan: `docs/plan/v7/plan_v6_rev5_remain.md` §10. One section per card: criteria
 **Assumed.** That the median of the ten presses of `rr5-base.txt` (247.25) stands in for the report's 20-press p50 (246.7); both are above 150 by a wide margin. **Left open.** N-20; the E-09 report's other judgements (T2b and T3c reproduction, one display) belong to P-06.
 
 **Files changed:** `xtask/tests/resource.rs` (the test, 40 lines), `docs/plan/v6/app-resource-baseline-release-macos.md` and `docs/plan/v6/handoffs/E-09.md` (dated corrections, old text kept). No product code.
+
+---
+
+## N-20 · The T4c row of the budgets file has a goal the plan does not give (from F-01 step 4)
+
+**Criteria.** `T4c` in `xtask/budgets/resource.toml` carries no `goal` and no `hard` number (V6:196: hard "≤ binary + 2 MB", relative; goal "–"); the test guards it.
+
+| Step | Command | Output (verbatim) | File |
+|---|---|---|---|
+| red | `cargo test -p xtask --test resource the_budgets_file` with the T4c asserts added, file unchanged | `T4c: the plan has no goal` · `FAILED. 0 passed; 1 failed` | `logs/N-20-red.txt` |
+| fix | `goal = 38.0` removed from the T4c row, one comment line added | — | `xtask/budgets/resource.toml` |
+| green | same command | `test result: ok. 1 passed` | `logs/N-20-green-breakit.txt` |
+| break-it | the goal put back | `T4c: the plan has no goal` · `FAILED`; restored, `diff -q` prints nothing | same |
+| real run | `cargo xtask resource --check --out docs/plan/v6/baseline-raw` | `skip  T4c: not measured`, `ok    T4d: 54.45 MB (scenario size)`, `FAIL  T4a: 54.45 MB is above the hard gate 38 MB`, `exit=1` | `evidence/N-20-check.txt` |
+| gates | fmt, clippy `-p xtask`, `cargo test -p xtask`, `cargo xtask comments` | `exit=0`, `exit=0`, `103 + 7 + 7 + 4 passed`, `ok (2087 files, 0 baseline exceptions)` | `logs/N-20-gates.txt` |
+
+**Verdict: PASS.** **Why:** the test fails when the number is there and passes when it is not; the real check still treats T4c as "not measured", so no verdict of any run changes. **Assumed:** the 38.0 was never read by a verdict (T4c has no producer until R9-11). **Left open:** the `.app` size itself is C-03 / NOT VERIFIED (owner). F-01 is DONE with this row.

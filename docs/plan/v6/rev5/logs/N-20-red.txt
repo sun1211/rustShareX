@@ -1,0 +1,4 @@
+## N-20 red: the test with the T4c asserts, on the unchanged budgets file
+thread 'resource_cases::the_budgets_file_matches_the_plan_gates' (23831496) panicked at xtask/tests/resource.rs:283:9:
+T4c: the plan has no goal
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s

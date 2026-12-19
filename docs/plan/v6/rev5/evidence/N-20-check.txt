@@ -1,0 +1,11 @@
+$ cargo xtask resource --check --out docs/plan/v6/baseline-raw   (E-09 pass-1/2 JSON files; T4c is not measured)
+FAIL  T3a: 265.97 ms is above the hard gate 200 ms (scenario start-silent)
+FAIL  T3b: 307.51 ms is above the hard gate 300 ms (scenario start-window)
+FAIL  T3f: 0.31 s is above the hard gate 0.3 s (scenario start-silent)
+FAIL  T4a: 54.45 MB is above the hard gate 38 MB (scenario size)
+FAIL  T4b-gzip: 23.24 MB is above the hard gate 17 MB (scenario size)
+FAIL  T4b-xz: 15.22 MB is above the hard gate 11 MB (scenario size)
+skip  T4c: not measured
+ok    T4d: 54.45 MB (scenario size)
+xtask resource: a hard gate or a ratchet is broken (lines marked FAIL above)
+exit=1
