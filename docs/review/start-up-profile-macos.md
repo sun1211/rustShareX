@@ -7,8 +7,10 @@ M1, empty `HOME` (no Keychain), a new `SHAREX_PERSONAL_FOLDER`, the Mac otherwis
 without. The traces were exported (`xctrace export` of the `time-profile` table, 1 ms samples) and read by
 `scratchpad/p5_report.py`; the two reports are `docs/review/baseline-raw/start-up-profile-{plain,multi}.txt`. `sample` was
 not used (it blocks dyld). The perf marks of the same runs: plain `kernel_ready` +31.0 ms, **`tray_ready` +174.6 ms**; `-multi`
-`kernel_ready` +58.5 ms, **`tray_ready` +179.2 ms** (the profiler slows the start by about 20 ms against the 210 ms of a run
-without it, so the shares below are shares of a profiled start).
+`kernel_ready` +58.5 ms, **`tray_ready` +179.2 ms**. The marks count from `main_entered`; the 210 ms of `start-silent` count from
+the spawn of the process, so they also hold the time before `run` (exec, dyld, the runtime). That time was not measured on its own:
+the profile shows 8 to 9 ms of CPU there, and the rest of the difference (about 35 ms in all) is the process loading, which
+a sampling profiler cannot see.
 
 ## 1. The first 175 ms, explained
 
@@ -48,7 +50,7 @@ Plain, 17 gaps, 69 ms; the five longest: **8 ms** at +3 ms (after `NativeHotkeys
 `-multi`: 80 ms in 17 gaps, **9 ms** at +39 (between `PipelineSettings::default` and the install of the appearance feature) and
 **9 ms** at +15 (between the socket of the single instance and `screens`). A sampling profiler sees a sleeping thread only as
 the absence of samples, so **what each thread waits for is not named here** (a System Trace would; not recorded). The two gaps
-next to `screens` are the display list asking the window server (an IPC), which is the reading the plan's F-card for it needs.
+next to `screens` are the display list asking the window server (an IPC call), by their position, not proved by a trace of the call.
 
 Other threads in the window: 9 ms of CPU together (the hotkey thread, the effects worker, the accept thread), none longer than 3 ms.
 
