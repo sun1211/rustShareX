@@ -225,4 +225,59 @@ PID    %CPU IDLEW POWER #TH #PORTS
         // One sample is not a window
         assert!(wakeups_in_window(&samples[..1]).is_err());
     }
+
+    /// The hard gate and the goal of each gate id, typed from the table of plan v6 §1.2
+    /// (`docs/plan/v6/PLAN_v6_improve_resource_consume.md` lines 179 to 197), never read from the budgets file.
+    /// T1d and T3a carry the first number of their pair (1x display, p50); T4b is split into gzip and xz.
+    /// T4c ("≤ binary + 2 MB", no goal) and T4d (the ratchet) have no number to type and are not in this list.
+    const PLAN_GATES: [(&str, f64, f64); 18] = [
+        ("T1a", 40.0, 30.0),
+        ("T1b", 60.0, 40.0),
+        ("T1c", 3.0, 1.0),
+        ("T1d", 55.0, 45.0),
+        ("T1e", 2.0, 0.0),
+        ("T2a", 0.05, 0.01),
+        ("T2b", 1.0, 0.2),
+        ("T2c", 0.0, 0.0),
+        ("T2d", 12.0, 9.0),
+        ("T3a", 200.0, 120.0),
+        ("T3b", 300.0, 200.0),
+        ("T3c", 200.0, 150.0),
+        ("T3d", 100.0, 50.0),
+        ("T3e", 150.0, 100.0),
+        ("T3f", 0.30, 0.15),
+        ("T4a", 38.0, 30.0),
+        ("T4b-gzip", 17.0, 14.0),
+        ("T4b-xz", 11.0, 9.0),
+    ];
+
+    /// The budgets file exactly as `cargo xtask resource --check` reads it by default.
+    const BUDGETS: &str = include_str!("../budgets/resource.toml");
+
+    /// Covers: [REQ-PROC1][T3e] the budgets file holds the hard gate and the goal of the plan's §1.2 for every gate id
+    #[test]
+    fn the_budgets_file_matches_the_plan_gates() {
+        let doc: toml::Value = BUDGETS.parse().unwrap();
+        let rows = doc["gate"].as_array().unwrap();
+        // Count what was compared: a gate that checks nothing is not a pass (V6 EC12)
+        let mut checked = 0;
+        // One comparison per row of the plan's table
+        for (id, hard, goal) in PLAN_GATES {
+            // A missing row is a failure that names the id
+            let row = rows
+                .iter()
+                .find(|r| r["id"].as_str() == Some(id))
+                .unwrap_or_else(|| panic!("the budgets file has no row {id}"));
+            assert_eq!(row["hard"].as_float(), Some(hard), "{id}: hard gate");
+            assert_eq!(row["goal"].as_float(), Some(goal), "{id}: goal");
+            checked += 1;
+        }
+        assert_eq!(checked, 18, "rows compared");
+        // T4d is the ratchet on T4a: it reads T4a's value and has no hard gate or goal of its own
+        let t4d = rows.iter().find(|r| r["id"].as_str() == Some("T4d")).unwrap();
+        assert_eq!(t4d["metric"].as_str(), Some("T4a"));
+        assert!(t4d.get("hard").is_none() && t4d.get("goal").is_none());
+        // 18 gates + T4c + T4d: a row the plan does not name would be a gate nobody approved
+        assert_eq!(rows.len(), 20, "rows in the budgets file");
+    }
 }

@@ -1,0 +1,36 @@
+$ cargo fmt --all -- --check
+(B[m[31m-            .unwrap();
+(B[m[32m+        let t4d = rows.iter().find(|r| r["id"].as_str() == Some("T4d")).unwrap();
+(B[m         assert_eq!(t4d["metric"].as_str(), Some("T4a"));
+         assert!(t4d.get("hard").is_none() && t4d.get("goal").is_none());
+         // 18 gates + T4c + T4d: a row the plan does not name would be a gate nobody approved
+exit=1
+$ cargo clippy -p xtask --all-targets -- -D warnings
+    Checking sx-test-support v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/test-support)
+    Checking sx-e2e-client v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/e2e-client)
+    Checking xtask v0.0.0 (/Users/tam/data/ai/shareX_Rust/xtask)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.71s
+exit=0
+$ cargo test -p xtask
+     Running unittests src/main.rs (/Users/tam/sharex-rev5/target-dev/debug/build/xtask/34bbec0eee39548d/out/xtask-34bbec0eee39548d)
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.64s
+     Running tests/resource.rs (/Users/tam/sharex-rev5/target-dev/debug/build/xtask/20898b76951f18a8/out/resource-20898b76951f18a8)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/resource_rules.rs (/Users/tam/sharex-rev5/target-dev/debug/build/xtask/bff403f07d29a061/out/resource_rules-bff403f07d29a061)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/resource_size.rs (/Users/tam/sharex-rev5/target-dev/debug/build/xtask/3839b8ec95327356/out/resource_size-3839b8ec95327356)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+exit=0
+$ cargo xtask comments
+xtask comments: ok (2087 files, 0 baseline exceptions)
+$ cargo fmt --all -- --check
+exit=0
+$ cargo test -p xtask --test resource
+test resource_cases::reads_cpu_wakeups_and_power_from_a_top_window ... ok
+test resource_cases::wakeups_of_a_window_are_the_growth_of_the_counter_between_the_two_samples ... ok
+test resource_cases::idle_matrix_runs_each_flag_combination_exactly_once ... ok
+test resource_cases::reads_the_footprint_and_malloc_large_from_footprint_output ... ok
+test resource_cases::check_names_the_metric_that_breaks_a_hard_gate ... ok
+test resource_cases::the_budgets_file_matches_the_plan_gates ... ok
+test resource_cases::only_idle_first_run_leaves_the_start_screen_on ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

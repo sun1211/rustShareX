@@ -91,3 +91,29 @@ Plan: `docs/plan/v7/plan_v6_rev5_remain.md` §10. One section per card: criteria
 **Why the evidence supports it.** Each "Is" cell quotes the file that shows it (`alloc-trace-start-up.md`, `app-resource-baseline-release-macos.md`, `handoffs/E-02.md`, `handoffs/E-12.md`); the old text is untouched, so a reader of C-11, F1, F5 or reading 3 sees the pointer next to the claim; the `diff -q` shows no cited line moved.
 
 **Assumed.** That E-09's "same build" in its Conditions row means `$BASE`. **Left open.** Break-it is n/a for a documents card; the plan's other "Today" cells are re-measured by P-06.
+
+---
+
+## F-01 · Budgets file equals the spec (T3e)
+
+**Criteria.** (1) Every hard gate and goal of `xtask/budgets/resource.toml` equals plan v6 §1.2 (`V6:179-197`), T3e = 150 / 100 ms. (2) E-09's T3e verdict is FAIL with a dated note, the old line kept. (3) `cargo xtask resource --check` on the E-09 RR-5 data exits 1 naming T3e. (4) Every other row is diffed; a mismatch becomes a new row.
+
+**What the evidence says about the plan's premise.** The plan (G-03, F-01 step 1) says the file holds 250. It does not and never did: `git log --format='%h %ad %s' -- xtask/budgets/resource.toml` lists two commits (`c4013945`, `c87980ad`), and `git log -p -S'250'` shows `+id = "T3e"` with `hard = 150.0` from the first commit; the only "250" is a comment about the T3a p95. The 250 / 200 is in the E-09 *report's* gate column. So step 2 ("set 150 / 100") needed no change.
+
+| Step | Command | Output (verbatim, trimmed) | File |
+|---|---|---|---|
+| test written, run on the current file | `cargo test -p xtask --test resource the_budgets_file` | `the_budgets_file_matches_the_plan_gates ... ok` · `1 passed` (green before any change, so it proves nothing alone) | `logs/F-01-green-before-change.txt` |
+| break-it 1: T3e hard 150 → 250 | same | `assertion left == right failed: T3e: hard gate  left: Some(250.0) right: Some(150.0)` · `FAILED`; restored, `diff -q` prints nothing | `logs/F-01-breakit.txt` |
+| break-it 2: T3e goal 100 → 200 | same | `T3e: goal  left: Some(200.0) right: Some(100.0)` · `FAILED`; restored | same |
+| break-it 3: row T2c deleted | same | `the budgets file has no row T2c` · `FAILED`; restored | same |
+| after the restores | same | `test result: ok. 1 passed` | same |
+| real run | `cargo xtask resource --check --out <dir with the E-09 RR-5 presses>`; median of the ten presses of `baseline-raw/rr5-base.txt` computed by script = 247.25 | `FAIL  T3e: 247.25 ms is above the hard gate 150 ms (scenario rr5-base-e09)` · `xtask resource: a hard gate or a ratchet is broken` · `exit=1` | `evidence/F-01-check.txt`, `evidence/F-01-rr5-base-e09.json` |
+| gates | `cargo fmt --all -- --check`; `cargo clippy -p xtask --all-targets -- -D warnings`; `cargo test -p xtask`; `cargo xtask comments` | `exit=0`; `Finished`; `103 passed` + `7 passed` + `7 passed` + `4 passed`, 0 failed; `comments: ok (2087 files, 0 baseline exceptions)` | `logs/F-01-gates.txt` |
+
+**Verdict: PASS** for criteria 1 to 3 (T3e and the 17 other numeric rows equal the plan; the check names T3e). **Criterion 4 found one mismatch → N-20:** the `T4c` row has `goal = 38.0`, V6:196 says the goal is "–". F-01 is therefore **PARTIAL** until N-20 is done (plan R10: a new problem is a new row, not fixed inside the card).
+
+**Why the evidence supports it.** The expected table is typed from the plan in the test, not read from the file; three different breaks of it go red for the named reason and the file is byte-identical after each restore; the real `--check` on E-09's own raw presses fails the way the correction note says.
+
+**Assumed.** That the median of the ten presses of `rr5-base.txt` (247.25) stands in for the report's 20-press p50 (246.7); both are above 150 by a wide margin. **Left open.** N-20; the E-09 report's other judgements (T2b and T3c reproduction, one display) belong to P-06.
+
+**Files changed:** `xtask/tests/resource.rs` (the test, 40 lines), `docs/plan/v6/app-resource-baseline-release-macos.md` and `docs/plan/v6/handoffs/E-09.md` (dated corrections, old text kept). No product code.

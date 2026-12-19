@@ -1,0 +1,23 @@
+$ cargo xtask resource --check --out <dir holding only rr5-base-e09.json>
+skip  T1a: not measured
+skip  T1b: not measured
+skip  T1c: not measured
+skip  T1d: not measured
+skip  T1e: not measured
+skip  T2a: not measured
+skip  T2b: not measured
+skip  T2c: not measured
+skip  T2d: not measured
+skip  T3a: not measured
+skip  T3b: not measured
+skip  T3c: not measured
+skip  T3d: not measured
+FAIL  T3e: 247.25 ms is above the hard gate 150 ms (scenario rr5-base-e09)
+skip  T3f: not measured
+skip  T4a: not measured
+skip  T4b-gzip: not measured
+skip  T4b-xz: not measured
+skip  T4c: not measured
+skip  T4d: not measured
+xtask resource: a hard gate or a ratchet is broken (lines marked FAIL above)
+exit=1

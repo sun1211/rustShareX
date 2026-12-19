@@ -11,6 +11,16 @@
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
 | DONE | 11 | 3 (P-01, P-03, F-02) | 0 |
+| PARTIAL | 23 | 1 | 0 |
+| NOT STARTED | 10 | 30 | 20 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **20** |
+
+Total rows = 63 + 57 + 20 = **140**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 11 | 3 (P-01, P-03, F-02) | 0 |
 | PARTIAL | 23 | 0 | 0 |
 | NOT STARTED | 10 | 31 | 19 |
 | BLOCKED-BY | 19 | 22 | 0 |
@@ -120,7 +130,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | P-07 | soak growth attribution | T1c | P-02 | NOT STARTED | 0/2 | — | — | — | |
 | P-08 | L8 step 1 finish | T1a | P-02, D22 | NOT STARTED | 0/2 | — | D22 retro-approved (answered) | — | after P-02 |
 | P-09 | `$BASE` profile | T3a | D21, P-02 | NOT STARTED | 0/2 | — | D21 = accept + record `$BASE` (answered) | — | after P-02 |
-| F-01 | budgets = spec (T3e) | PROC1 | D15 | NOT STARTED | 0/2 | — | D15 = 250 ms not approved: restore 150 / 100 (answered) | — | next after P-02 (docs/config only, no measuring) |
+| F-01 | budgets = spec (T3e) | PROC1 | D15 | PARTIAL | 1/2 | — | T3e: the budgets file already held 150 / 100 (250 never entered it); test + break-it + real `--check` PASS; E-09 verdict corrected to FAIL. T4c row differs from V6:196 → N-20 | `rev5/logs/F-01-*.txt`, `rev5/evidence/F-01-check.txt` | N-20, then F-01 → DONE |
 | F-02 | V6 corrections appendix | CC-4 | P-01 | DONE | 1/2 | — | Appendix F (R5-1 … R5-4) added to the V6 plan with pointers at §0.2 item 0, C-11, F1, F5 and §2.2 reading 3 | `PLAN_v6_improve_resource_consume.md` Appendix F; `rev5/logs/F-02-checks.txt` | — |
 | F-03 | soak growth fix | T1c | P-07, D26 | BLOCKED-BY P-07, D26 | 0/2 | — | — | — | |
 | F-04 | icon buffers | — | D27 | NOT STARTED | 0/2 | — | D27 = record only (answered): write the finding, no code | — | record in REPORT.md |
@@ -198,6 +208,7 @@ Every row must be `DONE` or `NOT VERIFIED (+ command)` before I-01 (plan RK-1). 
 | N-17 | E-29 | "0 frames while occluded" with the window behind Finder, `-NSAppSleepDisabled YES` | e2e `ui.inspect` frame counter over 5 s; Finder activated by `osascript` | NOT STARTED | `handoffs/E-28-E-29.md` §2 |
 | N-18 | E-16 | no ratchet value is written (`--update-ratchet` is "a human's command"); T4d reads `ok` without it | `cargo xtask resource --check` | NOT STARTED | `handoffs/E-16.md` §6 |
 | N-19 | E-01, E-11, E-25 | no `handoffs/E-01.md`, `E-11.md`, `E-25.md` (V6 §12.1 rule 1f: handoff and board row in the same commit) | `ls docs/plan/v6/handoffs/` | NOT STARTED | `rev5/evidence/P-01-handoff-states.txt` |
+| N-20 | F-01 step 4 | the budgets row `T4c` has `goal = 38.0`; V6:196 gives the hard gate "≤ binary + 2 MB" and the goal "–" (no number): a value the spec does not have (R2) | extend `the_budgets_file_matches_the_plan_gates` with T4c (no goal), red first, then remove the goal | NOT STARTED | `rev5/logs/F-01-gates.txt`, `xtask/budgets/resource.toml` |
 
 ---
 

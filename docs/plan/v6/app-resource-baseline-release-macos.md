@@ -28,7 +28,7 @@
 | T3a | start to tray ready, p50 | 200 / 120 ms | **266** [242.2 .. 290.7] of 10 | above the hard gate |
 | T3b | start to the first frame of the main window | 300 / 200 ms | **310.2** [290.2 .. 405.2] of 10 | above the hard gate |
 | T3c | idle to active, UI down (second launch to first frame) | 200 / 150 ms | **145.2** [128.7 .. 168.8] of 10 | within |
-| T3e | the real hotkey to the overlay's first frame, p50 | 250 / 200 ms | **246.7** [239.0 .. 249.9] of 20 (section 4) | within the hard gate by 3 ms (borderline, D12) |
+| T3e | the real hotkey to the overlay's first frame, p50 | 250 / 200 ms | **246.7** [239.0 .. 249.9] of 20 (section 4) | within the hard gate by 3 ms (borderline, D12) **[Corrected 2026-12-19: the gate is 150 / 100 ms (plan v6 §1.2, `PLAN_v6_improve_resource_consume.md:192`); 246.7 ms is above it by 96.7 ms: FAIL. See the note under §4.]** |
 | T3f | CPU time from the start to +5 s | 0.3 / 0.15 s | **0.31** [0.3 .. 0.34] of 10 | above the hard gate |
 | T4a | stripped binary | 38 / 30 MB | **54.45** [54.45 .. 54.45] of 1 | above the hard gate |
 | T4b-gzip | binary, gzip -9 | 17 / 14 MB | **23.24** [23.24 .. 23.24] of 1 | above the hard gate |
@@ -77,6 +77,8 @@ session 2: [248.5, 249.9, 244.9, 240.7, 242.4, 245.5, 245.7, 248.1, 246.9, 247.0
 ```
 
 **T3e today: p50 246.7 ms (both sessions 247.2 and 246.3, 0.4 % apart)**, every press between 239 and 250 ms. The hard gate is 250 ms (goal 200 ms): the median is inside it by 3 ms and the slowest press is at it. The borderline rule (D12) applies: the limit does not move, and a median over it is a FAIL. The harness's own `wake-capture` (control channel, e2e build) reads 35 to 51 ms for the same step: it measures from the call to the overlay window's state, not from the key press (the key event, the hotkey thread and the screen grab are the rest). The saved images were not opened.
+
+> **Correction 2026-12-19 (card F-01 of Rev 5, owner decision D15 "Not approved").** The paragraph above and the gate table judge T3e against 250 ms (goal 200 ms). Plan v6 §1.2 says **≤ 150 ms hard, ≤ 100 ms goal** (`PLAN_v6_improve_resource_consume.md:192`) and the budgets file has said so since its first commit (`c4013945`, `xtask/budgets/resource.toml`: `hard = 150.0`, `goal = 100.0`); no commit of that file ever held 250 for T3e (`git log -p -S250`: the only 250 is the T3a p95 in a comment). The 250 / 200 appears in this report's gate column and in no commit of the budgets file. Against the real gate the verdict of T3e is **FAIL**: p50 246.7 ms is 96.7 ms over the hard gate and the fastest of the 20 presses (239.0 ms) is 89 ms over. `cargo xtask resource --check` on the same presses exits 1 and names the gate (`rev5/evidence/F-01-check.txt`: `FAIL  T3e: 247.25 ms is above the hard gate 150 ms`). The old verdict line is kept above.
 
 
 ## 5. The idle matrix (the verdict on C1)

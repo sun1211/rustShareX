@@ -1,0 +1,24 @@
+## break 1: T3e hard 150 -> 250 (the E-09 report's gate)
+thread 'resource_cases::the_budgets_file_matches_the_plan_gates' (23821917) panicked at xtask/tests/resource.rs:271:13:
+assertion `left == right` failed: T3e: hard gate
+  left: Some(250.0)
+ right: Some(150.0)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+restored: diff -q prints nothing
+
+## break 2: T3e goal 100 -> 200
+thread 'resource_cases::the_budgets_file_matches_the_plan_gates' (23822042) panicked at xtask/tests/resource.rs:272:13:
+assertion `left == right` failed: T3e: goal
+  left: Some(200.0)
+ right: Some(100.0)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+restored: diff -q prints nothing
+
+## break 3: the T2c row deleted
+thread 'resource_cases::the_budgets_file_matches_the_plan_gates' (23822158) panicked at xtask/tests/resource.rs:270:36:
+the budgets file has no row T2c
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+restored: diff -q prints nothing
+
+## after the restores
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
