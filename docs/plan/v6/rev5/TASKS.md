@@ -11,6 +11,16 @@
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
 | DONE | 12 | 8 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, U-10) | 4 |
+| PARTIAL | 23 | 1 | 0 |
+| NOT STARTED | 9 | 27 | 21 |
+| BLOCKED-BY | 19 | 20 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **25** |
+
+Total rows = 63 + 57 + 25 = **145**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 8 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, U-10) | 4 |
 | PARTIAL | 23 | 0 | 0 |
 | NOT STARTED | 9 | 27 | 21 |
 | BLOCKED-BY | 19 | 21 | 0 |
@@ -296,7 +306,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | P-03 | decision batch | R3 | — | DONE | 1/2 | — | 13 questions answered 2026-12-19 (dialog + "approve all"); Q-D26 is asked after P-07 | `rev5/QUESTIONS.md` §B, §C | — |
 | P-04 | harness fixes | SP-5 | P-01, D16 | DONE | 1/2 | — | T1a by D16 (highest sample from +30 s) already in the code, now held by a test with two break-its; check lines print min / median / max; idle-matrix threads are stored and printed for every variant (the 0 was the hand-made E-09 table); real run on $BASE: 20 / 19 / 19 / 19 | `rev5/logs/P-04-*.txt`, `rev5/evidence/P-04-*` | — |
 | P-05 | T3e split marks | T3e | D20, P-02 | DONE | 1/2 | — | six marks in order (e2e red then green, 5 break-its), N-23 fixed; real run in the tray state x10 twice: T3e p50 397.6 / 389.5 ms (observation: gate 150 FAIL), A/B with the window open 113.0 ms; strings app.counters = 0 | `rev5/logs/P-05-*.txt`, `rev5/evidence/P-05-*` | — |
-| P-06 | re-baseline + HEAD snapshot | PROC2 | P-02, P-04, D23, D24 | BLOCKED-BY P-02, P-04 | 0/2 | — | D24 answered (two displays); D23 answered "accept as is" but the later "approve all" would mean the 10-run re-run: asked again before P-06 runs | — | after P-02, P-04 |
+| P-06 | re-baseline + HEAD snapshot | PROC2 | P-02, P-04, D23, D24 | PARTIAL | 1/2 | — | HEAD pass (4adcb05f) running since 20:21 on 2026-12-19 in docs/plan/v6/rev5/evidence/P-06/head; then BASE pass 1 and pass 2 (48df4d2a); D23 = accept as is; machine not quiet (S1), load saved per scenario | `rev5/evidence/P-06/` | HEAD pass, then BASE x2, then the tables |
 | P-07 | soak growth attribution | T1c | P-02 | NOT STARTED | 0/2 | — | — | — | |
 | P-08 | L8 step 1 finish | T1a | P-02, D22 | NOT STARTED | 0/2 | — | D22 retro-approved (answered) | — | after P-02 |
 | P-09 | `$BASE` profile | T3a | D21, P-02 | NOT STARTED | 0/2 | — | D21 = accept + record `$BASE` (answered) | — | after P-02 |

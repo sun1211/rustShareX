@@ -6,7 +6,7 @@ Plan: `docs/plan/v7/plan_v6_rev5_remain.md` §10. One section per card: criteria
 
 | Done | Current | Next (what the owner follows) |
 |---|---|---|
-| P-01, P-02, P-03, F-02, F-01, P-04, P-05, U-10 (cards); N-20, N-21, N-22, N-23 (new rows); E-33. **S1 answered: measure on the normal OS** (every run quotes the machine load) | **P-06** re-baseline of `$BASE` and HEAD (D23 answered: accept as is, no re-run of T2b and T3c) | P-06, then P-07, P-08, P-09, K-01, U-01 to U-03. **Finding of P-05: T3e is 390 to 398 ms in the tray state (gate 150) and 113 ms with the window open (N-25, for U-21).** Answered today: S1, S2, S4, D23; S3 was built as (a). **Open for you:** run `cargo xtask resource --scenario size --update-ratchet` on the release you accept (until then the CI job cannot fail on size) |
+| P-01, P-02, P-03, F-02, F-01, P-04, P-05, U-10 (cards); N-20, N-21, N-22, N-23 (new rows); E-33. **S1 answered: measure on the normal OS** (every run quotes the machine load) | **P-06** re-baseline: the HEAD pass (`4adcb05f`) has run since 20:21 on 2026-12-19, about 2 h; then `$BASE` pass 1 and pass 2, about 4 h more. No compiling while it runs (D23 answered: accept as is, no re-run of T2b and T3c) | P-06, then P-07, P-08, P-09, K-01, U-01 to U-03. **Finding of P-05: T3e is 390 to 398 ms in the tray state (gate 150) and 113 ms with the window open (N-25, for U-21).** Answered today: S1, S2, S4, D23; S3 was built as (a). **Open for you:** run `cargo xtask resource --scenario size --update-ratchet` on the release you accept (until then the CI job cannot fail on size) |
 
 ---
 
