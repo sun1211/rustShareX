@@ -1419,7 +1419,7 @@ fn font_of(text: &TextShape, part: &str) -> Option<egui::FontId> {
 }
 
 /// Covers: [UI-S-08-01] The after-capture list reads as `$TS`: its labels, in order, are the `afterCapture.*` words, so the
-/// image editor task is "Open in image editor" (no "Annotate image") and the explorer task is "Show file in explorer".
+/// image editor task is "Open in image editor" (no "Edit image") and the explorer task is "Show file in explorer".
 #[test]
 fn the_after_capture_list_has_the_old_labels() {
     let h = open(after_capture(), ViewportKind::AfterCapture);
