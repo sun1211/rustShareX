@@ -1,0 +1,4 @@
+    Blocking waiting for file lock on package cache
+    Checking sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 39.73s
+EXIT 0

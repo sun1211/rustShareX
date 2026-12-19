@@ -21,6 +21,14 @@ const MIX: [(u32, u32, usize); 3] = [(1920, 1080, 15), (3840, 2160, 15), (5760, 
 /// What the footprint may grow over the soak, in MiB (plan v6 gate T1c's e2e form: 20 MB with the thumbnails of card L1).
 const MAX_GROWTH_MIB: f64 = 20.0;
 
+/// Prints one line of a measuring case on the run's output (`cargo test -- --nocapture`, or the log of `cargo xtask e2e --quiet`).
+/// The helpers below are not `#[test]` functions, so the print lint that tests are exempt from applies; the numbers are the result of
+/// the case, there is nothing else to report them to.
+#[allow(clippy::print_stdout)]
+fn report(line: &str) {
+    println!("{line}");
+}
+
 /// Settings that only save the file, so a test never touches the real clipboard.
 fn save_only() -> Value {
     json!({ "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile" })
@@ -125,7 +133,9 @@ fn soak(session: &mut Session) -> Result<(), String> {
     std::thread::sleep(Duration::from_secs(90));
     let after = footprint_mib(pid)?;
     let growth = after - s0;
-    println!("soak: S0 {s0:.1} MB, S0' {after:.1} MB, growth {growth:+.1} MB");
+    report(&format!(
+        "soak: S0 {s0:.1} MB, S0' {after:.1} MB, growth {growth:+.1} MB"
+    ));
     // The growth stays inside the budget
     if growth > MAX_GROWTH_MIB {
         return Err(format!(
@@ -190,7 +200,7 @@ fn editor_cycles(session: &mut Session) -> Result<(), String> {
     std::thread::sleep(Duration::from_secs(30));
     let pid = session.pid();
     let s0 = footprint_mib(pid)?;
-    println!("S0 categories:\n{}", footprint_categories(pid));
+    report(&format!("S0 categories:\n{}", footprint_categories(pid)));
     // Each session opens a 4K picture (33 MB as a texture) and ends with Exit
     for round in 0..EDITOR_CYCLES {
         open_editor(
@@ -201,7 +211,7 @@ fn editor_cycles(session: &mut Session) -> Result<(), String> {
             [90, 140, 200, 255],
         )?;
         let during = footprint_mib(pid)?;
-        println!("editor cycle {round}: open {during:.1} MB");
+        report(&format!("editor cycle {round}: open {during:.1} MB"));
         exit_editor(session)?;
         // The closed window is torn down before the next one opens
         std::thread::sleep(Duration::from_secs(1));
@@ -210,8 +220,10 @@ fn editor_cycles(session: &mut Session) -> Result<(), String> {
     std::thread::sleep(Duration::from_secs(90));
     let after = footprint_mib(pid)?;
     let growth = after - s0;
-    println!("S0' categories:\n{}", footprint_categories(pid));
-    println!("editor cycles: S0 {s0:.1} MB, S0' {after:.1} MB, growth {growth:+.1} MB");
+    report(&format!("S0' categories:\n{}", footprint_categories(pid)));
+    report(&format!(
+        "editor cycles: S0 {s0:.1} MB, S0' {after:.1} MB, growth {growth:+.1} MB"
+    ));
     // The growth stays inside the budget
     if growth > EDITOR_MAX_GROWTH_MIB {
         return Err(format!(
