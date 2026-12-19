@@ -130,6 +130,33 @@ pub fn read_permissions(dispatcher: &mut Dispatcher, personal: &Path, log: &Logg
     }
 }
 
+/// A frame hook that asks for the FFmpeg lookup the start-up read left out (`ffmpeg -version` is a child process, and none may
+/// start before the tray is ready). It runs on the first frame, which comes after the tray, and refreshes once with the inputs
+/// the state already holds, so nothing the first read learned is reset (plan v6 card S1).
+pub fn ffmpeg_lookup_hook() -> crate::app::FrameHook {
+    let mut asked = false;
+    Box::new(move |dispatcher: &mut Dispatcher| {
+        // One lookup per run is enough
+        if asked {
+            return;
+        }
+        // The state exists once the kernel is built; its own inputs go back so the refresh keeps the checklist's shape
+        let Some((os, inputs)) = dispatcher
+            .view()
+            .get::<sx_feature_permissions::PermissionsState>()
+            .map(|state| (state.os, state.inputs.clone()))
+        else {
+            // Not there yet: the next frame tries again
+            return;
+        };
+        asked = true;
+        // A refused refresh only leaves the FFmpeg row for the first refresh of a window
+        let _ = dispatcher.dispatch(
+            Request::new("permissions.refresh", Origin::Launch).params(json!({ "os": os, "inputs": inputs })),
+        );
+    })
+}
+
 /// A frame hook that writes the onboarding marker once the store says the onboarding is done.
 pub fn onboarding_marker_hook(personal: PathBuf, log: Arc<Logger>) -> crate::app::FrameHook {
     let mut written = false;

@@ -829,6 +829,8 @@ fn show(
             ));
             // The debug log window shows what the app logs
             app.add_frame_hook(startup::log_feed_hook(Arc::clone(&feed_log)));
+            // The FFmpeg lookup the start-up permission read left out runs on the first frame, after the tray (plan v6 card S1)
+            app.add_frame_hook(startup::ffmpeg_lookup_hook());
             // The onboarding marker is written once the user finishes
             app.add_frame_hook(startup::onboarding_marker_hook(
                 marker_folder,
