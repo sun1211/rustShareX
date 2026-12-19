@@ -6,14 +6,20 @@
 //! toast's and egui's second one), so the fade is judged by the spacing of the bursts: the card's "33 ± 5 ms". A toast draws no
 //! frame while it is only shown, one every 33 ms while it fades, and none after it closed. A reading of the counter does not
 //! itself draw a frame.
+//! Card G4 (row U-05): a window that another app covers draws no frame either, even while a task keeps asking for them.
 //! Run: `cargo xtask e2e --suite idle_frames`.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
 use serde_json::json;
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
+use sx_e2e_client::mock_http::MockReply;
+use sx_e2e_client::pipeline::{configure_pipeline, start_capture};
 use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
 static APP: FileSession = OnceLock::new();
@@ -161,4 +167,188 @@ fn a_toast_draws_frames_only_while_it_fades() {
         Ok(())
     })
     .unwrap();
+}
+
+/// A launch of its own for the covered-window case: a held upload needs a custom uploader on the provider mock.
+static COVERED_APP: FileSession = OnceLock::new();
+
+/// The app of the covered-window case: the one-display fixture as the screen, a custom image uploader on the provider mock, and
+/// `-NSAppSleepDisabled YES` so macOS does not slow the app down for being covered (that would stop frames for the wrong reason).
+fn covered_options() -> SessionOptions {
+    let layout = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts/single")
+        .canonicalize()
+        .expect("the fixture folder exists");
+    // One custom uploader that posts to the provider mock
+    let list = json!([{
+        "Version": "17.0.0", "Name": "e2e", "DestinationType": "ImageUploader",
+        "RequestMethod": "POST", "RequestURL": "https://uploads.example.test/upload",
+        "Body": "MultipartFormData", "FileFormName": "file", "URL": "{json:link}"
+    }]);
+    let document = json!({ "CustomUploadersList": list, "CustomImageUploaderSelected": 0 });
+    SessionOptions {
+        args: vec!["-NSAppSleepDisabled".to_owned(), "YES".to_owned()],
+        env: vec![(
+            "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+            layout.to_string_lossy().into_owned(),
+        )],
+        seed: vec![("UploadersConfig.json".to_owned(), document.to_string())],
+        mock_providers: true,
+        ..options()
+    }
+}
+
+/// The passes every viewport ran during `window` (the counter read before and after).
+fn passes_during(session: &mut Session, window: Duration) -> Result<u64, String> {
+    let before = passes(session)?;
+    std::thread::sleep(window);
+    Ok(passes(session)?.saturating_sub(before))
+}
+
+/// Compiles `tests/e2e/support/occluder.swift` (a solid window of a separate process, drawn over a given rectangle) into a
+/// binary of its own, so that putting the window up later takes milliseconds and not the seconds `swift` needs to compile it.
+fn build_occluder() -> Result<PathBuf, String> {
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/e2e/support/occluder.swift");
+    let binary = std::env::temp_dir().join(format!("sx-occluder-{}", std::process::id()));
+    let status = Command::new("swiftc")
+        .arg(&source)
+        .arg("-o")
+        .arg(&binary)
+        .status()
+        .map_err(|e| format!("swiftc: {e}"))?;
+    // A failed compile leaves no binary to run
+    if !status.success() {
+        return Err(format!("swiftc could not compile the covering window: {status}"));
+    }
+    Ok(binary)
+}
+
+/// The covering window of another process; dropping it ends the helper, so a failed assertion cannot leave it on the screen.
+struct Cover(Child);
+
+impl Drop for Cover {
+    fn drop(&mut self) {
+        // The helper is this test's own process
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// Puts the helper's window over `outer` (x, y, width, height in points) and returns when it says it is on the screen.
+fn cover(binary: &Path, outer: &[f64]) -> Result<Cover, String> {
+    let mut child = Command::new(binary)
+        .args(outer.iter().map(|v| v.round().to_string()))
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("the covering window did not start: {e}"))?;
+    // The guard comes first, so the helper ends on every path below
+    let stdout = child.stdout.take().ok_or("the covering window has no output")?;
+    let guard = Cover(child);
+    let mut line = String::new();
+    BufReader::new(stdout)
+        .read_line(&mut line)
+        .map_err(|e| format!("the covering window's first line: {e}"))?;
+    // It prints `ready` once its window is up
+    if line.trim() != "ready" {
+        return Err(format!("the covering window said `{}`, not `ready`", line.trim()));
+    }
+    Ok(guard)
+}
+
+/// Covers: [G4] [T2c] a window that another app covers draws no frame, though a held upload asks for one every second: the
+/// counter runs while the window is in view, stands still for 5 s while a window of another process is over it, and runs
+/// again when that window is gone (the two readings in view make the reading under the cover mean something).
+#[test]
+#[ignore = "quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`"]
+fn a_window_covered_by_another_app_draws_no_frames() {
+    let occluder = build_occluder().expect("the covering window compiles");
+    let outcome = run_test(&COVERED_APP, &covered_options(), "idle_frames", "covered", |s| {
+        when_idle(&mut s.client)?;
+        // An upload that stays open for a minute: while it runs its clock asks for a frame every second
+        s.server.reply(
+            "POST /__host/uploads.example.test/upload",
+            MockReply {
+                body: br#"{"link":"https://cdn.example.test/a.png"}"#.to_vec(),
+                delay: Some(Duration::from_secs(60)),
+                ..MockReply::default()
+            },
+        );
+        configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+        trigger_job(
+            &mut s.client,
+            "tasks.configure_upload",
+            json!({ "imageDestination": "CustomImageUploader", "afterUpload": 0 }),
+        )?;
+        start_capture(&mut s.client, "SaveImageToFile, UploadImageToHost")?;
+        // The window title shows the task's percentage once the upload runs
+        wait_for(Duration::from_secs(10), "the held upload", || {
+            let state = s.client.call("window.state", json!({})).ok()?;
+            state["title"].as_str()?.starts_with("ShareX - ").then_some(())
+        })?;
+        // The passes of the start-up and of the upload's first moments are over after three seconds, so what is counted
+        // below is only what keeps going
+        std::thread::sleep(Duration::from_secs(3));
+        // In view: the running upload's own clock draws a frame about every second (measured: gaps of 1005 ms), so 5 s show
+        // at least three passes; without them a quiet window under a cover would prove nothing
+        let in_view = passes_during(s, Duration::from_secs(5))?;
+        // A stimulus that has stopped makes the reading under the cover meaningless, so the case ends here
+        if in_view < 3 {
+            // The message says why, for the one who reads the report
+            return Err(format!(
+                "{in_view} passes in 5 s with the window in view: the held upload draws nothing, so a quiet window under a cover would prove nothing"
+            ));
+        }
+        // Where the main window is: its top-left corner and the size of its content, in points
+        let place = s.client.call("window.state", json!({}))?;
+        let number = |key: &str| {
+            place[key]
+                .as_f64()
+                .ok_or(format!("window.state has no `{key}`: {place}"))
+        };
+        // The cover reaches a few points past the window on every side and 80 points below its content, so the title bar
+        // and the corners are covered too: a window is occluded only when none of it is in view
+        let outer = [
+            number("x")? - 4.0,
+            number("y")? - 4.0,
+            number("width")? + 8.0,
+            number("height")? + 80.0,
+        ];
+        // Another process's window over it; the guard ends the helper on every path
+        let covering = cover(&occluder, &outer)?;
+        // The window server tells the app about its occlusion a moment after the cover is up
+        std::thread::sleep(Duration::from_secs(2));
+        let root_before = s.client.call("window.state", json!({}))?["passes"]
+            .as_u64()
+            .unwrap_or(0);
+        let covered = passes_during(s, Duration::from_secs(5))?;
+        let root_covered = s.client.call("window.state", json!({}))?["passes"]
+            .as_u64()
+            .unwrap_or(0)
+            - root_before;
+        // What the OS told the app meanwhile; read now, while the cover is still up, for the message below. A window that ran
+        // no pass keeps the value of its last pass, so `false` here is the normal answer of an app that stopped drawing
+        let state_covered = s.client.call("window.state", json!({}))?;
+        let told = state_covered["occluded"].clone();
+        let windows = state_covered["windows"].clone();
+        // Uncovered again: the app must draw again, or "no frames" would just be a hung app
+        drop(covering);
+        std::thread::sleep(Duration::from_secs(1));
+        let back = passes_during(s, Duration::from_secs(5))?;
+        // Nothing may be drawn under the cover
+        if covered != 0 {
+            return Err(format!(
+                "{covered} passes in 5 s with the window covered by another app, {root_covered} of them the main window's own (its `occluded` as its last pass saw it: {told}; the windows: {windows})"
+            ));
+        }
+        // The app is alive and draws once it can be seen
+        if back < 3 {
+            return Err(format!(
+                "{back} passes in 5 s after the cover went: the app does not draw again"
+            ));
+        }
+        Ok(())
+    });
+    // The compiled helper is this test's own file
+    let _ = std::fs::remove_file(&occluder);
+    outcome.unwrap();
 }

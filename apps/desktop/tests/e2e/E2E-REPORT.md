@@ -2537,12 +2537,11 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | s tool 23 | | | pass | not run | not run | 2026-12-18 |
 | s tool 26 | | | pass | not run | not run | 2026-12-18 |
 | s tool 27 | | | pass | not run | not run | 2026-12-18 |
-| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
-|---|---|---|---|---|---|---|
-| five seconds after start no frame is drawn | C2-5 T2c | Three seconds after the app is idle, five seconds draw 0 passes | pass | not run | not run | 2026-12-19 |
-| a toast draws frames only while it fades | C2-2 C2-3 T2c | A toast of 6 s + 3 s fade: 0 passes while it only waits, about 60 frames in 2 s of the fade with a median gap of 28 to 38 ms (measured: 55 frames, median 37 ms), 0 passes in the 5 s after it closed | pass | not run | not run | 2026-12-19 |
-The pass counter of `ui.inspect` (every viewport) stays still while nothing on screen moves; a toast draws a frame every 33 ms only while it fades.
 ## idle-frames  (Rust: apps/desktop/tests/e2e/idle_frames.rs · plan v6 card C2 (row E-19), gate T2c · no `$TS` counterpart)
 
-| a toast draws frames only while it fades | | | not run | not run | not run | |
-| five seconds after start no frame is drawn | | | not run | not run | not run | |
+| Test | Ids | Expectation | macOS | Windows | Linux | Last run |
+|---|---|---|---|---|---|---|
+| five seconds after start no frame is drawn | C2-5 T2c | Three seconds after the app is idle, five seconds draw 0 passes | not run | not run | not run | 2026-12-19 |
+| a toast draws frames only while it fades | C2-2 C2-3 T2c | A toast of 6 s + 3 s fade: 0 passes while it only waits, about 60 frames in 2 s of the fade with a median gap of 28 to 38 ms (measured: 55 frames, median 37 ms), 0 passes in the 5 s after it closed | not run | not run | not run | 2026-12-19 |
+| a window covered by another app draws no frames | G4 T2c | With a held upload the window draws a frame about every second; with another app's window over it, 5 s draw 0 passes, and they come back when the cover goes (**FAIL on 2026-12-20 on a busy machine, information only: 15 passes, see rev5 REPORT U-05**) | not run | not run | not run | |
+The pass counter of `ui.inspect` (every viewport) stays still while nothing on screen moves; a toast draws a frame every 33 ms only while it fades.

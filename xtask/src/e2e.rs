@@ -33,6 +33,7 @@ pub const QUIET_ONLY: &[(&str, &str)] = &[
     ),
     ("idle_frames", "five_seconds_after_start_no_frame_is_drawn"),
     ("idle_frames", "a_toast_draws_frames_only_while_it_fades"),
+    ("idle_frames", "a_window_covered_by_another_app_draws_no_frames"),
     (
         "capture_overlay",
         "the_overlay_appears_within_150_ms_of_the_request",

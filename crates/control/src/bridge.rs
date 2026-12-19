@@ -87,6 +87,8 @@ struct WindowInfo {
     size: Option<egui::Vec2>,
     /// The top-left corner of the whole window in points, when the OS gave one.
     position: Option<egui::Pos2>,
+    /// Whether the OS says another app's window hides it completely (`ViewportInfo::occluded`; `None` before it says anything).
+    occluded: Option<bool>,
 }
 
 impl Default for NativeWindow {
@@ -140,6 +142,7 @@ impl egui::Plugin for Plugin {
                         title: info.title.clone(),
                         size: info.inner_rect.map(|rect| rect.size()),
                         position: info.outer_rect.map(|rect| rect.min),
+                        occluded: info.occluded,
                     },
                 )
                 .is_some();
@@ -448,6 +451,32 @@ impl UiBridge {
         queue_empty && self.shared.pending_screenshots.load(Ordering::SeqCst) == 0 && delays_idle
     }
 
+    /// Every window the bridge has seen with its name, title and what the OS says about its occlusion; sorted by name.
+    fn window_list(&self) -> Vec<Value> {
+        let names = self.shared.names.lock().map(|n| n.clone()).unwrap_or_default();
+        let windows = self.shared.windows.lock().map(|w| w.clone()).unwrap_or_default();
+        let delays = self.shared.delays.lock().map(|d| d.clone()).unwrap_or_default();
+        let mut listed: Vec<Value> = windows
+            .iter()
+            .map(|(id, info)| {
+                // The name a test uses, or the id when the window has none
+                let name = names
+                    .iter()
+                    .find(|(_, named)| *named == id)
+                    .map_or_else(|| format!("{id:?}"), |(name, _)| name.clone());
+                // When the window asked to be drawn again, in milliseconds (null when it did not ask)
+                let repaint_ms = delays
+                    .get(id)
+                    .filter(|delay| **delay < Duration::from_secs(3600))
+                    .map(|delay| u64::try_from(delay.as_millis()).unwrap_or(u64::MAX));
+                json!({ "name": name, "title": info.title, "occluded": info.occluded, "repaint_ms": repaint_ms })
+            })
+            .collect();
+        // A stable order, so two readings compare
+        listed.sort_by_key(|window| window["name"].as_str().unwrap_or_default().to_owned());
+        listed
+    }
+
     /// The viewports that still ask for a quick repaint, by protocol name (the id for an unnamed one).
     pub fn busy_viewports(&self) -> Vec<String> {
         let names = self.shared.names.lock().map(|n| n.clone()).unwrap_or_default();
@@ -722,6 +751,7 @@ impl UiBridge {
                     "height": info.size.map(|size| size.y),
                     "x": info.position.map(|at| at.x),
                     "y": info.position.map(|at| at.y),
+                    "occluded": info.occluded,
                 }))
             }
             "window.state" => {
@@ -731,7 +761,31 @@ impl UiBridge {
                     .lock()
                     .map_err(|_| "bridge poisoned".to_owned())?
                     .clone();
-                Ok(json!({ "visible": native.visible, "topmost": native.topmost, "title": native.title }))
+                // Where the main window is and how large its content is, as the OS reported at its latest pass (null before the
+                // first one): a test puts another app's window exactly over it with these
+                let place = self
+                    .shared
+                    .windows
+                    .lock()
+                    .map_err(|_| "bridge poisoned".to_owned())?
+                    .get(&egui::ViewportId::ROOT)
+                    .cloned();
+                Ok(json!({
+                    "visible": native.visible,
+                    "topmost": native.topmost,
+                    "title": native.title,
+                    "x": place.as_ref().and_then(|info| info.position).map(|at| at.x),
+                    "y": place.as_ref().and_then(|info| info.position).map(|at| at.y),
+                    "width": place.as_ref().and_then(|info| info.size).map(|size| size.x),
+                    "height": place.as_ref().and_then(|info| info.size).map(|size| size.y),
+                    // What the OS told egui about another app's window hiding this one (null until it says)
+                    "occluded": place.as_ref().and_then(|info| info.occluded),
+                    // The passes the main window itself has run: the counter of `ui.inspect` adds those of every window, so only
+                    // this one says whether a hidden main window stopped drawing
+                    "passes": self.shared.root_passes.load(Ordering::SeqCst),
+                    // Every window the bridge has seen, by the name a test knows it by (the id for an unnamed one)
+                    "windows": self.window_list(),
+                }))
             }
             "window.close" => {
                 self.shared.close_requests.fetch_add(1, Ordering::SeqCst);
@@ -1015,6 +1069,78 @@ fn modifiers_of(params: &Value) -> egui::Modifiers {
 mod tests {
     use super::*;
     use egui::Plugin as _;
+
+    /// Covers: [G4] row U-05: `window.state` of the main window says where it is and how large its content is, as the reply of
+    /// every other window does, so a test can put another app's window exactly over it; before any pass the place is null.
+    #[test]
+    fn window_state_of_the_main_window_says_where_it_is() {
+        // 1. A bridge that has not seen a pass yet: the flags are there, the place is not known
+        let bridge = UiBridge::new();
+        let before = bridge.call("window.state", &json!({})).unwrap().unwrap();
+        assert!(before["x"].is_null() && before["width"].is_null(), "{before}");
+        assert_eq!(before["visible"], json!(true));
+        // 2. The root pass told the bridge the window sits at (100, 80) with a content area of 800 x 600
+        bridge.shared.windows.lock().unwrap().insert(
+            egui::ViewportId::ROOT,
+            WindowInfo {
+                title: Some("ShareX".to_owned()),
+                size: Some(egui::vec2(800.0, 600.0)),
+                position: Some(egui::pos2(100.0, 80.0)),
+                occluded: Some(true),
+            },
+        );
+        // 3. The reply carries the place and the size next to the flags it always had
+        let after = bridge.call("window.state", &json!({})).unwrap().unwrap();
+        assert_eq!(
+            (
+                after["x"].as_f64(),
+                after["y"].as_f64(),
+                after["width"].as_f64(),
+                after["height"].as_f64()
+            ),
+            (Some(100.0), Some(80.0), Some(800.0), Some(600.0)),
+            "{after}"
+        );
+        assert_eq!(after["visible"], json!(true));
+        // 4. The passes the main window itself has run (the counter of `ui.inspect` adds those of every window)
+        bridge.shared.root_passes.store(7, Ordering::SeqCst);
+        let counted = bridge.call("window.state", &json!({})).unwrap().unwrap();
+        assert_eq!(counted["passes"], json!(7), "{counted}");
+        // 5. The reply lists every window the bridge has seen, by the name a test uses and with the title and occlusion of each
+        let dialog = egui::ViewportId::from_hash_of("dialog");
+        bridge
+            .shared
+            .names
+            .lock()
+            .unwrap()
+            .insert("dialog".to_owned(), dialog);
+        bridge.shared.windows.lock().unwrap().insert(
+            dialog,
+            WindowInfo {
+                title: Some("Dialog".to_owned()),
+                size: None,
+                position: None,
+                occluded: Some(false),
+            },
+        );
+        // The window asked to be drawn again in a second: the reply says so in milliseconds
+        bridge
+            .shared
+            .delays
+            .lock()
+            .unwrap()
+            .insert(dialog, Duration::from_millis(1000));
+        let listed = bridge.call("window.state", &json!({})).unwrap().unwrap();
+        assert!(
+            listed["windows"].as_array().is_some_and(|all| all.contains(
+                &json!({ "name": "dialog", "title": "Dialog", "occluded": false, "repaint_ms": 1000 })
+            )),
+            "{listed}"
+        );
+        // 6. And what the OS says about the window being hidden by another app (null before it says anything)
+        assert_eq!(after["occluded"], json!(true), "{after}");
+        assert!(before["occluded"].is_null(), "{before}");
+    }
 
     /// A closed window's last tree must not stay answerable: a test that waits for a dialog would read the old one.
     #[test]
