@@ -112,3 +112,11 @@ Reading: the test reads the real pointer and the real screen, so input during it
 | 2026-12-19 | `ocr::reads_the_fixture_picture_as_text_and_as_json_with_a_real_engine` | once in `cargo test --workspace --no-fail-fast` (`apps/cli/tests/ts_ported/support.rs:47`): `sharex ocr hello.png --scale 1 exited 1 … the picture could not be read: The operation couldn't be completed. (TextRecognition.CRImageReaderError error 1.)` | `cargo test -p sharex-cli --test ts_ported ocr::` | ok 3 of 3 (the first run took 29 s, the next two 0.36 s); the second full workspace run: 648 targets, 5346 passed, 0 failed | E-21 |
 
 Reading: the error comes from Apple's text-recognition engine (`TextRecognition.CRImageReaderError`) while it read the picture, inside the system and not in our pool code; it came with a cold engine (29 s) during a run with every test binary at once. **Not proven** as the cause: no failing run was repeated on the commit before E-21, because it did not fail again. It is recorded so that a second failure is recognised.
+
+## 2026-12-19, E-26: `sx-feature-tools-data` `ocr_ui::select_region_recognizes_again_and_cancel_changes_nothing` failed once in the full parallel run
+
+| Date | Case | Where it failed | Command run alone | Result | Row that met it |
+|---|---|---|---|---|---|
+| 2026-12-19 | `select_region_recognizes_again_and_cancel_changes_nothing` | once in `cargo test --workspace --no-fail-fast` (`features/domain/tools-data/tests/ocr_ui.rs:265`, `left: 1, right: 2`: the second recognition had not run when the count was read) | `cargo test -p sx-feature-tools-data --test ocr_ui select_region` ×5 | ok 5 of 5 | E-26 |
+
+Reading: the test clicks and then steps frames until `is_busy()` is false (`pump`, `ocr_ui.rs:93`); if the click has not made the state busy at the first look, the loop ends at once and the count is read too early. It is a wait on an asynchronous job with no condition for "started", so a loaded Mac can make it fail. **Not proven** as the cause (it did not fail again, and the card of that row did not touch OCR); the test is not edited.

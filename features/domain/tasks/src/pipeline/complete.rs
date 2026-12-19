@@ -285,9 +285,13 @@ impl Command for Complete {
                 failure: None,
             });
         }
-        // 6. A completed task no longer needs its pixels; a failed one keeps them for a retry.
+        // 6. A completed task no longer needs its pixels. A failed or stopped one whose file was saved lets them go too: the
+        //    file and the encoded picture are enough for a retry (plan v6 card L3); one without a file keeps them, they are
+        //    all there is.
         if rec.state == TaskState::Completed {
             deps.pipeline.release(rec.id);
+        } else if rec.file_path.is_some() && matches!(rec.state, TaskState::Failed(_) | TaskState::Stopped) {
+            deps.pipeline.drop_pixels(rec.id);
         }
         Ok(())
     }
