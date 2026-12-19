@@ -44,9 +44,10 @@ fn options() -> SessionOptions {
     }
 }
 
-/// Covers: [F-TASK-10][S-SHELL-08][S-COM-10] a notification opens the toast window, which keeps the app repainting until it closes
+/// Covers: [F-TASK-10][S-SHELL-08][S-COM-10] a notification opens the toast window, which draws no frame while it only waits
+/// (plan v6 card C2 (3)) and lets the app settle again when it closes
 #[test]
-fn a_notification_opens_the_toast_window_which_repaints_until_it_closes() {
+fn a_notification_opens_the_toast_window_which_waits_without_frames_until_it_closes() {
     run_test(&APP, &options(), "pipeline_windows", "toast", |s| {
         when_idle(&mut s.client)?;
         // 1. Nothing is shown before a notification
@@ -57,12 +58,12 @@ fn a_notification_opens_the_toast_window_which_repaints_until_it_closes() {
             json!({ "context": { "title": "ShareX - Task completed", "text": "https://example.test/a.png" } }),
         )?;
         assert_eq!(shown["shown"], true, "{shown}");
-        // 3. The open toast window counts down frame by frame, so the app does not settle (a toast's own tree is
+        // 3. The open toast window waits for its fade with no frame, so the app settles (a toast's own tree is
         //    not inspectable yet: the bridge records one tree for every immediate viewport)
         std::thread::sleep(Duration::from_millis(300));
         assert!(
-            s.client.settle(Duration::from_millis(500)).is_err(),
-            "the app settled while a toast was on screen"
+            s.client.settle(Duration::from_millis(500)).is_ok(),
+            "a toast that only waits kept the app drawing"
         );
         // 4. Closing the toast lets the app settle again
         trigger_job(&mut s.client, "notifications.close_active", json!({ "autoHide": true }))?;
