@@ -84,6 +84,19 @@ fn folder_policies(env: &dyn Fn(&str) -> Option<String>) -> sx_config::paths::Po
     config::system_policies(&env("USER").unwrap_or_default())
 }
 
+/// The GPU options of eframe (plan v6 card G1): the surface keeps one frame queued instead of two (one drawable less per window;
+/// egui-wgpu raises it to two itself while a window is resized), and the device keeps the texture side of eframe's own setup, 8192,
+/// which limits the glyph atlas (a 16,384 atlas is never allocated).
+pub fn gpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
+    eframe::egui_wgpu::WgpuConfiguration {
+        surface: eframe::egui_wgpu::SurfaceConfig {
+            desired_maximum_frame_latency: Some(1),
+            ..eframe::egui_wgpu::SurfaceConfig::HIGH_THROUGHPUT
+        },
+        ..eframe::egui_wgpu::WgpuConfiguration::default()
+    }
+}
+
 /// Runs the app until it quits and returns the process exit code. `args` excludes the program name.
 pub fn run(args: &[String]) -> i32 {
     // The perf trace starts here, so every mark is the time since the app began
@@ -468,6 +481,7 @@ fn show(
         viewport,
         // eframe's centring would override a position given above, so it applies only without one
         centered: start.x.is_none() || start.y.is_none(),
+        wgpu_options: gpu_options(),
         ..Default::default()
     };
     // The e2e app on macOS must not take the keyboard from the developer's app when a test launches it
