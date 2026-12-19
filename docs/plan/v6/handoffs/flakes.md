@@ -104,3 +104,11 @@ Pass 1f runs when `preflight` prints `displays=2` and the Mac has had no input f
 | 2026-12-18 | `include_cursor_draws_only_around_the_pointer` | once in `cargo test -p sx-platform --features native-tests` (137 passed in E-12's and E-13's runs), then 2 of 10 and 1 of 12 alone: `macos/tests.rs:158:5: the cursor changed no pixel` | `cargo test -p sx-platform --features native-tests --lib include_cursor_draws_only_around_the_pointer` | runs 1 to 10 of the last series: **10 of 10 ok**, each started with 7 to 19 s without keyboard or mouse input (`HIDIdleTime`); the one failure of that series started with 0 s (input just before); run 12 at 0 s was ok | E-14 (the row does not touch capture; the cursor wrapper last changed in E-12, `a6720c01`) |
 
 Reading: the test reads the real pointer and the real screen, so input during it can change the picture it compares; the failures follow input. **Not proven** as the cause: it was not run on the older binary with input on purpose. Listed here, no edit, no retry wrapper (plan §12.1 rule 5).
+
+## 2026-12-19, E-21: `sharex-cli` `ts_ported` `ocr::reads_the_fixture_picture_as_text_and_as_json_with_a_real_engine` failed once in the full parallel run
+
+| Date | Case | Where it failed | Command run alone | Result | Row that met it |
+|---|---|---|---|---|---|
+| 2026-12-19 | `ocr::reads_the_fixture_picture_as_text_and_as_json_with_a_real_engine` | once in `cargo test --workspace --no-fail-fast` (`apps/cli/tests/ts_ported/support.rs:47`): `sharex ocr hello.png --scale 1 exited 1 … the picture could not be read: The operation couldn't be completed. (TextRecognition.CRImageReaderError error 1.)` | `cargo test -p sharex-cli --test ts_ported ocr::` | ok 3 of 3 (the first run took 29 s, the next two 0.36 s); the second full workspace run: 648 targets, 5346 passed, 0 failed | E-21 |
+
+Reading: the error comes from Apple's text-recognition engine (`TextRecognition.CRImageReaderError`) while it read the picture, inside the system and not in our pool code; it came with a cold engine (29 s) during a run with every test binary at once. **Not proven** as the cause: no failing run was repeated on the commit before E-21, because it did not fail again. It is recorded so that a second failure is recognised.

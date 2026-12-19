@@ -79,19 +79,46 @@ struct Job {
 /// The newest generation per key and the context that cancels it.
 type Slots = Arc<Mutex<HashMap<String, (u64, EffectContext)>>>;
 
-/// A keyed worker where only the newest request of a key delivers a result.
+/// What the thread takes when it starts: the way requests come in and results go out.
+struct Pending {
+    job_rx: Receiver<Job>,
+    done_tx: Sender<Done>,
+}
+
+/// A keyed worker where only the newest request of a key delivers a result. Its thread starts with the first request, so an editor
+/// nobody has used holds no thread (plan v6 card C4).
 pub struct PreviewWorker {
     jobs: Sender<Job>,
     done: Receiver<Done>,
     slots: Slots,
+    /// The ends the thread will own; `None` once it started.
+    pending: Mutex<Option<Pending>>,
 }
 
 impl Default for PreviewWorker {
     fn default() -> Self {
         let (jobs, job_rx) = channel::<Job>();
         let (done_tx, done) = channel::<Done>();
-        let slots: Slots = Arc::default();
-        let worker_slots = Arc::clone(&slots);
+        Self {
+            jobs,
+            done,
+            slots: Arc::default(),
+            pending: Mutex::new(Some(Pending { job_rx, done_tx })),
+        }
+    }
+}
+
+impl PreviewWorker {
+    /// Starts the thread when it has not started yet.
+    fn ensure_thread(&self) {
+        // Only the first request starts it; a poisoned lock leaves the worker without a thread, as a failed spawn does
+        let Some(Pending { job_rx, done_tx }) =
+            self.pending.lock().ok().and_then(|mut pending| pending.take())
+        else {
+            // It is running already
+            return;
+        };
+        let worker_slots = Arc::clone(&self.slots);
         // The thread ends when the sender is dropped; a failed spawn leaves a worker that never answers
         let _ = std::thread::Builder::new()
             .name("editor-effect-preview".to_owned())
@@ -119,7 +146,6 @@ impl Default for PreviewWorker {
                     }
                 }
             });
-        Self { jobs, done, slots }
     }
 }
 
@@ -148,6 +174,8 @@ impl PreviewWorker {
             map.insert(key.to_owned(), (next, context.clone()));
             next
         };
+        // The first request starts the thread that will read it
+        self.ensure_thread();
         let _ = self.jobs.send(Job {
             key: key.to_owned(),
             generation,

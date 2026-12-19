@@ -33,7 +33,10 @@ enum Message {
 }
 
 struct Inner {
-    tx: Mutex<Sender<Message>>,
+    /// The way to the worker; `None` until the first effect (plan v6 card C4: no thread for an app that has run no effect).
+    tx: Mutex<Option<Sender<Message>>>,
+    /// Where the completions go.
+    inbox: InboxSender,
     log: Arc<Mutex<Vec<&'static str>>>,
 }
 
@@ -44,13 +47,24 @@ pub struct EffectRunner {
 }
 
 impl EffectRunner {
-    /// Starts the worker thread; completions are posted to `inbox`.
+    /// A runner with no thread yet; the worker starts with the first effect and posts completions to `inbox`.
     pub fn new(inbox: InboxSender) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                tx: Mutex::new(None),
+                inbox,
+                log: Arc::default(),
+            }),
+        }
+    }
+
+    /// Starts the worker thread and returns the way to it.
+    fn start(&self) -> Sender<Message> {
         let (tx, rx) = channel::<Message>();
-        let log: Arc<Mutex<Vec<&'static str>>> = Arc::default();
-        let worker_log = Arc::clone(&log);
+        let inbox = self.inner.inbox.clone();
+        let worker_log = Arc::clone(&self.inner.log);
         // One worker keeps the recorded order; it ends when every runner clone is gone.
-        std::thread::Builder::new()
+        let started = std::thread::Builder::new()
             .name("sx-effects".to_owned())
             .spawn(move || {
                 // Run messages in arrival order until the channel closes.
@@ -63,19 +77,19 @@ impl EffectRunner {
                         }
                     }
                 }
-            })
-            .ok();
-        Self {
-            inner: Arc::new(Inner {
-                tx: Mutex::new(tx),
-                log,
-            }),
+            });
+        // A worker that did not start leaves a channel nobody reads, as before
+        if started.is_err() {
+            tracing::error!("cannot start the effect worker");
         }
+        tx
     }
 
     /// Queues an effect behind the ones already waiting.
     pub fn submit(&self, effect: Effect) {
-        let tx = self.inner.tx.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut slot = self.inner.tx.lock().unwrap_or_else(PoisonError::into_inner);
+        // The first effect starts the worker
+        let tx = slot.get_or_insert_with(|| self.start());
         let _ = tx.send(Message::Run(effect));
     }
 
@@ -83,8 +97,10 @@ impl EffectRunner {
     pub fn flush(&self) {
         let (done_tx, done_rx) = channel();
         let sent = {
-            let tx = self.inner.tx.lock().unwrap_or_else(PoisonError::into_inner);
-            tx.send(Message::Flush(done_tx)).is_ok()
+            let slot = self.inner.tx.lock().unwrap_or_else(PoisonError::into_inner);
+            // No worker means nothing was submitted, so nothing is left to wait for
+            slot.as_ref()
+                .is_some_and(|tx| tx.send(Message::Flush(done_tx)).is_ok())
         };
         // A dead worker has nothing left to wait for.
         if sent {

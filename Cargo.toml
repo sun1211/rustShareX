@@ -15,7 +15,6 @@ proc-macro2 = { version = "1", default-features = false, features = ["span-locat
 bitflags = "2"
 proptest = "1"
 criterion = { version = "0.8", default-features = false }
-rayon = "1"
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 skia-safe = "0.158"
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode"] }
