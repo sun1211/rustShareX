@@ -5,7 +5,7 @@ one-frame latency): the symbols build (`CARGO_PROFILE_RELEASE_STRIP=none`, line 
 (`xcrun xctrace record --template 'Time Profiler' --time-limit 5s --launch -- <bin> [-multi] -silent`), macOS 27.3, Apple
 M1, empty `HOME` (no Keychain), a new `SHAREX_PERSONAL_FOLDER`, the Mac otherwise idle. Two recordings, one with `-multi`, one
 without. The traces were exported (`xctrace export` of the `time-profile` table, 1 ms samples) and read by
-`scratchpad/p5_report.py`; the two reports are `docs/review/baseline-raw/start-up-profile-{plain,multi}.txt`. `sample` was
+`scratchpad/p5_report.py`; the two reports are `docs/plan/v6/baseline-raw/start-up-profile-{plain,multi}.txt`. `sample` was
 not used (it blocks dyld). The perf marks of the same runs: plain `kernel_ready` +31.0 ms, **`tray_ready` +174.6 ms**; `-multi`
 `kernel_ready` +58.5 ms, **`tray_ready` +179.2 ms**. The marks count from `main_entered`; the 210 ms of `start-silent` count from
 the spawn of the process, so they also hold the time before `run` (exec, dyld, the runtime). That time was not measured on its own:

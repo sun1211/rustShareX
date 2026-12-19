@@ -53,7 +53,7 @@ Pass 2 repeated `start-silent` (10), `wake-main` (10), `idle-real`, `idle-tray` 
 
 ## 3. `vmmap -summary` of idle-real against idle-tray at +100 s
 
-`footprint -p` of `$BASE` at +100 s after the start, in the real launch (`-silent`) and in the diagnostic (`-silent -multi -NSAppSleepDisabled YES`), same seeded tray state, empty `HOME` (`scratchpad/vmmap_diff.zsh`, raw: `docs/review/baseline-raw/vmmap-*.txt`):
+`footprint -p` of `$BASE` at +100 s after the start, in the real launch (`-silent`) and in the diagnostic (`-silent -multi -NSAppSleepDisabled YES`), same seeded tray state, empty `HOME` (`scratchpad/vmmap_diff.zsh`, raw: `docs/plan/v6/baseline-raw/vmmap-*.txt`):
 
 | Category | idle-real | idle-tray |
 |---|---|---|
