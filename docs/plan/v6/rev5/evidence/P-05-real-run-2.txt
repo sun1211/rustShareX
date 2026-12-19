@@ -1,0 +1,32 @@
+# label=head-4adcb05f-pass2 bin=/Users/tam/sharex-rev5/target/release/sharex-desktop (49884128 bytes) presses=10 rr=/private/tmp/claude-501/s/351269813281/scratchpad/rr5.y3xGhV
+# displays: 2
+# load before (ps, top 6 by cpu):
+#     801  65.4 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#     200  19.6 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#    1607   5.4 /Applications/Stats.app/Contents/MacOS/Stats
+#    5616   5.1 claude
+#   84592   4.6 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code 
+#   84589   4.0 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper
+# loadavg before: { 2.85 2.77 3.74 }
+# launch 1 pid=38279: 4 marks, tray_ready=+200.9ms
+press 1: marks+7 windows_during=3 frontpid=38279 (app 38279) dismissed_by=escape windows_after=1
+press 2: marks+7 windows_during=3 frontpid=38279 (app 38279) dismissed_by=escape windows_after=1
+press 3: marks+7 windows_during=3 frontpid=38279 (app 38279) dismissed_by=escape windows_after=1
+press 4: marks+7 windows_during=3 frontpid=38279 (app 38279) dismissed_by=escape windows_after=1
+press 5: marks+7 windows_during=3 frontpid=38279 (app 38279) dismissed_by=escape windows_after=1
+press 6: marks+7 windows_during=3 frontpid=38279 (app 38279) dismissed_by=escape windows_after=1
+press 7: marks+7 windows_during=3 frontpid=38279 (app 38279) dismissed_by=escape windows_after=1
+press 8: marks+7 windows_during=3 frontpid=38279 (app 38279) dismissed_by=escape windows_after=1
+press 9: marks+7 windows_during=3 frontpid=38279 (app 38279) dismissed_by=escape windows_after=1
+press 10: marks+7 windows_during=3 frontpid=38279 (app 38279) dismissed_by=escape windows_after=1
+# after stop: pgrep -x sharex-desktop -> ''
+# files saved by the captures: 0 (a cancelled region capture saves none)
+# load after (ps, top 6 by cpu):
+#     801  69.4 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#    4267   7.3 /usr/libexec/sysmond
+#     200   7.0 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#   84592   5.4 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code 
+#   50753   3.2 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+#    5616   3.1 claude
+# loadavg after: { 2.98 2.82 3.71 }
+# RR=/private/tmp/claude-501/s/351269813281/scratchpad/rr5.y3xGhV

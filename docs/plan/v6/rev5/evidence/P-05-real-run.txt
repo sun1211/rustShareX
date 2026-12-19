@@ -1,0 +1,32 @@
+# label=head-4adcb05f bin=/Users/tam/sharex-rev5/target/release/sharex-desktop (49884128 bytes) presses=10 rr=/private/tmp/claude-501/s/351269813281/scratchpad/rr5.osAtSW
+# displays: 2
+# load before (ps, top 6 by cpu):
+#   50842  83.9 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code 
+#     669  56.2 /System/Library/CoreServices/WindowManager.app/Contents/MacOS/WindowManager
+#     200  54.7 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#     801  22.4 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#     797  16.9 /System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal
+#     319  11.7 /System/Library/DriverExtensions/com.apple.AppleUserHIDDrivers.dext/com.apple.AppleUserHIDDrivers
+# loadavg before: { 2.59 2.61 3.92 }
+# launch 1 pid=35073: 4 marks, tray_ready=+186.9ms
+press 1: marks+7 windows_during=3 frontpid=35073 (app 35073) dismissed_by=escape windows_after=1
+press 2: marks+7 windows_during=3 frontpid=35073 (app 35073) dismissed_by=escape windows_after=1
+press 3: marks+7 windows_during=3 frontpid=35073 (app 35073) dismissed_by=escape windows_after=1
+press 4: marks+7 windows_during=3 frontpid=35073 (app 35073) dismissed_by=escape windows_after=1
+press 5: marks+7 windows_during=3 frontpid=35073 (app 35073) dismissed_by=escape windows_after=1
+press 6: marks+7 windows_during=3 frontpid=35073 (app 35073) dismissed_by=escape windows_after=1
+press 7: marks+7 windows_during=3 frontpid=35073 (app 35073) dismissed_by=escape windows_after=1
+press 8: marks+7 windows_during=3 frontpid=35073 (app 35073) dismissed_by=escape windows_after=1
+press 9: marks+7 windows_during=3 frontpid=35073 (app 35073) dismissed_by=escape windows_after=1
+press 10: marks+7 windows_during=3 frontpid=35073 (app 35073) dismissed_by=escape windows_after=1
+# after stop: pgrep -x sharex-desktop -> ''
+# files saved by the captures: 0 (a cancelled region capture saves none)
+# load after (ps, top 6 by cpu):
+#     801  57.6 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#   35938  46.1 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.815
+#     200  10.4 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#   84592   7.2 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code 
+#    1607   4.9 /Applications/Stats.app/Contents/MacOS/Stats
+#   84589   4.4 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper
+# loadavg after: { 2.74 2.63 3.87 }
+# RR=/private/tmp/claude-501/s/351269813281/scratchpad/rr5.osAtSW

@@ -1,0 +1,16 @@
+press | pressed→received | received→grab_started | grab (started→done) | done→window_created | created→first_frame | TOTAL pressed→first_frame | last window created (display 2)
+    1 |     0.5 |     1.9 |    80.7 |    11.1 |    23.7 |   117.9 |    94.3  (ms)
+    2 |     0.4 |     2.2 |    70.8 |    10.2 |    25.4 |   109.0 |    83.9  (ms)
+    3 |     0.4 |     1.7 |    78.6 |    10.5 |    20.0 |   111.2 |    91.3  (ms)
+    4 |     0.3 |     1.7 |    78.3 |    10.0 |    21.0 |   111.3 |    90.5  (ms)
+    5 |     0.3 |     1.7 |    79.2 |    10.4 |    23.0 |   114.6 |    91.7  (ms)
+    6 |     0.4 |     2.1 |    83.8 |    10.8 |    21.4 |   118.5 |    97.2  (ms)
+
+pressed→received         min     0.3  median     0.4  max     0.5
+received→grab_started    min     1.7  median     1.8  max     2.2
+grab                     min    70.8  median    78.9  max    83.8
+done→window_created      min    10.0  median    10.5  max    11.1
+created→first_frame      min    20.0  median    22.2  max    25.4
+TOTAL                    min   109.0  median   113.0  max   118.5
+
+T3e (hotkey_pressed → overlay_first_frame), 6 presses: min 109.0 / p50 113.0 / max 118.5 ms; gate 150 hard, goal 100

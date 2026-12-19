@@ -1,0 +1,28 @@
+# label=head-4adcb05f-window-open bin=/Users/tam/sharex-rev5/target/release/sharex-desktop (49884128 bytes) presses=6 rr=/private/tmp/claude-501/s/351269813281/scratchpad/rr5.EfOacF
+# displays: 2
+# load before (ps, top 6 by cpu):
+#     801  71.7 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#     200  14.5 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#   84592  13.2 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code 
+#    1607  13.2 /Applications/Stats.app/Contents/MacOS/Stats
+#   36937   4.8 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.815
+#     291   3.9 /usr/libexec/syspolicyd
+# loadavg before: { 2.78 2.69 3.80 }
+# launch 1 pid=37028: 5 marks, tray_ready=+236.3ms
+press 1: marks+7 windows_during=4 frontpid=37028 (app 37028) dismissed_by=escape windows_after=2
+press 2: marks+7 windows_during=4 frontpid=37028 (app 37028) dismissed_by=escape windows_after=2
+press 3: marks+7 windows_during=4 frontpid=37028 (app 37028) dismissed_by=escape windows_after=2
+press 4: marks+7 windows_during=4 frontpid=37028 (app 37028) dismissed_by=escape windows_after=2
+press 5: marks+7 windows_during=4 frontpid=37028 (app 37028) dismissed_by=escape windows_after=2
+press 6: marks+7 windows_during=4 frontpid=37028 (app 37028) dismissed_by=escape windows_after=2
+# after stop: pgrep -x sharex-desktop -> ''
+# files saved by the captures: 0 (a cancelled region capture saves none)
+# load after (ps, top 6 by cpu):
+#     801  69.0 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#    5616  24.2 claude
+#     200   9.9 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#   84592   7.5 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code 
+#   14950   6.4 /usr/libexec/replayd
+#   84589   4.0 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper
+# loadavg after: { 3.53 2.88 3.83 }
+# RR=/private/tmp/claude-501/s/351269813281/scratchpad/rr5.EfOacF

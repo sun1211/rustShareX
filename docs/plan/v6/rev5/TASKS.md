@@ -10,6 +10,56 @@
 
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
+| DONE | 12 | 7 (P-01, P-03, P-04, P-05, F-01, F-02, U-10) | 3 |
+| PARTIAL | 23 | 1 | 0 |
+| NOT STARTED | 9 | 27 | 22 |
+| BLOCKED-BY | 19 | 21 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **25** |
+
+Total rows = 63 + 57 + 25 = **145**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 7 (P-01, P-03, P-04, P-05, F-01, F-02, U-10) | 3 |
+| PARTIAL | 23 | 1 | 0 |
+| NOT STARTED | 9 | 27 | 22 |
+| BLOCKED-BY | 19 | 21 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **25** |
+
+Total rows = 63 + 57 + 25 = **145**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 7 (P-01, P-03, P-04, P-05, F-01, F-02, U-10) | 3 |
+| PARTIAL | 23 | 1 | 0 |
+| NOT STARTED | 9 | 27 | 22 |
+| BLOCKED-BY | 19 | 21 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **25** |
+
+Total rows = 63 + 57 + 25 = **145**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 7 (P-01, P-03, P-04, P-05, F-01, F-02, U-10) | 3 |
+| PARTIAL | 23 | 1 | 0 |
+| NOT STARTED | 9 | 26 | 22 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **25** |
+
+Total rows = 63 + 57 + 25 = **145**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 7 (P-01, P-03, P-04, P-05, F-01, F-02, U-10) | 3 |
+| PARTIAL | 23 | 1 | 0 |
+| NOT STARTED | 9 | 26 | 22 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **25** |
+
+Total rows = 63 + 57 + 25 = **145**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
 | DONE | 12 | 6 (P-01, P-03, P-04, F-01, F-02, U-10) | 3 |
 | PARTIAL | 23 | 2 | 0 |
 | NOT STARTED | 9 | 26 | 21 |
@@ -212,10 +262,10 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | id | title | req | depends on | state | attempts | last failure | reason | evidence | next |
 |---|---|---|---|---|---|---|---|---|---|
 | P-01 | ledger reconciliation | SP-1 | — | DONE | 1/2 | — | this file | `rev5/evidence/P-01-*.txt` | — |
-| P-02 | measuring environment | SP-2..4 | P-01, D24, D25 | PARTIAL | 1/2 | — | PF lines, empty-HOME launch (N-21) and the RR-2 tray launch PASS; the quiet check FAILS (the owner's Finder, VS Code, Chrome) so no timing number may be taken; Keychain break-it NOT VERIFIED (it needs the owner's click) | `rev5/evidence/P-02-*.txt`, `rev5/logs/P-02-build-release.txt` | owner answers S1 (quiet) and S2 (Keychain) in QUESTIONS.md §D, then re-check quiet and finish |
+| P-02 | measuring environment | SP-2..4 | P-01, D24, D25 | PARTIAL | 1/2 | — | tools built, PF lines PASS, displays=2, RR-2 tray launch ok (tray_ready +432 ms, no dialog); the quiet check is waived by the owner (S1, 2026-12-19); open: Keychain break-it (S2, recommended NOT VERIFIED) | `rev5/evidence/P-02-*.txt`, `rev5/logs/P-02-build-release.txt` | owner answers S2 |
 | P-03 | decision batch | R3 | — | DONE | 1/2 | — | 13 questions answered 2026-12-19 (dialog + "approve all"); Q-D26 is asked after P-07 | `rev5/QUESTIONS.md` §B, §C | — |
 | P-04 | harness fixes | SP-5 | P-01, D16 | DONE | 1/2 | — | T1a by D16 (highest sample from +30 s) already in the code, now held by a test with two break-its; check lines print min / median / max; idle-matrix threads are stored and printed for every variant (the 0 was the hand-made E-09 table); real run on $BASE: 20 / 19 / 19 / 19 | `rev5/logs/P-04-*.txt`, `rev5/evidence/P-04-*` | — |
-| P-05 | T3e split marks | T3e | D20, P-02 | PARTIAL | 1/2 | — | four marks added (D20 names), e2e order + gap test red then green, 5 break-its red, app_lifecycle 52/52; the real-hotkey run (RR-5 x10, five intervals) NOT VERIFIED: it needs the quiet machine and injects keys on the owner's screen (S1) | `rev5/logs/P-05-*.txt`, `apps/desktop/tests/e2e/E2E-REPORT.md` | owner answers S1; then RR-5 x10 on a release build of this commit |
+| P-05 | T3e split marks | T3e | D20, P-02 | DONE | 1/2 | — | six marks in order (e2e red then green, 5 break-its), N-23 fixed; real run in the tray state x10 twice: T3e p50 397.6 / 389.5 ms (observation: gate 150 FAIL), A/B with the window open 113.0 ms; strings app.counters = 0 | `rev5/logs/P-05-*.txt`, `rev5/evidence/P-05-*` | — |
 | P-06 | re-baseline + HEAD snapshot | PROC2 | P-02, P-04, D23, D24 | BLOCKED-BY P-02, P-04 | 0/2 | — | D24 answered (two displays); D23 answered "accept as is" but the later "approve all" would mean the 10-run re-run: asked again before P-06 runs | — | after P-02, P-04 |
 | P-07 | soak growth attribution | T1c | P-02 | NOT STARTED | 0/2 | — | — | — | |
 | P-08 | L8 step 1 finish | T1a | P-02, D22 | NOT STARTED | 0/2 | — | D22 retro-approved (answered) | — | after P-02 |
@@ -224,7 +274,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | F-02 | V6 corrections appendix | CC-4 | P-01 | DONE | 1/2 | — | Appendix F (R5-1 … R5-4) added to the V6 plan with pointers at §0.2 item 0, C-11, F1, F5 and §2.2 reading 3 | `PLAN_v6_improve_resource_consume.md` Appendix F; `rev5/logs/F-02-checks.txt` | — |
 | F-03 | soak growth fix | T1c | P-07, D26 | BLOCKED-BY P-07, D26 | 0/2 | — | — | — | |
 | F-04 | icon buffers | — | D27 | NOT STARTED | 0/2 | — | D27 = record only (answered): write the finding, no code | — | record in REPORT.md |
-| K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | BLOCKED-BY P-02, P-05 | 0/2 | — | D18 = new card K-01 approved (answered) | — | after P-05 |
+| K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | NOT STARTED | 0/2 | — | D18 = new card K-01 approved; P-05 gives the grab share: 87 ms of the 390 ms (2 displays), so K-01 cannot reach T3e alone | — | after P-02 (now only S2) |
 | U-01 | Z2 | T4a | P-01, P-02 | NOT STARTED | 0/2 | — | E-24 DONE in HEAD (fat LTO accepted, `482e40c0`) | `handoffs/E-24.md` | CHECK expected: DONE, no change |
 | U-02 | L3 | T1c, INV1 | P-07 | NOT STARTED | 0/2 | — | E-26 in HEAD (`5d3e06b7`); soak +11.0 vs ≤ +10 MB | `handoffs/E-26.md` | N-15 holds the open lines |
 | U-03 | S2 a–f | T3a | P-02, P-09, D19 | NOT STARTED | 0/2 | — | (f) retro-approved (D19, answered); (a)–(e) `awaiting-verdict` | `handoffs/E-27.md` | CHECK: (f) is in HEAD |
@@ -245,7 +295,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | U-18 | B5 | per V6 | I-02, U-17 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
 | U-19 | B6 | per V6 | I-02, U-18 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
 | U-20 | B7 | per V6 | I-02, U-19 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-21 | B8 | per V6 | I-02, U-20 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
+| U-21 | B8 | per V6 | I-02, U-20 | BLOCKED-BY I-02 | 0/2 | — | input from P-05: the tray-state T3e is 390 to 398 ms against 150 (N-25), 113 ms with the window open | — |  |
 | U-22 | B9 | per V6 | I-02, U-21 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
 | U-23 | B4e | per V6 | I-02, U-22 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
 | U-24 | X3-b | per V6 | I-02, U-23 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
@@ -303,6 +353,7 @@ Every row must be `DONE` or `NOT VERIFIED (+ command)` before I-01 (plan RK-1). 
 | N-22 | P-04 real run | the `commit` field of every results JSON is `git rev-parse --short HEAD` of the checkout that runs xtask (`xtask/src/resource/mod.rs:180`), not the commit of the binary given with `--bin`: the real run of P-04 measured a `$BASE` build (`48df4d2a`) and its JSON says `9150aab3`; P-06 compares `$BASE` and HEAD tables | label by the binary: a `--commit <id>` flag, or the binary's own version string if it carries one; test first, then fix before P-06 | NOT STARTED | `rev5/evidence/P-04-matrix/idle-matrix.json` |
 | N-23 | P-05 (code reading, then the e2e red) | `overlay_first_frame` was marked when the overlay's windows were **built** (`announce()` in `render_open`), not when a window drew content: `show_immediate` makes the OS window in a creation pass that draws nothing and draws the content in a later pass. The mark's own doc says "the first pass that drew a region overlay window". So T3e (real hotkey → `overlay_first_frame`, E-09: 246.7 ms) stopped before the window creation and the first draw | test first: the e2e order test with a gap of at least 1 ms between `overlay_window_created` and `overlay_first_frame` (red: 0.2 ms); then the flag `drawn` set in the content closure | DONE | `rev5/logs/P-05-red-gap.txt`, `P-05-green-gap.txt`, `P-05-breakit-e2e.txt` |
 | N-24 | P-05 gates | `cargo clippy -p sharex-desktop --features e2e --all-targets -- -D warnings` fails in `apps/desktop/tests/e2e/idle_release.rs` (5 `println!` in helper functions, lines 128, 192, 203, 212, 213; `print_stdout` is deny, tests inside a `#[test]` fn are allowed); commit `ce05673b`, not touched by P-05 | the helpers print through the test harness's own channel or carry a reasoned `#[allow]`; red first = the clippy line | NOT STARTED | `rev5/logs/P-05-gates.txt` |
+| N-25 | P-05 real run | in the tray state (main window hidden) a real hotkey takes **p50 397.6 ms** (second pass 389.5) to the first overlay frame; the same binary with the main window open takes 113.0 ms. `pressed→received` is a flat 101 ms (spread 1 ms) against 0.4 ms with the window open; `done→window_created` 65.5 against 10.5 ms; `created→first_frame` 140.5 against 22.2 ms. Hypothesis (not proven): a hidden root window runs frames only on a slow cadence, so each hand-off of the capture waits for one | decide the B8 ladder rung with U-21 from these marks; before that, read eframe 0.37's handling of a hidden root viewport and show it with a `ctx.request_repaint` timing test | NOT STARTED (belongs to U-21) | `rev5/evidence/P-05-t3e-split.txt`, `P-05-t3e-split-2.txt`, `P-05-t3e-split-window-open.txt` |
 
 ---
 
