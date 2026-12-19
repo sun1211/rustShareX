@@ -6,7 +6,7 @@ Plan: `docs/plan/v7/plan_v6_rev5_remain.md` §10. One section per card: criteria
 
 | Done | Current | Next (what the owner follows) |
 |---|---|---|
-| P-01, P-03, F-02, F-01, N-20 | P-02 (measuring environment): tools built, PF lines PASS, `displays=2`; **the quiet check fails (Finder 62–77 % CPU)**, HEAD release build running | P-04 (no measuring), then P-05 / P-07 / P-08 / P-09 once the quiet check passes |
+| P-01, P-03, F-02, F-01, P-04, U-10 (cards); N-20, N-21, N-23 (new rows); E-33 | **Waiting for the owner on S1 to S4 (`QUESTIONS.md` section D).** P-02 and P-05 are PARTIAL: the machine is not quiet (Finder, VS Code, Chrome), so no CPU, wake-up or latency number may be taken, and the real-hotkey run of P-05 needs you away from the screen | Your answers: **S1** a quiet session (about 2 h) or a time window, **S2** the Keychain break-it (recommended: NOT VERIFIED), **S3** how to label a result by its binary, **S4** what the CI job should fail today. Then, in order: P-05 real run (RR-5 x10), P-06 re-baseline, P-07, P-08, P-09, K-01, U-01 to U-03. Without a quiet machine I continue with U-06, U-12 and the new rows N-22, N-24 |
 
 ---
 
