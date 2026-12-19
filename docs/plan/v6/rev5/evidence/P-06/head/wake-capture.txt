@@ -1,0 +1,13 @@
+xtask resource: wake-capture on /Users/tam/sharex-rev5/target-dev/e2e/sharex-desktop (10 run(s))
+[wake-capture] round 0: overlay after 41 ms (warm-up, discarded)
+[wake-capture] round 1: overlay after 71 ms
+[wake-capture] round 2: overlay after 55 ms
+[wake-capture] round 3: overlay after 67 ms
+[wake-capture] round 4: overlay after 64 ms
+[wake-capture] round 5: overlay after 69 ms
+[wake-capture] round 6: overlay after 55 ms
+[wake-capture] round 7: overlay after 55 ms
+[wake-capture] round 8: overlay after 51 ms
+[wake-capture] round 9: overlay after 61 ms
+[wake-capture] round 10: overlay after 66 ms
+xtask resource: wrote /Users/tam/data/ai/shareX_Rust/docs/plan/v6/rev5/evidence/P-06/head/wake-capture.json

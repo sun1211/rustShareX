@@ -1,0 +1,12 @@
+xtask resource: start-window on /Users/tam/sharex-rev5/target/release/sharex-desktop (10 run(s))
+[start-window] run 1: mark `main_window_first_frame` after 292 ms, cpu to +5 s 410 ms
+[start-window] run 2: mark `main_window_first_frame` after 271 ms, cpu to +5 s 400 ms
+[start-window] run 3: mark `main_window_first_frame` after 641 ms, cpu to +5 s 530 ms
+[start-window] run 4: mark `main_window_first_frame` after 363 ms, cpu to +5 s 430 ms
+[start-window] run 5: mark `main_window_first_frame` after 434 ms, cpu to +5 s 680 ms
+[start-window] run 6: mark `main_window_first_frame` after 316 ms, cpu to +5 s 670 ms
+[start-window] run 7: mark `main_window_first_frame` after 324 ms, cpu to +5 s 840 ms
+[start-window] run 8: mark `main_window_first_frame` after 331 ms, cpu to +5 s 460 ms
+[start-window] run 9: mark `main_window_first_frame` after 294 ms, cpu to +5 s 320 ms
+[start-window] run 10: mark `main_window_first_frame` after 294 ms, cpu to +5 s 320 ms
+xtask resource: wrote /Users/tam/data/ai/shareX_Rust/docs/plan/v6/rev5/evidence/P-06/head/start-window.json

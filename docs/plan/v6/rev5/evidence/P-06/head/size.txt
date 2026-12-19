@@ -1,0 +1,3 @@
+xtask resource: size on /Users/tam/sharex-rev5/target/release/sharex-desktop (1 run(s))
+[size] /Users/tam/sharex-rev5/target/release/sharex-desktop: 49884128 B (49.88 MB), gzip -9 21807498 B, xz -9e 14570540 B
+xtask resource: wrote /Users/tam/data/ai/shareX_Rust/docs/plan/v6/rev5/evidence/P-06/head/size.json

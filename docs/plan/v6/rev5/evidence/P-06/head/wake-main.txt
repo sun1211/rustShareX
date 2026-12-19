@@ -1,0 +1,12 @@
+xtask resource: wake-main on /Users/tam/sharex-rev5/target/release/sharex-desktop (10 run(s))
+[wake-main] run 1: second launch exit Some(0) after 17 ms, first frame after 154 ms
+[wake-main] run 2: second launch exit Some(0) after 29 ms, first frame after 163 ms
+[wake-main] run 3: second launch exit Some(0) after 32 ms, first frame after 160 ms
+[wake-main] run 4: second launch exit Some(0) after 18 ms, first frame after 144 ms
+[wake-main] run 5: second launch exit Some(0) after 17 ms, first frame after 138 ms
+[wake-main] run 6: second launch exit Some(0) after 17 ms, first frame after 135 ms
+[wake-main] run 7: second launch exit Some(0) after 26 ms, first frame after 148 ms
+[wake-main] run 8: second launch exit Some(0) after 33 ms, first frame after 156 ms
+[wake-main] run 9: second launch exit Some(0) after 30 ms, first frame after 167 ms
+[wake-main] run 10: second launch exit Some(0) after 24 ms, first frame after 158 ms
+xtask resource: wrote /Users/tam/data/ai/shareX_Rust/docs/plan/v6/rev5/evidence/P-06/head/wake-main.json

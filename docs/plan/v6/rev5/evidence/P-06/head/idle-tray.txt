@@ -1,0 +1,26 @@
+xtask resource: idle-tray on /Users/tam/sharex-rev5/target/release/sharex-desktop (3 run(s))
+[idle-tray run 1] pid 18984, arguments ["-silent", "-multi", "-NSAppSleepDisabled", "YES"]
+[idle-tray run 1] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.1 MB, cpu 330 ms, threads 13, fds 43
+[idle-tray run 1] +15s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.0 MB, cpu 330 ms, threads 8, fds 43
+[idle-tray run 1] +30s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 116.6 MB, cpu 330 ms, threads 8, fds 43
+[idle-tray run 1] +60s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 116.6 MB, cpu 330 ms, threads 7, fds 43
+[idle-tray run 1] +90s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 116.8 MB, cpu 340 ms, threads 7, fds 43
+[idle-tray run 1] window 301.1 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 0 in 300 s (0.00/s, 3 since the start), power 0
+[idle-tray run 1] +end: footprint 41.0 MB, Malloc Large 0.0 MB, rss 94.8 MB, cpu 350 ms, threads 6, fds 43
+[idle-tray run 2] pid 28021, arguments ["-silent", "-multi", "-NSAppSleepDisabled", "YES"]
+[idle-tray run 2] +5s: footprint 38.0 MB, Malloc Large 0.0 MB, rss 112.0 MB, cpu 320 ms, threads 12, fds 43
+[idle-tray run 2] +15s: footprint 38.0 MB, Malloc Large 0.0 MB, rss 111.9 MB, cpu 320 ms, threads 8, fds 43
+[idle-tray run 2] +30s: footprint 38.0 MB, Malloc Large 0.0 MB, rss 111.9 MB, cpu 320 ms, threads 8, fds 43
+[idle-tray run 2] +60s: footprint 38.0 MB, Malloc Large 0.0 MB, rss 92.6 MB, cpu 320 ms, threads 7, fds 43
+[idle-tray run 2] +90s: footprint 38.0 MB, Malloc Large 0.0 MB, rss 95.3 MB, cpu 330 ms, threads 8, fds 43
+[idle-tray run 2] window 301.1 s: cpu 20 ms (0.0066 %), top cpu 0 %, wake-ups 6 in 300 s (0.02/s, 9 since the start), power 0
+[idle-tray run 2] +end: footprint 38.0 MB, Malloc Large 0.0 MB, rss 82.0 MB, cpu 350 ms, threads 7, fds 43
+[idle-tray run 3] pid 35585, arguments ["-silent", "-multi", "-NSAppSleepDisabled", "YES"]
+[idle-tray run 3] +5s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 112.4 MB, cpu 310 ms, threads 13, fds 43
+[idle-tray run 3] +15s: footprint 38.0 MB, Malloc Large 0.0 MB, rss 112.2 MB, cpu 310 ms, threads 8, fds 43
+[idle-tray run 3] +30s: footprint 38.0 MB, Malloc Large 0.0 MB, rss 112.2 MB, cpu 310 ms, threads 8, fds 43
+[idle-tray run 3] +60s: footprint 38.0 MB, Malloc Large 0.0 MB, rss 93.4 MB, cpu 310 ms, threads 7, fds 43
+[idle-tray run 3] +90s: footprint 38.0 MB, Malloc Large 0.0 MB, rss 95.7 MB, cpu 330 ms, threads 7, fds 43
+[idle-tray run 3] window 301.1 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 4 in 300 s (0.01/s, 6 since the start), power 0
+[idle-tray run 3] +end: footprint 36.0 MB, Malloc Large 0.0 MB, rss 83.2 MB, cpu 340 ms, threads 7, fds 43
+xtask resource: wrote /Users/tam/data/ai/shareX_Rust/docs/plan/v6/rev5/evidence/P-06/head/idle-tray.json

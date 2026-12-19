@@ -1,0 +1,61 @@
+{
+  "commit": "4adcb05f",
+  "groups": {},
+  "machine": "Apple M1",
+  "max": {
+    "growth_mb": 234.0,
+    "s0_after_mb": 283.0,
+    "s0_mb": 53.0
+  },
+  "median": {
+    "growth_mb": 175.0,
+    "s0_after_mb": 228.0,
+    "s0_mb": 49.0
+  },
+  "min": {
+    "growth_mb": 77.0,
+    "s0_after_mb": 126.0,
+    "s0_mb": 49.0
+  },
+  "notes": [
+    "e2e build, fake display 320x200: the pictures are small, so this is the count of captures and editor cycles, not the 1080p / 4K / 5760x2160 mix of plan §1.1 (the release build's real soak is recipe RR-12); the gate T1c is read on the release build"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "growth_mb": 175.0,
+    "s0_after_mb": 228.0,
+    "s0_mb": 49.0
+  },
+  "p95": {
+    "growth_mb": 234.0,
+    "s0_after_mb": 283.0,
+    "s0_mb": 53.0
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "growth_mb": 234.0,
+        "s0_after_mb": 283.0,
+        "s0_mb": 49.0
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "growth_mb": 77.0,
+        "s0_after_mb": 126.0,
+        "s0_mb": 49.0
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "growth_mb": 175.0,
+        "s0_after_mb": 228.0,
+        "s0_mb": 53.0
+      }
+    }
+  ],
+  "scenario": "soak-35"
+}

@@ -1,0 +1,24 @@
+# pass on 4adcb05f: bin=/Users/tam/sharex-rev5/target/release/sharex-desktop (49884128 bytes) e2e=/Users/tam/sharex-rev5/target-dev/e2e/sharex-desktop; displays=2; started Sat Dec 19 20:21:17 +07 2026
+=== size runs=1 start 20:21:17
+=== size exit=0 end 20:21:38
+=== start-silent runs=10 start 20:21:38
+=== start-silent exit=0 end 20:22:32
+=== start-window runs=10 start 20:22:33
+=== start-window exit=0 end 20:23:27
+=== idle-real runs=3 start 20:23:27
+=== idle-real exit=0 end 20:43:01
+=== idle-first-run runs=3 start 20:43:01
+=== idle-first-run exit=0 end 21:02:36
+=== idle-tray runs=3 start 21:02:36
+=== idle-tray exit=0 end 21:22:10
+=== idle-window runs=3 start 21:22:10
+=== idle-window exit=0 end 21:41:45
+=== idle-matrix runs=3 start 21:41:45
+=== idle-matrix exit=0 end 22:14:00
+=== wake-main runs=10 start 22:14:00
+=== wake-main exit=0 end 22:15:43
+=== wake-capture runs=10 start 22:15:43
+=== wake-capture exit=0 end 22:15:53
+=== soak-35 runs=3 start 22:15:53
+=== soak-35 exit=0 end 22:24:49
+# pass finished Sat Dec 19 22:24:49 +07 2026

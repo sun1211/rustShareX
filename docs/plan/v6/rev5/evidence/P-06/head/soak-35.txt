@@ -1,0 +1,8 @@
+xtask resource: soak-35 on /Users/tam/sharex-rev5/target-dev/e2e/sharex-desktop (3 run(s))
+[soak-35] run 1: S0 49.0 MB
+[soak-35] run 1: S0' 283.0 MB (+234.0 MB)
+[soak-35] run 2: S0 49.0 MB
+[soak-35] run 2: S0' 126.0 MB (+77.0 MB)
+[soak-35] run 3: S0 53.0 MB
+[soak-35] run 3: S0' 228.0 MB (+175.0 MB)
+xtask resource: wrote /Users/tam/data/ai/shareX_Rust/docs/plan/v6/rev5/evidence/P-06/head/soak-35.json

@@ -1,0 +1,154 @@
+# before size at 20:21:17, loadavg { 20.72 13.06 7.65 }
+  801  66.7 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  16.5 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+ 5616  12.7 claude
+84592   4.8 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS
+  291   4.5 /usr/libexec/syspolicyd
+84589   4.2 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helpe
+# after size at 20:21:38, loadavg { 15.73 12.42 7.55 }
+68122  56.3 /Users/tam/.rustup/toolchains/1.97.0-aarch64-apple-darwin/bin/rustc
+  801  43.7 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+50842  42.0 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS
+50884  16.5 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helpe
+  130  15.8 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/FSEvents.framework/Version
+  200  12.2 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+# before start-silent at 20:21:38, loadavg { 15.73 12.42 7.55 }
+68122  57.1 /Users/tam/.rustup/toolchains/1.97.0-aarch64-apple-darwin/bin/rustc
+  801  44.6 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+50842  28.1 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS
+50884  25.2 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helpe
+  130  16.1 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/FSEvents.framework/Version
+  200  12.1 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+# after start-silent at 20:22:32, loadavg { 8.00 10.80 7.25 }
+  801  76.8 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+69761  74.2 /Users/tam/tmp/rust_git_ext/target/debug/gitext
+  200  47.4 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+50753  16.9 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+50842  14.1 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS
+  204  13.6 /System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow
+# before start-window at 20:22:33, loadavg { 8.00 10.80 7.25 }
+69761  80.1 /Users/tam/tmp/rust_git_ext/target/debug/gitext
+  801  77.1 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  50.3 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  798  15.3 /System/Library/CoreServices/Dock.app/Contents/MacOS/Dock
+  319  13.5 /System/Library/DriverExtensions/com.apple.AppleUserHIDDrivers.dext/com.apple.AppleUserHIDDrivers
+  204  13.1 /System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow
+# after start-window at 20:23:27, loadavg { 4.97 9.49 6.98 }
+  801  58.6 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+71075  44.1 /Users/tam/.rustup/toolchains/1.97.0-aarch64-apple-darwin/bin/rustc
+  200  22.8 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  130  16.8 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/FSEvents.framework/Version
+  672   6.3 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent
+  311   6.2 /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Resources/backgroundtaskmanag
+# before idle-real at 20:23:27, loadavg { 4.97 9.49 6.98 }
+  801  49.0 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+71075  43.0 /Users/tam/.rustup/toolchains/1.97.0-aarch64-apple-darwin/bin/rustc
+  200  30.6 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  554  26.6 /System/Library/PrivateFrameworks/BiomeStreams.framework/Support/BiomeAgent
+50884  25.3 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helpe
+  672  21.5 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent
+# after idle-real at 20:43:01, loadavg { 3.34 3.54 4.39 }
+63308  99.5 target/debug/xtask
+  801  66.9 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200   9.5 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+50842   5.6 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS
+  311   4.6 /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Resources/backgroundtaskmanag
+  204   3.0 /System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow
+# before idle-first-run at 20:43:01, loadavg { 3.34 3.54 4.39 }
+63308  99.4 target/debug/xtask
+  801  69.2 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  19.3 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  311   9.9 /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Resources/backgroundtaskmanag
+  672   5.8 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent
+50842   4.2 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS
+# after idle-first-run at 21:02:36, loadavg { 3.21 4.01 3.91 }
+  801  44.5 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  30.9 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+73366  24.5 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+50842  22.3 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS
+  311  12.4 /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Resources/backgroundtaskmanag
+  205  10.9 /usr/libexec/runningboardd
+# before idle-tray at 21:02:36, loadavg { 3.21 4.01 3.91 }
+  801  44.8 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  42.7 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+73366  24.5 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+50842  13.6 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS
+  672   9.1 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent
+18714   9.0 /Users/tam/.rustup/toolchains/1.97.0-aarch64-apple-darwin/bin/rustc
+# after idle-tray at 21:22:10, loadavg { 4.13 4.00 3.85 }
+  801  53.8 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  44.9 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+44079  24.4 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+44109  13.3 /Users/tam/.rustup/toolchains/1.97.0-aarch64-apple-darwin/bin/rustdoc
+50773   9.2 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+44236   8.5 /System/Library/Frameworks/Metal.framework/Versions/A/XPCServices/MTLCompilerService.xpc/Contents/
+# before idle-window at 21:22:10, loadavg { 4.13 4.00 3.85 }
+  801  53.5 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  45.8 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+44079  23.9 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+44109  12.1 /Users/tam/.rustup/toolchains/1.97.0-aarch64-apple-darwin/bin/rustdoc
+  311  12.0 /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Resources/backgroundtaskmanag
+50773   8.6 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+# after idle-window at 21:41:45, loadavg { 4.33 4.15 3.79 }
+  801  43.2 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  19.7 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  311  11.2 /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Resources/backgroundtaskmanag
+89796   7.6 /usr/libexec/spotlightknowledged.updater
+68035   7.5 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+50753   7.0 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+# before idle-matrix at 21:41:45, loadavg { 4.33 4.15 3.79 }
+  801  43.2 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  19.7 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  311  11.2 /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Resources/backgroundtaskmanag
+89796   7.6 /usr/libexec/spotlightknowledged.updater
+68035   7.5 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+50753   7.0 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+# after idle-matrix at 22:14:00, loadavg { 2.50 2.86 3.02 }
+29713  92.3 target/debug/xtask
+  801  67.4 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+50842  59.9 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS
+  200  17.2 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  311   9.1 /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Resources/backgroundtaskmanag
+ 1607   3.5 /Applications/Stats.app/Contents/MacOS/Stats
+# before wake-main at 22:14:00, loadavg { 2.50 2.86 3.02 }
+29713  92.3 target/debug/xtask
+  801  67.4 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+50842  59.9 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS
+  200  17.2 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  311   9.1 /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Resources/backgroundtaskmanag
+ 1607   3.5 /Applications/Stats.app/Contents/MacOS/Stats
+# after wake-main at 22:15:43, loadavg { 3.25 3.12 3.11 }
+  801  63.8 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  29.1 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+50753  20.3 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  554  15.4 /System/Library/PrivateFrameworks/BiomeStreams.framework/Support/BiomeAgent
+  672  14.0 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent
+  311   7.3 /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Resources/backgroundtaskmanag
+# before wake-capture at 22:15:43, loadavg { 3.25 3.12 3.11 }
+  801  74.7 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  31.0 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  554  26.3 /System/Library/PrivateFrameworks/BiomeStreams.framework/Support/BiomeAgent
+50753  14.7 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  672  14.1 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent
+  311  12.8 /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Resources/backgroundtaskmanag
+# after wake-capture at 22:15:53, loadavg { 3.38 3.15 3.12 }
+  801  83.1 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  44.3 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+29885  14.3 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+  672   5.1 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent
+  669   3.3 /System/Library/CoreServices/WindowManager.app/Contents/MacOS/WindowManager
+    1   2.5 /sbin/launchd
+# before soak-35 at 22:15:53, loadavg { 3.38 3.15 3.12 }
+  801  74.8 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  43.1 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+ 1607  14.8 /Applications/Stats.app/Contents/MacOS/Stats
+  672  12.3 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent
+  311  11.4 /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Resources/backgroundtaskmanag
+29885   8.7 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+# after soak-35 at 22:24:49, loadavg { 2.68 2.56 2.75 }
+  801  77.7 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200   5.6 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  319   1.1 /System/Library/DriverExtensions/com.apple.AppleUserHIDDrivers.dext/com.apple.AppleUserHIDDrivers
+79043   0.9 /System/Library/CoreServices/MacInCallService.app/Contents/MacOS/MacInCallService
+50753   0.7 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+46563   0.6 /usr/libexec/taskgated
