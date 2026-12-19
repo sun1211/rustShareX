@@ -285,9 +285,9 @@ pub fn run(args: &[String]) -> i32 {
     // function still owns the platform.
     let main_start = {
         let saved = main_bounds::saved_bounds_of_file(platform.fs.as_ref(), &personal);
-        // Displays that cannot be listed hold no point, so a saved position is then dropped and the system places the window
-        let listed = platform.displays.list().unwrap_or_default();
-        main_bounds::start_bounds(&saved, &|x, y| main_bounds::point_on_display(&listed, x, y))
+        // Displays that cannot be listed hold no point, so a saved position is then dropped and the system places the window;
+        // they are listed only when a saved position has to be checked (it asks the window server)
+        main_bounds::start_bounds_on(&saved, platform.displays.as_ref())
     };
     // The SilentRun and ShowTray settings decide with `-silent` whether the main window opens; the file is read now for the
     // same reason as the bounds

@@ -10,18 +10,11 @@ use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup};
 use sharex_desktop::gpu_options;
 use std::future::Future;
 use std::pin::pin;
-use std::sync::Arc;
-use std::task::{Context, Poll, Wake, Waker};
+use std::task::{Context, Poll, Waker};
 
 /// Runs a future to its end on this thread (the adapter request answers at once).
 fn block_on<T>(future: impl Future<Output = T>) -> T {
-    /// A waker that does nothing: the thread polls in a loop.
-    struct Idle;
-    impl Wake for Idle {
-        fn wake(self: Arc<Self>) {}
-    }
-    let waker = Waker::from(Arc::new(Idle));
-    let mut context = Context::from_waker(&waker);
+    let mut context = Context::from_waker(Waker::noop());
     let mut future = pin!(future);
     // Poll until the future answers
     loop {

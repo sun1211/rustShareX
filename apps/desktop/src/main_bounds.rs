@@ -126,6 +126,17 @@ pub fn start_bounds(saved: &SavedBounds, on_display: &dyn Fn(f64, f64) -> bool) 
     bounds
 }
 
+/// [`start_bounds`] over the platform's displays, which are listed only when a remembered position has to be checked: listing them
+/// asks the window server (plan v6 card S2, item (f)), so a start with no remembered position never does it.
+pub fn start_bounds_on(saved: &SavedBounds, displays: &dyn sx_platform::displays::Displays) -> MainBounds {
+    let listed = std::cell::OnceCell::new();
+    start_bounds(saved, &|x, y| {
+        // The first check lists the displays; a list that cannot be read holds no point
+        let list = listed.get_or_init(|| displays.list().unwrap_or_default());
+        point_on_display(list, x, y)
+    })
+}
+
 /// The `settings.set` edits for the bounds to remember: the member name and the value, in the original's `Point` and `Size`
 /// spelling with whole pixels.
 pub fn bounds_writes(remembered: &RememberedBounds) -> Vec<(&'static str, serde_json::Value)> {
