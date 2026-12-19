@@ -21,7 +21,7 @@
 //! `<out>/<scenario>.json` (`<out>` defaults to `<target>/resource`) and `<out>/report.md`:
 //!
 //! ```text
-//! { "scenario": "idle-real", "commit": "<short hash>", "os": "macOS 27.3", "machine": "Apple M1",
+//! { "scenario": "idle-real", "commit": "<--commit, else the short hash of HEAD>", "os": "macOS 27.3", "machine": "Apple M1",
 //!   "runs":   [ { "label": "", "metrics": { "<name>": <number or null>, ... } }, ... ],
 //!   "median": { "<name>": <number>, ... },   // the ceil(n/2)-th smallest of the runs that measured it
 //!   "p50":    { ... },                        // the same number
@@ -112,6 +112,30 @@ fn flag_value<'a>(args: &'a [String], name: &str) -> Result<Option<&'a str>, Str
         .ok_or(format!("{name} needs a value"))
 }
 
+/// The longest label `--commit` takes: a full SHA-1 id.
+const COMMIT_LABEL_MAX: usize = 40;
+
+/// The commit a results file is labelled with (row N-22): the value of `--commit`, else the checkout's HEAD from `head`.
+///
+/// The harness runs the binary it is given (`--bin`), and that binary may be a build of another commit than the checkout's
+/// HEAD (the `$BASE` build of a worktree); the flag says which commit the numbers belong to. The label goes into the results
+/// JSON and `report.md` as it is, so it must be a plain id: letters, digits, `.`, `-` and `_`, 1 to 40 of them.
+pub(crate) fn commit_label(args: &[String], head: impl FnOnce() -> String) -> Result<String, String> {
+    // No flag: the checkout's HEAD, as before; git is asked only here
+    let Some(label) = flag_value(args, "--commit")? else {
+        return Ok(head());
+    };
+    // A label that is empty, too long or holds anything else than id characters is refused, not cleaned
+    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_');
+    // The error names the flag and the rule, and the value it refused, so the person can correct the line
+    if label.is_empty() || label.len() > COMMIT_LABEL_MAX || !label.chars().all(plain) {
+        return Err(format!(
+            "--commit: `{label}` is not a plain id (1 to {COMMIT_LABEL_MAX} of letters, digits, `.`, `-`, `_`)"
+        ));
+    }
+    Ok(label.to_owned())
+}
+
 /// `cargo xtask resource …`
 pub(crate) fn run(args: &[String]) -> Result<(), String> {
     let out_dir = flag_value(args, "--out")?.map_or_else(|| target_dir().join("resource"), PathBuf::from);
@@ -137,7 +161,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         };
     }
     let name = flag_value(args, "--scenario")?.ok_or(format!(
-        "usage: cargo xtask resource --scenario <{}> | --check [--scope ci|local]",
+        "usage: cargo xtask resource --scenario <{}> [--commit <id>] | --check [--scope ci|local]",
         Scenario::ALL.map(Scenario::name).join("|")
     ))?;
     let scenario = Scenario::parse(name).ok_or(format!("unknown scenario `{name}`"))?;
@@ -183,7 +207,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         update_size_ratchet(scenario, &outcome)?;
     }
     // The document that goes next to the others
-    let commit = first_line("git", &["rev-parse", "--short", "HEAD"]);
+    let commit = commit_label(args, || first_line("git", &["rev-parse", "--short", "HEAD"]))?;
     let os = format!("macOS {}", first_line("sw_vers", &["-productVersion"]));
     let machine = first_line("sysctl", &["-n", "machdep.cpu.brand_string"]);
     let document = results_json(scenario.name(), &commit, &os, &machine, &outcome);

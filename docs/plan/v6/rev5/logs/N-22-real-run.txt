@@ -1,0 +1,15 @@
+# checkout HEAD: da702aad; the binary is the $BASE build of 48df4d2a (54451680 bytes)
+
+$ cargo xtask resource --scenario size --bin $BASE_BIN --commit 48df4d2a --out a
+[size] /Users/tam/sharex-rev5/target-base/release/sharex-desktop: 54451680 B (54.45 MB), gzip -9 23235681 B, xz -9e 15217296 B
+xtask resource: wrote /private/tmp/claude-501/s/351269813281/scratchpad/n22/a/size.json
+commit in the results: 48df4d2a
+commit in report.md  : commit `48df4d2a`, macOS 27.3, Apple M1, 1 run(s)
+
+$ ... (no --commit)
+xtask resource: wrote /private/tmp/claude-501/s/351269813281/scratchpad/n22/b/size.json
+commit in the results: da702aad  (the checkout's HEAD, as before)
+
+$ ... --commit "a b"  (refused)
+xtask resource: --commit: `a b` is not a plain id (1 to 40 of letters, digits, `.`, `-`, `_`)
+exit=1; files written: 0

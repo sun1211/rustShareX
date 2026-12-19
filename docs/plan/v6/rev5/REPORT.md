@@ -6,7 +6,7 @@ Plan: `docs/plan/v7/plan_v6_rev5_remain.md` §10. One section per card: criteria
 
 | Done | Current | Next (what the owner follows) |
 |---|---|---|
-| P-01, P-03, F-02, F-01, P-04, **P-05**, U-10 (cards); N-20, N-21, N-23 (new rows); E-33. **S1 answered: measure on the normal OS** (every run quotes the machine load) | **N-22** (label a results file with the binary's commit, test first), the prerequisite of P-06; then the D23 re-ask | **P-06** re-baseline (`$BASE` and HEAD, two passes), P-07, P-08, P-09, K-01, U-01 to U-03. **Finding of P-05: T3e is 390 to 398 ms in the tray state (gate 150) and 113 ms with the window open (N-25, for U-21).** Still open for you: S2 (Keychain break-it), S3 (`--commit`), S4 (what the CI job fails today) |
+| P-01, P-03, F-02, F-01, P-04, P-05, U-10 (cards); N-20, N-21, N-22, N-23 (new rows); E-33. **S1 answered: measure on the normal OS** (every run quotes the machine load) | **P-06** re-baseline of `$BASE` and HEAD: waits for the **D23** question (two answers conflict, see QUESTIONS section A row 10) | P-06, then P-07, P-08, P-09, K-01, U-01 to U-03. **Finding of P-05: T3e is 390 to 398 ms in the tray state (gate 150) and 113 ms with the window open (N-25, for U-21).** Open for you: S2 (Keychain break-it), S4 (what the CI job fails today); S3 was built as (a) |
 
 ---
 
@@ -260,3 +260,22 @@ Plan: `docs/plan/v7/plan_v6_rev5_remain.md` §10. One section per card: criteria
 | gates | fmt, clippy `-p xtask`, `cargo test -p xtask`, `xtask comments`, `xtask deny` | `exit=0`, `Finished`, `103 + 14 + 7 + 4 passed`, `ok (2088 files, 0 baseline exceptions)`, `bans ok, licenses ok, sources ok` | `logs/U-10-gates.txt` |
 
 **Verdict: PASS** for criteria 1, 2 and 4; criterion 3 is written and parses but **NOT VERIFIED**: the job has not run on GitHub (nothing is pushed). Command for the owner: open a pull request that touches `apps/` or `crates/` and read the `resource` job of `bench`. **Owner question S4 (QUESTIONS.md section D):** the job is red on arrival with the real budgets file, because the gates it enforces are the ones you decided to keep as FAIL. **Assumed:** the hosted runner has no Keychain dialog (the harness launches with an empty `HOME`, N-21) and runs the tray idle state without Screen Recording. **Not changed:** the T4d ratchet number (yours to set).
+
+---
+
+## N-22 · The results file names the commit of the binary (DONE), found by P-04, needed by P-06
+
+**Criteria.** (1) `cargo xtask resource --scenario <s> --commit <id>` writes `<id>` as `commit` in the results JSON and in `report.md`, and does not ask git. (2) Without the flag the label is the checkout's HEAD, as before. (3) A label that is not a plain id (empty, a space, `../x`, a quote, `$(id)`, longer than 40) is refused with an error that names `--commit`, and nothing is written. Owner question S3 (recommended option (a), taken; (b) stays open for the owner).
+
+| Step | Command | Output (verbatim, trimmed) | File |
+|---|---|---|---|
+| tests first, against a stub that ignores the flag | `cargo test -p xtask --test resource` | `a_commit_flag_labels_the_run_with_the_commit_of_the_binary ... FAILED`, `a_commit_label_that_is_not_a_plain_id_is_refused ... FAILED`; `without_the_commit_flag_the_label_is_the_head_of_the_checkout` passes (a guard) | `logs/N-22-red.txt` |
+| green | `cargo test -p xtask` | `103 + 17 + 7 + 4 passed` | `logs/N-22-green.txt` |
+| break-it 1: the flag ignored | same | 2 FAILED; restored, `diff -q` silent | `logs/N-22-breakit.txt` |
+| break-it 2: no check of the characters | same | `a_commit_label_that_is_not_a_plain_id_is_refused ... FAILED`; restored | same |
+| break-it 3: no length limit | same | the same test FAILED (41 characters accepted); restored | same |
+| break-it 4: git asked even with the flag | same | `a_commit_flag_labels_the_run_with_the_commit_of_the_binary ... FAILED` (the test's `head` panics); restored | same |
+| real run | `cargo xtask resource --scenario size --bin <$BASE build of 48df4d2a> --commit 48df4d2a` from the checkout at `da702aad` | `commit in the results: 48df4d2a`; report.md: `commit \`48df4d2a\`, macOS 27.3, Apple M1, 1 run(s)`; without the flag `da702aad`; with `--commit "a b"`: `--commit: \`a b\` is not a plain id (...)`, `exit=1; files written: 0` | `logs/N-22-real-run.txt` |
+| gates | fmt, clippy `-p xtask`, `cargo test -p xtask`, comments, deny | `exit=0`, `Finished`, `103 + 17 + 7 + 4 passed`, `ok (2088 files, 0 baseline exceptions)`, `bans ok, licenses ok, sources ok` | `logs/N-22-gates.txt` |
+
+**Verdict: PASS.** **Why the evidence supports it.** The real harness, run from a checkout whose HEAD is not the binary's commit, writes the commit it is given; the three tests fail when the flag, the character check, the length limit or the lazy git call is removed. **Assumed:** the person passes the right id (the harness cannot read it from the binary, which is option (b)). **Left open:** P-06 must pass `--commit` for every `$BASE` and HEAD run; a run without it is still labelled with the checkout's HEAD.

@@ -18,6 +18,7 @@ mod resource;
 
 /// The cases, in a module whose name holds `resource` so `cargo test -p xtask resource` (the plan's command) runs them.
 mod resource_cases {
+    use super::resource::commit_label;
     use super::resource::report::{Metrics, Outcome, Run, check_in_scope, render_report, results_json};
     use super::resource::sample::{
         Footprint, ProcessSample, parse_footprint, parse_top_samples, rows_under_header, wakeups_in_window,
@@ -572,5 +573,55 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
         }
         // A row that the plan does not name would be an unclassified gate
         assert_eq!(rows.len(), expected.len());
+    }
+
+    /// The arguments of a run, as `cargo xtask resource` receives them
+    fn argv(parts: &[&str]) -> Vec<String> {
+        parts.iter().map(|p| (*p).to_owned()).collect()
+    }
+
+    /// Covers: [PROC1] row N-22: a run of another build is labelled with that build's commit, and git is not asked then
+    #[test]
+    fn a_commit_flag_labels_the_run_with_the_commit_of_the_binary() {
+        // The checkout's HEAD must not even be read when the flag names the commit
+        let label = commit_label(&argv(&["--scenario", "size", "--commit", "48df4d2a"]), || {
+            panic!("the checkout's HEAD was read although --commit was given")
+        })
+        .unwrap();
+        assert_eq!(label, "48df4d2a");
+    }
+
+    /// Covers: [PROC1] row N-22: without the flag the label stays the checkout's HEAD, as before
+    #[test]
+    fn without_the_commit_flag_the_label_is_the_head_of_the_checkout() {
+        let label = commit_label(&argv(&["--scenario", "size"]), || "da702aad".to_owned()).unwrap();
+        assert_eq!(label, "da702aad");
+    }
+
+    /// Covers: [PROC1] row N-22: a label is a plain id; anything else would reach the JSON and the report as it is
+    #[test]
+    fn a_commit_label_that_is_not_a_plain_id_is_refused() {
+        // Empty, a space, a path, a quote, a shell substitution and a label one character too long
+        let long = "a".repeat(41);
+        // Every bad label is tried on its own
+        for bad in ["", "a b", "../x", "x\"y", "$(id)", long.as_str()] {
+            let refused = commit_label(&argv(&["--commit", bad]), || "head".to_owned());
+            // Each is an error that names the flag, never a label
+            let message = refused.expect_err(bad);
+            assert!(message.contains("--commit"), "{bad:?}: {message}");
+        }
+        // A full 40-character id and a tag-like name are fine
+        let full = "a".repeat(40);
+        assert_eq!(
+            commit_label(&argv(&["--commit", &full]), || "head".to_owned()).unwrap(),
+            full
+        );
+        assert_eq!(
+            commit_label(&argv(&["--commit", "v6-base_1.0"]), || "head".to_owned()).unwrap(),
+            "v6-base_1.0"
+        );
+        // The flag at the end of the line has no value
+        let message = commit_label(&argv(&["--commit"]), || "head".to_owned()).unwrap_err();
+        assert!(message.contains("--commit needs a value"), "{message}");
     }
 }

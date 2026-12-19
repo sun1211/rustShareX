@@ -1,0 +1,29 @@
+$ cargo fmt --all -- --check
+exit=0
+$ cargo clippy -p xtask --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.56s
+$ cargo test -p xtask
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.47s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+$ cargo xtask comments
+xtask/src/resource/mod.rs:131: [control-flow] in `commit_label`: Return needs a comment on the line above or at the end of its line
+xtask/tests/resource.rs:606: [control-flow] in `a_commit_label_that_is_not_a_plain_id_is_refused`: For needs a comment on the line above or at the end of its line
+xtask comments: 3 comment violation(s)
+$ cargo xtask deny
+          └── zvariant_derive v5.15.1 (*)
+
+bans ok, licenses ok, sources ok
+(re-run after the comment fixes)
+$ cargo xtask comments
+xtask comments: ok (2088 files, 0 baseline exceptions)
+$ cargo fmt --all -- --check
+exit=0
+$ cargo clippy -p xtask --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.00s
+$ cargo test -p xtask
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.76s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s

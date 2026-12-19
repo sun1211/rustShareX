@@ -1,0 +1,32 @@
+## BK1: the flag is ignored (the old N-22 behaviour: the label is the checkout HEAD)
+test resource_cases::a_commit_flag_labels_the_run_with_the_commit_of_the_binary ... FAILED
+test resource_cases::a_commit_label_that_is_not_a_plain_id_is_refused ... FAILED
+panicked at xtask/tests/resource.rs:588:13:
+panicked at xtask/tests/resource.rs:609:35:
+test result: FAILED. 15 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## BK2: any characters are taken (no check of the label)
+test resource_cases::a_commit_label_that_is_not_a_plain_id_is_refused ... FAILED
+panicked at xtask/tests/resource.rs:609:35:
+test result: FAILED. 16 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## BK3: the length limit is dropped
+test resource_cases::a_commit_label_that_is_not_a_plain_id_is_refused ... FAILED
+panicked at xtask/tests/resource.rs:609:35:
+test result: FAILED. 16 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## BK4: git is asked even when the flag is given (HEAD read eagerly)
+test resource_cases::a_commit_flag_labels_the_run_with_the_commit_of_the_binary ... FAILED
+panicked at xtask/tests/resource.rs:588:13:
+test result: FAILED. 16 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## after the restores
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

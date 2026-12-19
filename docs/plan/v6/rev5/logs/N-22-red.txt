@@ -1,0 +1,7 @@
+## N-22 red (stub: the flag is ignored)
+test resource_cases::a_commit_label_that_is_not_a_plain_id_is_refused ... FAILED
+test resource_cases::a_commit_flag_labels_the_run_with_the_commit_of_the_binary ... FAILED
+panicked at xtask/tests/resource.rs:609:35:
+panicked at xtask/tests/resource.rs:588:13:
+test result: FAILED. 15 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
