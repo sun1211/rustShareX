@@ -161,7 +161,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         };
     }
     let name = flag_value(args, "--scenario")?.ok_or(format!(
-        "usage: cargo xtask resource --scenario <{}> [--commit <id>] | --check [--scope ci|local]",
+        "usage: cargo xtask resource --scenario <{}> [--commit <id>] [--phase both|captures|editor] | --check [--scope ci|local]",
         Scenario::ALL.map(Scenario::name).join("|")
     ))?;
     let scenario = Scenario::parse(name).ok_or(format!("unknown scenario `{name}`"))?;
@@ -188,6 +188,8 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
             bin.display()
         ));
     }
+    // Which half of the soak to make (only `soak-35` accepts the flag)
+    let phase = soak_phase(args, scenario)?;
     let ctx = Ctx {
         bin: bin.clone(),
         sampler: &MacSampler,
@@ -195,6 +197,9 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         window_secs,
         app_bundle: flag_value(args, "--app")?.map(PathBuf::from),
         by_crate: args.iter().any(|a| a == "--by-crate"),
+        phase,
+        // The raw `footprint` and `vmmap` text of the soak goes next to its results
+        samples_dir: (scenario == Scenario::Soak35).then(|| out_dir.join("soak-samples")),
     };
     println!(
         "xtask resource: {} on {} ({runs} run(s))",
@@ -212,13 +217,42 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     let machine = first_line("sysctl", &["-n", "machdep.cpu.brand_string"]);
     let document = results_json(scenario.name(), &commit, &os, &machine, &outcome);
     std::fs::create_dir_all(&out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
-    let file = out_dir.join(format!("{}.json", scenario.name()));
+    let file = out_dir.join(results_file_name(scenario, phase));
     let text = serde_json::to_string_pretty(&document).map_err(|e| e.to_string())?;
     std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
     // `report.md` is rebuilt from every results file in the folder, with the gate lines when the budget file is there
     write_report(&out_dir)?;
     println!("xtask resource: wrote {}", file.display());
     Ok(())
+}
+
+/// The `--phase` of a `soak-35` run (row N-26): `both` (the default), `captures` or `editor`.
+///
+/// Only `soak-35` has halves; the flag on another scenario is an error, not an ignored word.
+pub(crate) fn soak_phase(args: &[String], scenario: Scenario) -> Result<scenario::SoakPhase, String> {
+    // No flag: the whole soak, as the gate run has always done
+    let Some(text) = flag_value(args, "--phase")? else {
+        return Ok(scenario::SoakPhase::Both);
+    };
+    // Another scenario has no halves to choose
+    if scenario != Scenario::Soak35 {
+        return Err(format!(
+            "--phase belongs to --scenario soak-35, not {}",
+            scenario.name()
+        ));
+    }
+    // The value is one of the three names
+    scenario::SoakPhase::parse(text).ok_or(format!("--phase: `{text}` is not one of both, captures, editor"))
+}
+
+/// The name of the results file of a run: the scenario's own, with the phase added for a half soak so that it cannot
+/// replace the file of the whole soak.
+pub(crate) fn results_file_name(scenario: Scenario, phase: scenario::SoakPhase) -> String {
+    // Only a half soak has a suffix
+    if scenario == Scenario::Soak35 && phase != scenario::SoakPhase::Both {
+        return format!("{}-{}.json", scenario.name(), phase.name());
+    }
+    format!("{}.json", scenario.name())
 }
 
 /// Writes the size of the measured binary into the ratchet of the budget file, rounded up to a kilobyte; only the `size`

@@ -228,6 +228,10 @@ pub(crate) trait Sampler {
     fn cpu_ms(&self, pid: u32) -> Result<u64, String>;
     /// `top -l 2 -s <seconds>` for the process: blocks for the window and returns both samples.
     fn top_window(&self, pid: u32, seconds: u64) -> Result<Vec<TopRow>, String>;
+    /// `footprint -p <pid>` as the tool printed it (the categories, for a file of evidence).
+    fn footprint_text(&self, pid: u32) -> Result<String, String>;
+    /// `vmmap -summary <pid>` as the tool printed it.
+    fn vmmap_summary(&self, pid: u32) -> Result<String, String>;
 }
 
 /// The macOS tools.
@@ -253,6 +257,16 @@ fn output_of(program: &str, args: &[&str]) -> Result<String, String> {
 }
 
 impl Sampler for MacSampler {
+    fn footprint_text(&self, pid: u32) -> Result<String, String> {
+        // The same call as `footprint`, without the parsing
+        output_of("footprint", &["-p", &pid.to_string()])
+    }
+
+    fn vmmap_summary(&self, pid: u32) -> Result<String, String> {
+        // `-summary` prints the region table; the full listing would be thousands of lines
+        output_of("vmmap", &["-summary", &pid.to_string()])
+    }
+
     fn footprint(&self, pid: u32) -> Result<Footprint, String> {
         parse_footprint(&output_of("footprint", &["-p", &pid.to_string()])?)
     }

@@ -201,6 +201,10 @@ pub(crate) struct Ctx<'a> {
     pub app_bundle: Option<PathBuf>,
     /// `size` only: also print the code size per crate (the binary must have its symbols, `strip = none`).
     pub by_crate: bool,
+    /// `soak-35` only: which steps the session makes (row N-26).
+    pub phase: SoakPhase,
+    /// `soak-35` only: where the raw `footprint` and `vmmap` text of each sample point goes; none keeps the numbers only.
+    pub samples_dir: Option<PathBuf>,
 }
 
 /// A fresh personal and documents folder under the OS temp folder, removed again when dropped.
@@ -891,6 +895,82 @@ fn wake_capture(ctx: &Ctx) -> Result<Outcome, String> {
     Ok(outcome)
 }
 
+/// Which steps of `soak-35` a run makes (row N-26): the whole session, or only one of its two halves, so that P-07 can
+/// say which half grows the footprint.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SoakPhase {
+    /// The 35 captures and the 5 editor cycles: the soak of plan §1.1.
+    Both,
+    /// The 35 captures only.
+    Captures,
+    /// The 5 editor cycles only.
+    Editor,
+}
+
+impl SoakPhase {
+    /// The value of `--phase`: exactly one of the three names, nothing else.
+    pub(crate) fn parse(text: &str) -> Option<SoakPhase> {
+        // The names are the ones `name` writes back
+        match text {
+            "both" => Some(SoakPhase::Both),
+            "captures" => Some(SoakPhase::Captures),
+            "editor" => Some(SoakPhase::Editor),
+            _ => None,
+        }
+    }
+    /// The value as written on the command line and in file names.
+    pub(crate) fn name(self) -> &'static str {
+        // One name per phase, the inverse of `parse`
+        match self {
+            SoakPhase::Both => "both",
+            SoakPhase::Captures => "captures",
+            SoakPhase::Editor => "editor",
+        }
+    }
+    /// Whether the run makes the 35 captures.
+    pub(crate) fn includes_captures(self) -> bool {
+        // The editor half alone skips them
+        self != SoakPhase::Editor
+    }
+    /// Whether the run makes the 5 editor cycles.
+    pub(crate) fn includes_editor(self) -> bool {
+        // The captures half alone skips them
+        self != SoakPhase::Captures
+    }
+}
+
+/// The file that holds one raw tool output of a soak sample, e.g. `captures-run1-s0-footprint.txt`.
+pub(crate) fn sample_file_name(phase: SoakPhase, run: usize, point: &str, tool: &str) -> String {
+    // Phase, run, point and tool tell two samples apart
+    format!("{}-run{run}-{point}-{tool}.txt", phase.name())
+}
+
+/// Writes one raw tool output into `dir` (created when missing) under `name`.
+pub(crate) fn save_sample(dir: &std::path::Path, name: &str, text: &str) -> Result<(), String> {
+    // The folder of a first sample does not exist yet
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    // The text is written as the tool printed it
+    let file = dir.join(name);
+    std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// Saves `footprint -p` and `vmmap -summary` of the process under the names of this run and point, when the run keeps samples.
+fn save_soak_samples(ctx: &Ctx, run: usize, point: &str, pid: u32) -> Result<(), String> {
+    // A run without a samples folder keeps only the numbers
+    let Some(dir) = ctx.samples_dir.as_ref() else {
+        return Ok(());
+    };
+    // The two tools, each into its own file; a tool that cannot be read is an error, never a silent gap
+    let footprint = ctx.sampler.footprint_text(pid)?;
+    save_sample(
+        dir,
+        &sample_file_name(ctx.phase, run, point, "footprint"),
+        &footprint,
+    )?;
+    let vmmap = ctx.sampler.vmmap_summary(pid)?;
+    save_sample(dir, &sample_file_name(ctx.phase, run, point, "vmmap"), &vmmap)
+}
+
 /// Captures in one soak and editor cycles in it (plan §1.1 S0′).
 const SOAK_CAPTURES: usize = 35;
 /// Editor open/close cycles of the soak.
@@ -910,8 +990,13 @@ fn soak(ctx: &Ctx) -> Result<Outcome, String> {
             std::thread::sleep(Duration::from_secs(60).saturating_sub(started.elapsed()));
             let s0 = mib(ctx.sampler.footprint(pid)?.total_bytes);
             println!("[soak-35] run {n}: S0 {s0:.1} MB");
-            // 35 captures that only save
-            for _ in 0..SOAK_CAPTURES {
+            save_soak_samples(ctx, n, "s0", pid)?;
+            // 35 captures that only save; the editor half alone skips them
+            for _ in 0..(if ctx.phase.includes_captures() {
+                SOAK_CAPTURES
+            } else {
+                0
+            }) {
                 sx_e2e_client::harness::trigger_job(
                     &mut session.client,
                     "capture.fullscreen",
@@ -922,8 +1007,12 @@ fn soak(ctx: &Ctx) -> Result<Outcome, String> {
             // 5 editor cycles on a picture file written into the personal folder
             let picture = session.personal_folder.join("soak-source.png");
             sx_e2e_client::editor::write_png(&picture, 1920, 1080, [200, 200, 200, 255])?;
-            // Open the picture in the editor, wait for its canvas, close it again
-            for _ in 0..SOAK_EDITOR_CYCLES {
+            // Open the picture in the editor, wait for its canvas, close it again; the captures half alone skips the cycles
+            for _ in 0..(if ctx.phase.includes_editor() {
+                SOAK_EDITOR_CYCLES
+            } else {
+                0
+            }) {
                 sx_e2e_client::harness::trigger_job(
                     &mut session.client,
                     "editor.open",
@@ -948,14 +1037,18 @@ fn soak(ctx: &Ctx) -> Result<Outcome, String> {
             std::thread::sleep(Duration::from_secs(90));
             let after = mib(ctx.sampler.footprint(pid)?.total_bytes);
             println!("[soak-35] run {n}: S0' {after:.1} MB (+{:.1} MB)", after - s0);
+            save_soak_samples(ctx, n, "s1", pid)?;
             let mut metrics = Metrics::new();
             metrics.insert("s0_mb".to_owned(), Some(s0));
             metrics.insert("s0_after_mb".to_owned(), Some(after));
             metrics.insert("growth_mb".to_owned(), Some(after - s0));
-            Ok(Run {
-                label: String::new(),
-                metrics,
-            })
+            // A half soak is told apart by its label; the whole soak keeps the empty label of its first release
+            let label = if ctx.phase == SoakPhase::Both {
+                String::new()
+            } else {
+                ctx.phase.name().to_owned()
+            };
+            Ok(Run { label, metrics })
         })();
         session.close();
         outcome.runs.push(result?);

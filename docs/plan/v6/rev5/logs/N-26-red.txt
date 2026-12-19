@@ -1,0 +1,187 @@
+   Compiling serde_core v1.0.229
+   Compiling unicode-ident v1.0.27
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.7
+   Compiling proc-macro2 v1.0.107
+   Compiling typenum v1.20.1
+   Compiling quote v1.0.47
+   Compiling simd-adler32 v0.3.10
+   Compiling serde v1.0.229
+   Compiling libc v0.2.191
+   Compiling crc32fast v1.5.6
+   Compiling cfg-if v1.0.5
+   Compiling adler2 v2.0.1
+   Compiling zmij v1.0.23
+   Compiling syn v3.0.10
+   Compiling miniz_oxide v0.9.1
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling thiserror v2.0.21
+   Compiling serde_json v1.0.154
+   Compiling digest v0.10.7
+   Compiling flate2 v1.1.11
+   Compiling cpufeatures v0.2.17
+   Compiling miniz_oxide v0.8.9
+   Compiling fdeflate v0.3.7
+   Compiling hashbrown v0.17.2
+   Compiling equivalent v1.0.3
+   Compiling memchr v2.8.3
+   Compiling itoa v1.0.19
+   Compiling bitflags v1.3.2
+   Compiling png v0.17.16
+   Compiling thiserror-impl v2.0.21
+   Compiling indexmap v2.14.2
+   Compiling sha2 v0.10.9
+   Compiling toml_datetime v0.6.11
+   Compiling serde_spanned v0.6.9
+   Compiling winnow v0.7.15
+   Compiling toml_edit v0.22.27
+   Compiling sx-test-support v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/test-support)
+   Compiling toml v0.8.23
+   Compiling sx-e2e-client v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/e2e-client)
+   Compiling syn v2.0.119
+   Compiling sx-l10n v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/l10n)
+   Compiling xtask v0.0.0 (/Users/tam/data/ai/shareX_Rust/xtask)
+warning: function `soak_phase` is never used
+   --> xtask/src/resource/mod.rs:225:15
+    |
+225 | pub(crate) fn soak_phase(_args: &[String], _scenario: Scenario) -> Result<scenario::SoakPhase, String> {
+    |               ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `results_file_name` is never used
+   --> xtask/src/resource/mod.rs:230:15
+    |
+230 | pub(crate) fn results_file_name(scenario: Scenario, _phase: scenario::SoakPhase) -> String {
+    |               ^^^^^^^^^^^^^^^^^
+
+warning: methods `footprint_text` and `vmmap_summary` are never used
+   --> xtask/src/resource/sample.rs:232:8
+    |
+222 | pub(crate) trait Sampler {
+    |                  ------- methods in this trait
+...
+232 |     fn footprint_text(&self, pid: u32) -> Result<String, String>;
+    |        ^^^^^^^^^^^^^^
+233 |     /// `vmmap -summary <pid>` as the tool printed it.
+234 |     fn vmmap_summary(&self, pid: u32) -> Result<String, String>;
+    |        ^^^^^^^^^^^^^
+
+warning: enum `SoakPhase` is never used
+   --> xtask/src/resource/scenario.rs:897:17
+    |
+897 | pub(crate) enum SoakPhase {
+    |                 ^^^^^^^^^
+
+warning: associated items `parse`, `name`, `includes_captures`, and `includes_editor` are never used
+   --> xtask/src/resource/scenario.rs:908:19
+    |
+906 | impl SoakPhase {
+    | -------------- associated items in this implementation
+907 |     /// The value of `--phase`.
+908 |     pub(crate) fn parse(_text: &str) -> Option<SoakPhase> {
+    |                   ^^^^^
+...
+912 |     pub(crate) fn name(self) -> &'static str {
+    |                   ^^^^
+...
+916 |     pub(crate) fn includes_captures(self) -> bool {
+    |                   ^^^^^^^^^^^^^^^^^
+...
+920 |     pub(crate) fn includes_editor(self) -> bool {
+    |                   ^^^^^^^^^^^^^^^
+
+warning: function `sample_file_name` is never used
+   --> xtask/src/resource/scenario.rs:926:15
+    |
+926 | pub(crate) fn sample_file_name(_phase: SoakPhase, _run: usize, _point: &str, _tool: &str) -> String {
+    |               ^^^^^^^^^^^^^^^^
+
+warning: function `save_sample` is never used
+   --> xtask/src/resource/scenario.rs:931:15
+    |
+931 | pub(crate) fn save_sample(_dir: &std::path::Path, _name: &str, _text: &str) -> Result<(), String> {
+    |               ^^^^^^^^^^^
+
+warning: `xtask` (bin "xtask") generated 7 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 32s
+     Running tests/resource.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/20898b76951f18a8/out/resource-20898b76951f18a8)
+
+running 23 tests
+test resource_cases::a_commit_label_that_is_not_a_plain_id_is_refused ... ok
+test resource_cases::a_commit_flag_labels_the_run_with_the_commit_of_the_binary ... ok
+test resource_cases::a_row_without_a_scope_is_local ... ok
+test resource_cases::a_half_soak_has_its_own_results_file ... FAILED
+test resource_cases::a_sample_file_name_holds_the_phase_the_run_the_point_and_the_tool ... FAILED
+test resource_cases::a_ci_scope_row_fails_the_job_and_a_local_scope_row_only_warns ... ok
+test resource_cases::a_sample_is_saved_into_a_new_folder_as_it_is ... FAILED
+test resource_cases::check_names_the_metric_that_breaks_a_hard_gate ... ok
+test resource_cases::an_unknown_phase_or_a_phase_on_another_scenario_is_refused ... FAILED
+test resource_cases::check_prints_min_median_and_max_of_the_runs ... ok
+test resource_cases::a_timed_launch_runs_with_an_empty_home_of_its_own ... ok
+test resource_cases::idle_matrix_runs_each_flag_combination_exactly_once ... ok
+test resource_cases::idle_matrix_reports_threads_for_every_variant ... ok
+test resource_cases::every_gate_row_has_the_scope_of_plan_x1 ... ok
+test resource_cases::reads_cpu_wakeups_and_power_from_a_top_window ... ok
+test resource_cases::reads_the_footprint_and_malloc_large_from_footprint_output ... ok
+test resource_cases::t1a_is_reduced_by_the_rule_of_d16 ... ok
+test resource_cases::the_mac_sampler_returns_the_raw_text_of_footprint_and_vmmap_for_a_live_process ... FAILED
+test resource_cases::wakeups_of_a_window_are_the_growth_of_the_counter_between_the_two_samples ... ok
+test resource_cases::the_soak_phase_selects_the_captures_the_editor_cycles_or_both ... FAILED
+test resource_cases::without_the_commit_flag_the_label_is_the_head_of_the_checkout ... ok
+test resource_cases::the_budgets_file_matches_the_plan_gates ... ok
+test resource_cases::only_idle_first_run_leaves_the_start_screen_on ... ok
+
+failures:
+
+---- resource_cases::a_half_soak_has_its_own_results_file stdout ----
+
+thread 'resource_cases::a_half_soak_has_its_own_results_file' (25194468) panicked at xtask/tests/resource.rs:671:9:
+assertion `left == right` failed
+  left: "soak-35.json"
+ right: "soak-35-captures.json"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- resource_cases::a_sample_file_name_holds_the_phase_the_run_the_point_and_the_tool stdout ----
+
+thread 'resource_cases::a_sample_file_name_holds_the_phase_the_run_the_point_and_the_tool' (25194470) panicked at xtask/tests/resource.rs:680:9:
+assertion `left == right` failed
+  left: ""
+ right: "captures-run2-s0-footprint.txt"
+
+---- resource_cases::a_sample_is_saved_into_a_new_folder_as_it_is stdout ----
+
+thread 'resource_cases::a_sample_is_saved_into_a_new_folder_as_it_is' (25194471) panicked at xtask/tests/resource.rs:705:103:
+called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+
+---- resource_cases::an_unknown_phase_or_a_phase_on_another_scenario_is_refused stdout ----
+
+thread 'resource_cases::an_unknown_phase_or_a_phase_on_another_scenario_is_refused' (25194473) panicked at xtask/tests/resource.rs:654:82:
+capture: Both
+
+---- resource_cases::the_mac_sampler_returns_the_raw_text_of_footprint_and_vmmap_for_a_live_process stdout ----
+
+thread 'resource_cases::the_mac_sampler_returns_the_raw_text_of_footprint_and_vmmap_for_a_live_process' (25194484) panicked at xtask/tests/resource.rs:719:9:
+
+
+---- resource_cases::the_soak_phase_selects_the_captures_the_editor_cycles_or_both stdout ----
+
+thread 'resource_cases::the_soak_phase_selects_the_captures_the_editor_cycles_or_both' (25194485) panicked at xtask/tests/resource.rs:638:9:
+assertion `left == right` failed
+  left: (true, true)
+ right: (true, false)
+
+
+failures:
+    resource_cases::a_half_soak_has_its_own_results_file
+    resource_cases::a_sample_file_name_holds_the_phase_the_run_the_point_and_the_tool
+    resource_cases::a_sample_is_saved_into_a_new_folder_as_it_is
+    resource_cases::an_unknown_phase_or_a_phase_on_another_scenario_is_refused
+    resource_cases::the_mac_sampler_returns_the_raw_text_of_footprint_and_vmmap_for_a_live_process
+    resource_cases::the_soak_phase_selects_the_captures_the_editor_cycles_or_both
+
+test result: FAILED. 17 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p xtask --test resource`
+exit=101

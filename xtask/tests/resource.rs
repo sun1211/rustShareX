@@ -18,15 +18,16 @@ mod resource;
 
 /// The cases, in a module whose name holds `resource` so `cargo test -p xtask resource` (the plan's command) runs them.
 mod resource_cases {
-    use super::resource::commit_label;
     use super::resource::report::{Metrics, Outcome, Run, check_in_scope, render_report, results_json};
     use super::resource::sample::{
-        Footprint, ProcessSample, parse_footprint, parse_top_samples, rows_under_header, wakeups_in_window,
+        Footprint, MacSampler, ProcessSample, Sampler, parse_footprint, parse_top_samples, rows_under_header,
+        wakeups_in_window,
     };
     use super::resource::scenario::{
-        Scenario, Workspace, gate_metrics, idle_matrix_args, launch_args, launch_env, record,
-        seed_personal_folder,
+        Scenario, SoakPhase, Workspace, gate_metrics, idle_matrix_args, launch_args, launch_env, record,
+        sample_file_name, save_sample, seed_personal_folder,
     };
+    use super::resource::{commit_label, results_file_name, soak_phase};
 
     /// One mebibyte: `footprint` prints its sizes in powers of 1024.
     const MIB: u64 = 1024 * 1024;
@@ -625,5 +626,127 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
         // The flag at the end of the line has no value
         let message = commit_label(&argv(&["--commit"]), || "head".to_owned()).unwrap_err();
         assert!(message.contains("--commit needs a value"), "{message}");
+    }
+
+    /// Covers: [PROC1] row N-26: the phase says which steps the soak makes; the default is the whole soak of plan §1.1
+    #[test]
+    fn the_soak_phase_selects_the_captures_the_editor_cycles_or_both() {
+        // No flag: both halves, as the gate run has always done
+        let none = soak_phase(&argv(&["--scenario", "soak-35"]), Scenario::Soak35).unwrap();
+        assert_eq!(none, SoakPhase::Both);
+        // Each name selects its own steps and nothing else
+        let captures = soak_phase(&argv(&["--phase", "captures"]), Scenario::Soak35).unwrap();
+        assert_eq!(
+            (captures.includes_captures(), captures.includes_editor()),
+            (true, false)
+        );
+        let editor = soak_phase(&argv(&["--phase", "editor"]), Scenario::Soak35).unwrap();
+        assert_eq!(
+            (editor.includes_captures(), editor.includes_editor()),
+            (false, true)
+        );
+        let both = soak_phase(&argv(&["--phase", "both"]), Scenario::Soak35).unwrap();
+        assert_eq!((both.includes_captures(), both.includes_editor()), (true, true));
+        // The name written back is the one that was read
+        for phase in [SoakPhase::Both, SoakPhase::Captures, SoakPhase::Editor] {
+            assert_eq!(SoakPhase::parse(phase.name()), Some(phase));
+        }
+    }
+
+    /// Covers: [PROC1] row N-26: a phase the run does not know is refused by name, and only `soak-35` takes one
+    #[test]
+    fn an_unknown_phase_or_a_phase_on_another_scenario_is_refused() {
+        // A misspelt, an empty and a shell-looking value
+        for bad in ["capture", "", "$(id)", "Captures"] {
+            let message = soak_phase(&argv(&["--phase", bad]), Scenario::Soak35).expect_err(bad);
+            assert!(message.contains("--phase"), "{bad:?}: {message}");
+        }
+        // The flag without a value
+        let message = soak_phase(&argv(&["--phase"]), Scenario::Soak35).unwrap_err();
+        assert!(message.contains("--phase needs a value"), "{message}");
+        // A scenario that has no phases must not silently ignore the flag
+        let message = soak_phase(&argv(&["--phase", "editor"]), Scenario::IdleReal).unwrap_err();
+        assert!(message.contains("soak-35"), "{message}");
+    }
+
+    /// Covers: [PROC1] row N-26: a half soak writes its own results file, so it cannot replace the file of the whole soak
+    #[test]
+    fn a_half_soak_has_its_own_results_file() {
+        // The whole soak keeps the name every other tool reads
+        assert_eq!(
+            results_file_name(Scenario::Soak35, SoakPhase::Both),
+            "soak-35.json"
+        );
+        // The halves are told apart by the phase
+        assert_eq!(
+            results_file_name(Scenario::Soak35, SoakPhase::Captures),
+            "soak-35-captures.json"
+        );
+        assert_eq!(
+            results_file_name(Scenario::Soak35, SoakPhase::Editor),
+            "soak-35-editor.json"
+        );
+        // A scenario without phases is unchanged whatever the phase value is
+        assert_eq!(
+            results_file_name(Scenario::IdleReal, SoakPhase::Both),
+            "idle-real.json"
+        );
+    }
+
+    /// Covers: [PROC1] row N-26: a sample file names the phase, the run, the point and the tool, and two samples never share one
+    #[test]
+    fn a_sample_file_name_holds_the_phase_the_run_the_point_and_the_tool() {
+        assert_eq!(
+            sample_file_name(SoakPhase::Captures, 2, "s0", "footprint"),
+            "captures-run2-s0-footprint.txt"
+        );
+        // Every part changes the name
+        let base = sample_file_name(SoakPhase::Both, 1, "s0", "vmmap");
+        // Each variant differs from the base in exactly one part: phase, run, point or tool
+        for other in [
+            sample_file_name(SoakPhase::Editor, 1, "s0", "vmmap"),
+            sample_file_name(SoakPhase::Both, 2, "s0", "vmmap"),
+            sample_file_name(SoakPhase::Both, 1, "s1", "vmmap"),
+            sample_file_name(SoakPhase::Both, 1, "s0", "footprint"),
+        ] {
+            assert_ne!(base, other);
+        }
+    }
+
+    /// Covers: [PROC1] row N-26: a sample is written into a folder that did not exist, and its text is kept as it is
+    #[test]
+    fn a_sample_is_saved_into_a_new_folder_as_it_is() {
+        // A folder name no other test uses
+        let dir = std::env::temp_dir().join(format!("sx-n26-sample-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // The text includes characters a careless writer would change
+        let text = "Footprint: 49 MB\n  Dirty  Clean\n\ttab and unicode \u{2192}\n";
+        save_sample(&dir.join("deeper"), "captures-run1-s0-footprint.txt", text).unwrap();
+        let back =
+            std::fs::read_to_string(dir.join("deeper").join("captures-run1-s0-footprint.txt")).unwrap();
+        assert_eq!(back, text);
+        // Clean up
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Covers: [PROC1] row N-26: the raw text of `footprint` and `vmmap -summary` of a live process, not a parsed number
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_mac_sampler_returns_the_raw_text_of_footprint_and_vmmap_for_a_live_process() {
+        // This test process is the live process; no app is needed
+        let pid = std::process::id();
+        let footprint = MacSampler.footprint_text(pid).unwrap();
+        // `footprint -p` prints the per-category table with its `Category` header
+        assert!(footprint.contains("Footprint"), "{footprint}");
+        assert!(footprint.contains("Category"), "{footprint}");
+        let vmmap = MacSampler.vmmap_summary(pid).unwrap();
+        // `vmmap -summary` prints the region table; the full listing has no such header
+        assert!(vmmap.contains("REGION TYPE"), "{vmmap}");
+        assert!(vmmap.contains("TOTAL"), "{vmmap}");
+        // The full listing starts with the regions of the process and runs to hundreds of lines; the summary has neither
+        assert!(
+            !vmmap.contains("Non-writable regions"),
+            "the full listing was kept: {vmmap}"
+        );
     }
 }
