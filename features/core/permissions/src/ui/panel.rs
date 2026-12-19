@@ -19,6 +19,8 @@ use sx_ui_kit::theme::Theme;
 pub struct Memory {
     spin: Cell<Spin>,
     focused: Cell<bool>,
+    /// The page has been drawn once: it asked for its first read (plan v6 card S1, decision D15).
+    drawn: Cell<bool>,
 }
 
 /// The `permissions.refresh` request built from the state's own inputs, so a re-read keeps the checklist's shape.
@@ -43,6 +45,12 @@ pub fn now_ms(ui: &egui::Ui) -> u64 {
 }
 
 impl Memory {
+    /// True on the first frame the page is drawn, false after: the page asks for a read then, whether or not its window has the
+    /// focus (the start-up read leaves the FFmpeg lookup out, so the page that shows the FFmpeg row asks for it).
+    pub fn first_draw(&self) -> bool {
+        !self.drawn.replace(true)
+    }
+
     /// Whether the window came back to the front this frame; remembers the answer for the next.
     pub fn focus_gained(&self, ui: &egui::Ui) -> bool {
         // A window that does not report its focus counts as focused
@@ -110,8 +118,10 @@ impl PagePanel for ChecklistPanel {
         // Nothing to show before the first read
         let state = get_state(view);
         let mut events = Vec::new();
-        // Coming back to the window reads again without a spin
-        events.extend(self.memory.focus_gained(ui).then(|| refresh_event(&state)));
+        // The first draw reads (it brings the FFmpeg row), and coming back to the window reads again, both without a spin; both
+        // questions are asked every frame so neither memory is skipped
+        let (first, gained) = (self.memory.first_draw(), self.memory.focus_gained(ui));
+        events.extend((first || gained).then(|| refresh_event(&state)));
         let rows = checklist_rows(&state.items);
         // The Refresh icon is the heading's: the body never spins
         let draw = ChecklistDraw {

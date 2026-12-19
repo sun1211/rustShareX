@@ -80,7 +80,7 @@ fn visible_rows(tree: &Value) -> Vec<String> {
 fn checklist_rows(s: &mut Session) -> Result<(Vec<String>, String), String> {
     open_window(s, &APPLICATION)?;
     goto_page(s, &APPLICATION, "checklist")?;
-    // The rows are read when the app starts: wait until the last one is in the tree
+    // The rows come with the page's first read: wait until the last one is in the tree
     let top = wait_for(Duration::from_secs(20), "the Checklist rows", || {
         s.client
             .inspect("settings")
@@ -90,13 +90,22 @@ fn checklist_rows(s: &mut Session) -> Result<(Vec<String>, String), String> {
     // 1. The rows in view at the top of the page
     let mut rows = visible_rows(&top);
     // 2. The window is shorter than the list (a row out of view has no bounds, so `reveal` cannot find it): wheel the page to its
-    // end and add the rows that came into view below the first ones
-    s.client.call(
-        "ui.wheel",
-        json!({ "x": 600.0, "y": 400.0, "dy": -2000.0, "viewport": "settings" }),
-    )?;
-    s.client.settle(Duration::from_secs(5))?;
-    let bottom = s.client.inspect("settings")?;
+    // end and add the rows that came into view below the first ones. The FFmpeg row comes with the page's first read (owner
+    // decision D15 of plan v6 card S1: the start-up read no longer runs `ffmpeg -version`), so the wheel is repeated until the
+    // row is in the tree.
+    let bottom = wait_for(Duration::from_secs(15), "the FFmpeg row", || {
+        s.client
+            .call(
+                "ui.wheel",
+                json!({ "x": 600.0, "y": 400.0, "dy": -2000.0, "viewport": "settings" }),
+            )
+            .ok()?;
+        s.client.settle(Duration::from_secs(5)).ok()?;
+        s.client
+            .inspect("settings")
+            .ok()
+            .filter(|t| node(t, "s-checklist-status-ffmpeg").is_some())
+    })?;
     // Each row in view after the scroll
     for slug in visible_rows(&bottom) {
         // A row seen in both views keeps its place
