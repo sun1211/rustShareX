@@ -6,10 +6,32 @@
 - **Attempt budget:** 2 (plan D17 default until answered).
 - **States:** `DONE` · `PARTIAL` · `NOT STARTED` · `IN PROGRESS` · `BLOCKED-BY <x>` · `STUCK` · `NOT VERIFIED` · `awaiting-verdict`. `DONE` needs every RP line of V6 §12.2 shown PASS (V6 §12.1 rule 1); a row with a missing RP line is `PARTIAL` and the missing line has its own row in Part C (plan RK-1, R10).
 
-## Checkpoint (after C-02..C-04 and N-24)
+## Checkpoint (after U-03)
 
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
+| DONE | 12 | 16 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10, C-02, C-03, C-04) | 6 |
+| PARTIAL | 24 | 4 | 3 |
+| NOT STARTED | 6 | 14 | 21 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| NOT VERIFIED | 2 | 0 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 16 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10, C-02, C-03, C-04) | 6 |
+| PARTIAL | 24 | 4 | 3 |
+| NOT STARTED | 6 | 14 | 21 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| NOT VERIFIED | 2 | 0 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
 | DONE | 12 | 16 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10, C-02, C-03, C-04) | 6 |
 | PARTIAL | 24 | 3 | 3 |
 | NOT STARTED | 6 | 15 | 21 |
@@ -510,7 +532,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | PARTIAL | 1/2 | — | code, unit tests (3 new, 4 break-its), gates and e2e (capture_kinds + pipeline_*: 37 passed) done, commit 54bb14a2: peak of one 1080p grab 24,883,216 B -> one frame; the real runs (RR-13, RR-5, idle-real with 2 displays) and --visual count only on a quiet machine (S5) | logs/K-01-red.txt, K-01-green.txt, K-01-breakit.txt, K-01-e2e.txt | cargo xtask resource --scenario idle-real --runs 1 --window 30 on a quiet machine; cargo xtask e2e --visual |
 | U-01 | Z2 | T4a | P-01, P-02 | DONE | 1/2 | — | CHECK: no change. Cargo.toml [profile.release] has lto=fat, codegen-units=1, strip=true with a comment per setting (commit 482e40c0, owner accepted fat LTO 2026-12-19); the release build of 4adcb05f is 49,884,128 B against the table's 49,867,568 B (E-24); the panic-boundary test passes (logs/U-01-check.txt) | handoffs/E-24.md tables; rev5 logs/U-01-check.txt; evidence/P-06/head/size.txt | none; T4a stays FAIL at 49.88 MB against 38 (D13b); the (d) break-it is quoted from E-24 section 3, not re-run (it rebuilds every dependency with panic=abort) |
 | U-02 | L3 | T1c, INV1 | P-07 | NOT STARTED | 0/2 | — | E-26 in HEAD (`5d3e06b7`); soak +11.0 vs ≤ +10 MB | `handoffs/E-26.md` | N-15 holds the open lines |
-| U-03 | S2 a–f | T3a | P-02, P-09, D19 | NOT STARTED | 0/2 | — | (f) retro-approved (D19, answered); (a)–(e) `awaiting-verdict` | `handoffs/E-27.md` | CHECK: (f) is in HEAD |
+| U-03 | S2 a–f | T3a | P-02, P-09, D19 | PARTIAL | 1/2 | — | (f) in HEAD (9683b82d, befb9f69): 3 tests green, break-it red; (a)-(e) awaiting-verdict (E-27 numbers), measured pair NOT VERIFIED (quiet) | rev5/REPORT.md section U-03; logs/U-03-breakit.txt; handoffs/E-27.md | I-03 applies the verdicts on (a)-(e); quiet run of start-silent x10 |
 | U-04 | G3 | T1d | P-01 | DONE | 1/2 | — | CHECK: no change. E-28 measured memory hints 0 MB and power preference +2 MB (power 0), not kept; HEAD has neither; a re-measure of T1d is a measurement and counts only on a quiet machine (S5) | handoffs/E-28-E-29.md section 3 | none; T1d is judged by P-06 on a quiet machine |
 | U-05 | G4 | T2c | P-01 | BLOCKED-BY Q-D28 (owner) | 1/2 | — | measured FAIL (attempt 1): covered window still draws 15 passes in 5 s; case written and committed (quiet-only); bridge `window.state` now reports place, `occluded`, own passes and the windows; cause in part, see N-29 and Q-D28 | `rev5/REPORT.md` U-05; logs `U-05-run*.txt`, `U-05-windows.txt`, `U-05-os-occlusion.txt` | owner chooses (a) re-prove G4 after design B (recommended), (b) shell fix, (c) drop |
 | U-06 | C5 | — | P-01 | BLOCKED-BY Q-D29 (owner) | 0/2 | — | read, not built: the spec contradicts the code (CPU pool has 0 users, capture and uploads share the I/O pool); options in QUESTIONS S7; both accept lines are quiet-only measurements | `rev5/QUESTIONS.md` S7; `rev5/REPORT.md` U-06 | owner chooses (a) measure with a prototype first (recommended), (b) build per job now, (c) drop |

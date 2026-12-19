@@ -66,3 +66,5 @@
 [05:20] PAUSED by the main session: U-12 visual_shell suite (normal machine)
 [05:20] RESUMED by the main session: the U-12 visual_shell run is over (or still compiling: see the log)
 [05:25] WAITING, not quiet: xz (pid 17162) 81.1 %, Finder (pid 801) 50.3 %, rustc (pid 17761) 13.0 %, rustc (pid 17762) 11.3 %, kernel_task (pid 0) 9.2 % (next look in 5 min)
+[05:29] NOTE by the main session: Finder (pid 801, the owner's) has used 1283 CPU-minutes in 4.5 days and holds /Users/tam/tmp/rust_git_ext/target/debug/incremental open (the gitext project's build folder, which cargo rewrites all the time); it reads 33 to 83 % CPU at every look, and that alone keeps the machine not quiet for the quiet-only runs. Closing that Finder window (or the owner's choice) would let the queue start. Nothing was touched.
+[05:30] WAITING, not quiet: rustc (pid 28243) 66.2 %, rustc (pid 28160) 66.0 %, Finder (pid 801) 44.4 %, clippy-driver (pid 28115) 38.1 %, clippy-driver (pid 28113) 36.0 %, and 3 more (next look in 5 min)
