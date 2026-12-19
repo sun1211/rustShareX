@@ -1,0 +1,13 @@
+[23:27] STARTED the quiet queue (pid 87055): n27-quiet-path, n26-soak-editor, p07-captures, p07-editor, p07-both
+[23:27] WAITING, not quiet: Finder (pid 801) 78.8 %, gitext (pid 86591) 45.5 %, WindowServer (pid 200) 26.1 %, kernel_task (pid 0) 16.6 %, Code Helper (Ren (pid 84592) 12.7 %, and 2 more (next look in 5 min)
+[23:32] WAITING, not quiet: yes (pid 92585) 50.2 %, rustc (pid 99179) 49.2 %, rustc (pid 99794) 49.1 %, rustc (pid 99795) 49.0 %, mds_stores (pid 468) 36.0 %, and 5 more (next look in 5 min)
+[23:37] WAITING, not quiet: yes (pid 92585) 73.6 %, rustc (pid 1227) 72.0 %, kernel_task (pid 0) 32.5 %, WindowServer (pid 200) 30.9 %, Finder (pid 801) 22.0 %, and 6 more (next look in 5 min)
+[23:42] WAITING, not quiet: Finder (pid 801) 72.0 %, Code Helper (Ren (pid 84592) 13.3 %, kernel_task (pid 0) 10.7 %, WindowServer (pid 200) 9.1 %, mediaanalysisd (pid 75979) 7.7 % (next look in 5 min)
+[23:42] PAUSED by the main session: it runs the normal e2e of idle_release, idle_frames and capture_overlay (one real app at a time)
+[23:56] RESUMED by the main session: the normal e2e of the three suites is done (30 passed, 5 measuring cases ignored as quiet-only)
+[23:56] WAITING, not quiet: rustc (pid 5333) 62.2 %, rustc (pid 5332) 61.7 %, Finder (pid 801) 61.6 %, mediaanalysisd (pid 75979) 13.7 %, kernel_task (pid 0) 12.0 %, and 3 more (next look in 5 min)
+[00:01] WAITING, not quiet: Finder (pid 801) 54.0 %, gitext (pid 33644) 52.9 %, spindump (pid 30210) 29.2 %, WindowServer (pid 200) 19.6 %, kernel_task (pid 0) 16.2 %, and 2 more (next look in 5 min)
+[00:06] WAITING, not quiet: Finder (pid 801) 46.0 %, spindump (pid 30210) 41.5 %, kernel_task (pid 0) 25.6 %, WindowServer (pid 200) 23.5 %, rustc (pid 44811) 20.7 %, and 7 more (next look in 5 min)
+[00:10] PAUSED by the main session: e2e of capture_kinds and the pipeline suites for K-01 (one real app at a time)
+[00:21] RESUMED by the main session: the K-01 e2e (capture_kinds + three pipeline suites, 37 passed, 2 ignored) is done
+[00:22] WAITING, not quiet: Finder (pid 801) 78.3 %, Code Helper (Ren (pid 50842) 14.9 %, Code Helper (Ren (pid 84592) 13.6 %, kernel_task (pid 0) 12.0 %, WindowServer (pid 200) 11.3 %, and 2 more (next look in 5 min)

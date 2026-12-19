@@ -211,10 +211,10 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a fullscreen capture saves the exact pixels of the fixture and adds a task | F-CAP-01 FS-05-01 | `capture.fullscreen` via control with the one-display fixture: one PNG in Screenshots with the fixture's exact pixels and the file named in the state (task) | pass | not run | not run | 2026-12-18 |
-| a monitor capture and a second fullscreen each save a file | F-CAP-02 FS-05-02 | `capture.monitor` index 0 then `capture.fullscreen`: two distinct files | pass | not run | not run | 2026-12-18 |
+| a fullscreen capture saves the exact pixels of the fixture and adds a task | F-CAP-01 FS-05-01 | `capture.fullscreen` via control with the one-display fixture: one PNG in Screenshots with the fixture's exact pixels and the file named in the state (task) | pass | not run | not run | 2026-12-19 |
+| a monitor capture and a second fullscreen each save a file | F-CAP-02 FS-05-02 | `capture.monitor` index 0 then `capture.fullscreen`: two distinct files | pass | not run | not run | 2026-12-19 |
 | a real fullscreen capture saves a file or reports the missing permission | F-CAP-01 FS-05-01 | Real macOS capture, no fake: a file is saved (Screen Recording granted) or the permission toast shows. Ignored by default: `cargo test -p sharex-desktop --features e2e --test capture_kinds -- --ignored --nocapture`. Run here: GRANTED, a JPG was saved | not run | not run | not run | 2026-11-27 |
-| the tray capture menu lists the monitors and has every capture row | F-CAP-03 FS-05-04 | `tray.menu` has `1. 320x200`, Window submenu, PrintScreen, Region and Last region rows (windows are the real desktop's) | pass | not run | not run | 2026-12-18 |
+| the tray capture menu lists the monitors and has every capture row | F-CAP-03 FS-05-04 | `tray.menu` has `1. 320x200`, Window submenu, PrintScreen, Region and Last region rows (windows are the real desktop's) | pass | not run | not run | 2026-12-19 |
 
 ## capture-overlay  (Rust: apps/desktop/tests/e2e/capture_overlay.rs · card R5-18 · $TS: apps/desktop/e2e/capture-overlay.test.ts)
 
@@ -1238,35 +1238,35 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a custom path is used when it is missing the secondary path takes over | F-PIPE-28, FS-06-06 | Custom path missing: the pipeline saves under the secondary path (B-16: the pipeline reads the folder from the application settings) | pass | not run | not run | 2026-12-18 |
-| a png above the limit is saved as jpeg one below it stays png | F-PIPE-27, FS-06-03 | auto JPEG over the size limit: a PNG above the limit is saved as JPEG, one below it stays PNG | pass | not run | not run | 2026-12-18 |
-| copies the folder of the saved file as text | F-PIPE-18, FS-06-01 | CopyFolderPathToClipboard copies the folder of the saved file as text | pass | not run | not run | 2026-12-18 |
-| copies the saved files full path as text | F-PIPE-17, FS-06-01 | CopyFilePathToClipboard copies the saved file's full path as text | pass | not run | not run | 2026-12-18 |
+| a custom path is used when it is missing the secondary path takes over | F-PIPE-28, FS-06-06 | Custom path missing: the pipeline saves under the secondary path (B-16: the pipeline reads the folder from the application settings) | pass | not run | not run | 2026-12-19 |
+| a png above the limit is saved as jpeg one below it stays png | F-PIPE-27, FS-06-03 | auto JPEG over the size limit: a PNG above the limit is saved as JPEG, one below it stays PNG | pass | not run | not run | 2026-12-19 |
+| copies the folder of the saved file as text | F-PIPE-18, FS-06-01 | CopyFolderPathToClipboard copies the folder of the saved file as text | pass | not run | not run | 2026-12-19 |
+| copies the saved files full path as text | F-PIPE-17, FS-06-01 | CopyFilePathToClipboard copies the saved file's full path as text | pass | not run | not run | 2026-12-19 |
 | h reads the chosen zone when use custom time zone is on and the local clock when it is off | F-PIPE-31, FS-06-11 | Ignored: the pipeline name pattern has no UseCustomTimeZone setting yet (the settings page only stores it) | not run | not run | not run | |
-| jpeg gif bmp and png are written with their own signature and extension | F-PIPE-26, FS-06-11 | encoding by image format: JPEG, GIF, BMP and PNG are written with their own signature and extension | pass | not run | not run | 2026-12-18 |
-| opens a pin window with the captured picture | F-PIPE-10, FS-06-01 | Ignored: the pin window is built by B-27 (pin to screen) | pass | not run | not run | 2026-12-18 |
+| jpeg gif bmp and png are written with their own signature and extension | F-PIPE-26, FS-06-11 | encoding by image format: JPEG, GIF, BMP and PNG are written with their own signature and extension | pass | not run | not run | 2026-12-19 |
+| opens a pin window with the captured picture | F-PIPE-10, FS-06-01 | Ignored: the pin window is built by B-27 (pin to screen) | pass | not run | not run | 2026-12-19 |
 | opens the ocr window for the capture | F-PIPE-22, FS-06-01 | Ignored: the OCR window is built by B-30 (tool windows) | not run | not run | not run | |
 | opens the qr code window scanning the saved picture | F-PIPE-21, FS-06-01 | Ignored: the QR code window is built by B-30 (tool windows) | not run | not run | not run | |
-| overwrite reuses the name unique name appends a number cancel skips the save but the task finishes | FS-06-04 | file exists: Overwrite reuses the name, UniqueName appends a number, Cancel skips the save but the task finishes | pass | not run | not run | 2026-12-18 |
-| puts the captured picture on the clipboard | F-PIPE-09, FS-06-01 | CopyImageToClipboard puts the captured picture on the clipboard | pass | not run | not run | 2026-12-18 |
-| puts the saved file not its pixels on the clipboard as a file reference | F-PIPE-16, FS-06-01 | CopyFileToClipboard puts the saved file (not its pixels) on the clipboard as a file reference | pass | not run | not run | 2026-12-18 |
-| reveals the saved file in the file manager | F-PIPE-19, FS-06-01 | ShowInExplorer reveals the saved file in the file manager | pass | not run | not run | 2026-12-18 |
+| overwrite reuses the name unique name appends a number cancel skips the save but the task finishes | FS-06-04 | file exists: Overwrite reuses the name, UniqueName appends a number, Cancel skips the save but the task finishes | pass | not run | not run | 2026-12-19 |
+| puts the captured picture on the clipboard | F-PIPE-09, FS-06-01 | CopyImageToClipboard puts the captured picture on the clipboard | pass | not run | not run | 2026-12-19 |
+| puts the saved file not its pixels on the clipboard as a file reference | F-PIPE-16, FS-06-01 | CopyFileToClipboard puts the saved file (not its pixels) on the clipboard as a file reference | pass | not run | not run | 2026-12-19 |
+| reveals the saved file in the file manager | F-PIPE-19, FS-06-01 | ShowInExplorer reveals the saved file in the file manager | pass | not run | not run | 2026-12-19 |
 | runs an active external program on the saved file | F-PIPE-15, FS-06-01 | Ignored: the tasks file job does not call `actions::run::run_all` yet, so PerformActions runs nothing (not B-17: the list editor is in settings-task-hotkey) | not run | not run | not run | |
 | saves the capture and opens the analyze image window | F-PIPE-20, FS-06-01 | Ignored: the Analyze image window is built by B-30 (tool windows) | not run | not run | not run | |
-| the sub folder pattern names the folder under the screenshots root | F-PIPE-28, FS-06-06 | `daily-%y` names the folder under the screenshots root (B-16) | pass | not run | not run | 2026-12-18 |
-| the thumbnail is a jpeg file | F-PIPE-30, FS-06-01 | thumbnails are JPEG 90: the thumbnail is a JPEG file | pass | not run | not run | 2026-12-18 |
-| with auto quality the jpeg quality is searched to fit the limit | F-PIPE-27, FS-06-03 | with auto quality the JPEG quality is searched to fit the limit | pass | not run | not run | 2026-12-18 |
-| with thumbnail check size a picture smaller than the thumbnail is not thumbnailed | F-PIPE-14, FS-06-01 | with ThumbnailCheckSize a picture smaller than the thumbnail is not thumbnailed | pass | not run | not run | 2026-12-18 |
-| writes a thumbnail next to the picture as a jpeg with the suffix on the name | F-PIPE-14, FS-06-01 | SaveThumbnailImageToFile writes a thumbnail next to the picture as a JPEG with the suffix on the name | pass | not run | not run | 2026-12-18 |
-| writes the capture to the screenshots folder under the name pattern | F-PIPE-03, F-PIPE-12, FS-06-01 | SaveImageToFile writes the capture to the screenshots folder under the name pattern | pass | not run | not run | 2026-12-18 |
+| the sub folder pattern names the folder under the screenshots root | F-PIPE-28, FS-06-06 | `daily-%y` names the folder under the screenshots root (B-16) | pass | not run | not run | 2026-12-19 |
+| the thumbnail is a jpeg file | F-PIPE-30, FS-06-01 | thumbnails are JPEG 90: the thumbnail is a JPEG file | pass | not run | not run | 2026-12-19 |
+| with auto quality the jpeg quality is searched to fit the limit | F-PIPE-27, FS-06-03 | with auto quality the JPEG quality is searched to fit the limit | pass | not run | not run | 2026-12-19 |
+| with thumbnail check size a picture smaller than the thumbnail is not thumbnailed | F-PIPE-14, FS-06-01 | with ThumbnailCheckSize a picture smaller than the thumbnail is not thumbnailed | pass | not run | not run | 2026-12-19 |
+| writes a thumbnail next to the picture as a jpeg with the suffix on the name | F-PIPE-14, FS-06-01 | SaveThumbnailImageToFile writes a thumbnail next to the picture as a JPEG with the suffix on the name | pass | not run | not run | 2026-12-19 |
+| writes the capture to the screenshots folder under the name pattern | F-PIPE-03, F-PIPE-12, FS-06-01 | SaveImageToFile writes the capture to the screenshots folder under the name pattern | pass | not run | not run | 2026-12-19 |
 | writes the picture to the path chosen in the save dialog cancelling writes nothing | F-PIPE-13, FS-06-01 | Ignored: the dialogs fake cannot be answered over the control channel yet: B-14 follow-up (platform.fake.dialogs) | not run | not run | not run | |
-| a workflow with its own image format saves in that format and the default run does not | F-PIPE-26, FS-06-11 | a PrintScreen job whose workflow owns its image settings (JPEG) saves a .jpg with the JPEG signature, and an ordinary run saves a .png (ADR 0023) | pass | not run | not run | 2026-12-18 |
-| a workflow with its own screenshots folder saves there and the default run does not | F-PIPE-28, FS-06-06 | a PrintScreen job whose workflow overrides the screenshots folder saves its PNG into that folder (the whole folder, not below the root); an ordinary run saves under the screenshots root and leaves the workflow's folder uncreated (`TaskHelpers.GetScreenshotsFolder`) | pass | not run | not run | 2026-12-18 |
-| the image format set in the settings document decides the saved file | F-PIPE-26 | JPEG then GIF chosen through settings.set are saved with their own extension and signature | pass | not run | not run | 2026-12-18 |
-| a relative screenshots folder starts at the application folder | | | pass | not run | not run | 2026-12-18 |
-| a screenshots folder with a variable is expanded to the documents folder | | | pass | not run | not run | 2026-12-18 |
-| a custom path with a variable is expanded and used when its folder exists | | | pass | not run | not run | 2026-12-18 |
-| a workflow folder with a variable is expanded before the capture is saved | | | pass | not run | not run | 2026-12-18 |
+| a workflow with its own image format saves in that format and the default run does not | F-PIPE-26, FS-06-11 | a PrintScreen job whose workflow owns its image settings (JPEG) saves a .jpg with the JPEG signature, and an ordinary run saves a .png (ADR 0023) | pass | not run | not run | 2026-12-19 |
+| a workflow with its own screenshots folder saves there and the default run does not | F-PIPE-28, FS-06-06 | a PrintScreen job whose workflow overrides the screenshots folder saves its PNG into that folder (the whole folder, not below the root); an ordinary run saves under the screenshots root and leaves the workflow's folder uncreated (`TaskHelpers.GetScreenshotsFolder`) | pass | not run | not run | 2026-12-19 |
+| the image format set in the settings document decides the saved file | F-PIPE-26 | JPEG then GIF chosen through settings.set are saved with their own extension and signature | pass | not run | not run | 2026-12-19 |
+| a relative screenshots folder starts at the application folder | | | pass | not run | not run | 2026-12-19 |
+| a screenshots folder with a variable is expanded to the documents folder | | | pass | not run | not run | 2026-12-19 |
+| a custom path with a variable is expanded and used when its folder exists | | | pass | not run | not run | 2026-12-19 |
+| a workflow folder with a variable is expanded before the capture is saved | | | pass | not run | not run | 2026-12-19 |
 
 ## pipeline-dialogs  (Rust: apps/desktop/tests/e2e/pipeline_dialogs.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-dialogs.test.ts)
 

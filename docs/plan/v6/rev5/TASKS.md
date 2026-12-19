@@ -11,6 +11,16 @@
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
 | DONE | 12 | 13 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10) | 5 |
+| PARTIAL | 23 | 2 | 3 |
+| NOT STARTED | 9 | 21 | 20 |
+| BLOCKED-BY | 19 | 20 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **28** |
+
+Total rows = 63 + 57 + 28 = **148**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 13 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10) | 5 |
 | PARTIAL | 23 | 2 | 1 |
 | NOT STARTED | 9 | 21 | 20 |
 | BLOCKED-BY | 19 | 20 | 0 |
@@ -394,7 +404,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | F-02 | V6 corrections appendix | CC-4 | P-01 | DONE | 1/2 | — | Appendix F (R5-1 … R5-4) added to the V6 plan with pointers at §0.2 item 0, C-11, F1, F5 and §2.2 reading 3 | `PLAN_v6_improve_resource_consume.md` Appendix F; `rev5/logs/F-02-checks.txt` | — |
 | F-03 | soak growth fix | T1c | P-07, D26 | BLOCKED-BY P-07, D26 | 0/2 | — | — | — | |
 | F-04 | icon buffers | — | D27 | DONE | 1/2 | — | D27 = record only (owner dialog 2026-12-19): the finding is written in REPORT.md, no code | REPORT.md section F-04; E-05 table row 1,048,576 to 1,048,592 B, 5 to 11 buffers | none; a fix needs a new card if the owner asks |
-| K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | PARTIAL | 1/2 | — | code and unit tests done (commit above): peak 24,883,216 B (3 frames) -> 1 frame; the real runs (RR-13, RR-5 with the P-05 marks, idle-real footprint with 2 displays) count only on a quiet machine (S5) and e2e capture_kinds/pipeline/--visual still to run | logs/K-01-red.txt, K-01-green.txt, K-01-breakit.txt | e2e capture_kinds + pipeline_*; then the quiet runs: RR-13, RR-5, idle-real |
+| K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | PARTIAL | 1/2 | — | code, unit tests (3 new, 4 break-its), gates and e2e (capture_kinds + pipeline_*: 37 passed) done, commit 54bb14a2: peak of one 1080p grab 24,883,216 B -> one frame; the real runs (RR-13, RR-5, idle-real with 2 displays) and --visual count only on a quiet machine (S5) | logs/K-01-red.txt, K-01-green.txt, K-01-breakit.txt, K-01-e2e.txt | cargo xtask resource --scenario idle-real --runs 1 --window 30 on a quiet machine; cargo xtask e2e --visual |
 | U-01 | Z2 | T4a | P-01, P-02 | DONE | 1/2 | — | CHECK: no change. Cargo.toml [profile.release] has lto=fat, codegen-units=1, strip=true with a comment per setting (commit 482e40c0, owner accepted fat LTO 2026-12-19); the release build of 4adcb05f is 49,884,128 B against the table's 49,867,568 B (E-24); the panic-boundary test passes (logs/U-01-check.txt) | handoffs/E-24.md tables; rev5 logs/U-01-check.txt; evidence/P-06/head/size.txt | none; T4a stays FAIL at 49.88 MB against 38 (D13b); the (d) break-it is quoted from E-24 section 3, not re-run (it rebuilds every dependency with panic=abort) |
 | U-02 | L3 | T1c, INV1 | P-07 | NOT STARTED | 0/2 | — | E-26 in HEAD (`5d3e06b7`); soak +11.0 vs ≤ +10 MB | `handoffs/E-26.md` | N-15 holds the open lines |
 | U-03 | S2 a–f | T3a | P-02, P-09, D19 | NOT STARTED | 0/2 | — | (f) retro-approved (D19, answered); (a)–(e) `awaiting-verdict` | `handoffs/E-27.md` | CHECK: (f) is in HEAD |
