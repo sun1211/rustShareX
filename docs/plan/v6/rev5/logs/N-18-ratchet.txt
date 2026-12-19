@@ -1,0 +1,62 @@
+# N-18 ratchet run 2026-12-19 23:22:29 on the release build of 4adcb05f (owner: "approve your suggest")
+$ cargo xtask resource --scenario size --update-ratchet --commit 4adcb05f
+xtask resource: size on /Users/tam/sharex-rev5/target/release/sharex-desktop (1 run(s))
+[size] /Users/tam/sharex-rev5/target/release/sharex-desktop: 49884128 B (49.88 MB), gzip -9 21807498 B, xz -9e 14570540 B
+xtask resource: the size ratchet of xtask/budgets/resource.toml is now 49.885 MB
+xtask resource: wrote docs/plan/v6/rev5/evidence/N-18-ratchet/size.json
+exit=0
+
+$ git diff xtask/budgets/resource.toml
+diff --git a/xtask/budgets/resource.toml b/xtask/budgets/resource.toml
+index 78ed17d4..a476d0ae 100644
+--- a/xtask/budgets/resource.toml
++++ b/xtask/budgets/resource.toml
+@@ -179,0 +180 @@ tolerance = 0.1
++ratchet = 49.885
+
+$ --check --scope ci on this build
+skip  T1a: not measured
+skip  T1b: not measured
+skip  T1c: not measured
+skip  T1d: not measured
+skip  T1e: not measured
+skip  T2a: not measured
+skip  T2b: not measured
+skip  T2c: not measured
+skip  T2d: not measured
+skip  T3a: not measured
+skip  T3b: not measured
+skip  T3c: not measured
+skip  T3d: not measured
+skip  T3e: not measured
+skip  T3f: not measured
+warn  T4a: 49.88 MB is above the hard gate 38 MB (scenario size; min 49.88 / median 49.88 / max 49.88; scope local: only a warning in this job)
+warn  T4b-gzip: 21.81 MB is above the hard gate 17 MB (scenario size; min 21.81 / median 21.81 / max 21.81; scope local: only a warning in this job)
+warn  T4b-xz: 14.57 MB is above the hard gate 11 MB (scenario size; min 14.57 / median 14.57 / max 14.57; scope local: only a warning in this job)
+skip  T4c: not measured
+ok    T4d: 49.88 MB (scenario size; min 49.88 / median 49.88 / max 49.88)
+exit=0
+
+$ break-it: the same check on the build + 3 MB (U-10-run/padded)
+skip  T1a: not measured
+skip  T1b: not measured
+skip  T1c: not measured
+skip  T1d: not measured
+skip  T1e: not measured
+skip  T2a: not measured
+skip  T2b: not measured
+skip  T2c: not measured
+skip  T2d: not measured
+skip  T3a: not measured
+skip  T3b: not measured
+skip  T3c: not measured
+skip  T3d: not measured
+skip  T3e: not measured
+skip  T3f: not measured
+warn  T4a: 53.03 MB is above the hard gate 38 MB (scenario size; min 53.03 / median 53.03 / max 53.03; scope local: only a warning in this job)
+warn  T4b-gzip: 21.81 MB is above the hard gate 17 MB (scenario size; min 21.81 / median 21.81 / max 21.81; scope local: only a warning in this job)
+warn  T4b-xz: 14.57 MB is above the hard gate 11 MB (scenario size; min 14.57 / median 14.57 / max 14.57; scope local: only a warning in this job)
+skip  T4c: not measured
+FAIL  T4d: 53.03 MB is above the ratchet 49.885 MB + 0.1 MB (scenario size; min 53.03 / median 53.03 / max 53.03)
+xtask resource: a hard gate or a ratchet is broken (lines marked FAIL above)
+exit=1
