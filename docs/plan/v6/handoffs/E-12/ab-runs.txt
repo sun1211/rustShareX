@@ -1,0 +1,149 @@
+# E-12 real runs, A = 756ecc86 (before E-12), B = a6720c01 (E-12); empty HOME on both sides; 2026-12-18
+
+# PART 1: idle-first-run x3 pairs (22:02 to 22:57)
+
+## idle-first-run A-1
+xtask resource: idle-first-run on /Users/tam/sharex-v6-target/bins/p-e08 (1 run(s))
+[idle-first-run run 1] pid 86096, arguments ["-silent"]
+[idle-first-run run 1] +5s: footprint 58.0 MB, Malloc Large 7.5 MB, rss 107.0 MB, cpu 490 ms, threads 26, fds 45
+[idle-first-run run 1] +15s: footprint 58.0 MB, Malloc Large 7.5 MB, rss 105.7 MB, cpu 500 ms, threads 20, fds 45
+[idle-first-run run 1] +30s: footprint 58.0 MB, Malloc Large 7.5 MB, rss 92.5 MB, cpu 500 ms, threads 20, fds 45
+[idle-first-run run 1] +60s: footprint 58.0 MB, Malloc Large 7.5 MB, rss 70.6 MB, cpu 500 ms, threads 20, fds 45
+[idle-first-run run 1] +90s: footprint 58.0 MB, Malloc Large 7.5 MB, rss 82.2 MB, cpu 520 ms, threads 19, fds 45
+[idle-first-run run 1] window 301.6 s: cpu 2660 ms (0.8820 %), top cpu 0.8 %, wake-ups 0 in 300 s (0.00/s, 0 since the start), power 0.8
+[idle-first-run run 1] +end: footprint 62.0 MB, Malloc Large 7.5 MB, rss 30.9 MB, cpu 3180 ms, threads 19, fds 48
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e12-idle-first-run/A-1/idle-first-run.json
+
+## idle-first-run B-1
+xtask resource: idle-first-run on /Users/tam/sharex-v6-target/bins/p-e12 (1 run(s))
+[idle-first-run run 1] pid 7059, arguments ["-silent"]
+[idle-first-run run 1] +5s: footprint 58.0 MB, Malloc Large 7.5 MB, rss 114.0 MB, cpu 690 ms, threads 26, fds 45
+[idle-first-run run 1] +15s: footprint 58.0 MB, Malloc Large 7.5 MB, rss 112.9 MB, cpu 690 ms, threads 19, fds 45
+[idle-first-run run 1] +30s: footprint 58.0 MB, Malloc Large 7.5 MB, rss 112.9 MB, cpu 690 ms, threads 19, fds 45
+[idle-first-run run 1] +60s: footprint 55.0 MB, Malloc Large 7.5 MB, rss 112.9 MB, cpu 690 ms, threads 21, fds 45
+[idle-first-run run 1] +90s: footprint 58.0 MB, Malloc Large 7.5 MB, rss 113.9 MB, cpu 710 ms, threads 20, fds 45
+[idle-first-run run 1] window 301.6 s: cpu 510 ms (0.1691 %), top cpu 0.1 %, wake-ups 0 in 300 s (0.00/s, 0 since the start), power 0.1
+[idle-first-run run 1] +end: footprint 59.0 MB, Malloc Large 7.5 MB, rss 83.8 MB, cpu 1220 ms, threads 22, fds 45
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e12-idle-first-run/B-1/idle-first-run.json
+
+## idle-first-run A-2
+xtask resource: idle-first-run on /Users/tam/sharex-v6-target/bins/p-e08 (1 run(s))
+[idle-first-run run 1] pid 30042, arguments ["-silent"]
+[idle-first-run run 1] +5s: footprint 110.0 MB, Malloc Large 58.0 MB, rss 183.6 MB, cpu 500 ms, threads 26, fds 45
+[idle-first-run run 1] +15s: footprint 110.0 MB, Malloc Large 58.0 MB, rss 161.0 MB, cpu 500 ms, threads 20, fds 45
+[idle-first-run run 1] +30s: footprint 110.0 MB, Malloc Large 58.0 MB, rss 115.0 MB, cpu 500 ms, threads 20, fds 45
+[idle-first-run run 1] +60s: footprint 95.0 MB, Malloc Large 44.0 MB, rss 116.3 MB, cpu 500 ms, threads 20, fds 45
+[idle-first-run run 1] +90s: footprint 99.0 MB, Malloc Large 44.0 MB, rss 129.1 MB, cpu 670 ms, threads 24, fds 45
+[idle-first-run run 1] window 301.9 s: cpu 1470 ms (0.4869 %), top cpu 0.4 %, wake-ups 1 in 300 s (0.00/s, 1 since the start), power 0.4
+[idle-first-run run 1] +end: footprint 69.0 MB, Malloc Large 15.0 MB, rss 99.0 MB, cpu 2140 ms, threads 19, fds 45
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e12-idle-first-run/A-2/idle-first-run.json
+
+## idle-first-run B-2
+xtask resource: idle-first-run on /Users/tam/sharex-v6-target/bins/p-e12 (1 run(s))
+[idle-first-run run 1] pid 42423, arguments ["-silent"]
+[idle-first-run run 1] +5s: footprint 60.0 MB, Malloc Large 7.5 MB, rss 133.9 MB, cpu 420 ms, threads 26, fds 45
+[idle-first-run run 1] +15s: footprint 61.0 MB, Malloc Large 7.5 MB, rss 134.3 MB, cpu 500 ms, threads 24, fds 45
+[idle-first-run run 1] +30s: footprint 65.0 MB, Malloc Large 7.5 MB, rss 134.6 MB, cpu 790 ms, threads 24, fds 45
+[idle-first-run run 1] +60s: footprint 67.0 MB, Malloc Large 7.5 MB, rss 134.8 MB, cpu 1430 ms, threads 24, fds 45
+[idle-first-run run 1] +90s: footprint 61.0 MB, Malloc Large 7.5 MB, rss 133.7 MB, cpu 1940 ms, threads 20, fds 45
+[idle-first-run run 1] window 300.9 s: cpu 2090 ms (0.6945 %), top cpu 0.6 %, wake-ups 0 in 300 s (0.00/s, 0 since the start), power 0.6
+[idle-first-run run 1] +end: footprint 60.0 MB, Malloc Large 7.5 MB, rss 103.9 MB, cpu 4030 ms, threads 24, fds 45
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e12-idle-first-run/B-2/idle-first-run.json
+
+## idle-first-run A-3
+xtask resource: idle-first-run on /Users/tam/sharex-v6-target/bins/p-e08 (1 run(s))
+[idle-first-run run 1] pid 75097, arguments ["-silent"]
+[idle-first-run run 1] +5s: footprint 110.0 MB, Malloc Large 58.0 MB, rss 183.5 MB, cpu 430 ms, threads 26, fds 45
+[idle-first-run run 1] +15s: footprint 117.0 MB, Malloc Large 58.0 MB, rss 184.5 MB, cpu 770 ms, threads 24, fds 45
+[idle-first-run run 1] +30s: footprint 117.0 MB, Malloc Large 58.0 MB, rss 184.8 MB, cpu 1450 ms, threads 24, fds 45
+[idle-first-run run 1] +60s: footprint 96.0 MB, Malloc Large 44.0 MB, rss 170.5 MB, cpu 1810 ms, threads 20, fds 45
+[idle-first-run run 1] +90s: footprint 68.0 MB, Malloc Large 15.0 MB, rss 142.4 MB, cpu 1820 ms, threads 19, fds 45
+[idle-first-run run 1] window 301.0 s: cpu 4560 ms (1.5150 %), top cpu 1.5 %, wake-ups 26 in 300 s (0.09/s, 27 since the start), power 1.5
+[idle-first-run run 1] +end: footprint 64.0 MB, Malloc Large 7.5 MB, rss 137.8 MB, cpu 6380 ms, threads 19, fds 45
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e12-idle-first-run/A-3/idle-first-run.json
+
+## idle-first-run B-3
+xtask resource: idle-first-run on /Users/tam/sharex-v6-target/bins/p-e12 (1 run(s))
+[idle-first-run run 1] pid 86417, arguments ["-silent"]
+[idle-first-run run 1] +5s: footprint 60.0 MB, Malloc Large 7.5 MB, rss 133.3 MB, cpu 420 ms, threads 26, fds 45
+[idle-first-run run 1] +15s: footprint 60.0 MB, Malloc Large 7.5 MB, rss 133.1 MB, cpu 420 ms, threads 21, fds 45
+[idle-first-run run 1] +30s: footprint 60.0 MB, Malloc Large 7.5 MB, rss 133.1 MB, cpu 490 ms, threads 21, fds 45
+[idle-first-run run 1] +60s: footprint 61.0 MB, Malloc Large 7.5 MB, rss 104.8 MB, cpu 590 ms, threads 21, fds 45
+[idle-first-run run 1] +90s: footprint 65.0 MB, Malloc Large 7.5 MB, rss 104.9 MB, cpu 620 ms, threads 21, fds 45
+[idle-first-run run 1] window 301.3 s: cpu 330 ms (0.1095 %), top cpu 0.1 %, wake-ups 2 in 300 s (0.01/s, 2 since the start), power 0.1
+[idle-first-run run 1] +end: footprint 61.0 MB, Malloc Large 7.5 MB, rss 95.7 MB, cpu 950 ms, threads 20, fds 45
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e12-idle-first-run/B-3/idle-first-run.json
+
+# PART 2: idle-real --window 20, x3 pairs (23:05 to 23:20)
+
+## idle-real A-1
+xtask resource: idle-real on /Users/tam/sharex-v6-target/bins/p-e08 (1 run(s))
+[idle-real run 1] pid 13863, arguments ["-silent"]
+[idle-real run 1] +5s: footprint 101.0 MB, Malloc Large 58.0 MB, rss 178.8 MB, cpu 440 ms, threads 25, fds 44
+[idle-real run 1] +15s: footprint 100.0 MB, Malloc Large 58.0 MB, rss 132.5 MB, cpu 440 ms, threads 21, fds 44
+[idle-real run 1] +30s: footprint 100.0 MB, Malloc Large 58.0 MB, rss 132.4 MB, cpu 440 ms, threads 21, fds 44
+[idle-real run 1] +60s: footprint 100.0 MB, Malloc Large 58.0 MB, rss 132.4 MB, cpu 440 ms, threads 21, fds 44
+[idle-real run 1] +90s: footprint 84.0 MB, Malloc Large 44.0 MB, rss 121.3 MB, cpu 450 ms, threads 20, fds 44
+[idle-real run 1] window 21.3 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 0 in 20 s (0.00/s, 1 since the start), power 0
+[idle-real run 1] +end: footprint 70.0 MB, Malloc Large 30.0 MB, rss 107.2 MB, cpu 450 ms, threads 20, fds 44
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e12-idle-real/A-1/idle-real.json
+
+## idle-real B-1
+xtask resource: idle-real on /Users/tam/sharex-v6-target/bins/p-e12 (1 run(s))
+[idle-real run 1] pid 26725, arguments ["-silent"]
+[idle-real run 1] +5s: footprint 51.0 MB, Malloc Large 7.5 MB, rss 111.4 MB, cpu 450 ms, threads 24, fds 44
+[idle-real run 1] +15s: footprint 51.0 MB, Malloc Large 7.5 MB, rss 107.6 MB, cpu 450 ms, threads 20, fds 44
+[idle-real run 1] +30s: footprint 51.0 MB, Malloc Large 7.5 MB, rss 80.3 MB, cpu 450 ms, threads 20, fds 44
+[idle-real run 1] +60s: footprint 49.0 MB, Malloc Large 7.5 MB, rss 83.9 MB, cpu 450 ms, threads 20, fds 44
+[idle-real run 1] +90s: footprint 49.0 MB, Malloc Large 7.5 MB, rss 87.9 MB, cpu 470 ms, threads 20, fds 44
+[idle-real run 1] window 21.1 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 0 in 20 s (0.00/s, 3 since the start), power 0
+[idle-real run 1] +end: footprint 49.0 MB, Malloc Large 7.5 MB, rss 84.7 MB, cpu 470 ms, threads 20, fds 44
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e12-idle-real/B-1/idle-real.json
+
+## idle-real A-2
+xtask resource: idle-real on /Users/tam/sharex-v6-target/bins/p-e08 (1 run(s))
+[idle-real run 1] pid 37565, arguments ["-silent"]
+[idle-real run 1] +5s: footprint 49.0 MB, Malloc Large 7.5 MB, rss 117.5 MB, cpu 440 ms, threads 23, fds 44
+[idle-real run 1] +15s: footprint 49.0 MB, Malloc Large 7.5 MB, rss 112.0 MB, cpu 440 ms, threads 20, fds 44
+[idle-real run 1] +30s: footprint 49.0 MB, Malloc Large 7.5 MB, rss 107.8 MB, cpu 440 ms, threads 20, fds 44
+[idle-real run 1] +60s: footprint 49.0 MB, Malloc Large 7.5 MB, rss 107.8 MB, cpu 440 ms, threads 22, fds 44
+[idle-real run 1] +90s: footprint 49.0 MB, Malloc Large 7.5 MB, rss 108.2 MB, cpu 450 ms, threads 22, fds 44
+[idle-real run 1] window 21.1 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 0 in 20 s (0.00/s, 0 since the start), power 0
+[idle-real run 1] +end: footprint 49.0 MB, Malloc Large 7.5 MB, rss 107.8 MB, cpu 450 ms, threads 22, fds 44
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e12-idle-real/A-2/idle-real.json
+
+## idle-real B-2
+xtask resource: idle-real on /Users/tam/sharex-v6-target/bins/p-e12 (1 run(s))
+[idle-real run 1] pid 45258, arguments ["-silent"]
+[idle-real run 1] +5s: footprint 49.0 MB, Malloc Large 7.5 MB, rss 100.4 MB, cpu 370 ms, threads 23, fds 44
+[idle-real run 1] +15s: footprint 48.0 MB, Malloc Large 7.5 MB, rss 101.8 MB, cpu 380 ms, threads 20, fds 44
+[idle-real run 1] +30s: footprint 48.0 MB, Malloc Large 7.5 MB, rss 101.7 MB, cpu 380 ms, threads 19, fds 44
+[idle-real run 1] +60s: footprint 48.0 MB, Malloc Large 7.5 MB, rss 100.0 MB, cpu 380 ms, threads 19, fds 44
+[idle-real run 1] +90s: footprint 48.0 MB, Malloc Large 7.5 MB, rss 90.2 MB, cpu 390 ms, threads 19, fds 44
+[idle-real run 1] window 21.1 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 0 in 20 s (0.00/s, 0 since the start), power 0
+[idle-real run 1] +end: footprint 48.0 MB, Malloc Large 7.5 MB, rss 89.9 MB, cpu 390 ms, threads 19, fds 44
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e12-idle-real/B-2/idle-real.json
+
+## idle-real A-3
+xtask resource: idle-real on /Users/tam/sharex-v6-target/bins/p-e08 (1 run(s))
+[idle-real run 1] pid 49375, arguments ["-silent"]
+[idle-real run 1] +5s: footprint 100.0 MB, Malloc Large 58.0 MB, rss 178.5 MB, cpu 510 ms, threads 25, fds 44
+[idle-real run 1] +15s: footprint 100.0 MB, Malloc Large 58.0 MB, rss 178.3 MB, cpu 580 ms, threads 21, fds 44
+[idle-real run 1] +30s: footprint 100.0 MB, Malloc Large 58.0 MB, rss 178.2 MB, cpu 580 ms, threads 20, fds 44
+[idle-real run 1] +60s: footprint 100.0 MB, Malloc Large 58.0 MB, rss 178.2 MB, cpu 580 ms, threads 20, fds 44
+[idle-real run 1] +90s: footprint 85.0 MB, Malloc Large 44.0 MB, rss 115.3 MB, cpu 600 ms, threads 20, fds 44
+[idle-real run 1] window 21.0 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 0 in 20 s (0.00/s, 3 since the start), power 0
+[idle-real run 1] +end: footprint 71.0 MB, Malloc Large 30.0 MB, rss 102.6 MB, cpu 600 ms, threads 20, fds 44
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e12-idle-real/A-3/idle-real.json
+
+## idle-real B-3
+xtask resource: idle-real on /Users/tam/sharex-v6-target/bins/p-e12 (1 run(s))
+[idle-real run 1] pid 58564, arguments ["-silent"]
+[idle-real run 1] +5s: footprint 51.0 MB, Malloc Large 7.5 MB, rss 127.6 MB, cpu 440 ms, threads 25, fds 44
+[idle-real run 1] +15s: footprint 51.0 MB, Malloc Large 7.5 MB, rss 127.3 MB, cpu 440 ms, threads 20, fds 44
+[idle-real run 1] +30s: footprint 51.0 MB, Malloc Large 7.5 MB, rss 127.3 MB, cpu 440 ms, threads 20, fds 44
+[idle-real run 1] +60s: footprint 51.0 MB, Malloc Large 7.5 MB, rss 102.5 MB, cpu 440 ms, threads 20, fds 44
+[idle-real run 1] +90s: footprint 51.0 MB, Malloc Large 7.5 MB, rss 103.0 MB, cpu 450 ms, threads 19, fds 44
+[idle-real run 1] window 21.0 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 0 in 20 s (0.00/s, 1 since the start), power 0
+[idle-real run 1] +end: footprint 51.0 MB, Malloc Large 7.5 MB, rss 103.0 MB, cpu 450 ms, threads 19, fds 44
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e12-idle-real/B-3/idle-real.json

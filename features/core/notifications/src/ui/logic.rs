@@ -70,9 +70,13 @@ pub fn asks_first(name: &str, toast: &Toast) -> bool {
     name == "DeleteFile" && toast.file_path.as_deref().is_some_and(|file| !file.is_empty())
 }
 
-/// The file URI egui loads the picture from (no bytes are kept by the window, so nothing leaks per capture).
+/// The file URI egui loads the picture from: what `sx_ui_kit::thumb::file` returns for the toast's picture, which is the small
+/// thumbnail the pipeline made, not the capture's file.
 pub fn picture_uri(toast: &Toast) -> Option<String> {
-    toast.image_path.as_ref().map(|path| format!("file://{path}"))
+    toast
+        .image_path
+        .as_ref()
+        .map(|path| sx_ui_kit::thumb::file_uri(path))
 }
 
 pub use crate::state::WorkArea;
@@ -145,6 +149,17 @@ impl ToastClock {
             self.elapsed = 0.0;
         }
         self.hovered = hovered;
+    }
+
+    /// Seconds until the fade starts, for a toast that only waits: no frame changes anything before then. `None` while the pointer
+    /// holds the toast (it does not age) and once the fade has started.
+    pub fn until_fade(&self) -> Option<f64> {
+        // A hovered toast is paused, and a fading or closed one is not waiting for the fade
+        if self.hovered || self.elapsed >= self.duration {
+            None
+        } else {
+            Some(self.duration - self.elapsed)
+        }
     }
 
     /// The phase now.

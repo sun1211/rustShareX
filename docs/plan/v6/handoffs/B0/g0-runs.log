@@ -1,0 +1,12 @@
+g0 runs: 07:44:01  binary 12437600 B  displays=2  free 38Gi
+=== own-loop start 07:44:01
+=== own-loop end 07:54:31 exit=0 json=yes
+=== eframe-return start 07:54:41
+=== eframe-return end 08:05:13 exit=0 json=yes
+=== device-kept start 08:05:23
+=== device-kept end 08:15:55 exit=0 json=yes
+=== eframe-hide start 08:16:05
+=== eframe-hide end 08:30:10 exit=0 json=no
+=== leak start 08:30:20
+=== leak end 08:40:50 exit=0 json=yes
+g0 runs done 08:41:00

@@ -162,7 +162,7 @@ configured.
        │ install / run commands                  │ effects                  │ jobs
 ┌──────▼──────────────────────────────────┐ ┌────▼──────────────────┐ ┌─────▼──────────────────────┐
 │ FEATURES (L3; UI part L4)               │ │ PLATFORM (L1)         │ │ Worker pools               │
-│ core: settings, notifications, recent,  │ │ traits + native impls │ │ CPU (rayon) · I/O threads  │
+│ core: settings, notifications, recent,  │ │ traits + native impls │ │ CPU · I/O worker pools     │
 │   recovery, i18n-lang, theme, logs      │ │ per OS + fakes        │ └────────────────────────────┘
 │ domain: jobs, hotkeys, workflows,       │ └───────────────────────┘
 │   capture, tasks, upload, history,      │
@@ -464,7 +464,7 @@ Effects run after commit in recorded order; slow ones on the I/O pool. Failure i
 
 | Element | Contract |
 |---|---|
-| Kind | `Cpu` (rayon pool: encode, effects, stitching, crop, quantize) or `Io` (blocking pool: capture grab, HTTP/FTP/SFTP/SMTP, FFmpeg, SQLite, OCR, file scan) |
+| Kind | `Cpu` (CPU pool: encode, effects, stitching, crop, quantize) or `Io` (blocking pool: capture grab, HTTP/FTP/SFTP/SMTP, FFmpeg, SQLite, OCR, file scan) |
 | Key | Same key cancels the previous job (latest wins: thumbnails, previews, history search) |
 | Generation | Stamped at start; outdated completions are discarded |
 | Cancellation | `CancelToken` checked cooperatively; network bodies and FFmpeg check it in their read loops; stop-task cancels every job of the task |
@@ -793,7 +793,7 @@ wake (OS input | inbox message | timer | repaint request | control request)
 | Thread | Runs | Owns | Never |
 |---|---|---|---|
 | **UI thread** (winit event loop) | Frame loop, dispatcher, commands, event handlers, drawing, tray/hotkey callbacks that must live on the main thread (macOS, Windows) | Store, undo, intent queue, blob table | Block on I/O or long CPU |
-| **CPU pool** (rayon) | Encode, effects, crop, stitching, quantize, layer rendering | Inputs (`Arc`) | Touch the store |
+| **CPU pool** | Encode, effects, crop, stitching, quantize, layer rendering | Inputs (`Arc`) | Touch the store |
 | **I/O pool** (fixed threads, blocking calls) | Capture grabs, network, FFmpeg supervision, SQLite, file scans, OCR | Sockets, handles, child processes | Touch the store |
 | **Platform event threads** | File watcher, single-instance listener, OAuth listener, X11/portal listeners | OS handles | Touch the store; they post to the inbox |
 | **Control server thread** (e2e) | Accept and forward | Sockets | Touch the store or UI |
@@ -1196,7 +1196,7 @@ src/ lib.rs          public API re-exports (Feature, Installer, Command, Ctx, Co
      blobs.rs        blob table with ref counts (R1-04, T6)
      dispatcher/     the 15 steps of §9.3, policy, follow-up queue, panic guard (R1-05)
      effects.rs      effect queue run after commit (R1-06)
-     jobs/           CPU pool (rayon), I/O pool, keys, generations, progress cells (R1-06)
+     jobs/           CPU pool, I/O pool (one `WorkerPool`: starts empty, a thread per waiting task up to `max`, idle ones end after 30 s), keys, generations, progress cells (R1-06)
      inbox.rs        MPSC inbox + waker (R1-06, T5)
      scheduler.rs    keyed timers, fake-clock aware (R1-06, T5)
      events.rs       event bus, install-order delivery, chain-depth limit (R1-07)
@@ -1279,7 +1279,7 @@ spikes/     rs1-overlays … rs8-baseline: throwaway crates of R0-10..R0-17, out
 | `contracts` | `serde`, `bitflags` | everything else |
 | `platform` | contracts, `libs/geometry`, OS crates (`native/` only), network/DB crates | kernel, features, other libs, UI |
 | `libs/*` | contracts, the libs of their §5.4 row, pure crates listed in `docs/dependencies.md` | kernel, features, platform, UI |
-| `kernel` | contracts, platform (traits + `Platform` bundle), `fluent`, `tracing`, `rayon`, `serde_json` | features, libs, UI |
+| `kernel` | contracts, platform (traits + `Platform` bundle), `fluent`, `tracing`, `serde_json` | features, libs, UI |
 | `features/core/*` | contracts, kernel, libs, platform (traits only); with `ui`: shell, ui-kit, egui; dev: platform `fake`, test-support | domain features, other core features, platform `native` |
 | `features/domain/*` | contracts, kernel, libs, platform (traits only); with `ui`: shell, ui-kit, egui; dev: platform `fake`, test-support | any other feature, platform `native` |
 | `features/catalog` | every feature | — (wiring only) |

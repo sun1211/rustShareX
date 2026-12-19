@@ -54,6 +54,7 @@ use sx_shell::prompts::{
     MessageBoxButtons, MessageBoxIcon, MessageBoxRequest, PromptAnswer, PromptId, PromptKind,
 };
 use sx_shell::{QuitIntent, Shell, ViewportKind};
+use sx_ui_kit::waker::UiWaker;
 
 /// The OS double-click interval the tray waits for a second click (the original asks the OS; 500 ms is its default).
 const DOUBLE_CLICK_MS: u32 = 500;
@@ -866,6 +867,8 @@ pub struct DesktopApp {
     log: Arc<Logger>,
     // `-silent`: hide once eframe has shown the window after its first frame
     hide_after_first_frame: bool,
+    // The next pass that draws the main window is its first frame since it was shown (the perf mark)
+    first_frame_pending: bool,
     // Run on the UI thread after the shell's pump, every frame (the control channel answers its calls here)
     frame_hooks: Vec<FrameHook>,
     // The tray menu actions and the rows the user chose
@@ -945,6 +948,8 @@ impl DesktopApp {
             log,
             // Without a tray the window is the only way in, so a silent start keeps it
             hide_after_first_frame: silent && has_host,
+            // A silent start hides its window after the first pass, which is not a frame the user sees
+            first_frame_pending: !(silent && has_host),
             frame_hooks: Vec::new(),
             #[cfg(feature = "e2e")]
             e2e_prompts: None,
@@ -1313,10 +1318,14 @@ impl DesktopApp {
     }
 
     /// Gives the app the region overlay: its windows draw while the hub holds a request, and the hub repaints `ctx` when one arrives.
-    pub fn set_overlay(&mut self, hub: Arc<sx_feature_capture::overlay::hub::OverlayHub>, ctx: Context) {
-        hub.set_wake(Arc::new(move || ctx.request_repaint()));
+    pub fn set_overlay(&mut self, hub: Arc<sx_feature_capture::overlay::hub::OverlayHub>, waker: &UiWaker) {
+        hub.set_wake(waker.as_fn());
         // The control protocol names the windows up front, so nothing is told here
-        self.overlay = Some(OverlayWindows::new(hub, Box::new(|_| {})));
+        // Each overlay window tells its name when its content is first drawn: that is the overlay's first frame
+        self.overlay = Some(OverlayWindows::new(
+            hub,
+            Box::new(|_| crate::perf::mark(crate::perf::OVERLAY_FIRST_FRAME)),
+        ));
     }
 
     /// Rebuilds the tray menu with fresh window and monitor lists.
@@ -1721,7 +1730,7 @@ impl DesktopApp {
     fn hide_silent_start(&mut self, ctx: &Context) {
         // The first frame has run: eframe shows the window after it, so hide on the next one
         if self.shell.frames() < 2 {
-            ctx.request_repaint();
+            sx_ui_kit::repaint::for_change(ctx);
             return;
         }
         self.hide_after_first_frame = false;
@@ -1853,6 +1862,8 @@ impl eframe::App for DesktopApp {
         if self.show.take() {
             self.log.info("main window: show");
             show_window(ctx);
+            // The pass that draws it next is the frame the user sees first
+            self.first_frame_pending = true;
             // The receiver of a second launch reads this
             self.show.note_visible(true);
             // The user sees the window again: the capture queue and the menu lists follow
@@ -1871,6 +1882,11 @@ impl eframe::App for DesktopApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.shell.ui(ui);
+        // The first pass that drew the main window since it was shown
+        if self.first_frame_pending {
+            self.first_frame_pending = false;
+            crate::perf::mark(crate::perf::MAIN_WINDOW_FIRST_FRAME);
+        }
         // The region overlay windows, while a capture waits for a selection
         if let Some(overlay) = &mut self.overlay {
             overlay.show(&ui.ctx().clone());
@@ -1879,12 +1895,12 @@ impl eframe::App for DesktopApp {
 }
 
 /// Makes the tray state: visible, tooltip and menu; its events wait in `picks` for the UI thread.
-pub fn prepare_tray(tray: &NativeTray, ctx: &Context, menu: Vec<TrayMenuItem>, picks: &TrayPicks) {
+pub fn prepare_tray(tray: &NativeTray, waker: &UiWaker, menu: Vec<TrayMenuItem>, picks: &TrayPicks) {
     // Setters on `NativeTray` only fail on an invalid menu; ours is fixed and valid
     let _ = tray.set_visible(true);
     let _ = tray.set_tooltip("ShareX");
     let _ = tray.set_menu(menu);
-    let (ctx, picks) = (ctx.clone(), picks.clone());
+    let (waker, picks) = (waker.clone(), picks.clone());
     let _ = tray.set_sink(Box::new(move |event| {
         // A chosen row or a click waits for the UI thread
         match event {
@@ -1895,7 +1911,7 @@ pub fn prepare_tray(tray: &NativeTray, ctx: &Context, menu: Vec<TrayMenuItem>, p
             TrayEvent::MiddleClick => picks.push(PICK_MIDDLE_CLICK.to_owned()),
         }
         // The window may be hidden: the repaint makes the next frame act on the intent
-        ctx.request_repaint();
+        waker.wake();
     }));
 }
 

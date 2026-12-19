@@ -434,6 +434,7 @@ impl Rig {
         let request = DisplayCaptureRequest {
             display_ids: Some(vec![id.to_owned()]),
             include_cursor: false,
+            max_pixels: None,
         };
         self.spy
             .inner

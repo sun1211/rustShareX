@@ -1,0 +1,22 @@
+FAIL  T1a: 51.00 MB is above the hard gate 40 MB (scenario idle-real)
+warn  T1b: 51.00 MB is above the goal 40 MB (scenario idle-real)
+skip  T1c: not measured
+FAIL  T1d: 56.00 MB is above the hard gate 55 MB (scenario idle-window)
+skip  T1e: not measured
+FAIL  T2a: 0.31 % is above the hard gate 0.05 % (scenario idle-real)
+warn  T2b: 0.65 /s is above the goal 0.2 /s (scenario idle-real)
+skip  T2c: not measured
+FAIL  T2d: 22.00 threads is above the hard gate 12 threads (scenario idle-real)
+skip  T3a: not measured
+skip  T3b: not measured
+skip  T3c: not measured
+skip  T3d: not measured
+skip  T3e: not measured
+FAIL  T3f: 0.33 s is above the hard gate 0.3 s (scenario start-silent)
+FAIL  T4a: 54.43 MB is above the hard gate 38 MB (scenario size)
+FAIL  T4b-gzip: 23.23 MB is above the hard gate 17 MB (scenario size)
+FAIL  T4b-xz: 15.21 MB is above the hard gate 11 MB (scenario size)
+skip  T4c: not measured
+ok    T4d: 54.43 MB (scenario size)
+xtask resource: a hard gate or a ratchet is broken (lines marked FAIL above)
+exit=1

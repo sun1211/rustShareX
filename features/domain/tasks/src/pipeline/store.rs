@@ -85,8 +85,9 @@ pub(crate) struct Encoded {
 /// What the pipeline holds for one running task.
 #[derive(Clone)]
 pub(crate) struct Slot {
-    /// The current pixels.
-    pub image: Arc<RgbaImage>,
+    /// The current pixels; `None` once a failed task let them go (its saved file and its encoded picture are what is left, and
+    /// `pixels` rebuilds them from the encoded picture when a step asks, plan v6 card L3).
+    pub image: Option<Arc<RgbaImage>>,
     /// The editor's result, taken by the annotate step.
     pub edited: Option<Arc<RgbaImage>>,
     /// The encoded picture, once the encode step ran.
@@ -271,7 +272,7 @@ impl Pipeline {
         self.slots().insert(
             task.0,
             Slot {
-                image: Arc::new(image),
+                image: Some(Arc::new(image)),
                 edited: None,
                 encoded: None,
                 window: None,
@@ -299,9 +300,43 @@ impl Pipeline {
         }
     }
 
-    /// The picture the task currently holds (the capture, or what the steps made of it).
+    /// The picture the task currently holds (the capture, or what the steps made of it); rebuilt from the encoded picture when
+    /// the task let its pixels go.
     pub fn task_image(&self, task: TaskId) -> Option<Arc<RgbaImage>> {
-        self.slot(task).map(|s| s.image)
+        self.pixels(task)
+    }
+
+    /// How many bytes of raw pixels the tasks hold (the picture and the editor's result of each).
+    pub fn held_bytes(&self) -> usize {
+        self.slots()
+            .values()
+            .map(|slot| {
+                // Each slot may hold two pictures; a slot that let go holds none
+                [slot.image.as_ref(), slot.edited.as_ref()]
+                    .into_iter()
+                    .flatten()
+                    .map(|image| image.data().len())
+                    .sum::<usize>()
+            })
+            .sum()
+    }
+
+    /// Lets the raw pixels of `task` go once its picture is saved and encoded: what is left (the encoded picture, the file) is
+    /// enough for a retry, which rebuilds the pixels on demand. A task without an encoded picture keeps its pixels, because
+    /// they are all there is. Returns whether the pixels were let go.
+    pub fn drop_pixels(&self, task: TaskId) -> bool {
+        let mut slots = self.slots();
+        // Only a task that holds pixels has any to drop
+        let Some(slot) = slots.get_mut(&task.0) else {
+            return false;
+        };
+        // Without the encoded picture nothing could rebuild them
+        if slot.encoded.is_none() {
+            return false;
+        }
+        slot.image = None;
+        slot.edited = None;
+        true
     }
 
     /// Frees what a finished or removed task held.
@@ -320,7 +355,7 @@ impl Pipeline {
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&task.0);
         // A task removed while its window was open leaves no preview picture behind (a missing file is no error)
-        let _ = self.fs.delete(&self.preview_path(task));
+        self.remove_preview(task);
     }
 
     /// Remembers the effective task settings of one task's own run (a workflow's sections, the defaults for the rest).
@@ -500,12 +535,15 @@ impl Pipeline {
             })
     }
 
-    /// Where the after-capture window's preview picture of `task` is kept while the window is open.
+    /// The folder of the pictures made for the windows: previews and toast thumbnails.
+    pub(crate) fn preview_dir(&self) -> std::path::PathBuf {
+        self.paths.temp().join("sharex-preview")
+    }
+
+    /// Where the after-capture window's preview picture of `task` is kept while the window is open (the whole picture:
+    /// the preview menu copies this file; egui loads the downscaled copy of `preview_view_path`).
     pub(crate) fn preview_path(&self, task: TaskId) -> std::path::PathBuf {
-        self.paths
-            .temp()
-            .join("sharex-preview")
-            .join(format!("capture-{}.png", task.0))
+        self.preview_dir().join(format!("capture-{}.png", task.0))
     }
 
     /// A copy of the task's slot.
@@ -582,8 +620,11 @@ pub(crate) fn take_blob(pipe: &Pipeline, task: TaskId, blob: Option<Arc<sx_kerne
     };
     // The pixels of the blob, by kind.
     let image = match blob.as_ref() {
-        // Raw pixels are copied.
-        BlobData::Rgba { width, height, bytes } => RgbaImage::new(*width, *height, bytes.to_vec()).ok(),
+        // Raw pixels are shared with the blob and the capture frame, not copied (plan v6 card L2): the picture is read-only
+        // everywhere, and a step that changes it makes a new one.
+        BlobData::Rgba { width, height, bytes } => {
+            RgbaImage::from_shared(*width, *height, Arc::clone(bytes)).ok()
+        }
         // An encoded file is decoded, honouring its orientation.
         BlobData::Encoded { bytes, .. } => sx_codecs::decode_image(bytes, true).ok(),
     };

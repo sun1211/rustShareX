@@ -256,7 +256,8 @@ impl Command for RegionShotDone {
         let blob = ctx.txn().blob_insert(BlobData::Rgba {
             width: image.width,
             height: image.height,
-            bytes: Arc::new(image.data.to_vec()),
+            // The frame's own buffer: the blob shares it, nothing is copied
+            bytes: Arc::clone(&image.data),
         });
         ctx.emit(sx_contracts::events::capture::RegionPicked {
             blob,
@@ -346,7 +347,8 @@ impl Command for CaptureDone {
         let blob = ctx.txn().blob_insert(BlobData::Rgba {
             width: shot.image.width,
             height: shot.image.height,
-            bytes: Arc::new(shot.image.data.to_vec()),
+            // The frame's own buffer: the blob shares it, nothing is copied
+            bytes: Arc::clone(&shot.image.data),
         });
         ctx.emit(sx_contracts::events::capture::ImageCaptured {
             task: TaskId(id),

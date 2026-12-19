@@ -3,8 +3,10 @@
 //! Original: `System.IO` calls in `ShareX.HelpersLib` (`FileHelpers`, `FileSystemWatcher`) and `Application` paths.
 //! Ported from: `$TS packages/core/src/interfaces/system.ts` (FileSystem, FileWatcher, Paths).
 
-use crate::error::PlatformResult;
+use crate::error::{PlatformError, PlatformResult};
+use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// What `stat` reports.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -174,4 +176,34 @@ pub trait Paths: Send + Sync {
     fn temp(&self) -> PathBuf;
     /// Folder of the running executable.
     fn executable_dir(&self) -> PathBuf;
+}
+
+/// The bytes of a whole file, shared and read-only; the file's view is released when the last handle is dropped.
+/// It is the type of egui's font `Blob`, so a mapped font goes to the UI without a copy.
+pub type MappedFile = Arc<dyn AsRef<[u8]> + Send + Sync>;
+
+/// The bytes of a big read-only file (a 7.9 MB system font) without a copy on the heap where the OS can map it: clean
+/// file pages are not part of the process footprint (plan v6 card L6).
+pub trait FileMapper: Send + Sync {
+    /// The file's bytes, valid while the returned handle (or a clone) lives; `NotFound` when absent. The file must not
+    /// shrink while the handle lives, so only files nobody writes (system fonts) are mapped.
+    fn map(&self, path: &Path) -> PlatformResult<MappedFile>;
+}
+
+/// A [`FileMapper`] that reads the whole file into a `Vec`: the mapper of tests and tools, and the reference the
+/// mapping mapper is compared with.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ReadingFileMapper;
+
+impl FileMapper for ReadingFileMapper {
+    fn map(&self, path: &Path) -> PlatformResult<MappedFile> {
+        // A missing file is `NotFound`; any other failure keeps the OS message
+        match std::fs::read(path) {
+            Ok(bytes) => Ok(Arc::new(bytes)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                Err(PlatformError::NotFound(path.display().to_string()))
+            }
+            Err(error) => Err(PlatformError::Io(format!("{}: {error}", path.display()))),
+        }
+    }
 }

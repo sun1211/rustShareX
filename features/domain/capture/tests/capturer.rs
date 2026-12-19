@@ -25,6 +25,7 @@ fn request(ids: Option<&[&str]>) -> DisplayCaptureRequest {
     DisplayCaptureRequest {
         display_ids: ids.map(|ids| ids.iter().map(|s| (*s).to_owned()).collect()),
         include_cursor: false,
+        max_pixels: None,
     }
 }
 

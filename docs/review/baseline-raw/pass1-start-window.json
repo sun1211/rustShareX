@@ -1,0 +1,117 @@
+{
+  "commit": "67a1a49f",
+  "groups": {},
+  "machine": "Apple M1",
+  "max": {
+    "T3b": 405.186,
+    "cpu_5s_ms": 360.0,
+    "mark_ms": 405.186
+  },
+  "median": {
+    "T3b": 307.505917,
+    "cpu_5s_ms": 320.0,
+    "mark_ms": 307.505917
+  },
+  "min": {
+    "T3b": 290.200209,
+    "cpu_5s_ms": 300.0,
+    "mark_ms": 290.200209
+  },
+  "notes": [
+    "one start before the runs was discarded: the first launch of a new binary is slow"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T3b": 307.505917,
+    "cpu_5s_ms": 320.0,
+    "mark_ms": 307.505917
+  },
+  "p95": {
+    "T3b": 405.186,
+    "cpu_5s_ms": 360.0,
+    "mark_ms": 405.186
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 307.505917,
+        "cpu_5s_ms": 300.0,
+        "mark_ms": 307.505917
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 299.63520900000003,
+        "cpu_5s_ms": 330.0,
+        "mark_ms": 299.63520900000003
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 305.105666,
+        "cpu_5s_ms": 330.0,
+        "mark_ms": 305.105666
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 303.934084,
+        "cpu_5s_ms": 360.0,
+        "mark_ms": 303.934084
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 290.200209,
+        "cpu_5s_ms": 350.0,
+        "mark_ms": 290.200209
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 405.186,
+        "cpu_5s_ms": 330.0,
+        "mark_ms": 405.186
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 317.850667,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": 317.850667
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 312.80504199999996,
+        "cpu_5s_ms": 320.0,
+        "mark_ms": 312.80504199999996
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 329.496334,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": 329.496334
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 327.849334,
+        "cpu_5s_ms": 300.0,
+        "mark_ms": 327.849334
+      }
+    }
+  ],
+  "scenario": "start-window"
+}

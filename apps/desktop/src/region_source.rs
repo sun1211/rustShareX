@@ -47,6 +47,7 @@ impl RegionPng for DesktopRegion {
                 &DisplayCaptureRequest {
                     display_ids: None,
                     include_cursor: false,
+                    max_pixels: None,
                 },
                 &CancelToken::default(),
             )

@@ -1,0 +1,10 @@
+xtask resource: idle-first-run on $HOME/sharex-v6-target/release/sharex-desktop (1 run(s))
+[idle-first-run run 1] pid 78588, arguments ["-silent"]
+[idle-first-run run 1] +5s: footprint 87.0 MB, Malloc Large 34.0 MB, rss 160.3 MB, cpu 580 ms, threads 26, fds 44
+[idle-first-run run 1] +15s: footprint 87.0 MB, Malloc Large 34.0 MB, rss 159.9 MB, cpu 600 ms, threads 19, fds 44
+[idle-first-run run 1] +30s: footprint 87.0 MB, Malloc Large 34.0 MB, rss 159.9 MB, cpu 620 ms, threads 19, fds 44
+[idle-first-run run 1] +60s: footprint 87.0 MB, Malloc Large 34.0 MB, rss 159.9 MB, cpu 650 ms, threads 19, fds 44
+[idle-first-run run 1] +90s: footprint 86.0 MB, Malloc Large 34.0 MB, rss 160.1 MB, cpu 720 ms, threads 19, fds 44
+[idle-first-run run 1] window 60.8 s: cpu 70 ms (0.1152 %), top cpu 0.1 %, wake-ups 127 in 60 s (2.12/s, 277 since the start), power 0.2
+[idle-first-run run 1] +end: footprint 70.0 MB, Malloc Large 18.0 MB, rss 144.2 MB, cpu 790 ms, threads 19, fds 44
+xtask resource: wrote $HOME/sharex-v6-target/logs/E-02/resource/idle-first-run.json

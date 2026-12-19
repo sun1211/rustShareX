@@ -500,14 +500,25 @@ fn update_decoder(
     form: &mut PlayerUi,
     state: &PlayerState,
     host: &dyn VideoHost,
-    ctx: egui::Context,
+    ctx: &egui::Context,
     out: &mut Vec<VideoCmd>,
 ) {
     // The decoder exists only in builds that have one
     if let Some(source) = host.frames() {
-        update_probe(form, state, &source, &ctx, out);
-        update_frame(form, state, &source, &ctx);
+        render_decoder_update(form, state, &source, ctx, out);
     }
+}
+
+/// The probe and the frame decode of one frame, against the host's decoder.
+fn render_decoder_update(
+    form: &mut PlayerUi,
+    state: &PlayerState,
+    source: &Arc<dyn FrameSource>,
+    ctx: &egui::Context,
+    out: &mut Vec<VideoCmd>,
+) {
+    update_probe(form, state, source, ctx, out);
+    update_frame(form, state, source, ctx);
 }
 
 /// The whole window; returns the commands the user asked for.
@@ -532,7 +543,7 @@ pub fn render_window(
     });
     out.extend(get_drop_commands(&dropped));
     out.extend(get_tick_commands(dt, form, state));
-    update_decoder(form, state, host, ui.ctx().clone(), &mut out);
+    update_decoder(form, state, host, ui.ctx(), &mut out);
     // The black stage covers the window; the picture and the bar are drawn over it
     let stage = ui.available_rect_before_wrap();
     ui.painter().rect_filled(stage, 0.0, STAGE);
@@ -563,21 +574,36 @@ impl VideoPlayerWindow {
     }
 
     /// Keeps the OS window's title and fullscreen mode in step with the state.
-    fn sync_viewport(&mut self, ctx: egui::Context, state: &PlayerState) {
+    fn sync_viewport(&mut self, ctx: &egui::Context, state: &PlayerState) {
         // The title follows the file
         if self.titled != state.file {
-            self.titled.clone_from(&state.file);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Title(window_title(state.file.as_deref())));
+            self.render_title_change(ctx, state);
         }
         // Fullscreen follows the state
         if self.fullscreen != state.fullscreen {
-            self.fullscreen = state.fullscreen;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(state.fullscreen));
+            self.render_fullscreen_change(ctx, state);
         }
+    }
+
+    /// Remembers the new file and puts its name in the OS window's title.
+    fn render_title_change(&mut self, ctx: &egui::Context, state: &PlayerState) {
+        self.titled.clone_from(&state.file);
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(window_title(state.file.as_deref())));
+    }
+
+    /// Remembers the new mode and asks the OS window to enter or leave fullscreen.
+    fn render_fullscreen_change(&mut self, ctx: &egui::Context, state: &PlayerState) {
+        self.fullscreen = state.fullscreen;
+        ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(state.fullscreen));
     }
 }
 
 impl WindowContent for VideoPlayerWindow {
+    /// The frame on the graphics card goes; the next frame decodes the current time again.
+    fn on_release(&mut self, _ctx: &egui::Context) {
+        self.form.feed.release();
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let state = cx.view.get::<PlayerState>().cloned().unwrap_or_default();
         let look = Look {
@@ -587,7 +613,7 @@ impl WindowContent for VideoPlayerWindow {
         let host = Arc::clone(&self.host);
         // The stage draws straight on the window's area, with no margin of its own
         let commands = render_window(ui, &look, &mut self.form, &state, &*host);
-        self.sync_viewport(ui.ctx().clone(), &state);
+        self.sync_viewport(ui.ctx(), &state);
         schedule_repaint(ui.ctx(), &state);
         // Every asked command becomes an intent
         for command in commands {

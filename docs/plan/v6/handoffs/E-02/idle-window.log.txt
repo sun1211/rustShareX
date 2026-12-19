@@ -1,0 +1,10 @@
+xtask resource: idle-window on $HOME/sharex-v6-target/release/sharex-desktop (1 run(s))
+[idle-window run 1] pid 85065, arguments []
+[idle-window run 1] +5s: footprint 83.0 MB, Malloc Large 34.0 MB, rss 157.5 MB, cpu 300 ms, threads 25, fds 44
+[idle-window run 1] +15s: footprint 83.0 MB, Malloc Large 34.0 MB, rss 137.1 MB, cpu 320 ms, threads 20, fds 44
+[idle-window run 1] +30s: footprint 83.0 MB, Malloc Large 34.0 MB, rss 136.1 MB, cpu 340 ms, threads 20, fds 44
+[idle-window run 1] +60s: footprint 83.0 MB, Malloc Large 34.0 MB, rss 136.1 MB, cpu 370 ms, threads 20, fds 44
+[idle-window run 1] +90s: footprint 56.0 MB, Malloc Large 7.5 MB, rss 121.2 MB, cpu 420 ms, threads 19, fds 44
+[idle-window run 1] window 60.8 s: cpu 70 ms (0.1151 %), top cpu 0.1 %, wake-ups 104 in 60 s (1.73/s, 311 since the start), power 0.1
+[idle-window run 1] +end: footprint 55.0 MB, Malloc Large 7.5 MB, rss 121.2 MB, cpu 490 ms, threads 19, fds 44
+xtask resource: wrote $HOME/sharex-v6-target/logs/E-02/resource/idle-window.json

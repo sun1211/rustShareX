@@ -25,8 +25,9 @@ use std::time::Duration;
 const MAX_LINE_BYTES: u64 = 1024 * 1024;
 /// How long `forward` waits for the primary's acknowledgement.
 const ACK_TIMEOUT: Duration = Duration::from_secs(5);
-/// How often the accept loop looks at the stop flag.
-const ACCEPT_POLL: Duration = Duration::from_millis(20);
+/// The pause after a failed accept (out of file handles, an aborted connection), so a persistent error is not a busy loop.
+/// A healthy primary never reaches it: the accept sleeps in the kernel until a peer connects.
+const ACCEPT_ERROR_BACKOFF: Duration = Duration::from_millis(250);
 
 type SharedSink = Arc<Mutex<Option<Arc<dyn Fn(Vec<String>) + Send + Sync>>>>;
 
@@ -34,6 +35,91 @@ type SharedSink = Arc<Mutex<Option<Arc<dyn Fn(Vec<String>) + Send + Sync>>>>;
 struct Primary {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
+    /// Test only: the OS handle of the accept thread, set by that thread when it starts.
+    #[cfg(all(test, target_os = "macos"))]
+    accept_port: Arc<std::sync::atomic::AtomicU32>,
+}
+
+/// Test only: the CPU time of the accept thread, read from the OS, so a test can tell whether the thread wakes while nothing
+/// connects.
+#[cfg(all(test, target_os = "macos"))]
+#[allow(unsafe_code)]
+pub(super) mod accept_cpu {
+    /// `time_value_t`: seconds and microseconds.
+    #[repr(C)]
+    struct TimeValue {
+        seconds: i32,
+        microseconds: i32,
+    }
+
+    /// `thread_basic_info` of `<mach/thread_info.h>` (10 integers, `THREAD_BASIC_INFO_COUNT`).
+    #[repr(C)]
+    struct ThreadBasicInfo {
+        user_time: TimeValue,
+        system_time: TimeValue,
+        cpu_usage: i32,
+        policy: i32,
+        run_state: i32,
+        flags: i32,
+        suspend_count: i32,
+        sleep_time: i32,
+    }
+
+    /// `THREAD_BASIC_INFO` flavour number.
+    const THREAD_BASIC_INFO: i32 = 3;
+    /// Size of `ThreadBasicInfo` in integers.
+    const THREAD_BASIC_INFO_COUNT: u32 = 10;
+
+    unsafe extern "C" {
+        /// The OS handle of the calling thread.
+        fn mach_thread_self() -> u32;
+        /// Reads `flavor` of `thread` into `info` (`count` integers in, integers written out).
+        fn thread_info(thread: u32, flavor: i32, info: *mut i32, count: *mut u32) -> i32;
+    }
+
+    /// The OS handle of the calling thread.
+    pub fn this_thread() -> u32 {
+        // SAFETY: a plain call with no arguments that returns a port name for the calling thread.
+        unsafe { mach_thread_self() }
+    }
+
+    /// User plus system CPU time of `thread` in microseconds; `None` when the OS refuses.
+    pub fn cpu_micros(thread: u32) -> Option<u64> {
+        let mut info = ThreadBasicInfo {
+            user_time: TimeValue {
+                seconds: 0,
+                microseconds: 0,
+            },
+            system_time: TimeValue {
+                seconds: 0,
+                microseconds: 0,
+            },
+            cpu_usage: 0,
+            policy: 0,
+            run_state: 0,
+            flags: 0,
+            suspend_count: 0,
+            sleep_time: 0,
+        };
+        let mut count = THREAD_BASIC_INFO_COUNT;
+        // SAFETY: `info` is a `repr(C)` struct of exactly `THREAD_BASIC_INFO_COUNT` integers, which is what the flavour writes.
+        let status = unsafe {
+            thread_info(
+                thread,
+                THREAD_BASIC_INFO,
+                (&mut info as *mut ThreadBasicInfo).cast(),
+                &mut count,
+            )
+        };
+        // Zero is KERN_SUCCESS
+        if status != 0 {
+            return None;
+        }
+        let micros = |t: &TimeValue| {
+            u64::try_from(t.seconds).unwrap_or(0) * 1_000_000 + u64::try_from(t.microseconds).unwrap_or(0)
+        };
+        Some(micros(&info.user_time) + micros(&info.system_time))
+    }
 }
 
 #[derive(Default)]
@@ -116,7 +202,8 @@ impl NativeSingleInstance {
         let create = || {
             ListenerOptions::new()
                 .name(self.name()?)
-                .nonblocking(ListenerNonblockingMode::Accept)
+                // The accept blocks in the kernel until a peer connects: no polling thread, no wake-ups while idle
+                .nonblocking(ListenerNonblockingMode::Neither)
                 .create_sync()
         };
         // Free name: this instance is primary; taken name: see below
@@ -171,6 +258,23 @@ fn serve(stream: Stream, sink: SharedSink, pending: Arc<Mutex<Vec<Vec<String>>>>
     let _ = (&stream).write_all(b"ok\n");
 }
 
+impl NativeSingleInstance {
+    /// Test only: the CPU time the accept thread has used so far, in microseconds.
+    #[cfg(all(test, target_os = "macos"))]
+    pub(super) fn accept_thread_cpu_micros(&self) -> Option<u64> {
+        let port = lock(&self.state)
+            .primary
+            .as_ref()?
+            .accept_port
+            .load(Ordering::SeqCst);
+        // The thread stores its handle when it starts; before that there is nothing to read
+        if port == 0 {
+            return None;
+        }
+        accept_cpu::cpu_micros(port)
+    }
+}
+
 impl SingleInstance for NativeSingleInstance {
     fn acquire(&self) -> PlatformResult<InstanceRole> {
         let mut state = lock(&self.state);
@@ -188,24 +292,43 @@ impl SingleInstance for NativeSingleInstance {
         state.secondary = false;
         let stop = Arc::new(AtomicBool::new(false));
         let (flag, sink, pending) = (stop.clone(), self.sink.clone(), self.pending.clone());
-        // The accept loop polls so `release` can stop it; each peer is served on its own thread
+        #[cfg(all(test, target_os = "macos"))]
+        let accept_port = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        #[cfg(all(test, target_os = "macos"))]
+        let thread_port = accept_port.clone();
+        // The accept loop blocks until a peer connects; `release` sets the flag and then connects once itself to wake it. Each
+        // peer is served on its own thread
         let thread = std::thread::spawn(move || {
+            // The test reads this thread's CPU time through its OS handle
+            #[cfg(all(test, target_os = "macos"))]
+            thread_port.store(accept_cpu::this_thread(), Ordering::SeqCst);
             // Runs until the stop flag is set; the listener (and its socket file) drops with the loop
-            while !flag.load(Ordering::SeqCst) {
-                // A waiting peer is served, anything else is a pause
+            loop {
+                // A peer is served; a failed accept waits a moment and tries again
                 match listener.accept() {
                     Ok(stream) => {
+                        // The flag is set before `release` connects, so this connection is the stop, not a launch
+                        if flag.load(Ordering::SeqCst) {
+                            break;
+                        }
                         let (sink, pending) = (sink.clone(), pending.clone());
                         std::thread::spawn(move || serve(stream, sink, pending));
                     }
-                    // Nothing waiting: look again shortly
-                    Err(_) => std::thread::sleep(ACCEPT_POLL),
+                    Err(_) => {
+                        // A stop while the accept was failing ends the loop too
+                        if flag.load(Ordering::SeqCst) {
+                            break;
+                        }
+                        std::thread::sleep(ACCEPT_ERROR_BACKOFF);
+                    }
                 }
             }
         });
         state.primary = Some(Primary {
             stop,
             thread: Some(thread),
+            #[cfg(all(test, target_os = "macos"))]
+            accept_port,
         });
         Ok(InstanceRole::Primary)
     }
@@ -269,8 +392,16 @@ impl SingleInstance for NativeSingleInstance {
             return Ok(());
         };
         primary.stop.store(true, Ordering::SeqCst);
-        // The loop ends within one poll; joining makes the socket file gone when this returns
-        if let Some(thread) = primary.thread.take() {
+        // The accept is blocked in the kernel: one connection of our own wakes it, and the loop sees the flag and ends
+        let woke = match self.name().and_then(Stream::connect) {
+            Ok(stream) => {
+                drop(stream);
+                true
+            }
+            Err(_) => false,
+        };
+        // Joining makes the socket file gone when this returns; a thread that could not be woken is left to end with the process
+        if let Some(thread) = primary.thread.take().filter(|_| woke) {
             let _ = thread.join();
         }
         *lock(&self.sink) = None;

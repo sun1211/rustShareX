@@ -16,9 +16,10 @@ use super::sound::NativeSoundPlayer;
 use super::watcher::NativeFileWatcher;
 use crate::contract;
 use crate::error::PlatformError;
-use crate::fs::{FileSystem, FileWatcher, Paths};
+use crate::fs::{FileSystem, FileWatcher, Paths, ReadingFileMapper};
 use crate::history_db::{HistoryDb, HistoryFilter, HistoryItem, HistoryRecord};
 use crate::launcher::Launcher;
+use crate::native::memory::map::NativeFileMapper;
 use crate::process::{OutputLine, OutputStream, ProcessRunner, SpawnRequest};
 use crate::single_instance::{InstanceRole, SingleInstance};
 use std::path::{Path, PathBuf};
@@ -69,6 +70,35 @@ fn recorder() -> (Arc<Mutex<Vec<Argv>>>, Arc<super::launcher::OpenerRun>) {
 fn file_system_contract_on_real_files() {
     let dir = Scratch::new();
     contract::file_system(&NativeFileSystem, dir.path());
+}
+
+/// The files the mapper contract needs: a file that spans several pages and does not end on a page boundary, an empty
+/// file, and a path that does not exist. Returns (full, bytes, empty, missing).
+fn mapper_fixture(dir: &Path) -> (PathBuf, Vec<u8>, PathBuf, PathBuf) {
+    // 70,001 bytes: 17 pages of 4 KiB and one byte; the pattern differs from page to page
+    let bytes: Vec<u8> = (0..70_001_u32)
+        .map(|i| u8::try_from(i.wrapping_mul(31) % 251).unwrap())
+        .collect();
+    let (full, empty) = (dir.join("full.bin"), dir.join("empty.bin"));
+    std::fs::write(&full, &bytes).unwrap();
+    std::fs::write(&empty, []).unwrap();
+    (full, bytes, empty, dir.join("missing.bin"))
+}
+
+/// Covers: [F-FILE-MAP-CONTRACT] the reading mapper (the reference of the mapping one).
+#[test]
+fn a_mapped_file_equals_a_read_file_by_reading() {
+    let dir = Scratch::new();
+    let (full, bytes, empty, missing) = mapper_fixture(dir.path());
+    contract::a_mapped_file_equals_a_read_file(&ReadingFileMapper, &full, &bytes, &empty, &missing);
+}
+
+/// Covers: [F-FILE-MAP-CONTRACT] the native mapper gives the same bytes as a read.
+#[test]
+fn a_mapped_file_equals_a_read_file_by_mapping() {
+    let dir = Scratch::new();
+    let (full, bytes, empty, missing) = mapper_fixture(dir.path());
+    contract::a_mapped_file_equals_a_read_file(&NativeFileMapper, &full, &bytes, &empty, &missing);
 }
 
 /// A failed atomic write leaves the old file untouched and no temp sibling behind.
@@ -456,6 +486,121 @@ fn single_instance_contract_over_sockets() {
     contract::single_instance(&first, &second);
 }
 
+/// Covers: [C1] the accept thread sleeps in the kernel until a peer connects. The card says "at most 5 ms in 2 s", but the 20 ms
+/// poll of today's code already measures 1.9 to 2.4 ms there (STOP-5, `handoffs/E-08.md`), so the bound is taken from the gate it
+/// serves: T2a is 0.05 % of a core for the whole process, 1 ms in 2 s, and this one thread may use half of it.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_accept_thread_does_not_wake_while_nothing_connects() {
+    let dir = Scratch::new();
+    let primary = NativeSingleInstance::new(dir.path(), "idle");
+    assert_eq!(primary.acquire().unwrap(), InstanceRole::Primary);
+    // The thread starts and registers itself, then settles
+    std::thread::sleep(Duration::from_millis(300));
+    let before = primary
+        .accept_thread_cpu_micros()
+        .expect("the accept thread registered");
+    std::thread::sleep(Duration::from_secs(2));
+    let after = primary
+        .accept_thread_cpu_micros()
+        .expect("the accept thread is still there");
+    let used = after - before;
+    println!("accept thread CPU over 2 s with no peer: {used} us");
+    assert!(
+        used <= 500,
+        "the accept thread used {used} us of CPU in 2 s while nothing connected"
+    );
+    primary.release().unwrap();
+}
+
+/// Covers: [C1] the watcher's delivery thread blocks without a timeout while its batch is empty, and waits one quiet window only
+/// while paths are pending.
+#[test]
+fn an_empty_batch_blocks_without_a_timeout() {
+    use super::watcher::wait_for_event;
+    use crate::fs::WatchKind;
+    let (sender, receiver) = std::sync::mpsc::channel::<(PathBuf, WatchKind)>();
+    let quiet = Duration::from_millis(10);
+    // 1. A batch with paths pending: silence for one window ends it
+    assert!(matches!(
+        wait_for_event(&receiver, false, quiet),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+    ));
+    // 2. An empty batch: the call does not come back after 15 quiet windows, it waits for an event
+    let (done, finished) = std::sync::mpsc::channel();
+    // The receiver moves to the waiting thread (it can be sent, not shared)
+    std::thread::spawn(move || {
+        let _ = done.send(wait_for_event(&receiver, true, quiet).is_ok());
+    });
+    assert!(
+        finished.recv_timeout(Duration::from_millis(150)).is_err(),
+        "an empty batch must not wake on a timer"
+    );
+    // 3. The event wakes it
+    sender.send((PathBuf::from("a.png"), WatchKind::Created)).unwrap();
+    assert!(
+        finished
+            .recv_timeout(Duration::from_secs(2))
+            .expect("the event must wake the wait")
+    );
+}
+
+/// Covers: [C1] stopping the primary wakes its blocked accept: `release` returns within 100 ms and the socket file is gone.
+#[cfg(unix)]
+#[test]
+fn stop_returns_within_100_ms_and_removes_the_socket() {
+    let dir = Scratch::new();
+    let primary = NativeSingleInstance::new(dir.path(), "stop");
+    assert_eq!(primary.acquire().unwrap(), InstanceRole::Primary);
+    let socket = dir.path().join("stop.sock");
+    assert!(socket.exists(), "the primary owns a socket file");
+    // `release` runs on a helper thread, so a hang fails this test instead of blocking it
+    let (done, finished) = std::sync::mpsc::channel();
+    let started = std::time::Instant::now();
+    std::thread::spawn(move || {
+        primary.release().unwrap();
+        let _ = done.send(());
+    });
+    // The stop must wake the blocked accept at once, not at the next poll
+    finished
+        .recv_timeout(Duration::from_millis(100))
+        .expect("release must return within 100 ms");
+    println!("release took {:?}", started.elapsed());
+    // The listener drops with the accept loop, and its file with it
+    assert!(
+        !socket.exists(),
+        "the socket file is removed when the primary stops"
+    );
+}
+
+/// Covers: [C1] a connection that sends no line (a probe, the wake-up of a stop) is not a launch: the receiver hears nothing,
+/// and a real forward after it still arrives.
+#[cfg(unix)]
+#[test]
+fn a_connection_that_sends_no_line_is_not_a_launch() {
+    let dir = Scratch::new();
+    let primary = NativeSingleInstance::new(dir.path(), "silent");
+    let second = NativeSingleInstance::new(dir.path(), "silent");
+    assert_eq!(primary.acquire().unwrap(), InstanceRole::Primary);
+    assert_eq!(second.acquire().unwrap(), InstanceRole::Secondary);
+    let got: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
+    let sink = got.clone();
+    primary
+        .set_receiver(Box::new(move |args| sink.lock().unwrap().push(args)))
+        .unwrap();
+    // A peer that connects and hangs up without a word
+    drop(std::os::unix::net::UnixStream::connect(dir.path().join("silent.sock")).unwrap());
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(
+        got.lock().unwrap().is_empty(),
+        "a silent connection must not reach the receiver"
+    );
+    // A real forward still works afterwards
+    second.forward(vec!["x.png".into()]).unwrap();
+    assert_eq!(*got.lock().unwrap(), [vec!["x.png"]]);
+    primary.release().unwrap();
+}
+
 /// A socket file left by a crashed primary does not block the next start.
 #[cfg(unix)]
 #[test]
@@ -580,6 +725,63 @@ fn policy_source_reads_a_real_plist() {
     assert_eq!(map["DisableUpload"], true);
     assert_eq!(map["DisableLogging"], true);
     assert_eq!(map["PersonalPath"], "/Volumes/x");
+}
+
+/// Covers: [S1-1] managed preferences are read without a child process (plan v6 card S1): the program runner the source was
+/// given is never called, an XML plist and a binary plist give the same policies, and a missing or broken file gives none.
+#[cfg(target_os = "macos")]
+#[test]
+fn reading_policies_spawns_no_process() {
+    let dir = Scratch::new();
+    // The machine-wide plist is XML, the per-user one binary (what `defaults write` makes)
+    let xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>DisableUpload</key><true/><key>PersonalPath</key><string>/Volumes/x</string></dict></plist>";
+    std::fs::write(dir.path().join("org.sharex.desktop.plist"), xml).unwrap();
+    let user_dir = dir.path().join("nobody");
+    std::fs::create_dir_all(&user_dir).unwrap();
+    let user_plist = user_dir.join("org.sharex.desktop.plist");
+    std::fs::write(
+        &user_plist,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>DisableLogging</key><integer>1</integer><key>DisableUpload</key><false/></dict></plist>",
+    )
+    .unwrap();
+    // The fixture is turned into a binary plist by the system tool; the source under test never runs a program
+    let status = std::process::Command::new("/usr/bin/plutil")
+        .args(["-convert", "binary1"])
+        .arg(&user_plist)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    // A program runner that counts its calls, standing in for `Launcher`/`posix_spawn`
+    let spawns = Arc::new(AtomicU32::new(0));
+    let counter = Arc::clone(&spawns);
+    let source = NativePolicySource::with_io(
+        Os::MacOs,
+        "nobody",
+        dir.path().to_path_buf(),
+        dir.path().join("none.json"),
+        Arc::new(move |_argv: &Argv| {
+            counter.fetch_add(1, Ordering::SeqCst);
+            None
+        }),
+        Arc::new(super::policy::read_text),
+    );
+    let map = crate::policy::PolicySource::read(&source).unwrap();
+    // The machine layer wins over the user layer for the flag both set (`merge_layers`); the number 1 reads as true; the path
+    // comes through
+    assert_eq!(map["DisableUpload"], true);
+    assert_eq!(map["DisableLogging"], true);
+    assert_eq!(map["PersonalPath"], "/Volumes/x");
+    assert_eq!(
+        spawns.load(Ordering::SeqCst),
+        0,
+        "a program was started to read the policies"
+    );
+    // A broken file is no policy, and still no program
+    std::fs::write(&user_plist, b"not a plist").unwrap();
+    let broken = crate::policy::PolicySource::read(&source).unwrap();
+    assert_eq!(broken["DisableUpload"], true, "the machine layer stays");
+    assert!(!broken.contains_key("DisableLogging"));
+    assert_eq!(spawns.load(Ordering::SeqCst), 0);
 }
 
 #[test]

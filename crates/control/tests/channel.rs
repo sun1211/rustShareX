@@ -47,6 +47,8 @@ struct Rig {
     server: Server,
     stop: Arc<AtomicBool>,
     clicks: Arc<AtomicU32>,
+    /// Clicks on the button at the end of the scroll area, which starts below the fold.
+    far_clicks: Arc<AtomicU32>,
     text: Arc<Mutex<String>>,
     quit: Arc<Mutex<Option<bool>>>,
     busy: Arc<Mutex<Vec<String>>>,
@@ -81,8 +83,10 @@ impl Rig {
         let (busy, executed) = (Arc::clone(&host.busy), Arc::clone(&host.executed));
         let stop = Arc::new(AtomicBool::new(false));
         let clicks = Arc::new(AtomicU32::new(0));
+        let far_clicks = Arc::new(AtomicU32::new(0));
         let text = Arc::new(Mutex::new(String::new()));
         let (loop_stop, loop_clicks, loop_text) = (Arc::clone(&stop), Arc::clone(&clicks), Arc::clone(&text));
+        let loop_far = Arc::clone(&far_clicks);
         // The frame loop: pump the engine queue, run one pass, repeat until stopped
         std::thread::spawn(move || {
             let mut host = host;
@@ -122,6 +126,21 @@ impl Rig {
                         .ctx()
                         .accesskit_node_builder(edit.id, |n| n.set_author_id("s-test-input".to_owned()));
                     *loop_text.lock().unwrap() = buffer;
+                    // A list taller than its 60 point window: its last button starts below the fold
+                    egui::ScrollArea::vertical().max_height(60.0).show(ui, |ui| {
+                        // Forty rows push the button far out of sight
+                        for row in 0..40 {
+                            ui.label(format!("row {row}"));
+                        }
+                        let far = ui.button("Far");
+                        let _ = ui
+                            .ctx()
+                            .accesskit_node_builder(far.id, |n| n.set_author_id("s-test-far".to_owned()));
+                        // A click on the button counts
+                        if far.clicked() {
+                            loop_far.fetch_add(1, Ordering::SeqCst);
+                        }
+                    });
                 });
                 output.textures_delta.clear();
             }
@@ -130,6 +149,7 @@ impl Rig {
             server,
             stop,
             clicks,
+            far_clicks,
             text,
             quit,
             busy,
@@ -360,6 +380,22 @@ fn clicking_by_id_and_by_text_reaches_the_widget() {
     );
     client.call("app.settle", json!({})).expect("settle");
     assert_eq!(rig.clicks.load(Ordering::SeqCst), 2);
+}
+
+/// Covers: [R5-07a] a click by id on a widget below the fold of a scroll area scrolls it into view first and then lands on it:
+/// the point to click is read from the layout the scroll produced, not from the one before it.
+#[test]
+fn clicking_a_button_below_the_fold_scrolls_to_it_and_reaches_it() {
+    let rig = Rig::start(Limits::default());
+    let mut client = rig.client();
+    client.call("app.settle", json!({})).expect("settle");
+    // The button is out of the window: the call has to scroll before it clicks
+    assert_eq!(
+        client.call("ui.clickId", json!({"id": "s-test-far"})),
+        Ok(json!("queued"))
+    );
+    client.call("app.settle", json!({})).expect("settle");
+    assert_eq!(rig.far_clicks.load(Ordering::SeqCst), 1);
 }
 
 #[test]

@@ -1,0 +1,32 @@
+=================== first-run
+state=first-run displays: displays=2  pgrep before: 2 sharex-desktop
+pid=65300
+tray_ready seen after 0 s from the launch
++5s footprint:     phys_footprint: 144 MB
++5s vmmap Malloc Large: Malloc Large 21.2M 7648K 7648K 10.4M 0K 0K 0K 6 see MALLOC ZONE table below;Malloc Large (empty) 52.9M 52.4M 52.4M 0K 0K 0K 0K 5 see MALLOC ZONE table below;
++5s windows of the process: onscreen layer=0 size=1000x752 name="start-screen";total=4 onscreen=1;
++10s footprint:     phys_footprint: 142 MB
+perf marks:
+[perf] +0.0ms main_entered
+[perf] +65.1ms kernel_ready
+[perf] +442837.8ms tray_ready
+[perf] +442838.2ms ui_ready
+pid 65300 left: 0
+trace lines: total 18  first 5 s 18
+=================== tray
+state=tray displays: displays=2  pgrep before: 1 sharex-desktop
+pid=73201
+tray_ready seen after 0 s from the launch
++5s footprint:     phys_footprint: 129 MB
++5s vmmap Malloc Large: Malloc Large 21.2M 17.8M 17.8M 0K 0K 0K 0K 6 see MALLOC ZONE table below;Malloc Large (empty) 52.9M 52.4M 52.4M 0K 0K 0K 0K 5 see MALLOC ZONE table below;
++5s windows of the process: total=3 onscreen=0;
++10s footprint:     phys_footprint: 129 MB
+perf marks:
+[perf] +0.0ms main_entered
+[perf] +80.5ms kernel_ready
+[perf] +34193.4ms tray_ready
+[perf] +34193.6ms ui_ready
+pid 73201 left: 0
+trace lines: total 17  first 5 s 17
+
+[exited with code 0]

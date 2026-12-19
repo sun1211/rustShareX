@@ -103,8 +103,9 @@ impl RegionPicker for OverlayPicker {
     }
 }
 
-/// The frame hook: hides the main window while a minimized run goes and shows it again afterwards.
-pub fn minimize_hook(ctx: eframe::egui::Context) -> crate::app::FrameHook {
+/// The frame hook: hides the main window while a minimized run goes and shows it again afterwards. The window change is
+/// queued on the bridge, which the frame applies with its own context.
+pub fn minimize_hook(bridge: crate::capture_bridge::CaptureBridge) -> crate::app::FrameHook {
     let mut hidden = false;
     Box::new(move |dispatcher| {
         let minimized = dispatcher
@@ -114,7 +115,7 @@ pub fn minimize_hook(ctx: eframe::egui::Context) -> crate::app::FrameHook {
         // Only a change of the flag moves the window
         if minimized != hidden {
             hidden = minimized;
-            ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Visible(!minimized));
+            bridge.set_minimized(minimized);
         }
     })
 }

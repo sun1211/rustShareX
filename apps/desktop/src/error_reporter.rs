@@ -14,6 +14,7 @@ use sx_kernel::redact::redact;
 use sx_platform::launcher::Launcher;
 use sx_shell::Shell;
 use sx_shell::prompts::{ErrorAction, ErrorWindowRequest, PromptAnswer, PromptId, PromptKind};
+use sx_ui_kit::waker::UiWaker;
 
 /// What a panic left for the window.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,8 +30,8 @@ pub struct PanicReport {
 pub struct PanicReports {
     /// The reports not shown yet, oldest first.
     queue: Mutex<Vec<PanicReport>>,
-    /// The window's context, to wake the frame loop from the panicking thread.
-    wake: OnceLock<eframe::egui::Context>,
+    /// How the panicking thread wakes the frame loop (the window's context is not kept).
+    wake: OnceLock<UiWaker>,
 }
 
 /// Locks, ignoring poison (plain data: a panic is exactly what fills this queue).
@@ -42,9 +43,9 @@ impl PanicReports {
     /// Queues a report and wakes the frame loop, so the window opens without waiting for input.
     pub fn push(&self, report: PanicReport) {
         lock(&self.queue).push(report);
-        // Before the first frame there is no context to wake: the first frame drains the queue anyway
-        if let Some(ctx) = self.wake.get() {
-            ctx.request_repaint();
+        // Before the first frame there is nobody to wake: the first frame drains the queue anyway
+        if let Some(waker) = self.wake.get() {
+            waker.wake();
         }
     }
 
@@ -200,8 +201,8 @@ impl ErrorReporter {
         ctx: &eframe::egui::Context,
         launcher: Option<&Arc<dyn Launcher>>,
     ) {
-        // The hook wakes this context when it queues a report
-        let _ = self.reports.wake.set(ctx.clone());
+        // The hook wakes the frame loop through a waker made from this frame's context, once
+        let _ = self.reports.wake.get_or_init(|| UiWaker::from_context(ctx));
         // 1. The answer of the window that is open
         if let Some((id, request)) = self.open.take() {
             // Unanswered: the window stays open and nothing else happens this frame

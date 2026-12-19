@@ -6,13 +6,16 @@
 //!
 //! **The UI face follows the design's font stack** (`--sx-font-sans`: Inter, then the system UI font). Inter (variable, OFL)
 //! is bundled. On macOS the stack falls through to `system-ui` when Inter is not installed, which is SF Pro, so
-//! [`install_for_app`] loads `/System/Library/Fonts/SFNS.ttf` there (read at run time, never bundled). Both are variable
+//! [`install_for_app`] loads `/System/Library/Fonts/SFNS.ttf` there (mapped at run time, never bundled and not copied to the
+//! heap). Both are variable
 //! fonts: the design's weights (400, 450, 500, 600, 700) are one family each, the same file with a different `wght`
 //! coordinate, so `FontId::new(size, weight_family(600))` draws semibold in every egui path (labels, `TextEdit`, painter).
 
 use egui::epaint::text::{Blob, FontTweak, VariationCoords};
 use egui::{FontData, FontDefinitions, FontFamily};
+use std::path::Path;
 use std::sync::Arc;
+use sx_platform::fs::FileMapper;
 
 /// The weights the kit uses (`--sx-weight-*`, plus the 450 of `.navrail .ni`).
 pub const WEIGHTS: [u16; 5] = [400, 450, 500, 600, 700];
@@ -142,20 +145,15 @@ fn get_ui_face(bytes: &Blob, weight: u16, system: bool) -> FontData {
     })
 }
 
-/// The system UI font, read once; `None` when the OS has none we can use (everything but macOS) or it cannot be read.
-fn get_system_ui_font() -> Option<Blob> {
-    static SYSTEM: std::sync::OnceLock<Option<Blob>> = std::sync::OnceLock::new();
-    SYSTEM
-        .get_or_init(|| {
-            // Only macOS has a variable system UI font at a fixed path
-            if OsHint::current() != OsHint::Mac {
-                return None;
-            }
-            std::fs::read(MAC_SYSTEM_UI_FONT)
-                .ok()
-                .map(|bytes| Arc::new(bytes) as Blob)
-        })
-        .clone()
+/// The system UI font as the mapper gives it (a mapping of the file, not a copy: the 7.9 MB stay out of the footprint);
+/// `None` when the OS has none we can use (everything but macOS) or it cannot be mapped. The mapping lives as long as the
+/// definitions that hold it, so dropping them releases it.
+fn get_system_ui_font(mapper: &dyn FileMapper) -> Option<Blob> {
+    // Only macOS has a variable system UI font at a fixed path
+    if OsHint::current() != OsHint::Mac {
+        return None;
+    }
+    mapper.map(Path::new(MAC_SYSTEM_UI_FONT)).ok()
 }
 
 /// egui's default fonts with the bundled set added: the UI face per weight first in the proportional family, the script
@@ -166,9 +164,9 @@ pub fn definitions() -> FontDefinitions {
     build_definitions(None)
 }
 
-/// [`definitions`] with the system UI font where the design's font stack reaches it (SF Pro on macOS).
-pub fn definitions_for_app() -> FontDefinitions {
-    build_definitions(get_system_ui_font())
+/// [`definitions`] with the system UI font where the design's font stack reaches it (SF Pro on macOS), mapped by `mapper`.
+pub fn definitions_for_app(mapper: &dyn FileMapper) -> FontDefinitions {
+    build_definitions(get_system_ui_font(mapper))
 }
 
 /// The registry for a UI face: `system` is the OS face, `None` the bundled Inter.
@@ -228,8 +226,8 @@ pub fn install(ctx: &egui::Context) {
 
 /// Installs [`definitions_for_app`] on the context (call once at startup, before the theme is applied; takes effect next
 /// pass).
-pub fn install_for_app(ctx: &egui::Context) {
-    ctx.set_fonts(definitions_for_app());
+pub fn install_for_app(ctx: &egui::Context, mapper: &dyn FileMapper) {
+    ctx.set_fonts(definitions_for_app(mapper));
     mark_installed(ctx);
 }
 
@@ -253,6 +251,7 @@ mod tests {
 
     use super::*;
     use egui::{Color32, FontId};
+    use sx_platform::fs::ReadingFileMapper;
 
     /// Runs one empty pass and drops its texture deltas (nothing renders them).
     fn run_pass(ctx: &egui::Context) {
@@ -327,7 +326,7 @@ mod tests {
             return;
         }
         let ctx = egui::Context::default();
-        ctx.set_fonts(definitions_for_app());
+        ctx.set_fonts(definitions_for_app(&ReadingFileMapper));
         run_pass(&ctx);
         let width = |weight: u16| {
             ctx.fonts_mut(|f| {
@@ -343,7 +342,7 @@ mod tests {
         assert!(width(500) > width(400), "{} vs {}", width(500), width(400));
         assert!(width(700) > width(600), "{} vs {}", width(700), width(600));
         // The system face is the one in use, not the bundled Inter
-        let defs = definitions_for_app();
+        let defs = definitions_for_app(&ReadingFileMapper);
         assert!(defs.font_data["sx-ui-w400"].bytes().len() > 5_000_000);
     }
 

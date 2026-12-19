@@ -22,7 +22,7 @@ pub fn run_frame(ui: &mut Ui, state: &mut IndexerState, theme: &Theme, i18n: &I1
     let view = state.view(i18n);
     // A queued generation needs one more frame without input
     if state.is_pending() {
-        ui.ctx().request_repaint();
+        sx_ui_kit::repaint::for_change(ui.ctx());
     }
     // Every item is handled in turn
     for action in show_indexer(ui, Look { theme, i18n }, &view) {

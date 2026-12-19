@@ -1,0 +1,28 @@
+binary: $HOME/sharex-v6-target/signed/sharex-desktop
+size: 54153296 B (signed copy); unsigned cargo output: 54451680 B
+pgrep before (STOP-0): 0 sharex-desktop processes
+--- run 1 (pid 51460, SHAREX_PERF=1): cat perf.txt
+[perf] +0.0ms main_entered
+[perf] +103.0ms kernel_ready
+[perf] +313.4ms tray_ready
+[perf] +313.6ms ui_ready
+lines holding '/' or '=': 0
+pid 51460 after kill: 0 (0 = gone)
+--- run 2 (pid 51564, SHAREX_PERF=1): cat perf.txt
+[perf] +0.0ms main_entered
+[perf] +79.0ms kernel_ready
+[perf] +264.7ms tray_ready
+[perf] +264.9ms ui_ready
+lines holding '/' or '=': 0
+pid 51564 after kill: 0 (0 = gone)
+--- run 3 (pid 51682, SHAREX_PERF=1): cat perf.txt
+[perf] +0.0ms main_entered
+[perf] +118.3ms kernel_ready
+[perf] +465.9ms tray_ready
+[perf] +466.0ms ui_ready
+lines holding '/' or '=': 0
+pid 51682 after kill: 0 (0 = gone)
+--- run without SHAREX_PERF (pid 51860): ls of the perf file path
+ls: $SCRATCH/rr2.l7Bj0l/perf.txt: No such file or directory
+stderr bytes: 0
+pid 51860 after kill: 0 (0 = gone)

@@ -271,7 +271,7 @@ impl EditorWindow {
         });
         // Input may change what the next frame shows (a fitted viewport, a stroke); an idle canvas asks for nothing
         if !events.is_empty() {
-            ui.ctx().request_repaint();
+            sx_ui_kit::repaint::for_change(ui.ctx());
         }
         // A press, release or key changes what the bars enable (Delete, Undo): draw this frame again at once, so a click
         // that follows never meets the buttons as they were before
@@ -326,6 +326,15 @@ impl EditorWindow {
 impl WindowContent for EditorWindow {
     fn wants_open(&self, _view: &sx_kernel::ReadView) -> Option<bool> {
         self.hub_wants_open()
+    }
+
+    /// The window was closed for a minute: the two pictures on the graphics card go; the document, the history and the
+    /// tool options stay, and the next frame uploads the canvas again (`upload` sees no texture).
+    fn on_release(&mut self, _ctx: &egui::Context) {
+        self.texture = None;
+        self.preview_texture = None;
+        // The preview of an effect dialog that is still open is made again: a version nobody has ever had differs from it
+        self.preview_version = u64::MAX;
     }
 
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {

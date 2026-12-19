@@ -10,6 +10,7 @@ pub mod capture_bridge;
 pub mod capture_options;
 pub mod compose;
 pub mod config;
+pub mod counters;
 #[cfg(feature = "e2e")]
 pub mod e2e;
 pub mod e2e_fakes;
@@ -23,6 +24,7 @@ pub mod image_tools_host;
 pub mod launch_router;
 pub mod logging;
 pub mod main_bounds;
+pub mod perf;
 pub mod recent_settings;
 pub mod recorder_host;
 pub mod region_source;
@@ -56,6 +58,7 @@ use std::sync::Arc;
 use sx_kernel::scheduler::SystemClock;
 use sx_platform::fs::Paths;
 use sx_platform::native::desktop::tray::TrayHost;
+use sx_platform::native::memory::map::NativeFileMapper;
 use sx_platform::native::shell::paths::NativePaths;
 use sx_platform::single_instance::InstanceRole;
 use sx_shell::Shell;
@@ -81,8 +84,27 @@ fn folder_policies(env: &dyn Fn(&str) -> Option<String>) -> sx_config::paths::Po
     config::system_policies(&env("USER").unwrap_or_default())
 }
 
+/// The GPU options of eframe (plan v6 card G1): the surface keeps one frame queued instead of two (one drawable less per window;
+/// egui-wgpu raises it to two itself while a window is resized), and the device keeps the texture side of eframe's own setup, 8192,
+/// which limits the glyph atlas (a 16,384 atlas is never allocated).
+pub fn gpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
+    eframe::egui_wgpu::WgpuConfiguration {
+        surface: eframe::egui_wgpu::SurfaceConfig {
+            desired_maximum_frame_latency: Some(1),
+            ..eframe::egui_wgpu::SurfaceConfig::HIGH_THROUGHPUT
+        },
+        ..eframe::egui_wgpu::WgpuConfiguration::default()
+    }
+}
+
 /// Runs the app until it quits and returns the process exit code. `args` excludes the program name.
 pub fn run(args: &[String]) -> i32 {
+    // The perf trace starts here, so every mark is the time since the app began
+    perf::init();
+    perf::mark(perf::MAIN_ENTERED);
+    // The e2e build lists its counters at 0 from the start
+    #[cfg(feature = "e2e")]
+    counters::register();
     let env = |key: &str| std::env::var(key).ok();
     // Step 2: the flags
     let startup = config::parse(args);
@@ -263,9 +285,9 @@ pub fn run(args: &[String]) -> i32 {
     // function still owns the platform.
     let main_start = {
         let saved = main_bounds::saved_bounds_of_file(platform.fs.as_ref(), &personal);
-        // Displays that cannot be listed hold no point, so a saved position is then dropped and the system places the window
-        let listed = platform.displays.list().unwrap_or_default();
-        main_bounds::start_bounds(&saved, &|x, y| main_bounds::point_on_display(&listed, x, y))
+        // Displays that cannot be listed hold no point, so a saved position is then dropped and the system places the window;
+        // they are listed only when a saved position has to be checked (it asks the window server)
+        main_bounds::start_bounds_on(&saved, platform.displays.as_ref())
     };
     // The SilentRun and ShowTray settings decide with `-silent` whether the main window opens; the file is read now for the
     // same reason as the bounds
@@ -286,6 +308,7 @@ pub fn run(args: &[String]) -> i32 {
             return EXIT_FAILED;
         }
     };
+    perf::mark(perf::KERNEL_READY);
     // The screenshots folder expands `%MyDocuments%`-style variables and anchors a relative path at the application's folder
     composed.pipeline.set_folder_resolver(config::folder_resolver(
         variables,
@@ -332,7 +355,12 @@ fn install_hotkey_sink(shell: &mut Shell, hotkeys: &Arc<dyn sx_platform::input::
     let Some(runtime) = shell.dispatcher().runtime() else {
         return;
     };
-    let sink = sx_feature_hotkeys::press_sink(runtime.sender(), Arc::new(SystemClock::new()));
+    let post = sx_feature_hotkeys::press_sink(runtime.sender(), Arc::new(SystemClock::new()));
+    // The press is marked before it is posted, so the mark is the moment the OS told the app
+    let sink: sx_platform::input::HotkeySink = Box::new(move |id| {
+        perf::mark(perf::HOTKEY_PRESSED);
+        post(id);
+    });
     // A platform without global hotkeys refuses the sink; the registrations fail on their own then
     let _ = hotkeys.set_sink(sink);
 }
@@ -453,6 +481,7 @@ fn show(
         viewport,
         // eframe's centring would override a position given above, so it applies only without one
         centered: start.x.is_none() || start.y.is_none(),
+        wgpu_options: gpu_options(),
         ..Default::default()
     };
     // The e2e app on macOS must not take the keyboard from the developer's app when a test launches it
@@ -467,12 +496,22 @@ fn show(
         "ShareX",
         native,
         Box::new(move |cc| {
-            let ctx = cc.egui_ctx.clone();
+            let ctx = &cc.egui_ctx;
             #[cfg(feature = "e2e")]
             let clock = e2e::shell_clock();
             #[cfg(not(feature = "e2e"))]
             let clock: Arc<dyn sx_kernel::scheduler::Clock> = Arc::new(SystemClock::new());
-            let mut shell = Shell::new(&ctx, dispatcher, clock)?;
+            // The system font is mapped, not read onto the heap (plan v6 card L6)
+            let mut shell = Shell::with_file_mapper(ctx, dispatcher, clock, &NativeFileMapper)?;
+            // Everything off the UI thread that must nudge the UI holds a clone of this waker, never the context
+            let waker = shell.waker();
+            // A toast window's first drawn content is the toast's first frame
+            shell.on_first_frame(Box::new(|kind| {
+                // Only the toast kinds are marked; the other windows have no mark
+                if kind.class() == sx_shell::ViewportClass::Toast {
+                    perf::mark(perf::TOAST_FIRST_FRAME);
+                }
+            }));
             // Presses of the OS hotkeys reach the kernel as `hotkeys.press`, stamped with the clock
             install_hotkey_sink(&mut shell, &hotkeys);
             // File events of the watched folders reach the kernel the same way
@@ -593,11 +632,9 @@ fn show(
             );
             video_host::install_video_windows(&mut shell, &app_log, video_host_slot.clone());
             // A recorder note off the UI thread wakes it
-            let waker_ctx = ctx.clone();
-            recorder.set_waker(Arc::new(move || waker_ctx.request_repaint()));
+            recorder.set_waker(waker.as_fn());
             // A picture queued off the UI thread (auto capture, scrolling capture) wakes it the same way
-            let waker_ctx = ctx.clone();
-            editor_uploads.set_waker(Arc::new(move || waker_ctx.request_repaint()));
+            editor_uploads.set_waker(waker.as_fn());
             app::install_settings_dialogs(
                 &mut shell,
                 &app_log,
@@ -620,38 +657,28 @@ fn show(
                 ));
             }
             // The capture threads queue window changes and messages for this UI thread
-            bridge.attach(&ctx);
+            bridge.attach(waker.clone());
             // A pin or viewer opened off the UI thread wakes it
-            let waker_ctx = ctx.clone();
-            pin.set_waker(Arc::new(move || waker_ctx.request_repaint()));
-            let waker_ctx = ctx.clone();
-            viewer.set_waker(Arc::new(move || waker_ctx.request_repaint()));
-            let waker_ctx = ctx.clone();
-            editor.set_waker(Arc::new(move || waker_ctx.request_repaint()));
-            let waker_ctx = ctx.clone();
-            ocr.hub().set_waker(Arc::new(move || waker_ctx.request_repaint()));
-            let waker_ctx = ctx.clone();
-            data_tools
-                .hub()
-                .set_waker(Arc::new(move || waker_ctx.request_repaint()));
-            let waker_ctx = ctx.clone();
-            image_tools
-                .hub()
-                .set_waker(Arc::new(move || waker_ctx.request_repaint()));
-            let waker_ctx = ctx.clone();
-            screen_tools
-                .hub()
-                .set_waker(Arc::new(move || waker_ctx.request_repaint()));
+            pin.set_waker(waker.as_fn());
+            viewer.set_waker(waker.as_fn());
+            editor.set_waker(waker.as_fn());
+            ocr.hub().set_waker(waker.as_fn());
+            data_tools.hub().set_waker(waker.as_fn());
+            image_tools.hub().set_waker(waker.as_fn());
+            screen_tools.hub().set_waker(waker.as_fn());
             bridge.set_visible(!silent);
             // The native path is warmed once at start, off the UI thread, only with the permission granted
             std::thread::spawn(move || warmup.warm_started());
             let picks = TrayPicks::default();
             // What the tray shows, kept current by the app and read by the e2e control channel
             let tray_observer = app::TrayObserver::default();
-            prepare_tray(&tray, &ctx, menu, &picks);
+            prepare_tray(&tray, &waker, menu, &picks);
             // A missing icon leaves the window as the only way in
             let host = match TrayHost::new(&tray, tray_icon_rgba(), 32, 32) {
-                Ok(host) => Some(host),
+                Ok(host) => {
+                    perf::mark(perf::TRAY_READY);
+                    Some(host)
+                }
                 Err(error) => {
                     app_log.info(&format!("tray unavailable: {error}"));
                     None
@@ -665,9 +692,10 @@ fn show(
             launches.push(launch_args);
             // A second launch queues its command line; whether it also shows this window is `$TS` `planSecondLaunch`
             let wake = show.clone();
-            let wake_ctx = ctx.clone();
+            let wake_waker = waker.clone();
             let forwarded = launches.clone();
             let _ = single.set_receiver(Box::new(move |args| {
+                perf::mark(perf::LAUNCH_RECEIVED);
                 // Decided before the arguments move into the queue
                 let activate = app::should_activate_for_second_launch(!args.is_empty(), wake.is_visible());
                 // A launch without arguments also puts the tray icon back (`planSecondLaunch`: `refreshTray`)
@@ -680,7 +708,7 @@ fn show(
                     wake.request();
                 }
                 // The queue is read by a frame either way: the arguments run without the window
-                wake_ctx.request_repaint();
+                wake_waker.wake();
             }));
             // An uploader that needs an answer (email, YouTube, server trust, a custom uploader's select) asks through the dialog
             // window: the engine, read from the upload feature's slice, gets the host, and the pump below shows the questions
@@ -689,10 +717,7 @@ fn show(
                 .view()
                 .get::<sx_feature_upload::state::UploadEnv>()
                 .and_then(|env| env.0.services.clone());
-            let waker_ctx = ctx.clone();
-            let upload_dialogs = Arc::new(upload_host::UploadDialogs::new(Arc::new(move || {
-                waker_ctx.request_repaint();
-            })));
+            let upload_dialogs = Arc::new(upload_host::UploadDialogs::new(waker.as_fn()));
             // A build without the upload engine has no uploader to ask
             if let Some(engine) = &upload_engine {
                 engine.set_dialogs(upload_dialogs.clone());
@@ -718,7 +743,7 @@ fn show(
             e2e::register_scrolling(Arc::clone(&scrolling));
             #[cfg(feature = "e2e")]
             let hook = e2e::start(
-                &ctx,
+                ctx,
                 shell.quit_intent(),
                 &app_log,
                 e2e::TrayProbe {
@@ -771,11 +796,13 @@ fn show(
                     let _ = clipboard.write_text(text);
                 }));
             }
+            // The minimize hook asks the bridge for the window change; the bridge moves into the app next
+            let minimize_bridge = bridge.clone();
             app.set_capture(bridge, capabilities, targets);
             // The region overlay windows answer the capture flow waiting on the hub
-            app.set_overlay(overlay.clone(), cc.egui_ctx.clone());
+            app.set_overlay(overlay.clone(), &waker);
             // A minimized auto capture run hides the main window
-            app.add_frame_hook(auto_capture_host::minimize_hook(cc.egui_ctx.clone()));
+            app.add_frame_hook(auto_capture_host::minimize_hook(minimize_bridge));
             // The options of the auto capture and scrolling capture windows come back after a restart (F-AUTO-01, F-SCR-06)
             app.add_frame_hook(capture_options::auto_capture_hook());
             // The FFmpeg path of the settings reaches the recording feature (the device lists and the checks)
@@ -827,6 +854,7 @@ fn show(
             if let Some(hook) = hook {
                 app.add_frame_hook(hook);
             }
+            perf::mark(perf::UI_READY);
             Ok(Box::new(app))
         }),
     );

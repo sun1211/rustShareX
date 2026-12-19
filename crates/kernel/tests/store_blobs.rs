@@ -28,7 +28,7 @@ fn pixels(w: u32, h: u32) -> BlobData {
     BlobData::Rgba {
         width: w,
         height: h,
-        bytes: Arc::new(vec![0; (w * h * 4) as usize]),
+        bytes: Arc::from(vec![0; (w * h * 4) as usize]),
     }
 }
 
@@ -226,4 +226,27 @@ fn blobs_inspect_shows_metadata_but_never_bytes() {
     // No byte array leaks into the inspect output.
     assert!(!json.to_string().contains("[0,0,0,0"));
     assert_eq!(json["version"], 1);
+}
+
+/// Covers: [L2] an RGBA blob shares the buffer it was given: the capture's `Arc` gains one owner and no byte is copied.
+#[test]
+fn an_rgba_blob_shares_the_buffer_it_was_given() {
+    let mut s = store();
+    // The pixels as a capture frame holds them (`Arc<[u8]>`, plan v6 card L2)
+    let frame: Arc<[u8]> = Arc::from(vec![9_u8; 4 * 4 * 4]);
+    let mut t = s.begin();
+    let id = t.blob_insert(BlobData::Rgba {
+        width: 4,
+        height: 4,
+        bytes: Arc::clone(&frame),
+    });
+    s.commit(t).unwrap();
+    // The blob holds the very same allocation, so the count rose by one
+    assert_eq!(Arc::strong_count(&frame), 2);
+    let blob = s.view().blob(id).unwrap();
+    // Only a pixel blob has a buffer to compare
+    let BlobData::Rgba { bytes, .. } = &*blob else {
+        panic!("not an RGBA blob");
+    };
+    assert!(Arc::ptr_eq(bytes, &frame), "the blob copied the pixels");
 }

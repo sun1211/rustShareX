@@ -5,7 +5,7 @@
 
 mod pool;
 
-pub use pool::{IoPool, Pool, PoolError, Pools};
+pub use pool::{IDLE_EXIT, Pool, PoolError, Pools, WorkerPool};
 
 use crate::command::CommandRequest;
 use crate::dispatcher::{Committed, PostCommit};

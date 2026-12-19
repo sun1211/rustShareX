@@ -1,0 +1,3 @@
+FAIL  T1a: 51.00 MB is above the hard gate 46 MB (scenario idle-real)
+xtask resource: a hard gate or a ratchet is broken (lines marked FAIL above)
+exit=1

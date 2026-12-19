@@ -263,6 +263,12 @@ fn push_presets(state: &sx_effects::PresetsState, intents: &mut Intents) {
 }
 
 impl WindowContent for EffectsWindow {
+    /// The preview texture goes; the next frame uploads the session's preview again (the version check sees no texture).
+    fn on_release(&mut self, _ctx: &egui::Context) {
+        self.texture = None;
+        self.texture_version = 0;
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         // Steps of `show`, in order:
         self.ensure_session(cx.view);

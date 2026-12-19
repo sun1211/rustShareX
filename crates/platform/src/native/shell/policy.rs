@@ -3,7 +3,7 @@
 //!
 //! Original: `SystemOptions` / `RegistryHelpers` (`HKLM` then `HKCU` `SOFTWARE\ShareX`). Deviation X5.
 //! Ported from: `$TS packages/node/src/policy-source.ts` and `features/settings/policies.ts` (`parsePolicyJson`,
-//! `parseRegQuery`, `mergePolicyLayers`). Programs (`reg.exe`, `plutil`) run from an argv; an unreadable or invalid
+//! `parseRegQuery`, `mergePolicyLayers`). `reg.exe` runs from an argv; the macOS plists are read in this process; an unreadable or invalid
 //! store means "no policies", never an error that stops start-up. Only policies that are set appear in the map.
 
 use super::os::{Argv, Os};
@@ -49,14 +49,24 @@ pub fn read_text(path: &std::path::Path) -> Option<String> {
     std::fs::read_to_string(path).ok()
 }
 
-/// Parses a JSON policy file (and `plutil -convert json` output, where MDM writes 0/1 for booleans).
-/// Unknown keys and values of the wrong type are ignored.
+/// Parses a JSON policy file. Unknown keys and values of the wrong type are ignored. `numeric_booleans` lets 0 and 1 count as
+/// booleans, which is how managed preferences can store them.
 pub fn parse_policy_json(text: &str, numeric_booleans: bool) -> PolicyMap {
-    let mut out = PolicyMap::new();
     // Not JSON, or not an object: no policies
     let Ok(Value::Object(object)) = serde_json::from_str::<Value>(text) else {
-        return out;
+        return PolicyMap::new();
     };
+    policy_map_of(&object, numeric_booleans)
+}
+
+/// The names a policy file can set: the three flags and the personal path.
+fn policy_names() -> impl Iterator<Item = &'static str> {
+    FLAG_POLICIES.into_iter().chain(["PersonalPath"])
+}
+
+/// The policies of one object of values (a JSON file, or a property list turned into JSON).
+fn policy_map_of(object: &serde_json::Map<String, Value>, numeric_booleans: bool) -> PolicyMap {
+    let mut out = PolicyMap::new();
     // Each known flag is read on its own
     for key in FLAG_POLICIES {
         // A boolean, or 0/1 where managed preferences write numbers
@@ -178,18 +188,21 @@ impl NativePolicySource {
         }
     }
 
-    /// One macOS managed-preferences plist as policies (`plutil` turns the binary plist into JSON).
+    /// One macOS managed-preferences plist as policies, read in this process (plan v6 card S1: no `plutil`).
     fn plist(&self, path: &std::path::Path) -> PolicyMap {
-        let argv = Argv {
-            program: "/usr/bin/plutil".to_owned(),
-            args: ["-convert", "json", "-o", "-", "--"]
-                .iter()
-                .map(|a| (*a).to_owned())
-                .chain([path.to_string_lossy().into_owned()])
-                .collect(),
-            env: Vec::new(),
-        };
-        (self.exec)(&argv).map_or_else(PolicyMap::new, |text| parse_policy_json(&text, true))
+        #[cfg(target_os = "macos")]
+        {
+            let names: Vec<&str> = policy_names().collect();
+            // A missing or unreadable file is no policy
+            crate::native::macos::plist::read_keys(path, &names)
+                .map_or_else(PolicyMap::new, |object| policy_map_of(&object, true))
+        }
+        // Another OS has no managed-preferences folder
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = path;
+            PolicyMap::new()
+        }
     }
 
     /// One registry hive as policies.

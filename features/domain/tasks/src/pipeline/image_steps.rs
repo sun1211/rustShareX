@@ -139,9 +139,20 @@ pub(crate) fn dir_name(path: &str) -> String {
 }
 
 impl Pipeline {
-    /// The pixels of the task, as the executors need them.
+    /// The pixels of the task, as the executors need them. A task that let its pixels go (it failed after its file was saved)
+    /// gets them back from its encoded picture, and keeps them until it ends again.
     pub(crate) fn pixels(&self, task: sx_contracts::ids::TaskId) -> Option<Arc<RgbaImage>> {
-        self.slot(task).map(|s| s.image)
+        let slot = self.slot(task)?;
+        // The pixels are held: nothing to rebuild
+        if let Some(image) = slot.image {
+            return Some(image);
+        }
+        // Rebuilt from the encoded picture (the file's own bytes)
+        let encoded = slot.encoded?;
+        let image = Arc::new(sx_codecs::decode_image(&encoded.bytes, true).ok()?);
+        let rebuilt = Arc::clone(&image);
+        self.update(task, move |slot| slot.image = Some(rebuilt));
+        Some(image)
     }
 
     /// The folder `task` is saved into: the root below which the sub-folder pattern's folder sits.
@@ -398,7 +409,7 @@ pub(crate) fn image_effects(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepRep
         let Some(new) = new else {
             return StepReport::new(Outcome::Stop);
         };
-        p.update(cx.task, |slot| slot.image = Arc::new(new));
+        p.update(cx.task, |slot| slot.image = Some(Arc::new(new)));
         StepReport::done()
     })
 }
@@ -455,7 +466,7 @@ pub(crate) fn annotate(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
             p.update(cx.task, |slot| {
                 // A new picture drops the encoding made from the old one.
                 if let Some(edited) = slot.edited.take() {
-                    slot.image = edited;
+                    slot.image = Some(edited);
                     slot.encoded = None;
                 }
             });
@@ -648,7 +659,7 @@ pub(crate) fn save_with_dialog(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> Step
 /// Writes the JPEG thumbnail next to the saved file.
 pub(crate) fn save_thumbnail(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
     // A task without a slot has no picture to thumbnail.
-    let Some(slot) = p.slot(cx.task) else {
+    let Some(image) = p.pixels(cx.task) else {
         return missing();
     };
     let settings = p.settings_for(cx.task);
@@ -659,7 +670,7 @@ pub(crate) fn save_thumbnail(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepRe
         check_size: settings.thumbnail_check_size,
     };
     // The settings or the size check may ask for no thumbnail.
-    let thumb = match create_thumbnail(&slot.image, &wanted) {
+    let thumb = match create_thumbnail(&image, &wanted) {
         Ok(Some(thumb)) => thumb,
         Ok(None) => return skipped("Thumbnail"),
         Err(_) => return StepReport::fail("The thumbnail could not be made"),
@@ -673,7 +684,10 @@ pub(crate) fn save_thumbnail(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepRe
         },
     );
     // It sits next to the file, or in the save folder when the task has none.
-    let base = slot.encoded.map_or_else(|| "capture.jpg".to_owned(), |e| e.name);
+    let base = p
+        .slot(cx.task)
+        .and_then(|slot| slot.encoded)
+        .map_or_else(|| "capture.jpg".to_owned(), |e| e.name);
     let name = thumbnail_file_name(&base, &settings.thumbnail_name);
     let dir = cx.file_path.map_or_else(|| p.save_folder(cx.task), dir_name);
     let path = Path::new(&dir).join(name);

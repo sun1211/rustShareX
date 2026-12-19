@@ -241,14 +241,16 @@ fn tiles_have_a_header_on_top_a_play_badge_a_star_and_a_placeholder_for_a_missin
         assert_eq!(count(&tree, &format!("{first}-play")), 0);
         assert_eq!(count(&tree, &format!("{fav}-star")), 1);
         assert_eq!(count(&tree, &format!("{first}-star")), 0);
-        // 3. The missing file shows the placeholder, an existing picture has none, and the picture box is 250 x 150
+        // 3. The missing file shows the placeholder, an existing picture has none, and the picture box is 248 x 150 inside the 250 px tile
         // The file checks run in jobs: wait for the first answer, then for every other one, before reading the tree
         wait_node(s, V, &format!("{gone}-missing"))?;
         when_idle(&mut s.client)?;
         let tree = s.client.inspect(V)?;
         assert_eq!(count(&tree, &format!("{gone}-missing")), 1);
         assert_eq!(count(&tree, &format!("{first}-missing")), 0);
-        assert_eq!(size_of(&tree, &picture), Some((250.0, 150.0)));
+        // The 250 px tile loses its 1 px border on each side: the laid-out picture is 248 x 150 (S-HIST-02, measured
+        // on the real Electron window; the `$TS` case read the inline `style.width` 250px instead; owner decision D10 = A)
+        assert_eq!(size_of(&tree, &picture), Some((248.0, 150.0)));
         Ok(())
     })
     .unwrap();
@@ -471,8 +473,10 @@ fn thumbnail_size_and_header_position_change_the_tiles_and_are_stored() {
         })?;
         let first = tile(s, "img-01.png")?;
         let picture = format!("{first}-picture");
+        // A 320 px tile loses its 1 px border on each side, so its laid-out picture is 318 x 200 (the same rule as the
+        // default 250 px tile with its 248 px picture, S-HIST-02; owner decision D10 = A)
         let tree = wait_tree(s, V, "the new tile size", |t| {
-            size_of(t, &picture) == Some((320.0, 200.0))
+            size_of(t, &picture) == Some((318.0, 200.0))
         })?;
         assert!(
             top_of(&tree, &format!("{first}-title")) > top_of(&tree, &picture),

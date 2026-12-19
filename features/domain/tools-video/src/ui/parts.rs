@@ -592,7 +592,7 @@ impl Columns {
         };
         // A new height needs one more frame for the cells to take it
         if (self.known(ui) - high).abs() > 0.5 {
-            ui.ctx().request_repaint();
+            sx_ui_kit::repaint::for_change(ui.ctx());
         }
         ui.data_mut(|d| d.insert_temp(id, high));
     }

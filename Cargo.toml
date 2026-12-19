@@ -15,7 +15,6 @@ proc-macro2 = { version = "1", default-features = false, features = ["span-locat
 bitflags = "2"
 proptest = "1"
 criterion = { version = "0.8", default-features = false }
-rayon = "1"
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 skia-safe = "0.158"
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode"] }
@@ -80,9 +79,17 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 1
 
+# Why each setting is what it is (plan v6 card Z2, measured on 2026-12-19, table in docs/plan/v6/handoffs/E-24.md):
+# - codegen-units = 1: the smaller and faster code; 16 units would grow the binary, so they are not tried.
+# - lto = "fat": 5.9 MB smaller than "thin" (55.79 to 49.87 MB); it makes the `rounded_corners` effect bench 64 % slower (1.45
+#   to 2.38 ms, the rule allows 20 %), which the owner accepted on 2026-12-19 (Z2 variant (a)).
+# - panic = "unwind" (the default): "abort" saves 7.8 MB but ends the process on a panic inside a job, hook, effect or FFI
+#   callback instead of failing that one command (12 `catch_unwind` guards); decision D3 is no.
+# - opt-level = 3 (the default): "s" saves 4.4 MB and slows 143 of 256 benches by more than 20 %.
+# - strip = true: the symbols are for the diagnostic builds, which ask for `strip = "none"` on the command line.
 [profile.release]
 codegen-units = 1
-lto = "thin"
+lto = "fat"
 strip = true
 
 # E2E builds are release builds that keep debug assertions (architect §18).

@@ -121,6 +121,11 @@ impl Default for MainWindow {
 }
 
 impl WindowContent for MainWindow {
+    /// The tile pictures go from the graphics card (the window shows them again when it opens).
+    fn on_release(&mut self, _ctx: &egui::Context) {
+        self.state.pictures.release();
+    }
+
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut WindowCx<'_>) {
         // The parts of show, in order
         let mut data = (self.provider)(cx.view);

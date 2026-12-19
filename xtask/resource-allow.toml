@@ -1,0 +1,66 @@
+# Reasoned exceptions of `cargo xtask resource-rules` (plan v6 card X2). Every entry names the check, the file, a piece of the
+# offending line, why the site is allowed and the card that deletes the entry (`none` when the site stays). An entry that matches
+# nothing fails the run, so the card that fixes a site deletes its entry in the same commit and flips its check to enforcing.
+
+[[allow]]
+check = "idle-audit"
+path = "crates/platform/src/native/common/net/http.rs"
+pattern = "match result.recv_timeout(POLL) {"
+reason = "a 25 ms slice that lives only while one HTTP request is in flight, to re-check the cancel token"
+card = "none"
+
+[[allow]]
+check = "idle-audit"
+path = "crates/platform/src/native/common/net/oauth.rs"
+pattern = "let request = match server.recv_timeout(POLL) {"
+reason = "a 50 ms slice that lives only while a sign-in waits for the browser (bounded by its deadline)"
+card = "none"
+
+[[allow]]
+check = "idle-audit"
+path = "crates/platform/src/native/common/net/watch.rs"
+pattern = "match rx.recv_timeout(POLL) {"
+reason = "a 25 ms slice that lives only while one network call runs, to re-check the cancel token"
+card = "none"
+
+[[allow]]
+check = "idle-audit"
+path = "crates/platform/src/native/macos/hooks.rs"
+pattern = "std::thread::sleep(Duration::from_millis(2));"
+reason = "shutdown wait: repeats until the hook thread has left its run loop, only while the hook is being stopped"
+card = "none"
+
+[[allow]]
+check = "idle-audit"
+path = "crates/platform/src/native/macos/permissions.rs"
+pattern = "std::thread::sleep(std::time::Duration::from_millis(40));"
+reason = "a one-shot confirmation: up to three asks 40 ms apart, only when the permission is queried"
+card = "none"
+
+[[allow]]
+check = "idle-audit"
+path = "crates/platform/src/native/shell/single_instance.rs"
+pattern = "std::thread::sleep(ACCEPT_ERROR_BACKOFF);"
+reason = "the back-off after a failed accept: it runs only after an error, never while the app is idle"
+card = "none"
+
+[[allow]]
+check = "no-large-vec-clone"
+path = "features/domain/capture/src/ui/overlay.rs"
+pattern = "data: view.frame.data.to_vec(),"
+reason = "the overlay keeps its own copy of the frame for the magnifier and the colour picker: the sampler type `sx_capture_math::RgbaImage` owns a `Vec`, and sharing the capture frame needs that type to hold an `Arc<[u8]>` (a change of every literal of it in `libs/capture-math` and its tests, not in the file list of card L2)"
+card = "L2b"
+
+[[allow]]
+check = "idle-audit"
+path = "features/domain/tools-screen/src/system/network.rs"
+pattern = "std::thread::sleep(Duration::from_millis(100));"
+reason = "the network tool's own interval timer: runs only while the user has started the monitor, in 100 ms steps so Pause is prompt"
+card = "none"
+
+[[allow]]
+check = "idle-audit"
+path = "features/domain/upload/src/transport.rs"
+pattern = "match rx.recv_timeout(POLL) {"
+reason = "a 20 ms slice that lives only while one upload runs, to forward its progress and re-check the cancel token"
+card = "none"

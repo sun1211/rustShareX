@@ -694,7 +694,7 @@ fn refresh_frame(ctx: &Context, window: &mut DisplayWindow) {
     let image =
         ColorImage::from_rgba_unmultiplied([source.width as usize, source.height as usize], &source.data);
     window.frame.set(image, TextureOptions::LINEAR);
-    ctx.request_repaint();
+    sx_ui_kit::repaint::for_change(ctx);
 }
 
 /// Paints the scene and publishes the window's a11y root.

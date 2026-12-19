@@ -1,0 +1,12 @@
+xtask resource: wake-main on $HOME/sharex-v6-target/release/sharex-desktop (10 run(s))
+[wake-main] run 1: second launch exit Some(0) after 59 ms, first frame mark not written
+[wake-main] run 2: second launch exit Some(0) after 34 ms, first frame mark not written
+[wake-main] run 3: second launch exit Some(0) after 46 ms, first frame mark not written
+[wake-main] run 4: second launch exit Some(0) after 49 ms, first frame mark not written
+[wake-main] run 5: second launch exit Some(0) after 45 ms, first frame mark not written
+[wake-main] run 6: second launch exit Some(0) after 60 ms, first frame mark not written
+[wake-main] run 7: second launch exit Some(0) after 53 ms, first frame mark not written
+[wake-main] run 8: second launch exit Some(0) after 34 ms, first frame mark not written
+[wake-main] run 9: second launch exit Some(0) after 42 ms, first frame mark not written
+[wake-main] run 10: second launch exit Some(0) after 51 ms, first frame mark not written
+xtask resource: wrote $HOME/sharex-v6-target/logs/E-02/resource/wake-main.json

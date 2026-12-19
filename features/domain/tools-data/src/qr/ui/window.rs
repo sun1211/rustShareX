@@ -56,6 +56,11 @@ impl QrWindow {
 }
 
 impl WindowContent for QrWindow {
+    /// The code's texture goes; the next frame uploads it again.
+    fn on_release(&mut self, _ctx: &egui::Context) {
+        self.state.release();
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
         send_title(&ctx, cx.i18n.tr("qr-title"));

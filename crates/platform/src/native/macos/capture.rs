@@ -58,6 +58,30 @@ fn redraw_in(image: &CGImage, name: &CFString) -> PlatformResult<CFRetained<CGIm
     CGBitmapContextCreateImage(Some(&context)).ok_or_else(failed)
 }
 
+/// The top-left corner of a display, at most `limit` pixels on a side: the OS is asked for that rectangle only, so no
+/// whole-display picture is made.
+fn grab_corner(screen: &Screen, limit: u32) -> PlatformResult<RgbaImage> {
+    let scale = screen.info.scale_factor;
+    // The corner in pixels, then in the display's own points, which is what the OS call takes
+    let width = screen.info.bounds.width.min(f64::from(limit));
+    let height = screen.info.bounds.height.min(f64::from(limit));
+    let local = CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(width / scale, height / scale));
+    #[allow(deprecated)]
+    let image = CGDisplayCreateImageForRect(screen.cg_id, local).ok_or_else(|| {
+        PlatformError::Io(format!(
+            "CGDisplayCreateImageForRect returned nothing for display {}",
+            screen.cg_id
+        ))
+    })?;
+    let rgba = cg_image_to_rgba(&image, true)?;
+    // The OS may round the rectangle up by a pixel: the frame is cut back to the limit
+    if rgba.width > limit || rgba.height > limit {
+        return frame::crop(&rgba, 0, 0, rgba.width.min(limit), rgba.height.min(limit))
+            .ok_or_else(|| PlatformError::Io("the corner could not be cropped".into()));
+    }
+    Ok(rgba)
+}
+
 /// Fails with `Permission` unless Screen Recording is granted (a grab without it returns wallpaper only).
 fn require_screen_recording() -> PlatformResult<()> {
     // Without the grant macOS silently returns an image without other apps' windows, which would look like a capture
@@ -205,6 +229,10 @@ impl ScreenCapturer for MacPlatform {
         if cancel.is_cancelled() {
             return Err(PlatformError::Cancelled);
         }
+        // No pixels at all is a bad request
+        if request.max_pixels == Some(0) {
+            return Err(PlatformError::Invalid("max_pixels must be positive".into()));
+        }
         let all = screens()?;
         // Which displays: all of them, or the requested ids (an unknown id fails before any pixel is read)
         let wanted: Vec<&Screen> = match &request.display_ids {
@@ -230,9 +258,13 @@ impl ScreenCapturer for MacPlatform {
             if cancel.is_cancelled() {
                 return Err(PlatformError::Cancelled);
             }
-            let mut image = grab_display(screen)?;
-            // The pointer is not part of the screen grab, so it is drawn when asked for
-            if request.include_cursor {
+            // A limited request asks the OS for the corner only; otherwise the whole display
+            let mut image = match request.max_pixels {
+                Some(limit) => grab_corner(screen, limit)?,
+                None => grab_display(screen)?,
+            };
+            // The pointer is not part of the screen grab, so it is drawn when asked for (not into a cut corner)
+            if request.include_cursor && request.max_pixels.is_none() {
                 image = with_cursor(screen.info.bounds, image);
             }
             frames.push(CapturedFrame {

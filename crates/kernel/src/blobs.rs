@@ -15,8 +15,8 @@ pub enum BlobData {
         width: u32,
         /// Height in pixels.
         height: u32,
-        /// The pixel bytes.
-        bytes: Arc<Vec<u8>>,
+        /// The pixel bytes, shared with the capture frame that made them (no copy: plan v6 card L2).
+        bytes: Arc<[u8]>,
     },
     /// An encoded file (PNG, JPG, GIF, ...).
     Encoded {

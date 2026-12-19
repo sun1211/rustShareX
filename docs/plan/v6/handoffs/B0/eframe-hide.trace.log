@@ -1,0 +1,56 @@
+[g0 0.0s] S0 read
+[g0 5.0s] first Up done: Some(1.8988340000000001) ms
+[g0 10.0s] down_5s read: 66.4 MB
+[g0 35.0s] down_30s read: 66.3 MB
+[g0 95.0s] down_90s read: 50.3 MB
+[g0 106.3s] cycle 1 done: up Some(127.491083) ms, down Some(0.17533300000000002) ms
+[g0 116.4s] cycle 2 done: up Some(123.343916) ms, down Some(0.256917) ms
+[g0 126.6s] cycle 3 done: up Some(131.41408299999998) ms, down Some(0.112958) ms
+[g0 136.7s] cycle 4 done: up Some(123.140958) ms, down Some(0.168166) ms
+[g0 146.8s] cycle 5 done: up Some(117.976541) ms, down Some(0.316666) ms
+[g0 157.0s] cycle 6 done: up Some(124.677875) ms, down Some(0.581542) ms
+[g0 167.1s] cycle 7 done: up Some(128.59633300000002) ms, down Some(0.454541) ms
+[g0 177.3s] cycle 8 done: up Some(140.351334) ms, down Some(0.187667) ms
+[g0 187.4s] cycle 9 done: up Some(128.52091700000003) ms, down Some(0.42275) ms
+[g0 197.6s] cycle 10 done: up Some(131.49675) ms, down Some(0.149042) ms
+[g0 207.7s] cycle 11 done: up Some(119.911959) ms, down Some(0.177125) ms
+[g0 217.8s] cycle 12 done: up Some(118.456) ms, down Some(0.15645799999999999) ms
+[g0 228.0s] cycle 13 done: up Some(122.45875000000001) ms, down Some(0.15420899999999998) ms
+[g0 238.1s] cycle 14 done: up Some(129.756916) ms, down Some(0.126167) ms
+[g0 248.3s] cycle 15 done: up Some(119.479833) ms, down Some(0.151458) ms
+[g0 258.4s] cycle 16 done: up Some(125.29350000000001) ms, down Some(0.17650000000000002) ms
+[g0 268.5s] cycle 17 done: up Some(123.257959) ms, down Some(0.455042) ms
+[g0 278.7s] cycle 18 done: up Some(137.34466700000002) ms, down Some(0.14425000000000002) ms
+[g0 288.8s] cycle 19 done: up Some(121.482417) ms, down Some(0.238625) ms
+[g0 299.0s] cycle 20 done: up Some(132.59375) ms, down Some(0.14754199999999998) ms
+[g0 309.1s] cycle 21 done: up Some(118.04012499999999) ms, down Some(0.130583) ms
+[g0 319.2s] cycle 22 done: up Some(122.156083) ms, down Some(0.14508300000000002) ms
+[g0 329.4s] cycle 23 done: up Some(130.025542) ms, down Some(0.11445799999999999) ms
+[g0 339.5s] cycle 24 done: up Some(121.248166) ms, down Some(0.16275) ms
+[g0 349.7s] cycle 25 done: up Some(134.69820800000002) ms, down Some(0.179958) ms
+[g0 359.8s] cycle 26 done: up Some(124.70837499999999) ms, down Some(0.13924999999999998) ms
+[g0 369.9s] cycle 27 done: up Some(119.563333) ms, down Some(0.6512910000000001) ms
+[g0 380.1s] cycle 28 done: up Some(131.153959) ms, down Some(0.155) ms
+[g0 390.2s] cycle 29 done: up Some(120.5) ms, down Some(0.18425) ms
+[g0 400.4s] cycle 30 done: up Some(134.48808300000002) ms, down Some(0.133708) ms
+[g0 410.5s] cycle 31 done: up Some(120.038125) ms, down Some(0.129375) ms
+[g0 420.6s] cycle 32 done: up Some(119.81412499999999) ms, down Some(0.171292) ms
+[g0 430.8s] cycle 33 done: up Some(128.311875) ms, down Some(0.551667) ms
+[g0 440.9s] cycle 34 done: up Some(124.55333300000001) ms, down Some(0.31083299999999997) ms
+[g0 451.0s] cycle 35 done: up Some(130.07670800000002) ms, down Some(0.19045800000000002) ms
+[g0 461.2s] cycle 36 done: up Some(122.240125) ms, down Some(0.24733300000000003) ms
+[g0 471.3s] cycle 37 done: up Some(120.524542) ms, down Some(0.138792) ms
+[g0 481.4s] cycle 38 done: up Some(130.294292) ms, down Some(0.191125) ms
+[g0 491.6s] cycle 39 done: up Some(116.049792) ms, down Some(0.18675) ms
+[g0 501.7s] cycle 40 done: up Some(132.388667) ms, down Some(0.479917) ms
+[g0 511.8s] cycle 41 done: up Some(116.60383300000001) ms, down Some(0.115542) ms
+[g0 522.0s] cycle 42 done: up Some(119.624375) ms, down Some(0.287041) ms
+[g0 532.1s] cycle 43 done: up Some(120.908292) ms, down Some(0.185958) ms
+[g0 542.2s] cycle 44 done: up Some(122.380875) ms, down Some(0.190875) ms
+[g0 552.4s] cycle 45 done: up Some(119.307375) ms, down Some(0.166875) ms
+[g0 562.5s] cycle 46 done: up Some(117.79575) ms, down Some(0.179708) ms
+[g0 572.6s] cycle 47 done: up Some(118.36575) ms, down Some(0.19366699999999998) ms
+[g0 582.8s] cycle 48 done: up Some(122.211666) ms, down Some(0.138625) ms
+[g0 592.9s] cycle 49 done: up Some(126.97008300000002) ms, down Some(0.17983300000000002) ms
+[g0 603.0s] cycle 50 done: up Some(122.488708) ms, down Some(0.17049999999999998) ms
+g0-ui-lifecycle: wrote /Users/tam/sharex-v6-target-g0/g0/eframe-hide.json

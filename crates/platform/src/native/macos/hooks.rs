@@ -323,6 +323,48 @@ mod tests {
     /// A point the mapping must carry into the event unchanged.
     const AT: Point<Physical> = Point::new(120.0, 45.0);
 
+    /// Covers: [Z2-d] a sink that panics does not unwind out of the tap callback: `on_event` catches it, so CoreGraphics' frames
+    /// are never unwound through (plan v6 card Z2 (d): under `panic = "abort"` the same panic ends the process, which is why
+    /// the card measures that variant and does not adopt it, decision D3).
+    #[test]
+    fn a_panicking_sink_does_not_unwind_out_of_the_callback() {
+        use objc2_core_foundation::CGPoint;
+        use objc2_core_graphics::CGMouseButton;
+        use std::sync::atomic::AtomicUsize;
+        // A move event made in memory: making one needs no grant and no tap
+        let event = CGEvent::new_mouse_event(
+            None,
+            CGEventType::MouseMoved,
+            CGPoint::new(10.0, 10.0),
+            CGMouseButton::Left,
+        )
+        .expect("an event");
+        let called = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::clone(&called);
+        // The sink counts the call and then fails
+        *lock(&SINK) = Some(Box::new(move |_event| {
+            seen.fetch_add(1, Ordering::SeqCst);
+            panic!("a sink that fails");
+        }));
+        // SAFETY: the event is live for the call, as CoreGraphics guarantees for the real callback
+        let returned = unsafe {
+            on_event(
+                std::ptr::null_mut(),
+                CGEventType::MouseMoved,
+                NonNull::from(&*event),
+                std::ptr::null_mut(),
+            )
+        };
+        *lock(&SINK) = None;
+        // The panic was inside the callback, it came back with the event, and the sink did run (a layout was found)
+        assert_eq!(returned, NonNull::from(&*event).as_ptr());
+        assert_eq!(
+            called.load(Ordering::SeqCst),
+            1,
+            "the sink did not run: no display layout in this session"
+        );
+    }
+
     /// Covers: [D5][F-INPUT-HOOKS-CONTRACT] `MouseEvent` buttons (`crates/platform/src/input.rs:51`: "1 left, 2 right,
     /// 3 middle"): each button's down and up event maps to its number, at the given position.
     #[test]

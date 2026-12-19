@@ -1,0 +1,10 @@
+xtask resource: idle-tray on $HOME/sharex-v6-target/release/sharex-desktop (1 run(s))
+[idle-tray run 1] pid 67641, arguments ["-silent", "-multi", "-NSAppSleepDisabled", "YES"]
+[idle-tray run 1] +5s: footprint 50.0 MB, Malloc Large 9.8 MB, rss 130.5 MB, cpu 830 ms, threads 24, fds 42
+[idle-tray run 1] +15s: footprint 50.0 MB, Malloc Large 9.8 MB, rss 130.2 MB, cpu 1300 ms, threads 21, fds 42
+[idle-tray run 1] +30s: footprint 50.0 MB, Malloc Large 9.8 MB, rss 108.0 MB, cpu 1300 ms, threads 21, fds 42
+[idle-tray run 1] +60s: footprint 50.0 MB, Malloc Large 9.8 MB, rss 108.2 MB, cpu 1670 ms, threads 21, fds 42
+[idle-tray run 1] +90s: footprint 48.0 MB, Malloc Large 7.5 MB, rss 108.4 MB, cpu 1730 ms, threads 21, fds 42
+[idle-tray run 1] window 10.8 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 15 (1.39/s), power 0
+[idle-tray run 1] +end: footprint 48.0 MB, Malloc Large 7.5 MB, rss 108.4 MB, cpu 1730 ms, threads 21, fds 42
+xtask resource: wrote $HOME/sharex-v6-target/logs/E-02/resource/idle-tray.json

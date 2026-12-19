@@ -463,3 +463,50 @@ fn windows_picture_is_smoothed_when_shrunk_and_crisp_when_magnified() {
     h.run_steps(3);
     assert_eq!(picture_filter(&h), egui::TextureFilter::Linear);
 }
+
+/// The bytes of the pictures egui holds for `ctx`: every texture of at least 1 MB. The font atlas (256 KB) and the tool icons are small
+/// textures that egui keeps for the whole app; the canvas and the preview are the big ones.
+fn picture_bytes(ctx: &egui::Context) -> usize {
+    ctx.tex_manager()
+        .read()
+        .allocated()
+        .map(|(_, meta)| meta.bytes_used())
+        .filter(|bytes| *bytes >= 1024 * 1024)
+        .sum()
+}
+
+/// Covers: [L5-2] a closed editor that is told to release drops its pictures: egui holds none of the big textures it made.
+#[test]
+fn releasing_the_editor_frees_its_textures() {
+    let rig = Rig::new();
+    let hub = rig.hub.clone();
+    let mut h = harness(rig);
+    assert_eq!(
+        picture_bytes(&h.ctx),
+        0,
+        "the window holds a picture before any session"
+    );
+    // A session opens a 1000 x 800 picture (3.2 MB as a texture): the canvas gets one
+    hub.open(SessionRequest {
+        task: Some(7),
+        image: Some(RgbaImage::new(1000, 800, vec![200; 1000 * 800 * 4]).unwrap()),
+        ..SessionRequest::default()
+    });
+    h.run_steps(4);
+    assert!(
+        picture_bytes(&h.ctx) >= 3_000_000,
+        "the open editor holds {} picture bytes",
+        picture_bytes(&h.ctx)
+    );
+    // The window was closed for a minute: the shell tells it to let go
+    let ctx = h.ctx.clone();
+    h.state_mut().window.on_release(&ctx);
+    assert_eq!(picture_bytes(&h.ctx), 0, "a picture survived the release");
+    // Opened again, the same document draws its canvas anew: the release lost nothing of the user's
+    h.run_steps(3);
+    assert!(
+        picture_bytes(&h.ctx) >= 3_000_000,
+        "the reopened editor holds {} picture bytes",
+        picture_bytes(&h.ctx)
+    );
+}

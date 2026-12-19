@@ -1,0 +1,118 @@
+{
+  "commit": "b69cfcdb",
+  "groups": {},
+  "machine": "Apple M1",
+  "max": {
+    "T3b": null,
+    "cpu_5s_ms": 330.0,
+    "mark_ms": null
+  },
+  "median": {
+    "T3b": null,
+    "cpu_5s_ms": 310.0,
+    "mark_ms": null
+  },
+  "min": {
+    "T3b": null,
+    "cpu_5s_ms": 310.0,
+    "mark_ms": null
+  },
+  "notes": [
+    "one start before the runs was discarded: the first launch of a new binary is slow",
+    "the build wrote no `main_window_first_frame` mark in 10 of 10 run(s) within 5 s (SHAREX_PERF=1 and SHAREX_PERF_FILE were set): that latency is not measured (card P2 adds the marks)"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T3b": null,
+    "cpu_5s_ms": 310.0,
+    "mark_ms": null
+  },
+  "p95": {
+    "T3b": null,
+    "cpu_5s_ms": 330.0,
+    "mark_ms": null
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3b": null,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": null,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": null,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": null,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": null,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": null,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": null,
+        "cpu_5s_ms": 330.0,
+        "mark_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": null,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": null,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": null,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": null
+      }
+    }
+  ],
+  "scenario": "start-window"
+}

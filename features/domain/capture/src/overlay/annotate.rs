@@ -109,7 +109,10 @@ impl Annotator {
     /// An annotator on `frame`; `None` when the frame cannot be a picture (zero size).
     #[must_use]
     pub fn new(frame: &RgbaImage) -> Option<Self> {
-        let base = sx_raster::RgbaImage::new(frame.width, frame.height, frame.data.to_vec()).ok()?;
+        // The picture shares the frame's buffer: the annotator only reads it, and its edits make new pictures (plan v6 card L2)
+        let base =
+            sx_raster::RgbaImage::from_shared(frame.width, frame.height, std::sync::Arc::clone(&frame.data))
+                .ok()?;
         let mut core = EditorCore::new(ImageEditorOptions::default());
         core.load_image(base.clone());
         Some(Self {

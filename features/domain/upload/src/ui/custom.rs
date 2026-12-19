@@ -471,7 +471,7 @@ impl WindowContent for CustomUploaderSettingsWindow {
         let actions = show_custom(ui, &draw, &mut self.local);
         // What was asked runs at the start of the next frame, so that frame has to come
         if !actions.is_empty() {
-            ui.ctx().request_repaint();
+            sx_ui_kit::repaint::for_intent(ui.ctx());
         }
         self.apply(actions, cx, deps, &snap);
     }

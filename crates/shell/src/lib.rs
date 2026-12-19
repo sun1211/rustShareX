@@ -43,17 +43,16 @@ use sx_kernel::jobs::PoolError;
 use sx_kernel::runtime::{Runtime, RuntimeConfig};
 use sx_kernel::scheduler::Clock;
 use sx_kernel::{CommandError, Dispatcher, Request};
+use sx_platform::fs::{FileMapper, ReadingFileMapper};
 use sx_ui_kit::a11y;
 use sx_ui_kit::theme::{Accent, Mode, Theme};
+use sx_ui_kit::waker::UiWaker;
 use toasts::{ToastQueue, toast_for_error};
 pub use viewports::Viewports;
 use windows::{WindowCx, WindowRegistry};
 
 /// Most inbox items one frame runs; the rest wait for the next frame (which the waker already requested).
 const PUMP_BATCH: usize = 256;
-
-/// While a task reports progress the bar is redrawn at about 60 frames per second.
-const PROGRESS_REPAINT: Duration = Duration::from_millis(16);
 
 /// Cheap handle other threads use to ask the shell to quit.
 #[derive(Clone, Default)]
@@ -90,7 +89,10 @@ pub struct Shell {
     quit: QuitIntent,
     frames: Arc<AtomicU64>,
     sender: InboxSender,
-    ctx: Context,
+    // How every other thread (and this shell) asks the UI for a frame; the context itself is not kept
+    waker: UiWaker,
+    // A new mode or accent waits here for the frame's own context, which applies it
+    theme_dirty: bool,
     clock: Arc<dyn Clock>,
     i18n: I18n,
     intents: Intents,
@@ -104,20 +106,37 @@ pub struct Shell {
     // answered by their content, which closes them through the store
     store_driven: HashSet<ViewportKind>,
     last_copied: Option<String>,
+    // Told the kind of each window whose content was drawn for the first time since it opened (the perf marks)
+    first_frame_hook: Option<Box<dyn Fn(ViewportKind)>>,
+    // The kinds whose content has been drawn since they opened, so the hook is told once per opening
+    first_drawn: HashSet<ViewportKind>,
 }
 
 impl Shell {
-    /// Attaches a runtime whose waker repaints `ctx`, and applies the theme.
-    pub fn new(ctx: &Context, mut dispatcher: Dispatcher, clock: Arc<dyn Clock>) -> Result<Self, PoolError> {
-        // The waker is how a post from any thread becomes a frame
-        let waker_ctx = ctx.clone();
-        let waker: Arc<dyn Fn() + Send + Sync> = Arc::new(move || waker_ctx.request_repaint());
-        let runtime = Runtime::new(RuntimeConfig::default(), Arc::clone(&clock), Some(waker))?;
+    /// [`Shell::with_file_mapper`] with a mapper that reads the system font onto the heap: the shell of tests and tools.
+    /// The app passes the native mapper.
+    pub fn new(ctx: &Context, dispatcher: Dispatcher, clock: Arc<dyn Clock>) -> Result<Self, PoolError> {
+        Self::with_file_mapper(ctx, dispatcher, clock, &ReadingFileMapper)
+    }
+
+    /// Attaches a runtime whose waker repaints `ctx`, and applies the theme; `mapper` supplies the system UI font.
+    pub fn with_file_mapper(
+        ctx: &Context,
+        mut dispatcher: Dispatcher,
+        clock: Arc<dyn Clock>,
+        mapper: &dyn FileMapper,
+    ) -> Result<Self, PoolError> {
+        // The waker is how a post from any thread becomes a frame; the shell keeps it, not the context
+        let waker = UiWaker::from_context(ctx);
+        let runtime = Runtime::new(RuntimeConfig::default(), Arc::clone(&clock), Some(waker.as_fn()))?;
         let sender = runtime.sender();
         dispatcher.attach_runtime(runtime);
+        // A picture shown keeps only its texture: egui forgets the file's bytes and the decoded pixels once the texture exists
+        // (plan v6 card L1 (5); `ThumbCache` forgets the texture itself when the picture is evicted)
+        ctx.options_mut(|options| options.reduce_texture_memory = true);
         // Theme, icons and fonts once, at start-up
         // Fonts first: `Theme::apply` installs the bundled faces when none were installed
-        sx_ui_kit::fonts::install_for_app(ctx);
+        sx_ui_kit::fonts::install_for_app(ctx, mapper);
         let theme = Theme::new(Mode::Dark, Accent::default_accent());
         theme.apply(ctx);
         sx_ui_kit::icons::install(ctx);
@@ -138,7 +157,8 @@ impl Shell {
             quit: QuitIntent::default(),
             frames: Arc::new(AtomicU64::new(0)),
             sender,
-            ctx: ctx.clone(),
+            waker,
+            theme_dirty: false,
             clock,
             i18n,
             intents: Intents::default(),
@@ -149,6 +169,8 @@ impl Shell {
             shown_parked: HashSet::new(),
             store_driven: HashSet::new(),
             last_copied: None,
+            first_frame_hook: None,
+            first_drawn: HashSet::new(),
         })
     }
 
@@ -161,8 +183,9 @@ impl Shell {
             return;
         }
         self.theme = Theme::new(mode, self.theme.accent);
-        self.theme.apply(&self.ctx);
-        self.ctx.request_repaint();
+        // The frame that draws next applies it with its own context
+        self.theme_dirty = true;
+        self.waker.wake();
     }
 
     /// Switches every window to the accent of `rgb` (`None` is the design's default accent); the mode stays, and the accent
@@ -177,8 +200,9 @@ impl Shell {
             return;
         }
         self.theme = Theme::new(self.theme.mode, accent);
-        self.theme.apply(&self.ctx);
-        self.ctx.request_repaint();
+        // The frame that draws next applies it with its own context
+        self.theme_dirty = true;
+        self.waker.wake();
     }
 
     /// The dispatcher (reads and direct dispatch on the UI thread).
@@ -194,6 +218,12 @@ impl Shell {
     /// Handle to ask for a quit from any thread.
     pub fn quit_intent(&self) -> QuitIntent {
         self.quit.clone()
+    }
+
+    /// Tells `hook` the kind of every window the first time its content is drawn after the window opened (the perf marks
+    /// `toast_first_frame` and the like); a window that closes and opens again is told again.
+    pub fn on_first_frame(&mut self, hook: Box<dyn Fn(ViewportKind)>) {
+        self.first_frame_hook = Some(hook);
     }
 
     /// Number of frames run so far; flat while the app is idle.
@@ -214,7 +244,7 @@ impl Shell {
     /// Queues an intent for the next logic phase and wakes the loop.
     pub fn push_intent(&mut self, intent: Intent) {
         self.intents.push(intent);
-        self.ctx.request_repaint();
+        self.waker.wake();
     }
 
     /// Queues a prompt now; the answer is read with [`Shell::take_answer`].
@@ -222,7 +252,7 @@ impl Shell {
         let id = self.prompts.push(kind, None);
         // The dialog is open from here on, so this frame's draw already treats its window as shown, not parked
         self.sync_dialog();
-        self.ctx.request_repaint();
+        self.waker.wake();
         id
     }
 
@@ -231,7 +261,7 @@ impl Shell {
         let id = self.prompts.push_sized(kind, None, Some(size));
         // The dialog is open from here on, so this frame's draw already treats its window as shown, not parked
         self.sync_dialog();
-        self.ctx.request_repaint();
+        self.waker.wake();
         id
     }
 
@@ -328,8 +358,8 @@ impl Shell {
         }
     }
 
-    /// Applies one intent.
-    fn apply_intent(&mut self, intent: Intent) {
+    /// Applies one intent (the clipboard needs the frame's own context).
+    fn apply_intent(&mut self, intent: Intent, ctx: &Context) {
         // One arm per intent, each a single call
         match intent {
             Intent::Run(request) => self.run_request(request),
@@ -338,14 +368,14 @@ impl Shell {
             Intent::ShowPrompt { kind, force_on_yes } => drop(self.prompts.push(kind, force_on_yes)),
             Intent::AnswerPrompt(id, answer) => self.answer_prompt(id, answer),
             Intent::DismissToast(id) => drop(self.toasts.dismiss(id)),
-            Intent::CopyText(text) => self.copy_text(text),
+            Intent::CopyText(text) => self.copy_text(ctx, text),
             Intent::Restart => self.quit.request_restart(),
         }
     }
 
     /// Puts `text` on the clipboard and remembers it for tests.
-    fn copy_text(&mut self, text: String) {
-        self.ctx.copy_text(text.clone());
+    fn copy_text(&mut self, ctx: &Context, text: String) {
+        ctx.copy_text(text.clone());
         self.last_copied = Some(text);
     }
 
@@ -401,13 +431,17 @@ impl Shell {
 
     /// Asks for the next frame only when something on screen still moves.
     fn schedule_repaint(&mut self, ctx: &Context, now: Duration) {
-        // Progress animates at frame rate
+        // A bar moves visibly at 10 frames a second (plan v6 card C2); it was 60
         if self.progress.active() > 0 {
-            ctx.request_repaint_after(PROGRESS_REPAINT);
+            sx_ui_kit::repaint::animate(ctx, sx_ui_kit::repaint::PROGRESS_PERIOD);
         }
         // A toast needs a frame when it expires
         if let Some(at) = self.toasts.next_expiry() {
-            ctx.request_repaint_after(at.saturating_sub(now));
+            sx_ui_kit::repaint::at(ctx, at.saturating_sub(now));
+        }
+        // A closed window is released a minute after it closed, on a frame the idle app would not draw by itself (card L5)
+        if let Some(delay) = self.viewports.next_release(now) {
+            sx_ui_kit::repaint::at(ctx, delay);
         }
         // A timer (a debounced settings save) fires on a frame, so an idle UI must wake for the earliest one
         self.schedule_timer_repaint(ctx, now);
@@ -427,26 +461,31 @@ impl Shell {
             .and_then(|runtime| runtime.scheduler.next_deadline());
         // Only a pending timer asks
         if let Some(at) = deadline {
-            ctx.request_repaint_after(at.saturating_sub(now));
+            sx_ui_kit::repaint::at(ctx, at.saturating_sub(now));
         }
     }
 
     /// Runs the pre-draw part of a frame: inbox, shortcuts, intents, timers, repaint policy and quit.
     pub fn logic(&mut self, ctx: &Context) {
         self.frames.fetch_add(1, Ordering::SeqCst);
+        // A mode or accent chosen since the last frame reaches the style first
+        self.apply_pending_theme(ctx);
         // Everything other threads posted since the last frame
         self.dispatcher.pump(PUMP_BATCH);
         self.collect_shortcuts(ctx);
         // Apply what the last draw and the shortcuts asked for
         for intent in self.intents.drain() {
-            self.apply_intent(intent);
+            self.apply_intent(intent, ctx);
         }
         let now = self.clock.now();
         self.toasts.expire(now);
         self.progress.prune();
         self.sync_dialog();
         self.sync_state_windows();
-        self.viewports.release_idle(now);
+        // A window closed for a minute gives back what it holds (plan v6 card L5)
+        for kind in self.viewports.release_idle(now) {
+            self.windows.release(kind, ctx);
+        }
         self.schedule_repaint(ctx, now);
         // A hidden root window runs no ui pass, and the pass is what shows the parked toast or dialog window
         if self.parked_waits_for_a_pass() && ctx.input(|i| i.viewport().visible()) == Some(false) {
@@ -458,8 +497,24 @@ impl Shell {
         }
     }
 
+    /// Applies the mode or accent chosen since the last frame, once, with the context of the frame that draws.
+    fn apply_pending_theme(&mut self, ctx: &Context) {
+        // Only a real change restyles; an idle app stays idle
+        if std::mem::take(&mut self.theme_dirty) {
+            self.theme.apply(ctx);
+        }
+    }
+
+    /// The waker of this shell: how any thread asks the UI for a frame. Clones share one switch, so a host that takes the UI
+    /// down detaches them all with one call.
+    pub fn waker(&self) -> UiWaker {
+        self.waker.clone()
+    }
+
     /// Draws the open windows' content into the root `ui`.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        // A choice made during this frame's logic (the tray, the settings) styles this frame's windows, as before
+        self.apply_pending_theme(ui.ctx());
         self.draw_main(ui);
         self.draw_areas(ui);
         self.draw_windows(ui.ctx());
@@ -548,8 +603,12 @@ impl Shell {
             intents,
             windows,
             store_driven,
+            first_frame_hook,
+            first_drawn,
             ..
         } = self;
+        // A window that closed is told again when it opens next
+        first_drawn.retain(|kind| viewports.is_open(*kind));
         // Main and Dialog are drawn elsewhere; the rest need content to draw
         let kinds: Vec<ViewportKind> = viewports
             .visible()
@@ -565,6 +624,8 @@ impl Shell {
             let builder = get_min_size_builder(builder, kind);
             // The content may ask for a borderless or always-on-top window
             let builder = windows.configure_with_view(kind, builder, &view);
+            // Whether this pass drew the content: the pass that creates the OS window draws none
+            let drew = std::cell::Cell::new(false);
             // The window is created through `show_immediate`, which also works while the main window is hidden
             sx_ui_kit::viewport::show_immediate(
                 ctx,
@@ -578,12 +639,20 @@ impl Shell {
                         intents,
                     };
                     windows.show(kind, ui, &mut cx);
+                    drew.set(true);
                     // The OS close button closes the window the user opened
                     if let Some(intent) = get_close_intent(ui.ctx(), kind, store_driven) {
                         cx.intents.push(intent);
                     }
                 },
             );
+            // The first drawn content of this opening is told to the hook once
+            if drew.get()
+                && first_drawn.insert(kind)
+                && let Some(hook) = first_frame_hook
+            {
+                hook(kind);
+            }
         }
     }
 

@@ -1,0 +1,11 @@
+# E-17 soak: 35 captures, 1080p/4K/5760x2160 mix, fake three-display screen; 2026-12-19
+
+## after (this tree, e2e build)
+test thirty_five_captures_grow_the_footprint_by_at_most_20_mb ... soak: S0 137.0 MB, S0' 148.0 MB, growth +11.0 MB
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 251.96s
+
+## before (75fe18ad plus the new test file, e2e build)
+test thirty_five_captures_grow_the_footprint_by_at_most_20_mb ... soak: S0 128.0 MB, S0' 1821.0 MB, growth +1693.0 MB
+thread 'thirty_five_captures_grow_the_footprint_by_at_most_20_mb' (18216041) panicked at apps/desktop/tests/e2e/idle_release.rs:142:29:
+35 captures grew the footprint by 1693.0 MB (S0 128.0, after 1821.0); the limit is 20 MB
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 267.98s

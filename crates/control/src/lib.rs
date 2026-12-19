@@ -6,6 +6,7 @@
 
 pub mod bridge;
 pub mod config;
+pub mod counters;
 pub mod engine;
 pub mod router;
 pub mod wire;

@@ -10,7 +10,6 @@ publish.workspace = true
 testing = ["sx-platform/fake"]
 
 [dependencies]
-rayon.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true

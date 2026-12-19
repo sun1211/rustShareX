@@ -1,0 +1,87 @@
+{
+  "commit": "b69cfcdb",
+  "groups": {},
+  "machine": "Apple M1",
+  "max": {
+    "overlay_ms_e2e": 59.813333
+  },
+  "median": {
+    "overlay_ms_e2e": 54.08875
+  },
+  "min": {
+    "overlay_ms_e2e": 37.576041999999994
+  },
+  "notes": [
+    "e2e build, fake display 320x200, engine command `capture.region`; regression only (the gate T3e is the real hotkey on the release build, card P4)"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "overlay_ms_e2e": 54.08875
+  },
+  "p95": {
+    "overlay_ms_e2e": 59.813333
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "overlay_ms_e2e": 58.453625
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "overlay_ms_e2e": 59.813333
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "overlay_ms_e2e": 49.899333
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "overlay_ms_e2e": 55.662375
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "overlay_ms_e2e": 52.824291
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "overlay_ms_e2e": 55.642875000000004
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "overlay_ms_e2e": 54.08875
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "overlay_ms_e2e": 57.943957999999995
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "overlay_ms_e2e": 52.692125
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "overlay_ms_e2e": 37.576041999999994
+      }
+    }
+  ],
+  "scenario": "wake-capture"
+}

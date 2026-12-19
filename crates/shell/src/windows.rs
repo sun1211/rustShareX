@@ -6,7 +6,7 @@
 
 use crate::intents::Intents;
 use crate::kinds::ViewportKind;
-use eframe::egui::{Ui, ViewportBuilder};
+use eframe::egui::{Context, Ui, ViewportBuilder};
 use std::collections::HashMap;
 use sx_contracts::contrib::viewport::ViewportDecl;
 use sx_kernel::i18n::I18n;
@@ -40,6 +40,11 @@ pub trait WindowContent {
     fn configure(&self, builder: ViewportBuilder) -> ViewportBuilder {
         builder
     }
+
+    /// Called once, a minute after the window closed (`viewports::IDLE_RELEASE`): the content drops the pictures it holds
+    /// (textures, decoded images, the URIs it owns in the kit's `ThumbCache`) and keeps what the user would miss, such as the
+    /// fields of a form (plan v6 card L5). Opening the window again draws them anew.
+    fn on_release(&mut self, _ctx: &Context) {}
 
     /// [`WindowContent::configure`] for a content that also needs the store (the saved size and place of a window).
     fn configure_with(&self, builder: ViewportBuilder, _view: &ReadView) -> ViewportBuilder {
@@ -108,6 +113,14 @@ impl WindowRegistry {
         match self.contents.get(&kind) {
             Some(content) => content.configure_with(builder, view),
             None => builder,
+        }
+    }
+
+    /// Tells the content of `kind`, if it has any, that its window has been closed for a minute.
+    pub fn release(&mut self, kind: ViewportKind, ctx: &Context) {
+        // A kind with no content has nothing to let go
+        if let Some(content) = self.contents.get_mut(&kind) {
+            content.on_release(ctx);
         }
     }
 

@@ -90,11 +90,25 @@ pub fn render_toast_area(ui: &mut Ui, theme: &Theme, i18n: &I18n, toasts: &[Toas
     dismissed
 }
 
+/// The fill of a task's bar: the theme's selection colour as it is for a known fraction, and for an unknown one the same colour
+/// pulsing between 70 % and 100 % of its brightness with the time (what egui's animated bar draws).
+pub fn get_progress_fill(base: Color32, fraction: Option<f32>, time: f64) -> Color32 {
+    // A known fraction is not animated
+    if fraction.is_some() {
+        return base;
+    }
+    let factor = egui::lerp(0.7..=1.0, time.cos().abs());
+    Color32::from(egui::Rgba::from(base) * factor as f32)
+}
+
 /// One running task's bar.
 fn render_progress_row(ui: &mut Ui, info: &ProgressInfo) {
     ui.label(&info.label);
-    // An unknown fraction shows a moving bar
-    let bar = egui::ProgressBar::new(info.fraction.unwrap_or(0.0)).animate(info.fraction.is_none());
+    // An unknown fraction shows a pulsing bar; egui's own `animate` would ask for a frame on every frame, so the pulse is
+    // drawn from the time and the shell's 100 ms progress period (plan v6 card C2) brings the frames
+    let time = ui.input(|input| input.time);
+    let fill = get_progress_fill(ui.style().visuals.selection.bg_fill, info.fraction, time);
+    let bar = egui::ProgressBar::new(info.fraction.unwrap_or(0.0)).fill(fill);
     let response = ui.add(bar);
     a11y::annotate(ui.ctx(), &response, &format!("s-shell-09-{}", info.id));
 }

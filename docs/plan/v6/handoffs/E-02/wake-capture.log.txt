@@ -1,0 +1,13 @@
+xtask resource: wake-capture on $HOME/sharex-v6-target/e2e/sharex-desktop (10 run(s))
+[wake-capture] round 0: overlay after 41 ms (warm-up, discarded)
+[wake-capture] round 1: overlay after 58 ms
+[wake-capture] round 2: overlay after 60 ms
+[wake-capture] round 3: overlay after 50 ms
+[wake-capture] round 4: overlay after 56 ms
+[wake-capture] round 5: overlay after 53 ms
+[wake-capture] round 6: overlay after 56 ms
+[wake-capture] round 7: overlay after 54 ms
+[wake-capture] round 8: overlay after 58 ms
+[wake-capture] round 9: overlay after 53 ms
+[wake-capture] round 10: overlay after 38 ms
+xtask resource: wrote $HOME/sharex-v6-target/logs/E-02/resource/wake-capture.json

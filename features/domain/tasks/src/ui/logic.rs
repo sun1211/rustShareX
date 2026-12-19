@@ -193,9 +193,10 @@ pub fn size_text(width: Option<u32>, height: Option<u32>) -> Option<String> {
     width.zip(height).map(|(w, h)| format!("{w} × {h}"))
 }
 
-/// The `file://` URI of a local path for the image loaders.
+/// The `file://` URI of a local path, as text (the after-upload window's `fileUri` variable); pictures go through the kit's
+/// cache, never through this.
 pub fn file_uri(path: &str) -> String {
-    format!("file://{path}")
+    sx_ui_kit::thumb::file_uri(path)
 }
 
 /// The directory part of `path`, with a trailing separator, or empty.

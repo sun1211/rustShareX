@@ -1,0 +1,3 @@
+presses answered: 10
+ms per press: [239.0, 249.1, 241.9, 241.2, 247.9, 242.5, 247.6, 248.9, 247.3, 247.2]
+first 239.0  median of the rest 247.3  p50 all 247.2  max 249.1

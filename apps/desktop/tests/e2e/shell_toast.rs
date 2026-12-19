@@ -44,11 +44,12 @@ fn ends_by_itself_after_the_duration_and_the_fade() {
     run_test(&APP, &options(), "shell_toast", "ends by itself", |s| {
         // 1. One second shown; the default fade follows
         show_toast(&mut s.client, 1.0)?;
-        // 2. While it counts down the app keeps repainting
+        // 2. While it only counts down the toast draws no frame, so the app settles (plan v6 card C2 (3); it asked for a frame
+        //    every 16 ms before)
         std::thread::sleep(Duration::from_millis(200));
         assert!(
-            s.client.settle(Duration::from_millis(300)).is_err(),
-            "the app settled while the toast was on screen"
+            s.client.settle(Duration::from_millis(300)).is_ok(),
+            "a toast that only counts down kept the app drawing"
         );
         // 3. After the timer and the fade the notifications state no longer holds a toast
         wait_for(Duration::from_secs(8), "the toast ended by its timer", || {

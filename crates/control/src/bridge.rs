@@ -466,6 +466,9 @@ impl UiBridge {
     }
 
     /// Blocks until the UI is idle and the pass counter was still for two polls; `false` on timeout.
+    ///
+    /// A window that has not ended its first pass is not idle, only silent: the window system can take seconds to bring
+    /// the first frame up, and until then there is no tree to read, no repaint delay and no pass to count.
     pub fn settle(&self, timeout: Duration) -> bool {
         let start = Instant::now();
         let mut last = self.passes();
@@ -474,8 +477,10 @@ impl UiBridge {
         while start.elapsed() < timeout {
             std::thread::sleep(Duration::from_millis(5));
             let now = self.passes();
+            // The root window has drawn at least once, so its tree exists
+            let drawn = self.shared.root_passes.load(Ordering::SeqCst) > 0;
             // Two consecutive still polls with idle repaint delays count as settled
-            if now == last && self.is_idle() {
+            if drawn && now == last && self.is_idle() {
                 calm += 1;
                 // A still pass counter with idle delays is calm
                 if calm >= 2 {
@@ -673,8 +678,21 @@ impl UiBridge {
                 data: None,
             })],
         )?;
-        self.wait_stable(viewport);
-        Ok(self.locate(viewport, what, &matches)?.1.center())
+        // The scroll shows in a pass after the one that took the request, and that first pass can already say that no
+        // repaint is pending: the tree read right after `wait_stable` is then the one from before the scroll, and a click
+        // on its point lands outside the window. So the tree is read again until the widget is where a click reaches it
+        let start = Instant::now();
+        // Read until the widget is reachable; the bound ends the wait for a widget no scroll can bring into view
+        loop {
+            self.wait_stable(viewport);
+            let centre = self.locate(viewport, what, &matches)?.1.center();
+            // Reachable, or out of time: act on the newest layout, as before
+            if self.is_reachable(viewport, id, centre) || start.elapsed() >= STABLE_WAIT {
+                return Ok(centre);
+            }
+            // The next pass is a moment away
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     /// Runs a `ui.*` method; `None` when the method is not one of them.
@@ -1023,6 +1041,39 @@ mod tests {
         let tree = shared.tree.lock().unwrap();
         assert!(tree.contains_key(&egui::ViewportId::ROOT));
         assert!(!tree.contains_key(&dialog));
+    }
+
+    /// Covers: [R5-07a] `app.settle` answers `ok` only when the UI is idle (docs/control-protocol.md): a window that has not
+    /// ended its first pass has no tree, so a client that reads right after `ok` would get `no tree yet for main`.
+    #[test]
+    fn the_ui_is_not_settled_before_the_root_window_ended_its_first_pass() {
+        // 1. A bridge whose window has drawn nothing: no input queued, no repaint asked, the pass counter still
+        let bridge = UiBridge::new();
+        // 2. Calm, but nothing was drawn: not settled
+        assert!(
+            !bridge.settle(Duration::from_millis(100)),
+            "settled before the first pass"
+        );
+        // 3. The root window ends one pass and is still afterwards: its repaint delay is long (a fresh egui context asks
+        //    for an immediate repaint after its first frame, which is not idle)
+        let mut plugin = Plugin {
+            shared: Arc::clone(&bridge.shared),
+            running: vec![egui::ViewportId::ROOT],
+        };
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
+        output
+            .viewport_output
+            .get_mut(&egui::ViewportId::ROOT)
+            .unwrap()
+            .repaint_delay = Duration::MAX;
+        plugin.output_hook(&ctx, &mut output);
+        output.textures_delta.clear();
+        // 4. Now it has drawn and is calm: settled
+        assert!(
+            bridge.settle(Duration::from_millis(500)),
+            "not settled after the first pass"
+        );
     }
 
     /// The e2e app must never ask the OS for the keyboard focus (on macOS that activates the app and takes the keys

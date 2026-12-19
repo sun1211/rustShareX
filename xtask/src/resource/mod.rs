@@ -1,0 +1,232 @@
+//! `cargo xtask resource`: the measurement harness of plan v6 (card P1).
+//!
+//! Original: none. Spec: `docs/plan/v6/PLAN_v6_improve_resource_consume.md` §5.1 card P1, recipes RR-2 … RR-10 (§13.4).
+//!
+//! ```text
+//! cargo xtask resource --scenario <name> [--runs N] [--bin PATH] [--window SECS] [--app PATH] [--out DIR]
+//! cargo xtask resource --check [--budget FILE] [--out DIR]
+//! ```
+//!
+//! Scenarios: `start-silent`, `start-window`, `idle-real` (the gate scenario), `idle-first-run`, `idle-tray`,
+//! `idle-matrix`, `idle-window`, `wake-main`, `size` on the release build (`--bin`, default `<target>/release/sharex-desktop`);
+//! `wake-capture` and `soak-35` on the e2e build (default `<target>/e2e/sharex-desktop`). `<target>` is `CARGO_TARGET_DIR`
+//! or `target`. Runs default to 10 for latencies and 3 for states (plan §1.2).
+//!
+//! Every launch uses a fresh personal and documents folder, `SHAREX_PERF=1` and `SHAREX_PERF_FILE`, and is stopped by its
+//! own pid. Every scenario except `idle-first-run` seeds the tray state of RR-2 (`ShowStartScreen` false, after-capture job
+//! save-only). Samples go through the OS tools only (`footprint`, `ps`, `lsof`, `top`, argv, never a shell).
+//!
+//! # Results
+//!
+//! `<out>/<scenario>.json` (`<out>` defaults to `<target>/resource`) and `<out>/report.md`:
+//!
+//! ```text
+//! { "scenario": "idle-real", "commit": "<short hash>", "os": "macOS 27.3", "machine": "Apple M1",
+//!   "runs":   [ { "label": "", "metrics": { "<name>": <number or null>, ... } }, ... ],
+//!   "median": { "<name>": <number>, ... },   // the ceil(n/2)-th smallest of the runs that measured it
+//!   "p50":    { ... },                        // the same number
+//!   "p95":    { ... },                        // the ceil(0.95 n)-th smallest
+//!   "min": { ... }, "max": { ... },
+//!   "groups": { "<label>": { "runs": n, "median": {...}, "min": {...}, "max": {...} } },  // idle-matrix only
+//!   "notes":  [ "<what the reader must know>", ... ] }
+//! ```
+//!
+//! A metric whose value is `null` was not measured (a perf mark the build does not write); it is never `0`. A metric named
+//! `T…` is a gate id of plan §1.2 and is what `--check` compares; the other names are raw readings.
+//!
+//! # Units
+//!
+//! `footprint` prints sizes in powers of 1024, so `*_mb` footprint metrics and the gates T1a to T1e are in MiB (the plan's
+//! "MB" of `footprint -p`). T4a to T4c are decimal megabytes (10^6 bytes: the plan's 43.7 MB is 43,745,768 B). Times are
+//! milliseconds except `T3f` (seconds of CPU).
+//!
+//! # `top` columns
+//!
+//! Read from two real runs on the release app (2026-12-18, raw text in the E-02 handoff). `top -l 2 -s <n> -pid <pid>
+//! -stats pid,cpu,idlew,power,threads,ports` prints two samples `n` seconds apart. Real output, `-s 10`:
+//!
+//! ```text
+//! PID    %CPU IDLEW POWER #TH #PORTS
+//! 69144  0.0  83    0.0   20  293
+//! PID    %CPU IDLEW POWER #TH #PORTS
+//! 69144  0.1  102+  0.1   20  293
+//! ```
+//!
+//! **`IDLEW` is a counter of interrupt wake-ups from idle since the process started, not a count over the window**: the
+//! `-s 5` run before it ended on `83+` and this run began on `83`. A trailing `+` means the counter grew since the sample
+//! before. The wake-ups of a window are the growth between the two samples (here 19 in 10 s, 1.9 a second), which is what
+//! `wakeups_per_s` holds; the raw counter is `wakeups_total`. `%CPU` and `POWER` describe the interval, `#TH` and `#PORTS`
+//! are the counts at the sample. The harness takes its CPU gate (T2a) from `ps -o time` before and after the window,
+//! because `ps` counts 10 ms steps over the whole window and `top` prints one decimal of a percent.
+//!
+//! `footprint` prints whole megabytes from 10 MB up (`50 MB` is 49.5 to 50.5), so a footprint reading is exact to
+//! about 0.5 MB.
+//!
+//! # Gates not filled by a run here
+//!
+//! `T1e` (50 window cycles) and `T2c` (egui frames in 5 s) need design B and the control channel and are filled by the
+//! cards that own them. `T3d` (idle → active from the UI-up linger) and the wake from Down need design B; `wake-main`
+//! measures the state the app has today and says so in its notes. `T3e` is the real hotkey (card P4); `wake-capture` is
+//! the control-channel regression of it.
+
+pub(crate) mod report;
+pub(crate) mod sample;
+pub(crate) mod scenario;
+pub(crate) mod size;
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use report::{Verdict, check, read_results, render_report, results_json};
+use sample::MacSampler;
+use scenario::{Ctx, Scenario};
+
+/// The budget file: one `[[gate]]` row per gate id of plan §1.2.
+const BUDGET: &str = "xtask/budgets/resource.toml";
+
+/// The target folder: `CARGO_TARGET_DIR`, or `target` beside the workspace.
+fn target_dir() -> PathBuf {
+    std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| PathBuf::from("target"), PathBuf::from)
+}
+
+/// The first line of `program args…`, or `unknown`.
+fn first_line(program: &str, args: &[&str]) -> String {
+    Command::new(program)
+        .args(args)
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .and_then(|text| text.lines().next().map(|l| l.trim().to_owned()))
+        .filter(|l| !l.is_empty())
+        .unwrap_or_else(|| "unknown".to_owned())
+}
+
+/// The value after `--name`, if the flag is there.
+fn flag_value<'a>(args: &'a [String], name: &str) -> Result<Option<&'a str>, String> {
+    // The flag may be absent; when present it needs a value after it
+    let Some(at) = args.iter().position(|a| a == name) else {
+        return Ok(None);
+    };
+    args.get(at + 1)
+        .map(|v| Some(v.as_str()))
+        .ok_or(format!("{name} needs a value"))
+}
+
+/// `cargo xtask resource …`
+pub(crate) fn run(args: &[String]) -> Result<(), String> {
+    let out_dir = flag_value(args, "--out")?.map_or_else(|| target_dir().join("resource"), PathBuf::from);
+    // `--check`: compare what the runs left in the folder with the budget file
+    if args.iter().any(|a| a == "--check") {
+        let budget_path = flag_value(args, "--budget")?.unwrap_or(BUDGET);
+        let verdict = check_folder(Path::new(budget_path), &out_dir)?;
+        // The lines say which gate broke; the exit code is the verdict
+        for line in &verdict.lines {
+            println!("{line}");
+        }
+        // The verdict is the exit code; the FAIL lines above name the gate
+        return if verdict.exit_code == 0 {
+            Ok(())
+        } else {
+            Err("a hard gate or a ratchet is broken (lines marked FAIL above)".to_owned())
+        };
+    }
+    let name = flag_value(args, "--scenario")?.ok_or(format!(
+        "usage: cargo xtask resource --scenario <{}> | --check",
+        Scenario::ALL.map(Scenario::name).join("|")
+    ))?;
+    let scenario = Scenario::parse(name).ok_or(format!("unknown scenario `{name}`"))?;
+    let runs = flag_value(args, "--runs")?
+        .map(|v| v.parse::<usize>().map_err(|e| format!("--runs: {e}")))
+        .transpose()?
+        .unwrap_or_else(|| scenario.default_runs());
+    let window_secs = flag_value(args, "--window")?
+        .map(|v| v.parse::<u64>().map_err(|e| format!("--window: {e}")))
+        .transpose()?;
+    // The build to run: the e2e build for the control-channel scenarios, the release build for the others
+    let bin = flag_value(args, "--bin")?.map_or_else(
+        || {
+            // The control-channel scenarios run on the e2e build, the others on the release build
+            let build = if scenario.needs_e2e() { "e2e" } else { "release" };
+            target_dir().join(build).join("sharex-desktop")
+        },
+        PathBuf::from,
+    );
+    // The binary must exist before any time is spent
+    if !bin.is_file() {
+        return Err(format!(
+            "{}: no such binary (build it, or pass --bin)",
+            bin.display()
+        ));
+    }
+    let ctx = Ctx {
+        bin: bin.clone(),
+        sampler: &MacSampler,
+        runs,
+        window_secs,
+        app_bundle: flag_value(args, "--app")?.map(PathBuf::from),
+        by_crate: args.iter().any(|a| a == "--by-crate"),
+    };
+    println!(
+        "xtask resource: {} on {} ({runs} run(s))",
+        scenario.name(),
+        bin.display()
+    );
+    let outcome = scenario::run(&ctx, scenario)?;
+    // `--update-ratchet` (a human accepts a smaller binary): store this build's size as the ratchet, if it is lower
+    if args.iter().any(|a| a == "--update-ratchet") {
+        update_size_ratchet(scenario, &outcome)?;
+    }
+    // The document that goes next to the others
+    let commit = first_line("git", &["rev-parse", "--short", "HEAD"]);
+    let os = format!("macOS {}", first_line("sw_vers", &["-productVersion"]));
+    let machine = first_line("sysctl", &["-n", "machdep.cpu.brand_string"]);
+    let document = results_json(scenario.name(), &commit, &os, &machine, &outcome);
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
+    let file = out_dir.join(format!("{}.json", scenario.name()));
+    let text = serde_json::to_string_pretty(&document).map_err(|e| e.to_string())?;
+    std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
+    // `report.md` is rebuilt from every results file in the folder, with the gate lines when the budget file is there
+    write_report(&out_dir)?;
+    println!("xtask resource: wrote {}", file.display());
+    Ok(())
+}
+
+/// Writes the size of the measured binary into the ratchet of the budget file, rounded up to a kilobyte; only the `size`
+/// scenario has one, and the ratchet only goes down (`size::update_ratchet`).
+fn update_size_ratchet(scenario: Scenario, outcome: &report::Outcome) -> Result<(), String> {
+    // Only the size scenario measures T4a
+    if scenario != Scenario::Size {
+        return Err("`--update-ratchet` belongs to `--scenario size`".to_owned());
+    }
+    let megabytes = outcome
+        .runs
+        .first()
+        .and_then(|run| run.metrics.get("T4a").copied().flatten())
+        .ok_or("the size run measured no T4a")?;
+    // Rounded up to a kilobyte so the build that was accepted passes its own check
+    let value = (megabytes * 1000.0).ceil() / 1000.0;
+    let text = std::fs::read_to_string(BUDGET).map_err(|e| format!("{BUDGET}: {e}"))?;
+    let updated = size::update_ratchet(&text, value)?;
+    std::fs::write(BUDGET, updated).map_err(|e| format!("{BUDGET}: {e}"))?;
+    println!("xtask resource: the size ratchet of {BUDGET} is now {value} MB");
+    Ok(())
+}
+
+/// Reads the budget file and the results of `dir` and returns the verdict.
+fn check_folder(budget: &Path, dir: &Path) -> Result<Verdict, String> {
+    let text = std::fs::read_to_string(budget).map_err(|e| format!("{}: {e}", budget.display()))?;
+    check(&text, &read_results(dir))
+}
+
+/// Rebuilds `<dir>/report.md` from the results files of the folder.
+fn write_report(dir: &Path) -> Result<(), String> {
+    let results: Vec<serde_json::Value> = read_results(dir)
+        .iter()
+        .filter_map(|text| serde_json::from_str(text).ok())
+        .collect();
+    // The gate lines are part of the report when the budget file can be read
+    let verdict = check_folder(Path::new(BUDGET), dir).ok();
+    let path = dir.join("report.md");
+    std::fs::write(&path, render_report(&results, verdict.as_ref()))
+        .map_err(|e| format!("{}: {e}", path.display()))
+}

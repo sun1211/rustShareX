@@ -32,7 +32,7 @@ const BUSY_POLL: Duration = Duration::from_millis(50);
 fn push_run(ctx: &Context, cx: &mut WindowCx<'_>, id: &str, params: serde_json::Value) {
     cx.intents
         .push(Intent::Run(Request::new(id, Origin::Ui).params(params)));
-    ctx.request_repaint();
+    sx_ui_kit::repaint::for_intent(ctx);
 }
 
 /// A picture kept as a texture while its bytes stay the same.
@@ -181,6 +181,11 @@ impl AnalyzeWindow {
 }
 
 impl WindowContent for AnalyzeWindow {
+    /// The picture's texture goes; `sync` uploads it again from the state's PNG.
+    fn on_release(&mut self, _ctx: &Context) {
+        self.shown = Shown::default();
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
         send_title(&ctx, cx.i18n.tr("analyze-title"));
@@ -263,6 +268,12 @@ impl RemoverWindow {
 }
 
 impl WindowContent for RemoverWindow {
+    /// The two textures go; `sync` uploads them again from the state's PNGs.
+    fn on_release(&mut self, _ctx: &Context) {
+        self.source = Shown::default();
+        self.result = Shown::default();
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
         send_title(&ctx, cx.i18n.tr("remover-title"));
@@ -402,6 +413,11 @@ impl ToolWindow {
 }
 
 impl WindowContent for ToolWindow {
+    /// The picture's texture goes; `sync` uploads it again from the state's PNG.
+    fn on_release(&mut self, _ctx: &Context) {
+        self.shown = Shown::default();
+    }
+
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
         send_title(&ctx, self.state.title(cx.i18n));

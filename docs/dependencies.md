@@ -16,7 +16,6 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `thiserror` | Typed errors | MIT/Apache-2.0 | all crates | pure | convention §10 | in use |
 | `tracing` | Structured logging API (command span in the dispatcher) | MIT | kernel, platform, features, apps | pure | R1-05 | in use |
 | `tracing-subscriber` | Redacting log layer | MIT | kernel, apps | pure | R1-08 | in use |
-| `rayon` | Blocking worker pool | MIT/Apache-2.0 | kernel | pure | SD3 / ADR 0007 | in use |
 | `fluent-bundle`, `unic-langid` | i18n catalogs (Fluent, thread-safe bundles) | MIT/Apache-2.0 | kernel | pure | ADR 0012 / R1-08 | in use |
 | `egui`, `eframe` (wgpu) | UI | MIT/Apache-2.0 | ui-kit, shell, feature `ui` modules, apps/desktop | pure (GPU drivers at run time) | SD1 / ADR 0004 | in use (ui-kit: egui 0.37, `egui_extras` svg; shell: eframe 0.37 with wgpu, accesskit, default_fonts, wayland, x11) |
 | `winit`, `wgpu` | Windowing and rendering under eframe | Apache-2.0/MIT | shell, apps/desktop | pure | ADR 0004 | planned (winit is also a direct, optional dependency of apps/desktop on macOS, pulled in by the `e2e` feature only, to start the e2e app without activating it; same version and features as eframe's) |
@@ -39,6 +38,8 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `rfd` | Native file dialogs | MIT | platform, shell | pure (Linux: GTK/portal) | SD5 | in use (platform, R5-01) |
 | `notify` | Watch folders (its dependency `xxhash-rust` is BSL-1.0, allowed in `deny.toml`: OSI-approved, GPL-3.0 compatible) | CC0-1.0 | platform (`native`) | pure | SD5 | in use (R5-01) |
 | `interprocess`, `fs4`, `rustix` | Single-instance local socket, file locks, process groups (unix) | MIT/Apache-2.0 | platform (`native/shell`) | pure | R5-01 | in use |
+| `memmap2` | Read-only memory map of the system font, so its 7.9 MB are file-backed pages and not heap (`NativeFileMapper`, one `unsafe` block with its `// SAFETY:` comment) | MIT/Apache-2.0 | platform (`native/memory`, feature `file-map`) | pure | plan v6 card L6 (`FileMapper`) | in use |
+| `libc` | `mmap` and `munmap` for the large-block allocator (`LargeAllocator`, macOS), `localtime_r` for the local time zone offset (`native/time_zone`, unix), the process's thread list (`native/memory/threads`, macOS); each `unsafe` block has its `// SAFETY:` comment | MIT/Apache-2.0 | platform (`native/memory`, `native/time_zone`) | pure | plan v6 cards L4, S1, C4 | in use |
 | `rodio` | Sound playback: not used; built-in WAVs are embedded and played by a detached OS player | MIT/Apache-2.0 | platform (`native`) | pure (ALSA on Linux) | R5-01 | dropped |
 | `windows` | Win32/WinRT bindings | MIT/Apache-2.0 | platform (`native/windows`) | pure | SD6 | planned |
 | `objc2`, `objc2-*` | macOS bindings (`objc2`, `objc2-app-kit`, `objc2-foundation`, `objc2-core-foundation`, `objc2-core-graphics`) | MIT | platform (`native/macos`) | pure | SD6 | in use (R5-02, R5-03) |

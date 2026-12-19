@@ -132,6 +132,7 @@ pub fn screen_capturer(c: &dyn ScreenCapturer, list: &[DisplayInfo]) {
     let request = DisplayCaptureRequest {
         display_ids: Some(vec![only.id.clone()]),
         include_cursor: false,
+        max_pixels: None,
     };
     let one = c.capture_displays(&request, &live).unwrap();
     assert_eq!(one.len(), 1, "the subset has one frame");
@@ -140,6 +141,7 @@ pub fn screen_capturer(c: &dyn ScreenCapturer, list: &[DisplayInfo]) {
     let bad = DisplayCaptureRequest {
         display_ids: Some(vec![only.id.clone(), "no-such-display".into()]),
         include_cursor: false,
+        max_pixels: None,
     };
     assert!(matches!(
         c.capture_displays(&bad, &live),
@@ -149,6 +151,7 @@ pub fn screen_capturer(c: &dyn ScreenCapturer, list: &[DisplayInfo]) {
     let none = DisplayCaptureRequest {
         display_ids: Some(Vec::new()),
         include_cursor: false,
+        max_pixels: None,
     };
     assert!(
         c.capture_displays(&none, &live).unwrap().is_empty(),
@@ -162,6 +165,68 @@ pub fn screen_capturer(c: &dyn ScreenCapturer, list: &[DisplayInfo]) {
             .unwrap_err(),
         PlatformError::Cancelled
     );
+}
+
+/// Covers: [L7] a request with `max_pixels` gets, per display, a frame of at most that many pixels on a side taken from the display's
+/// top-left corner; the frame still names the whole display (bounds, scale), and zero pixels is refused.
+pub fn max_pixels_limits_the_frame(c: &dyn ScreenCapturer, list: &[DisplayInfo]) {
+    let live = CancelToken::default();
+    let small = DisplayCaptureRequest {
+        display_ids: None,
+        include_cursor: false,
+        max_pixels: Some(64),
+    };
+    let frames = c.capture_displays(&small, &live).unwrap();
+    assert_eq!(frames.len(), list.len(), "one frame per display");
+    // Each frame is small, whole, and still belongs to its display
+    for display in list {
+        let frame = frames
+            .iter()
+            .find(|f| f.bounds == display.bounds)
+            .unwrap_or_else(|| panic!("a frame for display {}", display.id));
+        let img = &frame.image;
+        assert!(
+            (1..=64).contains(&img.width) && (1..=64).contains(&img.height),
+            "{}: {}x{} is not within 64 pixels",
+            display.id,
+            img.width,
+            img.height
+        );
+        assert_eq!(
+            img.data.len(),
+            img.width as usize * img.height as usize * 4,
+            "RGBA byte count"
+        );
+        assert_eq!(
+            frame.scale_factor, display.scale_factor,
+            "{}: scale carried",
+            display.id
+        );
+    }
+    // A limit above the display size changes nothing
+    let big = DisplayCaptureRequest {
+        display_ids: None,
+        include_cursor: false,
+        max_pixels: Some(u32::MAX),
+    };
+    // Every frame is as large as its display
+    for frame in c.capture_displays(&big, &live).unwrap() {
+        assert_eq!(
+            (f64::from(frame.image.width), f64::from(frame.image.height)),
+            (frame.bounds.width, frame.bounds.height),
+            "a large limit gives the whole display"
+        );
+    }
+    // No pixels at all is a bad request, not an empty picture
+    let zero = DisplayCaptureRequest {
+        display_ids: None,
+        include_cursor: false,
+        max_pixels: Some(0),
+    };
+    assert!(matches!(
+        c.capture_displays(&zero, &live),
+        Err(PlatformError::Invalid(_))
+    ));
 }
 
 /// Covers: [F-CAP-14] a snapshot, when present, is a whole picture with a hotspot inside it and a position on a display.

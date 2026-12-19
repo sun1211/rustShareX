@@ -1,0 +1,62 @@
+samples 441, main thread 374, T0 (first sample in run) at 924.0 ms of the trace
+window T0..T0+175 ms: main thread sampled 108 ms of CPU
+before run (dyld and runtime start): 8 ms of CPU in 8 samples, from 917.0 to 924.0 ms
+
+main thread, level 1 under run (ms of CPU in the window):
+      93  show
+       7  sx_platform::native::macos::displays::MacPlatform::displays
+       2  sharex_desktop::logging::Logger::info
+       2  sharex_desktop::compose::native_platform
+       1  sharex_desktop::compose::compose_in
+
+main thread, level 2:
+      91  run_native
+       7  sx_platform::native::macos::support::screens
+       2  sx_kernel::redact::redact
+       2  sx_platform::native::platform::platform
+       2  sharex_desktop::app::dock_icon
+       1  new
+
+main thread, level 3:
+      91  eframe::run_native_ext
+       6  cocoa_screens
+       2  deref<alloc::vec::Vec, fn() -> alloc::vec::Vec>
+       2  sx_menu_model::tray_icon::render_logo
+       1  sx_platform::native::shell::history_db::NativeHistoryDb::open
+       1  sx_platform::native::desktop::hotkeys::NativeHotkeys::new
+       1  SLGetActiveDisplayList
+       1  sx_feature_watch_folders::WatchFolders::with_sleeper
+
+other threads in the window (ms of CPU):
+       9  bin-e25
+
+main thread, by innermost own frame (ms of CPU in the window):
+      70  sharex_desktop::run
+      12  sharex_desktop::show
+       7  sx_platform::native::macos::support::screens
+       3  ?
+       2  sx_kernel::redact::COMPILED::core::ops::function
+       2  sx_menu_model::tray_icon::render_logo
+       2  sx_sharex_json::bridge::value::Value::serde_core::ser
+       1  sx_platform::native::shell::history_db::NativeHistoryDb::open
+       1  sx_platform::native::desktop::hotkeys::NativeHotkeys::new
+       1  sx_feature_watch_folders::WatchFolders::with_sleeper
+       1  sx_platform::native::desktop::secure_store::NativeSecureStore::secure_store
+       1  sx_feature_settings::store::load
+       1  sx_kernel::command::erased::Typed::sx_feature_workflows::commands
+       1  sx_kernel::command::erased::Typed::sx_feature_jobs::commands
+       1  sx_kernel::dispatcher::Dispatcher::execute
+       1  sharex_desktop::logging::Logger::info
+
+main thread slept (no sample for more than 2.5 ms): gap, what ran before, what ran after
+  17 gaps, 69 ms in all
+     8.0 ms at +    3  before: sx_platform::native::desktop::hotkeys::NativeHotkeys::new | after: sx_platform::native::macos::support::screens
+     6.0 ms at +  154  before: sharex_desktop::logging::Logger::info | after: sharex_desktop::show
+     6.0 ms at +   21  before: sx_platform::native::macos::support::screens | after: sx_platform::native::macos::support::screens
+     5.0 ms at +  135  before: sharex_desktop::run | after: sharex_desktop::run
+     5.0 ms at +  125  before: sharex_desktop::run | after: sharex_desktop::run
+     4.0 ms at +   79  before: sharex_desktop::run | after: sharex_desktop::run
+     4.0 ms at +   58  before: sharex_desktop::run | after: sharex_desktop::run
+     4.0 ms at +   33  before: sharex_desktop::run | after: sharex_desktop::run
+     3.0 ms at +   63  before: sharex_desktop::run | after: sharex_desktop::run
+     3.0 ms at +   46  before: sharex_desktop::run | after: sharex_desktop::run

@@ -8,6 +8,7 @@ use egui::{ColorImage, Context, TextureHandle, TextureId, TextureOptions, Vec2};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use sx_ui_kit::waker::UiWaker;
 
 /// How many pictures decode at once.
 const MAX_IN_FLIGHT: usize = 4;
@@ -131,7 +132,7 @@ impl Pictures {
         };
         self.slots.insert(path.to_owned(), Slot::Loading);
         self.in_flight += 1;
-        let (sender, ctx, path) = (self.sender.clone(), ctx.clone(), path.to_owned());
+        let (sender, waker, path) = (self.sender.clone(), UiWaker::from_context(ctx), path.to_owned());
         // The work runs off the UI thread so a big picture never stalls a frame
         let spawned = std::thread::Builder::new()
             .name("main-window-picture".to_owned())
@@ -139,12 +140,19 @@ impl Pictures {
                 let image = reader(&path).and_then(|bytes| decode_scaled(&bytes, size));
                 // The window may be gone: a closed channel is not an error
                 let _ = sender.send((path, image));
-                ctx.request_repaint();
+                waker.wake();
             });
         // A thread the OS refused leaves the glyph on the tile
         if spawned.is_err() {
             self.in_flight = self.in_flight.saturating_sub(1);
         }
+    }
+
+    /// Drops every texture; a tile near the screen loads its picture again when the window opens. A failed picture stays
+    /// known as failed (it costs nothing), and one that is loading finishes into its slot.
+    pub fn release(&mut self) {
+        self.slots.retain(|_, slot| !matches!(slot, Slot::Ready(_)));
+        self.touched.clear();
     }
 
     /// Ends a frame: past the cap, pictures no tile asked for this frame are dropped.

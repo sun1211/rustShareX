@@ -5,6 +5,7 @@
 //! exist yet answer an explicit `unsupported` error naming the missing piece, never a silent success.
 
 use crate::bridge::UiBridge;
+use crate::counters;
 use crate::engine::EngineQueue;
 use crate::wire::Handler;
 use serde_json::{Value, json};
@@ -93,6 +94,8 @@ impl Handler for Router {
                 .engine
                 .inspect(params["feature"].as_str(), params["since"].as_u64()),
             "app.settle" => self.settle(params),
+            // The counters the app registered and bumped, by name
+            "app.counters" => Ok(json!({ "counters": counters::snapshot() })),
             "app.quit" => {
                 (self.quit)(params["force"].as_bool().unwrap_or(false));
                 Ok(json!({}))

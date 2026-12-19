@@ -4,6 +4,7 @@
 use super::host::{Frame, FrameSource};
 use egui::{ColorImage, TextureHandle, TextureOptions};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use sx_ui_kit::waker::UiWaker;
 
 /// What the decoding threads hand back.
 #[derive(Default)]
@@ -40,6 +41,13 @@ impl FrameFeed {
         self.texture.as_ref()
     }
 
+    /// Drops the picture and a decoded frame not yet shown; `update` decodes the wanted frame again.
+    pub fn release(&mut self) {
+        self.texture = None;
+        self.shown = None;
+        lock(&self.slot).frame = None;
+    }
+
     /// Drops the memory of what is shown, so that the next frame is decoded again.
     pub fn forget(&mut self) {
         self.shown = None;
@@ -47,12 +55,16 @@ impl FrameFeed {
 
     /// Starts reading the length of the video at `path` on a worker thread.
     pub fn probe(&self, path: String, source: &Arc<dyn FrameSource>, ctx: &egui::Context) {
-        // The worker answers into the slot and wakes the window
-        let (slot, source, ctx) = (Arc::clone(&self.slot), Arc::clone(source), ctx.clone());
+        // The worker answers into the slot and wakes the window through a waker, not the context
+        let (slot, source, waker) = (
+            Arc::clone(&self.slot),
+            Arc::clone(source),
+            UiWaker::from_context(ctx),
+        );
         std::thread::spawn(move || {
             let length = source.length(&path).unwrap_or(0.0);
             lock(&slot).length = Some(length);
-            ctx.request_repaint();
+            waker.wake();
         });
     }
 
@@ -97,13 +109,17 @@ impl FrameFeed {
         // The worker decodes the frame and hands it back through the slot
         lock(&self.slot).busy = true;
         self.shown = Some(key.clone());
-        let (slot, source, ctx) = (Arc::clone(&self.slot), Arc::clone(source), ctx.clone());
+        let (slot, source, waker) = (
+            Arc::clone(&self.slot),
+            Arc::clone(source),
+            UiWaker::from_context(ctx),
+        );
         std::thread::spawn(move || {
             let frame = source.frame(&key.0, key.1 as f64 / 1000.0);
             let mut guard = lock(&slot);
             guard.frame = frame;
             guard.busy = false;
-            ctx.request_repaint();
+            waker.wake();
         });
     }
 }

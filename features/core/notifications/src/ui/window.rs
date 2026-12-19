@@ -9,6 +9,7 @@ use crate::state::{NotificationsState, Toast};
 use sx_kernel::ReadView;
 use sx_shell::kinds::ViewportKind;
 use sx_shell::windows::{WindowContent, WindowCx};
+use sx_ui_kit::repaint;
 
 /// The window content registered for `ViewportKind::Toast`.
 #[derive(Default)]
@@ -18,6 +19,9 @@ pub struct ToastWindow {
     /// The toast and the window height the OS window was last placed for (a toast is placed once, so a drag by the user
     /// stays; a change of height places it again, so a bottom placement keeps the card's bottom edge).
     placed: Option<(u64, f32)>,
+    /// The time (egui's clock, seconds) of the last frame of this toast: the clock ages by the real time between frames, which is
+    /// long while the toast only waits for its fade.
+    last_frame: Option<f64>,
 }
 
 /// The toast on screen, if any.
@@ -35,6 +39,8 @@ impl ToastWindow {
                 toast.id,
                 ToastClock::new(toast.duration_seconds, toast.fade_seconds),
             ));
+            // The time of an earlier toast's last frame says nothing about this one
+            self.last_frame = None;
         }
         &mut self.shown.get_or_insert_with(|| (0, ToastClock::new(0.0, 0.0))).1
     }
@@ -61,22 +67,50 @@ impl ToastWindow {
     }
 }
 
+/// Asks for the next frame only where something changes: at the start of the fade, then every fade frame; a toast that only
+/// waits, and a closed one, ask for nothing (plan v6 card C2).
+fn render_next_frame(ctx: &egui::Context, phase: ToastPhase, until_fade: Option<f64>) {
+    match phase {
+        ToastPhase::Shown => render_wait_for_fade(ctx, until_fade),
+        ToastPhase::Fading => repaint::animate(ctx, repaint::FADE_PERIOD),
+        ToastPhase::Closed => {}
+    }
+}
+
+/// One frame when the fade starts; none while the pointer holds the toast.
+fn render_wait_for_fade(ctx: &egui::Context, until_fade: Option<f64>) {
+    // Only a toast that is waiting has a moment to wake at
+    if let Some(left) = until_fade {
+        repaint::at(ctx, std::time::Duration::from_secs_f64(left));
+    }
+}
+
 impl WindowContent for ToastWindow {
+    /// The toast pictures are forgotten (the cache and egui drop their bytes and textures).
+    fn on_release(&mut self, ctx: &egui::Context) {
+        sx_ui_kit::thumb::forget_owner(ctx, "toast");
+    }
+
     fn show(&mut self, ui: &mut egui::Ui, cx: &mut WindowCx<'_>) {
         // Nothing on screen: nothing to draw
         let Some(toast) = current(cx.view) else {
             return;
         };
-        let dt = f64::from(ui.input(|i| i.stable_dt));
+        let now = ui.input(|i| i.time);
         let hovered = ui.rect_contains_pointer(ui.max_rect());
         // A new toast, or a change of the window's height, moves the window to its place
         self.place(ui.ctx(), &toast, toast_height(!toast.buttons.is_empty(), hovered));
         let was_hovered = self.hovered;
         self.hovered = hovered;
+        // A new toast starts its clock, and its first frame has no earlier frame to measure from
+        self.clock_of(&toast);
+        // The real time since the last frame: frames are far apart while the toast only waits
+        let dt = self.last_frame.map_or(0.0, |last| (now - last).max(0.0));
+        self.last_frame = Some(now);
         let clock = self.clock_of(&toast);
         clock.set_hovered(hovered);
         clock.advance(dt);
-        let (phase, opacity) = (clock.phase(), clock.opacity());
+        let (phase, opacity, until_fade) = (clock.phase(), clock.opacity(), clock.until_fade());
         let draw = Draw {
             theme: cx.theme,
             i18n: cx.i18n,
@@ -90,10 +124,7 @@ impl WindowContent for ToastWindow {
             actions.push(Action::Hover(hovered));
         }
         apply_actions(&toast, &actions, cx.intents, cx.i18n);
-        // The countdown needs frames while the toast lives
-        if phase != ToastPhase::Closed {
-            ui.ctx().request_repaint();
-        }
+        render_next_frame(ui.ctx(), phase, until_fade);
     }
 
     fn wants_open(&self, view: &ReadView) -> Option<bool> {

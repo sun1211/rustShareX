@@ -1,0 +1,3 @@
+xtask resource: size on /Users/tam/sharex-v6-target/bins/p-e05 (1 run(s))
+[size] /Users/tam/sharex-v6-target/bins/p-e05: 54451680 B (54.45 MB), gzip -9 23235672 B, xz -9e 15215772 B
+xtask resource: wrote /Users/tam/sharex-v6-target/logs/phase1/e09/pass1/size/size.json

@@ -1,0 +1,55 @@
+## top -l 2 -s 5
+Processes: 508 total, 3 running, 505 sleeping, 3257 threads 
+2026/12/18 00:32:27
+Load Avg: 2.44, 3.84, 3.70 
+CPU usage: 7.45% user, 14.70% sys, 77.84% idle 
+SharedLibs: 503M resident, 111M data, 87M linkedit.
+MemRegions: 729850 total, 3858M resident, 206M private, 1137M shared.
+PhysMem: 15G used (2046M wired, 5736M compressor), 80M unused.
+VM: 295T vsize, 57G framework vsize, 63181(0) swapins, 142082(0) swapouts.
+Networks: packets: 79679347/36G in, 71843203/25G out.
+Disks: 67895629/1791G read, 21743315/977G written.
+
+PID    %CPU IDLEW POWER #TH #PORTS
+69144  0.0  74    0.0   20  293   
+Processes: 507 total, 2 running, 505 sleeping, 3206 threads 
+2026/12/18 00:32:32
+Load Avg: 2.48, 3.82, 3.69 
+CPU usage: 14.2% user, 7.42% sys, 78.55% idle 
+SharedLibs: 503M resident, 111M data, 87M linkedit.
+MemRegions: 48 total, 1648K resident, 206M private, 1137M shared.
+PhysMem: 15G used (2122M wired, 5725M compressor), 552M unused.
+VM: 292T vsize, 57G framework vsize, 63181(0) swapins, 142082(0) swapouts.
+Networks: packets: 79679490/36G in, 71843321/25G out.
+Disks: 67896979/1791G read, 21744057/977G written.
+
+PID    %CPU IDLEW POWER #TH #PORTS
+69144  0.1  83+   0.1   20  293   
+
+## top -l 2 -s 10
+Processes: 507 total, 2 running, 505 sleeping, 3206 threads 
+2026/12/18 00:32:33
+Load Avg: 2.48, 3.82, 3.69 
+CPU usage: 7.74% user, 14.22% sys, 78.3% idle 
+SharedLibs: 508M resident, 111M data, 87M linkedit.
+MemRegions: 703192 total, 3491M resident, 205M private, 1140M shared.
+PhysMem: 15G used (2135M wired, 5725M compressor), 539M unused.
+VM: 292T vsize, 57G framework vsize, 63181(0) swapins, 142082(0) swapouts.
+Networks: packets: 79679502/36G in, 71843333/25G out.
+Disks: 67897003/1791G read, 21744057/977G written.
+
+PID    %CPU IDLEW POWER #TH #PORTS
+69144  0.0  83    0.0   20  293   
+Processes: 510 total, 4 running, 1 stuck, 505 sleeping, 3263 threads 
+2026/12/18 00:32:43
+Load Avg: 2.26, 3.73, 3.66 
+CPU usage: 14.77% user, 6.40% sys, 78.82% idle 
+SharedLibs: 508M resident, 111M data, 87M linkedit.
+MemRegions: 39900 total, 626M resident, 205M private, 1157M shared.
+PhysMem: 15G used (2082M wired, 5742M compressor), 64M unused.
+VM: 298T vsize, 57G framework vsize, 63181(0) swapins, 142082(0) swapouts.
+Networks: packets: 79679775/36G in, 71843588/25G out.
+Disks: 67898137/1791G read, 21745043/977G written.
+
+PID    %CPU IDLEW POWER #TH #PORTS
+69144  0.1  102+  0.1   20  293   
