@@ -47,6 +47,8 @@ impl HighlighterEnv for PollingEnv {
     fn start_poll(&self) -> Result<(), String> {
         // The OS may refuse mouse access
         self.backend.check()?;
+        // The overlay covers the display as it is now
+        self.hub.set_overlay_area(self.backend.area());
         // Polling needs the service the host attached
         let Some(service) = self.service.get().cloned() else {
             // Nothing to poll yet
@@ -91,7 +93,7 @@ pub fn polling_highlighter(
     backend: Arc<dyn HighlighterBackend>,
     hub: ScreenToolsHub,
 ) -> MouseHighlighterService {
-    hub.set_overlay_area(backend.area());
+    // The overlay's area is read when the highlighter starts, not here: asking for it lists the displays (plan v6 card S2)
     let env = Arc::new(PollingEnv {
         backend,
         hub,
