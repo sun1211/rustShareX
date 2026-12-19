@@ -1,0 +1,33 @@
+# line anchors used by plan §3.1 (V6 = docs/plan/v6/PLAN_v6_improve_resource_consume.md)
+# command: sed -n "<n>p" V6 | cut -c1-120
+V6:122  | EC7 | Nothing is changed to pass | No gate, threshold, test, expected value or baseline file is edited to turn a resul
+V6:170  | **S0′ after session** | S0 reached again 90 s after: 35 captures (15 × 1080p, 15 × 4K, 5 × 5760×2160) + editor open/cl
+V6:179  | T1a | physical footprint | S0 (`idle-real`), +30 s … +5 min | `footprint -p` | **≤ 40 MB** | **< 30 MB** | 52 MB flat,
+V6:180  | T1b | footprint at +5 s | S0 (`idle-real`) | `footprint -p` | ≤ 60 MB | ≤ 40 MB | 112 MB first-run (§2: 102–113); 52 M
+V6:181  | T1c | footprint after the session | S0′ | `footprint -p` | ≤ S0 + 3 MB | ≤ S0 + 1 MB | not measured on release (e2e: +
+V6:182  | T1d | footprint | S1, 1× / Retina | `footprint -p` | ≤ 55 / 70 MB | ≤ 45 / 60 MB | 73 MB at 100 s, still falling |
+V6:183  | T1e | growth over 50 window open/close cycles | B only | `footprint -p` | ≤ +2 MB | 0 | – |
+V6:184  | T2a | CPU time over 5 min | S0 | `ps -o time` delta (10 ms steps) and `top -l 2 -s 300` | ≤ 0.05 % (150 ms) | ≤ 0.01 %
+V6:185  | T2b | interrupt wakeups | S0, **real launch (no `-multi`)** | `top -stats idlew` | ≤ 1/s | ≤ 0.2/s | 110+ per 10 s (≈ 
+V6:186  | T2c | egui frames in 5 s | S1, window open, no input | e2e `ui.inspect.frame` delta | 0 | 0 | not measured |
+V6:187  | T2d | threads in S0 | S0 | `ps -M` | ≤ 12 | ≤ 9 | 18–19 |
+V6:188  | T3a | start → tray ready | `-silent`, warm cache | `[perf] tray_ready` mark vs spawn time, p50 / p95 of 10 | ≤ 200 / 2
+V6:189  | T3b | start → main window first frame | windowed start | `[perf] main_window_first_frame` | ≤ 300 ms (first launch ≤ 5
+V6:190  | T3c | idle → active, UI Down | secondary launch (no args) or tray click | marks `launch_received` → `main_window_first
+V6:191  | T3d | idle → active, UI Up (linger) | same | same | ≤ 100 ms | ≤ 50 ms | e2e: 116 ms restore from tray |
+V6:192  | T3e | hotkey → overlay visible | 2 displays | `[perf]` `hotkey_pressed` → `overlay_first_frame` | ≤ 150 ms (architect 
+V6:193  | T3f | start CPU | `-silent` to +5 s | `ps -o time` | ≤ 0.30 s | ≤ 0.15 s | 0.45 s |
+V6:194  | T4a | stripped binary | – | `ls -l`, `strip` | **≤ 38 MB** | **≤ 30 MB** | 43.7 MB (43,745,768 B) at `e77f4460`; **sta
+V6:195  | T4b | compressed binary | – | `gzip -9`, `xz -9e` | ≤ 17 MB / ≤ 11 MB | ≤ 14 / ≤ 9 MB | 20.3 / 13.0 MB |
+V6:196  | T4c | `.app` on disk | – | `du -sk` | ≤ binary + 2 MB | – | needs R9-11 [NV] |
+V6:197  | T4d | no size regression | CI | `cargo xtask resource --check` | ratchet (X1) | – | – |
+V6:344  5. **Convention.** OS access only through `crates/platform` traits; `unsafe` only in `crates/platform/src/native` with
+V6:347  6. **UI parity.** A visible change (toast picture, overlay timing, window open) keeps the design: existing visual suites
+V6:420  - **Accept:** [ ] marks present and ordered; [ ] nothing written when off; [ ] no mark text contains a path, title or se
+V6:426  - **Spec:** the method `app.counters` answers `{ counters: { <name>: u64 } }` with static names and no user content. A c
+V6:429  - **Accept:** [ ] `docs/control-protocol.md` lists `app.counters`; [ ] `cargo xtask ci` (includes `release_has_no_e2e`) 
+V6:444  - **Accept:** [ ] every row of §1.2 has a "today" value or an explicit NOT VERIFIED with its command; [ ] numbers reprod
+V6:469  - **Accept:** [ ] T1b ≤ 60 MB in `idle-first-run` (today 112 MB); [ ] no Malloc Large (empty) block ≥ 4 MiB at +15 s; [ 
+V6:518  - **Accept:** [ ] the §11.4 safety invariants still green (`cargo test -p sx-feature-tasks safety`); [ ] E2E `pipeline` 
+V6:653  #### Z1 · Size measurement and ratchet
+V6:796  - **Accept:** [ ] T3c ≤ 200 ms p50 (Down → first frame), T3d ≤ 100 ms (Linger); [ ] T1a on release ≤ 40 MB (goal < 30 MB

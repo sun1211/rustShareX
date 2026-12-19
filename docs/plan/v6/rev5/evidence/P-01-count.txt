@@ -1,0 +1,6 @@
+command: python3 -I <count script over docs/plan/v6/rev5/TASKS.md>
+part A rows: 63 {'DONE': 11, 'PARTIAL': 23, 'NOT STARTED': 10, 'BLOCKED-BY I-02': 19}
+part B rows: 57 {'DONE': 1, 'NOT STARTED': 27, 'IN PROGRESS': 1, 'BLOCKED-BY D20': 1, 'BLOCKED-BY D23, D24': 1, 'BLOCKED-BY D22': 1, 'BLOCKED-BY D21': 1, 'BLOCKED-BY D15': 1, 'BLOCKED-BY P-07, D26': 1, 'BLOCKED-BY D27': 1, 'BLOCKED-BY D18': 1, 'NEW': 1, 'BLOCKED-BY I-02': 19}
+part C rows: 19 {'NOT STARTED': 19}
+total rows: 139
+part B ids equal 9 P + 4 F + 1 K + 31 U + 6 I + 6 C: 9 4 1 31 6 6

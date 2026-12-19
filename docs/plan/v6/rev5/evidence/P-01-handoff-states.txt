@@ -1,0 +1,143 @@
+$ ls docs/plan/v6/handoffs/ docs/plan/v6/*.md
+B0
+B0.md
+E-00.md
+E-02
+E-02.md
+E-03
+E-03.md
+E-04.md
+E-05
+E-05.md
+E-07
+E-07.md
+E-08
+E-08.md
+E-09.md
+E-10.md
+E-12
+E-12.md
+E-13
+E-13.md
+E-14
+E-14.md
+E-15.md
+E-16
+E-16.md
+E-17
+E-17.md
+E-18.md
+E-19.md
+E-20.md
+E-21.md
+E-22.md
+E-23.md
+E-24.md
+E-26.md
+E-27.md
+E-28-E-29.md
+E-31-E-32.md
+E-33-E-36.md
+P0
+P0-red-list.md
+flakes.md
+
+docs/plan/v6/PLAN_REVIEW_ui_parity_readiness.md
+docs/plan/v6/PLAN_v6_improve_resource_consume.md
+docs/plan/v6/PROMPTS_ui_parity_fix_loop.md
+docs/plan/v6/alloc-trace-start-up.md
+docs/plan/v6/app-resource-baseline-release-macos.md
+docs/plan/v6/small-allocations-start-up.md
+docs/plan/v6/start-up-profile-macos.md
+
+$ grep (state rows of every handoff)
+## E-00.md
+## E-02.md
+91:| E-00 | DONE |
+92:| E-01 / P0.1 … P0.6 | DONE |
+94:| E-02 | **DONE** (this file) |
+95:| E-03 … E-62 | NOT STARTED |
+## E-03.md
+84:| E-03 | code, tests and the release RR-2 check DONE; EC11 `idle-real` in §4 |
+86:| E-06 | in progress (spike code written, full runs started) |
+87:| E-07 … E-62 | NOT STARTED |
+## E-04.md
+44:| E-00 … E-02 | DONE |
+46:| E-03 | code and tests DONE; release real-run check BLOCKED (Keychain prompt) |
+47:| E-04 | DONE (the release check is `strings`, which needs no launch) |
+48:| E-05 … E-62 | NOT STARTED |
+## E-05.md
+38:| E-00 … E-02, E-04 | DONE |
+40:| E-03 | code, tests and the release RR-2 check DONE; EC11 `idle-real` see `E-03.md` §4 |
+41:| E-05 | DONE (code, tests, three traced runs, report); the clock deviation is stated in §2 |
+42:| E-06 … E-62 | NOT STARTED |
+## E-07.md
+74:| E-00 … E-06 | DONE (E-01 / P0.7 OPEN; E-06 owner sign-off pending at E-37) |
+75:| E-07 | code, unit evidence, the count and the `start-silent` comparison DONE; the e2e and visual comparisons with P0 NOT DONE (P0.7) |
+76:| E-08 … E-62 | NOT STARTED |
+## E-08.md
+74:| E-00 … E-07 | DONE except the real-run proofs listed in `E-07.md` §4 (E-01 / P0.7 OPEN) |
+75:| E-08 | code, unit evidence, the `idle-real` before/after and the quiet-machine run DONE; STOP-5 recorded with a deviation to confirm; RR-6, `app_lifecycle`, `w3_int_launch` NOT DONE (machine) |
+76:| E-09 … E-62 | NOT STARTED |
+## E-09.md
+48:| E-09 | DONE (report, raw files, two passes, RR-5, `vmmap`, matrix); the two-display and Keychain variants NOT VERIFIED |
+50:| E-18 … E-62 | E-18 coded but not compiled; E-19 … E-62 NOT STARTED |
+## E-10.md
+68:| E-09 | NOT STARTED (needs the real runs on `$BASE`: clean machine) |
+69:| E-10 | DONE (the `ci` line is partly: see §2) |
+70:| E-11 … E-62 | NOT STARTED |
+## E-12.md
+71:| E-11 | NOT STARTED (a profiler run on the real app; machine) |
+72:| E-12 | code, contract, wiring test and the footprint before/after DONE (median +5 s 100 to 51 MB in `idle-real`; the card's `idle-first-run` median 60.0 MB is at the limit); traced run, RR-5, RR-9 NOT DONE |
+73:| E-13 … E-62 | NOT STARTED |
+## E-13.md
+62:| E-13 | code, contract, allocation test and the idle-tray before/after DONE; the `cov_d_*` visual run NOT DONE (machine) |
+63:| E-14 … E-62 | NOT STARTED |
+## E-14.md
+63:| E-14 | code, tests, red checks, `idle-tray` and `vmmap` DONE; binary +1.3 MB (EC11 FAIL, owner decides); benches and RR-12 NOT DONE (machine) |
+64:| E-15 | DONE (`E-15.md`) · E-16 DONE (`E-16.md`) · E-17 … E-62 NOT STARTED |
+## E-15.md
+70:| E-15 | DONE (tests, mutation checks and the real-repo run shown above) |
+71:| E-16 … E-62 | NOT STARTED |
+## E-16.md
+77:| E-16 | code, tests, red checks and the §2.1 reproduction DONE; no ratchet value written (human, D13 and E-14 pending) |
+78:| E-17 … E-62 | NOT STARTED |
+## E-17.md
+74:| E-17 | code, tests, red checks, soak before/after and the X2 flip DONE; visual suites, RR-12 and OS-1 files NOT DONE (display, release run) |
+75:| E-18 … E-62 | NOT STARTED |
+## E-18.md
+59:| E-00 … E-17 | as in their handoffs (E-09 DONE, `E-09.md`) |
+60:| E-18 | code, tests, red check and the X2 flip DONE; RR-13, the two e2e suites and the bench NOT DONE (machine) |
+61:| E-19 … E-62 | NOT STARTED |
+## E-19.md
+62:| E-19 | code, unit tests, red checks, X2 flip, `idle_frames` e2e DONE; RR-6, visual suites, every-window-kind sweep NOT DONE |
+## E-20.md
+87:| E-20 | code, hook for 19 windows, 4 unit tests + red checks DONE; e2e accept line **FAIL (D14)**; release run, visual suites NOT DONE |
+## E-21.md
+73:| E-21 | code, tests, red checks, T2d (≤ 12 threads), bench (+3.9 %), rayon removal DONE; "start CPU −0.01 s" **NOT MET**; app_lifecycle 50/51 (display case, unchanged) |
+## E-22.md
+71:| E-22 | step 0, code, tests, red checks, ten launches, `tray_ready` −51.5 ms DONE; wiring test for a slow source NOT DONE (reason above); real-MDM comparison NOT VERIFIED; D15 open |
+## E-23.md
+46:| E-23a | code, tests, red check, footprint number (0 MB) DONE; OS-2 NOT VERIFIED |
+47:| E-23b | already DONE by E-17; footprint number 0 MB |
+## E-24.md
+47:| E-24 | table with every column, (d) shown failing, `Cargo.toml` comments DONE; (a) `awaiting-verdict`; T4a ≤ 38 MB NOT reached |
+## E-26.md
+39:| E-26 | code, 4 tests, red check, workspace and tasks suites, e2e soak and `pipeline_flows` DONE; soak ≤ S0 + 10 MB **missed by 1 MB (+11.0)**; RR-12 NOT DONE |
+## E-27.md
+56:| E-27f (added by the profile) | 2 call sites changed, tests with red check; −14.5 ms pooled, not reliably measured |
+## E-28-E-29.md
+37:| E-28a memory hints | measured 0 MB, not kept, no change |
+38:| E-28b power preference | measured +2 MB and power 0, not kept, no change |
+39:| E-29 | eframe 0.37 does it (sources cited); real occlusion check NOT VERIFIED |
+## E-31-E-32.md
+33:| E-31 | analysed; no change; (a) and (d) `awaiting-verdict`, (b) nothing to do, (c) not changed |
+34:| E-32 | analysed; no change; (a) kept for the emoji picker, (b) `awaiting-verdict`, (c) skipped by the card's rule |
+## E-33-E-36.md
+7:| E-33 X1 budgets and CI job | `xtask/budgets/resource.toml` one row per §1.2 id; `cargo xtask resource --check` passes with scope `ci` and fails with a deliberate +3 MB binary | **NOT STARTED** | the budget file has its rows (E-04/E-16) and the check exists; the pass and the red check were not run in this session |
+8:| E-34 X3-a soak suites | the 35-capture soak with `Covers:` ids, `editor_open_close_20_times_grows_at_most_5_mb`, `an_idle_app_returns_to_its_start_footprint_and_draws_no_frame`, `an_overlay_made_for_a_capture_is_gone_after_it`, red checks for L1, L3, L5 | **NOT STARTED** (partly covered) | the editor cycle test exists as `fi
+9:| E-35 B2 `ShellCore` / `ShellUi` split | `cargo tree -p sx-shell-core \| grep -c egui` prints 0 | **NOT STARTED** | the crate split that design B needs; it only pays with B4 |
+## B0.md
+56:| E-00 … E-05 | DONE (E-01 / P0.7 OPEN) |
+57:| E-06 | DONE (table and decision written; owner sign-off pending at E-37, STOP-6) |
+58:| E-07 … E-62 | NOT STARTED |

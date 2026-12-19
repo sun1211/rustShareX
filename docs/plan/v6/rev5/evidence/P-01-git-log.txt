@@ -1,0 +1,76 @@
+$ git rev-list --count e77f4460..HEAD
+196
+
+$ git log --format="%h %(trailers:key=Refs,valueonly,separator=%x2C) | %s" e77f4460..HEAD   (commits whose Refs holds V6-*)
+71581bc5 V6-X1 | docs(v6): the evaluation reports live in docs/plan/v6; the target verdict is committed (it was ignored by target-*/)
+5a1d874a V6-X1 | docs(v6): the target verdict (T2 reached, T1 at its limit, T3 and T4 not reached), its evidence and the handoff of E-33 to E-36
+482e40c0 V6-Z2 | build: lto = "fat" for the release profile (owner decision, Z2 variant (a)): 55.79 to 49.87 MB
+c7379a6e V6-S1 | perf(permissions): the Checklist page looks FFmpeg up when it is first drawn; no hook and no child process at start
+9e7d85a3 V6-G3 V6-G4 | docs(v6): handoff of E-28 and E-29 (G3, G4): neither wgpu option earns its place; occlusion is eframe's
+11a6cdc9 V6-Z4 | docs(v6): the size of the Hack font in the E-31/E-32 handoff
+8caa0fac V6-Z3 V6-Z4 | docs(v6): handoff of E-31 and E-32 (dependency diet, assets): looked at, nothing changed, with the reasons
+4ac0c4d1 V6-S2 | docs(v6): handoff of E-27 (S2): the five steps sized by the profile, the display list found and made lazy
+befb9f69 V6-S2 | perf(tools-screen): the mouse highlighter reads its overlay area when it starts, not when the app is built
+9683b82d V6-S2 | perf(desktop): the display list is asked for at start only when a saved window position has to be checked
+5296906e V6-P5 | docs(review): say what the profile does and does not show about the time before run
+72a7324e V6-P5 | docs(review): start-up profile of the first 175 ms (Time Profiler), with the sleeping gaps and the sizes for S2
+97d39eba V6-L3 | docs(v6): handoff of E-26 (L3): failed tasks let go of their pixels; the soak stays at +11.0 MB
+5d3e06b7 V6-L3 | perf(tasks): a failed task that saved its file lets go of its raw pixels; a retry rebuilds them from the encoded picture
+8badabf5 V6-Z2 | docs(v6): handoff of E-24 (build-profile matrix) and the reasons of the release profile in Cargo.toml
+ed3b5c11 V6-Z2 | test(platform): a panicking sink stays inside the event-tap callback; the same boundary dies under panic=abort
+1248cf4e V6-L8 | docs(review): small allocations, ColorSync and dirty data pages at tray idle, with owners
+052141c4 V6-G1 | docs(v6): handoff of E-23 (G1): latency 1 and the 8k side measured at 0 and about -2 MB
+639ae489 V6-G1 | perf(desktop): the surface keeps one frame queued instead of two
+f352e05e V6-S1 | docs(v6): handoff of E-22 (no child process on the start path): tray_ready 262 to 210.5 ms
+cbabc810 V6-S1 | perf(desktop): the FFmpeg lookup of the checklist runs on the first frame after the tray, not in the start-up read
+78dd4a5b V6-S1 | perf(platform): no child process on the start path: plists, time zone and FFmpeg are read in or after the process
+8536ae1b V6-C4 | docs(v6): handoff of E-21 (worker pool): threads 19 to 8, bench +3.9 %, start CPU unchanged
+94a1c2a2 V6-C4 | perf(kernel): the worker pools start empty, grow on demand and let idle threads go; rayon is removed
+ce05673b V6-L5 | perf(shell): a window closed for a minute lets go of its pictures
+b33b4bef V6-C2 | test(e2e): a toast that only waits draws no frame; the fade is judged by the spacing of its frames
+43baa525 V6-C2 | perf(ui): nobody asks for a frame without a reason; a toast draws no frame while it only waits
+a72456bc V6-L2 | docs(v6): E-18 handoff, the consumers of the pixels and the peaks of the capture path
+5b9beda6 V6-L2 | perf(kernel): the pixels of a capture are shared, not copied, from the capture to the pipeline
+7b923519 V6-P4 | docs(v6): E-09 baseline report of the release build, two passes, RR-5, vmmap and the idle matrix
+67a1a49f V6-C1 | docs(v6): E-08 the launch suites ran on a later tree
+0833f774 V6-L1 | perf(ui): toasts and the preview window load small pictures, never the capture's file
+75fe18ad V6-B1 | docs(v6): E-07 start-silent before and after, median 283.5 ms to 284.0 ms
+31daec51 V6-L7 | docs(v6): E-12 footprint at +5 s before and after, 100 to 51 MB in idle-real
+4312746f V6-L4 | docs(v6): E-14 idle-tray before and after, vmmap, and the 1.3 MB the allocator costs
+c87980ad V6-Z1 | feat(xtask): resource size by crate and a ratchet with a tolerance on the binary's size
+ad332928 V6-X2 | feat(xtask): resource-rules, five guardrail checks that keep the resource fixes in place
+17991588 V6-L4 | perf(platform): the allocator methods are never inlined, the binary grows 0.6 MB less
+3d24db56 V6-L4 | perf(platform): blocks of 1 MiB or more are mapped and returned to the OS at the free
+2c26f557 V6-C1 | docs(v6): E-08 idle-real before and after, CPU median 0.0897 % to 0.0133 %
+aea6b128 V6-P2 | docs(v6): E-03 the Keychain prompt can be bypassed with an empty HOME
+6835d3f6 V6-L6 | docs(v6): E-13 idle-tray before and after, 3 pairs, footprint -8 MB
+c5fedf31 V6-L6 | perf(ui-kit): the system font is mapped, not read onto the heap
+0c7f81a3 V6-P0 | docs(v6): P0.7 pass 1e, ci green and e2e red with one display on
+a6720c01 V6-L7 | perf(capture): the warm-up grabs a 64-pixel corner of each display, not the whole display
+71b5cc98 V6-X4 | docs(v6): ADR 0004 status note and the second correction of the research report
+117753af V6-B1 | fix(tools-video): the multi-statement arms of the player go through render helpers
+756ecc86 V6-C1 | perf(platform): the single-instance accept blocks instead of polling every 20 ms
+4bbc4dd8 V6-B1 | feat(ui-kit): UiWaker, so threads wake the UI without holding an egui context
+ab4acdf5 V6-P2 | docs(v6): E-03 release run of the perf marks and the Keychain finding
+9c04aa9b V6-B0 | feat(spikes): G0 ui lifecycle spike, five variants and the leak control
+8e32d905 V6-P3 | docs(v6): E-05 allocation trace of start-up, three states
+48df4d2a V6-P3 | feat(platform): alloc-trace, a diagnostic allocator for blocks of 1 MiB or more
+6e03aa04 V6-P2b | feat(control): app.counters, the counters of the e2e build
+e24fd3b3 V6-P2 | feat(desktop): perf marks, written when SHAREX_PERF=1
+c4013945 V6-P1 | feat(xtask): cargo xtask resource, the measurement harness of the v6 plan
+b69cfcdb V6-P0 | docs(v6): P0.7 pass 1d, 11 window cases failed while the Mac was in use
+b33eb1b3 V6-P0 | docs(v6): P0.7 pass 1c, one native_watcher flake in cargo test --workspace
+611ab621 V6-P0 | docs(v6): the 2560 display is gone before P0.7 pass 1b
+87094fcf V6-P0 | fix(control): ui.clickId reads the layout the scroll produced
+ee01bb10 V6-P0 | fix(control): app.settle waits for the first frame of the main window
+5760faf7 V6-P0 | fix(desktop): save the scrolling capture options where the schema keeps them
+3547daf2 V6-P0 | test(e2e): update the 12 approved visual baselines to the redesigned screens
+268f41fa V6-P0 | test(e2e): F-HIST-11 expects the 248 px laid-out picture of a 250 px tile
+f55ebc8b V6-P0 | docs(v6): P0.1 freeze, red list and baseline side-by-side sheet
+5e9e6bfb V6-E-00 | docs(v6): E-00 pre-flight handoff
+9062779e V6-PLAN | docs(v6): refine the resource plan after the parity review; rules and prompts for writing plans
+47f3f906 V6-ui-parity | docs(ui-parity): add the v6 UI parity report, driver, evidence and reference screenshots
+ac63f07b V6-plan | docs(plan): make the v6 resource plan strictly executable
+
+$ git rev-parse --short HEAD
+58664e0a
