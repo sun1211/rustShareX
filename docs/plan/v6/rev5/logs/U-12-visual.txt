@@ -1,0 +1,17 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e
+    Finished `e2e` profile [optimized] target(s) in 0.71s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_shell -- --test-threads=1
+
+running 3 tests
+test s_shell_01_main_window_with_its_hotkey_empty_state ... ok
+test s_shell_02_navigation_rail ... ok
+test s_shell_03_tools_flyout ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.76s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 7.75s
+     Running tests/e2e/visual_shell.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/7379c017afccc76d/out/visual_shell-7379c017afccc76d)
+xtask e2e: 1 suite(s), 3 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+EXIT 0

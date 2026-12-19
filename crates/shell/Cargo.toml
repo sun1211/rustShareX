@@ -11,6 +11,8 @@ serde_json.workspace = true
 thiserror.workspace = true
 sx-contracts = { path = "../contracts", version = "0.0.0" }
 sx-kernel = { path = "../kernel", version = "0.0.0" }
+# The part of the shell with no UI toolkit (plan v6 card B2)
+sx-shell-core = { path = "../shell-core", version = "0.0.0" }
 # The file mapper trait that supplies the system font (layer L1, the trait only)
 sx-platform = { path = "../platform", version = "0.0.0" }
 sx-ui-kit = { path = "../ui-kit", version = "0.0.0" }

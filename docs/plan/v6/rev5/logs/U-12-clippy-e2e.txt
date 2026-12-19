@@ -1,0 +1,156 @@
+    Checking serde v1.0.229
+   Compiling displaydoc v0.2.7
+    Checking rustls-webpki v0.103.17
+    Checking sx-contracts v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/contracts)
+    Checking tokio v1.54.1
+    Checking rustls v0.23.46
+    Checking tinystr v0.8.5
+    Checking icu_locale_core v2.4.0
+    Checking zerotrie v0.2.5
+    Checking icu_collections v2.4.0
+    Checking nix v0.31.4
+    Checking rustls-platform-verifier v0.7.1
+    Checking unic-langid-impl v0.9.6
+    Checking icu_provider v2.4.0
+    Checking errno v0.3.15
+    Checking rustix v1.1.6
+    Checking unic-langid v0.9.6
+    Checking russh-cryptovec v0.62.0
+    Checking icu_properties v2.4.0
+    Checking icu_normalizer v2.4.0
+    Checking libsqlite3-sys v0.40.0
+    Checking tokio-util v0.7.20
+    Checking russh-util v0.52.0
+    Checking russh v0.65.4
+    Checking fs4 v1.1.0
+    Checking idna_adapter v1.2.2
+    Checking rusqlite v0.43.0
+    Checking idna v1.1.0
+    Checking url v2.5.9
+    Checking lettre v0.11.24
+    Checking ureq v3.5.2
+    Checking russh-sftp v4.0.0
+    Checking suppaftp v13.0.0
+    Checking intl-memoizer v0.5.3
+    Checking fluent-langneg v0.13.1
+    Checking intl_pluralrules v7.0.2
+    Checking fluent-bundle v0.16.0
+    Checking sx-sharex-json v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/sharex-json)
+    Checking egui v0.37.0
+    Checking accesskit_macos v0.27.2
+    Checking accesskit_winit v0.34.2
+   Compiling skia-bindings v0.158.0
+    Checking sx-platform v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/platform)
+    Checking egui-wgpu v0.37.0
+    Checking sx-kernel v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/kernel)
+    Checking egui-winit v0.37.0
+    Checking egui_extras v0.37.0
+    Checking eframe v0.37.0
+    Checking sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+    Checking sx-shell-core v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell-core)
+    Checking sx-color v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/color)
+    Checking sx-ffmpeg v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/ffmpeg)
+    Checking sx-config v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/config)
+    Checking sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+    Checking sx-tools-data v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/tools-data)
+    Checking sx-pipeline-plan v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/pipeline-plan)
+    Checking sx-menu-model v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/menu-model)
+    Checking sx-uploaders v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/uploaders)
+    Checking sx-settings-model v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/settings-model)
+    Checking skia-safe v0.158.0
+    Checking sx-capture-math v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/capture-math)
+    Checking sx-history-format v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/history-format)
+    Checking sx-sxcu v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/sxcu)
+    Checking sx-recording-model v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/recording-model)
+    Checking sx-cli-args v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/cli-args)
+    Checking sx-feature-jobs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/jobs)
+    Checking sx-feature-recording v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/recording)
+    Checking sx-feature-upload v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/upload)
+    Checking sx-feature-settings v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/settings)
+    Checking sx-raster v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/raster)
+    Checking sx-codecs v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/codecs)
+    Checking sx-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/effects)
+    Checking sx-annotations v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/annotations)
+    Checking sx-beautify v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/beautify)
+    Checking sx-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/tools-image)
+    Checking sx-stitching v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/stitching)
+    Checking sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+    Checking sx-feature-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-image)
+    Checking sx-feature-tasks v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tasks)
+    Checking sx-editor-core v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/editor-core)
+    Checking sx-feature-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/effects)
+    Checking sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+    Checking sx-feature-workflows v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/workflows)
+    Checking sx-feature-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/capture)
+    Checking sx-feature-main-window v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/main-window)
+    Checking sx-feature-pin v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/pin)
+    Checking sx-feature-viewer v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/viewer)
+    Checking sx-feature-print v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/print)
+    Checking sx-feature-tools-screen v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-screen)
+    Checking sx-feature-tools-data v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-data)
+    Checking sx-feature-watch-folders v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/watch-folders)
+    Checking sx-feature-history v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/history)
+    Checking sx-feature-integration v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/integration)
+    Checking sx-feature-remote-storage v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/remote-storage)
+    Checking sx-feature-actions-toolbar v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions-toolbar)
+    Checking sx-feature-tools-video v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-video)
+    Checking sx-feature-actions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions)
+    Checking sx-feature-hotkeys v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/hotkeys)
+    Checking sx-feature-auto-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/auto-capture)
+    Checking sx-feature-update v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/update)
+    Checking sx-feature-notifications v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/notifications)
+    Checking sx-feature-logs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/logs)
+    Checking sx-feature-permissions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/permissions)
+    Checking sx-feature-recovery v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recovery)
+    Checking sx-feature-appearance v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/appearance)
+    Checking sx-feature-recent v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recent)
+    Checking sx-feature-tray v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tray)
+    Checking sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+    Checking kittest v0.5.0
+    Checking sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+    Checking egui_kittest v0.37.0
+    Checking sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+error: use of `println!`
+   --> apps/desktop/tests/e2e/idle_release.rs:128:5
+    |
+128 |     println!("soak: S0 {s0:.1} MB, S0' {after:.1} MB, growth {growth:+.1} MB");
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#print_stdout
+    = note: requested on the command line with `-D clippy::print-stdout`
+
+error: use of `println!`
+   --> apps/desktop/tests/e2e/idle_release.rs:193:5
+    |
+193 |     println!("S0 categories:\n{}", footprint_categories(pid));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#print_stdout
+
+error: use of `println!`
+   --> apps/desktop/tests/e2e/idle_release.rs:204:9
+    |
+204 |         println!("editor cycle {round}: open {during:.1} MB");
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#print_stdout
+
+error: use of `println!`
+   --> apps/desktop/tests/e2e/idle_release.rs:213:5
+    |
+213 |     println!("S0' categories:\n{}", footprint_categories(pid));
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#print_stdout
+
+error: use of `println!`
+   --> apps/desktop/tests/e2e/idle_release.rs:214:5
+    |
+214 |     println!("editor cycles: S0 {s0:.1} MB, S0' {after:.1} MB, growth {growth:+.1} MB");
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#print_stdout
+
+error: could not compile `sharex-desktop` (test "idle_release") due to 5 previous errors
+warning: build failed, waiting for other jobs to finish...
+EXIT 101

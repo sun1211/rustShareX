@@ -1,0 +1,14 @@
+== red 1: the crate is not in the layer table
+xtask layers: 1 violation(s)
+  sx-shell-core: `crates/shell-core` is in no layer of layers.toml
+== red 2: the three core tests do not compile (no ShellCore yet)
+error[E0432]: unresolved import `sx_shell_core::intents`
+error[E0432]: unresolved import `sx_shell_core::menus`
+error[E0432]: unresolved imports `sx_shell_core::ShellCore`, `sx_shell_core::UiEvent`, `sx_shell_core::UiRequest`, `sx_shell_core::UiSide`, `sx_shell_core::ViewportKind`
+   |                     ^^^^^^^^^  ^^^^^^^  ^^^^^^^^^  ^^^^^^  ^^^^^^^^^^^^ no `ViewportKind` in the root
+   |                     |          |        |          no `UiSide` in the root
+   |                     |          |        no `UiRequest` in the root
+   |                     |          no `UiEvent` in the root
+   |                     no `ShellCore` in the root
+
+== red 3 (first run of the core, before the tests were corrected): 0 passed, 3 failed; all three failed because the main window is open from the start and the UI is asked for it first (WantWindow(Main)); my tests had left that request out. The tests were corrected to name it; the core was not changed.

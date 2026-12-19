@@ -2,6 +2,8 @@
 # The button labels are chosen at run time from the answer or action (`label_key` in prompts.rs).
 # dynamic: common.
 # dynamic: dialog.error.
+# The confirmation of a forced command is asked for by `sx-shell-core` through `NEEDS_FORCE_KEY`.
+# dynamic: dialog.needsForce.
 # The About and start screen texts are chosen at run time from their section and state tables.
 # dynamic: about.
 # dynamic: dialog.trust.

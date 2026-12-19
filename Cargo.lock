@@ -7941,8 +7941,19 @@ dependencies = [
  "sx-contracts",
  "sx-kernel",
  "sx-platform",
+ "sx-shell-core",
  "sx-ui-kit",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "sx-shell-core"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sx-contracts",
+ "sx-kernel",
 ]
 
 [[package]]

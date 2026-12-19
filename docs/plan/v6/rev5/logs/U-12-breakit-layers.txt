@@ -1,0 +1,13 @@
+== red check (card B2 says 'layers'; the headless rule is in 'boundaries'): sx-shell-core gets an eframe dependency
+-- cargo xtask layers
+xtask layers: ok (79 scanned)
+-- cargo xtask boundaries
+xtask boundaries: 4 violation(s)
+  sx-shell-core: reaches UI/window crate `eframe`
+  sx-shell-core: reaches UI/window crate `winit`
+  sx-shell-core: reaches UI/window crate `wgpu`
+  sx-shell-core: reaches UI/window crate `egui`
+== restored
+xtask layers: ok (79 scanned)
+xtask boundaries: ok (79 scanned)
+egui in the core's tree: 0

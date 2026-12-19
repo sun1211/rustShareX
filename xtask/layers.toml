@@ -12,6 +12,8 @@
 "features/catalog" = 4
 "crates/ui-kit" = 4
 "crates/shell" = 4
+# The shell without a UI toolkit (plan v6 card B2): the headless rule below keeps egui, eframe, winit and wgpu out of it.
+"crates/shell-core" = 3
 "crates/control" = 4
 "apps" = 5
 

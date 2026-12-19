@@ -6,10 +6,40 @@
 - **Attempt budget:** 2 (plan D17 default until answered).
 - **States:** `DONE` · `PARTIAL` · `NOT STARTED` · `IN PROGRESS` · `BLOCKED-BY <x>` · `STUCK` · `NOT VERIFIED` · `awaiting-verdict`. `DONE` needs every RP line of V6 §12.2 shown PASS (V6 §12.1 rule 1); a row with a missing RP line is `PARTIAL` and the missing line has its own row in Part C (plan RK-1, R10).
 
-## Checkpoint (updated)
+## Checkpoint (after U-12)
 
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
+| DONE | 12 | 13 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10) | 5 |
+| PARTIAL | 24 | 3 | 3 |
+| NOT STARTED | 8 | 18 | 22 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 13 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10) | 5 |
+| PARTIAL | 24 | 3 | 3 |
+| NOT STARTED | 8 | 18 | 22 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 13 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10) | 5 |
+| PARTIAL | 23 | 3 | 3 |
+| NOT STARTED | 9 | 18 | 22 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
 | DONE | 12 | 13 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10) | 5 |
 | PARTIAL | 23 | 2 | 3 |
 | NOT STARTED | 9 | 21 | 20 |
@@ -354,7 +384,7 @@ Total rows = 63 + 57 + 19 = **139** (unchanged by P-03). Previous total (plan §
 | E-32 | Z4 assets | PARTIAL | "analysed; no change; (b) `awaiting-verdict`" | `handoffs/E-31-E-32.md` §4 | I-03 |
 | E-33 | X1 budgets and CI job | DONE | done by U-10 (X1) | `rev5/logs/U-10-*.txt` | U-10 |
 | E-34 | X3-a soak suites | NOT STARTED | "NOT STARTED (partly covered)" | `handoffs/E-33-E-36.md` | U-11 |
-| E-35 | B2 ShellCore / ShellUi | NOT STARTED | not done | `handoffs/E-33-E-36.md` | U-12 |
+| E-35 | B2 ShellCore / ShellUi | PARTIAL | U-12: ShellCore in crates/shell-core; overlay requests and theme follow left (N-30) | rev5/REPORT.md section U-12 | U-12 |
 | E-36 | wave-3 gate | PARTIAL | "replaced by the final verdict sessions" on `482e40c0` (one display, empty `HOME`; raw per-run files no longer exist); the wave-3 gate on the wave's last commit is I-01 | `target-verdict/README.md` §2, §6; `handoffs/E-33-E-36.md` | I-01 |
 | E-37 | G0 decision | NOT STARTED | needs I-01 and the owner (STOP-6) | — | I-02 |
 | E-38 | apply the verdicts | NOT STARTED | needs I-02 | — | I-03 |
@@ -416,7 +446,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | U-09 | emoji table | T4a | U-01, D13 | DROPPED | — | — | owner decision D13: declined ("compress or download the emoji table (−7 MB, declined as D13)", `target-verdict/README.md:70`) and, 2026-12-19 dialog, "Gate stays, FAIL reported": T4a stays 38 MB and is reported FAIL | `rev5/QUESTIONS.md` Q-D13b | none |
 | U-10 | X1 | T4d | F-01 | DONE | 1/2 | — | scope column on all 20 rows, check --scope ci (ci rows fail, local rows warn), resource job in bench.yml, architect.md §16; 3 tests red then green, 4 break-its red, real runs incl. +3 MB red check; the GitHub run is NOT VERIFIED (owner); S4 asks what should fail a PR today | `rev5/logs/U-10-*.txt`, `rev5/evidence/U-10-run/` | owner answers S4 |
 | U-11 | X3-a | T1c | U-02, F-03 | NOT STARTED | 0/2 | — | — | — | |
-| U-12 | B2 | INV2 | P-01 | NOT STARTED | 0/2 | — | independent: real work | — | |
+| U-12 | B2 | INV2 | P-01 | PARTIAL | 1/2 | — | core crate, 3 core tests, unedited shell tests, 24 dependents, gates, 14 e2e suites and visual_shell done; rest of e2e and visual NOT VERIFIED (N-04) | rev5/REPORT.md section U-12; logs/U-12-*.txt | N-04 full ci; U-13 adds ShowOverlay and HideOverlay (N-30) |
 | U-13 | B3 AppCore / AppUi | per V6 | I-02 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
 | U-14 | B4a | per V6 | I-02, U-13 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
 | U-15 | B4b | per V6 | I-02, U-14 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
@@ -488,6 +518,7 @@ Every row must be `DONE` or `NOT VERIFIED (+ command)` before I-01 (plan RK-1). 
 | N-27 | owner answer S5 (2026-12-19): "change test case and condition to running in quiet env only" | every `cargo xtask resource` scenario except `size` counted whatever the machine was doing; now it reads `top` for 3 s and measures only when no other process uses more than 5 % CPU (plan P-02 step 2); otherwise it prints NOT VERIFIED, the busy processes and the command, writes no file and exits with 3; `--quiet-check` only reads the machine; the CI idle-real step turns exit 3 into a warning | the quiet path of a real scenario (`quiet check ok`) needs a quiet machine; still to run: `cargo xtask resource --scenario idle-real --runs 1 --window 30` on a quiet machine | PARTIAL (code, 7 + 1 tests red then green, 8 break-its, commits `70a45c51` and `56606fef`; busy path shown on the real machine, `evidence/N-27/N-27-real-run.txt`; quiet path queued) | `QUESTIONS.md` S5 |
 | N-28 | owner answer S5 | the five e2e cases that measure the app (`idle_release` ×2: footprint growth; `idle_frames` ×2: frame counts; `capture_overlay`: 150 ms latency) are `#[ignore = "quiet environment only ..."]`, so a normal run reports them as not run (never as passed); `cargo xtask e2e --quiet` runs exactly those after the quiet check, NOT VERIFIED (exit 3) otherwise; a test keeps the list and the sources equal | the quiet run of the five cases (`E2E-REPORT.md` rows); still to run: `cargo xtask e2e --quiet` on a quiet machine | PARTIAL (code, tests and the normal e2e of the three suites done, commit `0720dc6b`: 30 passed, the five measuring cases ignored; 5 break-its; the quiet run `cargo xtask e2e --quiet` is NOT VERIFIED until a quiet machine) | `QUESTIONS.md` S5 |
 | N-29 | U-05 root cause | the covered main window keeps drawing; three questions are open: (1) who asks the main window for a frame every 1000 ms while an upload runs (`repaint_ms: 1000`; the progress loop asks for 100 ms), (2) why the OS occlusion report reaches the app in only 3 of 6 runs while a standalone window gets it 3 of 3, (3) whether the parked `dialog` and `toast` windows are the only visible children | find the 1000 ms requester (a repaint trace or the bridge's `repaint_ms` per pass), then repeat the covered case 5 times and count how often `occluded` is true; red first: the case itself; command: `cargo xtask e2e --quiet --suite idle_frames` | NOT STARTED (belongs to U-05 / Q-D28) | `rev5/logs/U-05-run9.txt`, `U-05-run10.txt` |
+| N-30 | U-12 | `ShowOverlay{displays}` and `HideOverlay` of the card's `UiRequest` list are not in the enum, and "settings follow" stays in `Shell` (the theme needs egui) | add `ShowOverlay` and `HideOverlay` with the card that creates overlays on them (U-13 / B3), with a test that the overlay windows exist only during a capture; the theme follow stays in the UI half unless the owner wants it split; command: `cargo test -p sx-shell-core` | NOT STARTED (belongs to U-13) | `rev5/REPORT.md` section U-12 |
 
 ---
 

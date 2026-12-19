@@ -1,5 +1,6 @@
-//! Menus built from command metadata (architect §7.1, §9.15, plan R5-06): label, shortcut and enabled state all come
-//! from the registry, so a command added by a feature shows up everywhere without UI code.
+//! The keys of the menus (architect §7.1, §9.15, plan R5-06): the shortcut text of a command is parsed into egui's key and the
+//! keys pressed in a frame become command requests. The rows themselves (label, shortcut text, enabled state, all from the
+//! registry) are built in `sx-shell-core` and re-exported here.
 //!
 //! Original: `ToolStripMenuItem` lists built by hand in `MainForm`. Ported from: `$TS` command palette and menu
 //! builders. Nothing here draws (see `menus_view`).
@@ -7,53 +8,7 @@
 use eframe::egui::{Context, Event, Key, KeyboardShortcut, Modifiers};
 use sx_contracts::origin::Origin;
 use sx_kernel::dispatcher::Request;
-use sx_kernel::i18n::I18n;
-use sx_kernel::{CommandError, ReadView, Registry};
-
-/// One command as a menu shows it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MenuRow {
-    /// The command id.
-    pub id: &'static str,
-    /// The translated label.
-    pub label: String,
-    /// The id's first part (`capture` in `capture.region`); menus group by it.
-    pub group: String,
-    /// The default shortcut as text (`Ctrl+Z`).
-    pub shortcut: Option<String>,
-    /// Whether the command's precondition holds now.
-    pub enabled: bool,
-    /// The translated reason it is disabled.
-    pub reason: Option<String>,
-}
-
-/// Builds the rows of every command whose id or label key contains `filter`, in id order.
-pub fn build_menu(registry: &Registry, view: &ReadView, i18n: &I18n, filter: Option<&str>) -> Vec<MenuRow> {
-    registry
-        .commands(filter)
-        .into_iter()
-        .map(|info| {
-            // Only a refused precondition disables the row; a command that needs params stays pickable
-            let refusal = match registry.enabled(info.id, view, &serde_json::Value::Null) {
-                Err(CommandError::Disabled(message)) => Some(i18n.message(&message)),
-                _ => None,
-            };
-            MenuRow {
-                id: info.id,
-                label: i18n.tr(info.meta.label_key),
-                group: info.id.split('.').next().unwrap_or_default().to_owned(),
-                shortcut: info.meta.default_shortcut.map(str::to_owned),
-                enabled: refusal.is_none(),
-                reason: refusal,
-            }
-        })
-        .collect()
-}
-
-/// The command ids of `rows`, in order.
-pub fn get_menu_ids(rows: &[MenuRow]) -> Vec<&'static str> {
-    rows.iter().map(|r| r.id).collect()
-}
+pub use sx_shell_core::menus::{MenuRow, build_menu, get_menu_ids};
 
 /// Parses `Ctrl+Shift+Z` style text. `Ctrl` and `Cmd` both mean the platform's command key. `None` for an unknown
 /// key name, a missing key or a lone modifier.

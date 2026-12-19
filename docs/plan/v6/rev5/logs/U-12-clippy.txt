@@ -1,0 +1,402 @@
+   Compiling zeroize_derive v1.5.0
+    Checking digest v0.10.7
+    Checking zlib-rs v0.6.9
+    Checking sha2 v0.10.9
+    Checking regex-automata v0.4.19
+    Checking flate2 v1.1.11
+    Checking png v0.17.16
+    Checking png v0.18.1
+    Checking regex v1.13.2
+    Checking same-file v1.0.6
+    Checking walkdir v2.5.1
+    Checking dispatch2 v0.3.1
+    Checking zerovec v0.11.9
+    Checking objc2-core-foundation v0.3.2
+    Checking tinystr v0.8.5
+   Compiling bytemuck_derive v1.12.1
+    Checking zeroize v1.9.2
+    Checking hybrid-array v0.4.15
+    Checking objc2-foundation v0.3.2
+    Checking crypto-common v0.2.2
+    Checking block-buffer v0.12.1
+    Checking block-padding v0.4.2
+    Checking inout v0.2.6
+    Checking cipher v0.5.2
+    Checking chacha20 v0.10.2
+    Checking rand v0.10.4
+    Checking digest v0.11.3
+    Checking hmac v0.13.0
+    Checking universal-hash v0.6.1
+    Checking polyval v0.7.3
+    Checking ghash v0.6.0
+    Checking pbkdf2 v0.13.0
+    Checking sha2 v0.11.2
+    Checking aes v0.9.4
+    Checking ctr v0.10.1
+    Checking aead v0.6.1
+    Checking aes-gcm v0.11.1
+    Checking salsa20 v0.11.0
+    Checking scrypt v0.12.0
+    Checking crypto-bigint v0.7.11
+    Checking der v0.8.3
+    Checking spki v0.8.1
+    Checking cbc v0.2.1
+    Checking pkcs5 v0.8.1
+    Checking pkcs8 v0.11.0
+    Checking rustls-pki-types v1.16.0
+    Checking signature v3.0.0
+    Checking sec1 v0.8.1
+    Checking hkdf v0.13.0
+    Checking aws-lc-rs v1.19.0
+    Checking icu_locale_core v2.4.0
+    Checking elliptic-curve v0.14.3
+    Checking rustls-webpki v0.103.17
+    Checking primefield v0.14.0
+    Checking bytemuck v1.25.2
+    Checking objc2-core-video v0.3.2
+    Checking objc2-core-text v0.3.2
+    Checking potential_utf v0.1.6
+    Checking icu_provider v2.4.0
+    Checking icu_collections v2.4.0
+    Checking rustls v0.23.46
+    Checking wnaf v0.14.1
+    Checking rfc6979 v0.6.0
+    Checking ecdsa v0.17.0
+    Checking primeorder v0.14.0
+    Checking icu_normalizer v2.4.0
+    Checking icu_properties v2.4.0
+    Checking ssh-encoding v0.3.0
+   Compiling vcpkg v0.2.15
+    Checking blowfish v0.10.0
+    Checking idna_adapter v1.2.2
+    Checking curve25519-dalek v5.0.0
+    Checking objc2-metal v0.3.2
+    Checking objc2-core-data v0.3.2
+    Checking objc2-uniform-type-identifiers v0.3.2
+    Checking objc2-core-image v0.3.2
+    Checking objc2-cloud-kit v0.3.2
+    Checking ed25519 v3.0.0
+    Checking crypto-primes v0.7.2
+   Compiling libsqlite3-sys v0.40.0
+    Checking pkcs1 v0.8.0
+    Checking poly1305 v0.9.1
+    Checking blake2 v0.11.0
+    Checking keyboard-types v0.8.3
+    Checking objc2-core-graphics v0.3.2
+   Compiling muda v0.22.0
+    Checking argon2 v0.6.0
+    Checking rsa v0.10.0
+    Checking ssh-cipher v0.3.0
+    Checking ed25519-dalek v3.0.0
+    Checking idna v1.1.0
+    Checking bcrypt-pbkdf v0.11.0
+    Checking sha3 v0.12.0
+    Checking objc2-quartz-core v0.3.2
+    Checking shake v0.1.0
+    Checking rustls-platform-verifier v0.7.1
+    Checking p256 v0.14.0
+    Checking objc2-app-kit v0.3.2
+    Checking p384 v0.14.0
+    Checking p521 v0.14.0
+    Checking sha1 v0.11.0
+    Checking kem v0.3.0
+    Checking module-lattice v0.2.4
+   Compiling tray-icon v0.27.0
+   Compiling rfd v0.18.0
+   Compiling notify v9.0.0
+    Checking ssh-key v0.7.0-rc.12
+    Checking lazy-regex v3.6.2
+    Checking objc2-core-media v0.3.2
+    Checking ml-kem v0.3.4
+    Checking url v2.5.9
+    Checking russh-cryptovec v0.62.0
+    Checking webpki-roots v1.0.12
+    Checking num-bigint v0.5.1
+    Checking objc2-core-services v0.3.2
+    Checking hashlink v0.12.2
+    Checking notify-types v2.3.1
+    Checking xxhash-rust v0.8.21
+    Checking fallible-iterator v0.3.0
+   Compiling doctest-file v1.1.1
+    Checking fallible-streaming-iterator v0.1.9
+    Checking lettre v0.11.24
+    Checking russh v0.65.4
+    Checking interprocess v2.4.10
+    Checking ureq v3.5.2
+    Checking global-hotkey v0.10.0
+    Checking russh-sftp v4.0.0
+    Checking objc2-screen-capture-kit v0.3.2
+    Checking suppaftp v13.0.0
+    Checking objc2-vision v0.3.2
+    Checking keyring v3.6.3
+    Checking fs4 v1.1.0
+    Checking memmap2 v0.9.12
+   Compiling zerocopy-derive v0.8.66
+    Checking tracing v0.1.44
+    Checking rusqlite v0.43.0
+    Checking zune-core v0.5.3
+    Checking quick-error v2.0.1
+    Checking zune-jpeg v0.5.15
+    Checking sx-platform v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/platform)
+    Checking unic-langid-impl v0.9.6
+    Checking fax v0.2.7
+    Checking weezl v0.1.12
+    Checking image-webp v0.2.4
+    Checking unic-langid v0.9.6
+    Checking intl_pluralrules v7.0.2
+    Checking fluent-langneg v0.13.1
+    Checking intl-memoizer v0.5.3
+    Checking fluent-syntax v0.12.0
+    Checking fluent-bundle v0.16.0
+    Checking indexmap v2.14.2
+    Checking sx-kernel v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/kernel)
+    Checking sx-sharex-json v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/sharex-json)
+    Checking float-cmp v0.9.0
+    Checking strict-num v0.1.1
+    Checking accesskit v0.25.2
+    Checking font-types v0.12.7
+    Checking color v0.3.3
+    Checking arrayref v0.3.9
+    Checking tiny-skia-path v0.11.4
+    Checking peniko v0.6.1
+    Checking read-fonts v0.41.0
+    Checking kurbo v0.11.3
+    Checking siphasher v1.0.4
+    Checking svgtypes v0.15.3
+    Checking vello_common v0.2.0
+    Checking emath v0.37.0
+    Checking simplecss v0.2.2
+    Checking base64 v0.22.1
+    Checking pico-args v0.5.0
+    Checking data-url v0.3.2
+    Checking imagesize v0.13.0
+    Checking roxmltree v0.20.0
+    Checking xmlwriter v0.1.0
+    Checking usvg v0.45.1
+    Checking ecolor v0.37.0
+    Checking vello_cpu v0.2.0
+    Checking skrifa v0.44.0
+    Checking harfrust v0.12.0
+    Checking zerocopy v0.8.66
+    Checking tiny-skia v0.11.4
+    Checking rgb v0.8.53
+    Checking resvg v0.45.1
+    Checking accesskit_consumer v0.39.2
+   Compiling unicase v2.10.0
+   Compiling enum-map-derive v1.0.1
+   Compiling phf_shared v0.11.3
+   Compiling phf v0.11.3
+   Compiling mime_guess2 v2.3.1
+    Checking naga-types v30.0.2
+    Checking objc2-foundation v0.2.2
+    Checking enum-map v3.1.0
+    Checking wgpu-types v30.0.2
+    Checking half v2.7.1
+    Checking tiff v0.11.3
+    Checking image v0.25.10
+    Checking ahash v0.8.14
+    Checking epaint v0.37.0
+    Checking naga v30.0.2
+   Compiling foreign-types-macros v0.2.4
+    Checking egui v0.37.0
+    Checking foreign-types v0.5.0
+    Checking objc2-app-kit v0.2.2
+    Checking egui_extras v0.37.0
+    Checking sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+    Checking wgpu-naga-bridge v30.0.2
+    Checking raw-window-metal v1.1.0
+    Checking core-graphics v0.23.2
+    Checking wgpu-hal v30.0.2
+    Checking sx-shell-core v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell-core)
+    Checking winit v0.30.13
+    Checking accesskit_macos v0.27.2
+    Checking winnow v1.0.5
+    Checking toml_parser v1.1.7+spec-1.1.0
+    Checking wgpu-core-deps-apple v30.0.2
+    Checking wgpu-core v30.0.2
+    Checking serde_spanned v1.1.3
+    Checking toml_datetime v1.1.3+spec-1.1.0
+    Checking accesskit_winit v0.34.2
+    Checking egui-winit v0.37.0
+    Checking toml v1.2.3+spec-1.1.0
+    Checking kittest v0.5.0
+   Compiling serde_core v1.0.229
+    Checking egui_kittest v0.37.0
+   Compiling itoa v1.0.19
+    Checking sx-color v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/color)
+   Compiling cfg-if v1.0.5
+   Compiling glob v0.3.4
+   Compiling clang-sys v1.9.1
+   Compiling prettyplease v0.3.0
+   Compiling rustix v1.1.6
+   Compiling bitflags v2.13.2
+   Compiling errno v0.3.15
+   Compiling filetime v0.2.30
+   Compiling minimal-lexical v0.2.1
+   Compiling nom v7.1.3
+   Compiling crc32fast v1.5.6
+    Checking wgpu v30.0.2
+    Checking egui-wgpu v0.37.0
+    Checking eframe v0.37.0
+   Compiling libloading v0.8.9
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+    Checking sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+   Compiling bindgen v0.73.2
+   Compiling miniz_oxide v0.9.1
+   Compiling cexpr v0.6.0
+   Compiling xattr v1.7.0
+   Compiling zmij v1.0.23
+   Compiling log v0.4.35
+   Compiling rustc-hash v2.1.3
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling serde_json v1.0.154
+   Compiling tar v0.4.46
+   Compiling heck v0.5.0
+    Checking quick-error v1.2.3
+    Checking hmac v0.12.1
+    Checking md-5 v0.10.6
+    Checking sha1 v0.10.7
+    Checking sx-http-codec v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/http-codec)
+    Checking num-bigint v0.4.8
+   Compiling constant_time_eq v0.6.2
+   Compiling nix v0.32.0
+    Checking typed-path v0.13.0
+    Checking sx-ffmpeg v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/ffmpeg)
+    Checking zip v9.8.2
+    Checking chrono v0.4.45
+    Checking sx-config v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/config)
+    Checking sx-zip-safe v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/zip-safe)
+    Checking bit-vec v0.8.0
+    Checking bit-set v0.8.0
+    Checking sx-test-support v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/test-support)
+    Checking fancy-regex v0.20.2
+   Compiling csv-core v0.1.13
+   Compiling ryu v1.0.23
+   Compiling csv v1.4.0
+   Compiling codepage-437 v0.1.0
+   Compiling encoding_rs v0.8.44
+    Checking num-rational v0.4.2
+    Checking num-iter v0.1.46
+    Checking num-complex v0.4.6
+   Compiling multiversion_no_op v1.0.0
+    Checking simdutf8 v0.1.5
+    Checking num v0.4.3
+    Checking sx-tokens v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/tokens)
+    Checking peresil v0.3.0
+    Checking typed-arena v1.7.0
+    Checking sxd-document v0.3.2
+    Checking rxing v0.9.4
+    Checking sxd-xpath v0.4.2
+    Checking sx-hotkeys-model v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/hotkeys-model)
+    Checking sx-uploaders v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/uploaders)
+    Checking sx-tools-data v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/tools-data)
+    Checking tempfile v3.27.0
+    Checking wait-timeout v0.2.1
+    Checking bit-vec v0.10.2
+    Checking bit-set v0.11.1
+    Checking rusty-fork v0.3.1
+    Checking rand_xorshift v0.5.0
+    Checking unarray v0.1.4
+    Checking core_detect v1.0.0
+    Checking sx-pipeline-plan v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/pipeline-plan)
+    Checking proptest v1.12.0
+    Checking sx-name-pattern v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/name-pattern)
+    Checking sx-native-message v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/native-message)
+    Checking sx-menu-model v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/menu-model)
+    Checking sx-sxcu v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/sxcu)
+    Checking sx-settings-model v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/settings-model)
+    Checking sx-feature-upload v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/upload)
+    Checking sx-recording-model v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/recording-model)
+    Checking sx-metadata v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/metadata)
+    Checking sx-feature-recording v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/recording)
+    Checking sx-capture-math v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/capture-math)
+    Checking sx-feature-tools-video v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-video)
+    Checking quick-xml v0.41.0
+    Checking sx-feature-settings v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/settings)
+    Checking sx-cli-args v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/cli-args)
+    Checking sx-history-format v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/history-format)
+    Checking sx-feature-jobs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/jobs)
+    Checking sx-feature-history v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/history)
+    Checking sx-feature-update v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/update)
+    Checking sx-feature-notifications v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/notifications)
+    Checking sx-feature-integration v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/integration)
+    Checking sx-feature-remote-storage v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/remote-storage)
+    Checking sx-feature-permissions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/permissions)
+    Checking sx-feature-auto-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/auto-capture)
+    Checking sx-feature-logs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/logs)
+    Checking sx-feature-actions-toolbar v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions-toolbar)
+    Checking sx-feature-actions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions)
+    Checking sx-feature-recovery v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recovery)
+    Checking sx-feature-hotkeys v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/hotkeys)
+    Checking sx-feature-watch-folders v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/watch-folders)
+    Checking sx-feature-appearance v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/appearance)
+    Checking sx-feature-recent v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recent)
+    Checking sx-e2e-client v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/e2e-client)
+    Checking sx-feature-tray v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tray)
+   Compiling alloca v0.4.0
+    Checking ciborium-io v0.2.2
+    Checking anstyle v1.0.14
+    Checking clap_lex v1.1.2
+    Checking ciborium-ll v0.2.2
+    Checking clap_builder v4.6.10
+    Checking itertools v0.13.0
+    Checking cast v0.3.0
+    Checking clap v4.6.10
+    Checking ciborium v0.2.2
+    Checking criterion-plot v0.8.2
+    Checking tinytemplate v1.2.1
+    Checking page_size v0.6.0
+    Checking anes v0.1.6
+    Checking oorandom v11.1.5
+    Checking asn1-rs v0.7.2
+    Checking criterion v0.8.2
+    Checking oid-registry v0.8.1
+    Checking der-parser v10.0.0
+    Checking md-5 v0.11.0
+    Checking moka v0.12.16
+   Compiling skia-bindings v0.158.0
+    Checking x509-parser v0.18.1
+    Checking prometheus v0.14.0
+    Checking unftp-core v0.1.1
+    Checking tokio-rustls v0.26.6
+    Checking unftp-sbe-fs v0.4.1
+    Checking libunftp v0.25.1
+    Checking rcgen v0.14.10
+    Checking serde_spanned v0.6.9
+    Checking toml_datetime v0.6.11
+    Checking toml_edit v0.22.27
+    Checking toml v0.8.23
+    Checking sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+    Checking sharex-native-host v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/native-host)
+    Checking xtask v0.0.0 (/Users/tam/data/ai/shareX_Rust/xtask)
+    Checking skia-safe v0.158.0
+    Checking sx-raster v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/raster)
+    Checking sx-codecs v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/codecs)
+    Checking sx-beautify v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/beautify)
+    Checking sx-annotations v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/annotations)
+    Checking sx-stitching v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/stitching)
+    Checking sx-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/effects)
+    Checking sx-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/tools-image)
+    Checking sx-feature-tasks v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tasks)
+    Checking sx-feature-tools-screen v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-screen)
+    Checking sx-feature-tools-data v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-data)
+    Checking sx-editor-core v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/editor-core)
+    Checking sx-feature-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-image)
+    Checking sx-feature-main-window v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/main-window)
+    Checking sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+    Checking sx-feature-workflows v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/workflows)
+    Checking sx-feature-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/capture)
+    Checking sx-feature-viewer v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/viewer)
+    Checking sx-feature-pin v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/pin)
+    Checking sx-feature-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/effects)
+    Checking sx-feature-print v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/print)
+    Checking sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+    Checking sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+    Checking sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Checking sharex-cli v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/cli)
+    Checking sx-geometry v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/geometry)
+    Checking sx-contracts v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/contracts)
+    Checking sx-l10n v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/l10n)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9m 49s
+EXIT 0
