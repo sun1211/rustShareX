@@ -1,0 +1,13 @@
+== green
+test a_failed_save_still_holds_the_pixels_for_the_retry ... ok
+test the_pixels_come_back_from_the_encoded_picture_when_a_step_asks ... ok
+test a_failed_upload_keeps_the_file_and_holds_no_pixels ... ok
+test a_retry_reads_the_saved_file ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+== safety filter
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s

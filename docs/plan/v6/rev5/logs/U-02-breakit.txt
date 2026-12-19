@@ -1,0 +1,10 @@
+== break-it U-02: skip drop_pixels for a failed task that saved its file
+test a_failed_save_still_holds_the_pixels_for_the_retry ... ok
+test the_pixels_come_back_from_the_encoded_picture_when_a_step_asks ... FAILED
+test a_failed_upload_keeps_the_file_and_holds_no_pixels ... FAILED
+test a_retry_reads_the_saved_file ... ok
+thread 'the_pixels_come_back_from_the_encoded_picture_when_a_step_asks' (27490659) panicked at features/domain/tasks/tests/pipeline_release.rs:140:5:
+thread 'a_failed_upload_keeps_the_file_and_holds_no_pixels' (27490657) panicked at features/domain/tasks/tests/pipeline_release.rs:99:5:
+assertion `left == right` failed: the failed task still holds pixels
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+restored: identical
