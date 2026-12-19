@@ -77,3 +77,22 @@ fn the_size_scenario_runs_on_a_busy_machine() {
     // Clean up
     let _ = std::fs::remove_dir_all(&out);
 }
+
+/// Covers: [PROC1] row N-27: `--quiet-check` only reads the machine: with a busy process it names it and exits with 3
+#[test]
+fn the_quiet_check_flag_names_the_busy_process_and_exits_with_3() {
+    let mut busy = busy_process();
+    // No scenario, no binary: the flag reads the machine and measures nothing
+    let result = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .args(["resource", "--quiet-check"])
+        .output()
+        .expect("xtask runs");
+    busy.kill().unwrap();
+    busy.wait().unwrap();
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    // Exit code 3 is NOT VERIFIED, as for a scenario
+    assert_eq!(result.status.code(), Some(3), "{stderr}");
+    assert!(stderr.contains("NOT VERIFIED"), "{stderr}");
+    // The busy process is named with its command
+    assert!(stderr.contains("yes"), "{stderr}");
+}

@@ -1,0 +1,31 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling xtask v0.0.0 (/Users/tam/data/ai/shareX_Rust/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.15s
+     Running tests/resource_quiet.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/2c1ece4200d1f1bd/out/resource_quiet-2c1ece4200d1f1bd)
+
+running 3 tests
+test the_quiet_check_flag_names_the_busy_process_and_exits_with_3 ... FAILED
+test the_size_scenario_runs_on_a_busy_machine ... ok
+test a_measuring_scenario_on_a_busy_machine_is_not_verified_and_exits_with_3 ... ok
+
+failures:
+
+---- the_quiet_check_flag_names_the_busy_process_and_exits_with_3 stdout ----
+
+thread 'the_quiet_check_flag_names_the_busy_process_and_exits_with_3' (25392747) panicked at xtask/tests/resource_quiet.rs:94:5:
+assertion `left == right` failed: xtask resource: usage: cargo xtask resource --scenario <start-silent|start-window|idle-real|idle-first-run|idle-tray|idle-matrix|idle-window|wake-main|wake-capture|soak-35|size> [--commit <id>] [--phase both|captures|editor] | --check [--scope ci|local]
+
+  left: Some(1)
+ right: Some(3)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_quiet_check_flag_names_the_busy_process_and_exits_with_3
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.98s
+
+error: test failed, to rerun pass `-p xtask --test resource_quiet`
+error: 1 target failed:
+    `-p xtask --test resource_quiet`

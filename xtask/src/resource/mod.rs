@@ -162,8 +162,12 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
             Err("a hard gate or a ratchet is broken (lines marked FAIL above)".to_owned())
         };
     }
+    // `--quiet-check` only reads the machine (the monitor of the owner's session asks it every few minutes)
+    if args.iter().any(|a| a == "--quiet-check") {
+        return quiet::status(&MacSampler);
+    }
     let name = flag_value(args, "--scenario")?.ok_or(format!(
-        "usage: cargo xtask resource --scenario <{}> [--commit <id>] [--phase both|captures|editor] | --check [--scope ci|local]",
+        "usage: cargo xtask resource --scenario <{}> [--commit <id>] [--phase both|captures|editor] | --check [--scope ci|local] | --quiet-check",
         Scenario::ALL.map(Scenario::name).join("|")
     ))?;
     let scenario = Scenario::parse(name).ok_or(format!("unknown scenario `{name}`"))?;
@@ -193,21 +197,11 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     // A scenario that times, counts or samples a running app counts only in a quiet environment (row N-27, owner answer S5);
     // the check runs once, before the first run, and `size` (a file) is exempt
     if scenario.needs_quiet() {
-        let text = sample::Sampler::busiest(&MacSampler, quiet::QUIET_WINDOW_SECS)?;
-        let busy = quiet::busy_processes(&text, quiet::QUIET_LIMIT_PERCENT, std::process::id())?;
-        // Another process above the limit: nothing is measured and the verdict is NOT VERIFIED (exit code 3)
-        if !busy.is_empty() {
-            return Err(quiet::not_verified_message(
-                scenario.name(),
-                &busy,
-                &format!("cargo xtask resource {}", args.join(" ")),
-            ));
-        }
-        println!(
-            "xtask resource: quiet check ok (no other process above {} % CPU in {} s)",
-            quiet::QUIET_LIMIT_PERCENT,
-            quiet::QUIET_WINDOW_SECS
-        );
+        quiet::require_quiet(
+            &MacSampler,
+            scenario.name(),
+            &format!("cargo xtask resource {}", args.join(" ")),
+        )?;
     }
     // Which half of the soak to make (only `soak-35` accepts the flag)
     let phase = soak_phase(args, scenario)?;

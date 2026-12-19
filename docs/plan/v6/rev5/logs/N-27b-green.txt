@@ -1,0 +1,212 @@
+   Compiling xtask v0.0.0 (/Users/tam/data/ai/shareX_Rust/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.95s
+     Running unittests src/main.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/34bbec0eee39548d/out/xtask-34bbec0eee39548d)
+
+running 103 tests
+test budget::tests::rows_parse_with_integer_and_float_numbers ... ok
+test budget::tests::within_budget_passes_and_each_limit_fails_alone ... ok
+test budget::tests::update_rewrites_only_rust_ms_and_keeps_comments ... ok
+test budget::tests::medians_are_read_from_a_criterion_tree ... ok
+test clean::tests::the_script_exists_next_to_the_xtask_crate ... ok
+test comments::tests::density_fixture_fails_then_passes ... ok
+test comments::tests::control_flow_fixture_fails_then_passes ... ok
+test comments::tests::hook_json_names_the_edited_file ... ok
+test comments::tests::invalid_source_is_an_error_not_a_pass ... ok
+unknown option: --bogus
+test comments::tests::regex_fixture_fails_then_passes ... ok
+test comments::tests::short_functions_and_generated_files_are_exempt ... ok
+test comments::tests::trailing_comment_detection_ignores_slashes_in_strings ... ok
+test comments::tests::unsafe_fixture_fails_then_passes ... ok
+test e2e::tests::arguments_and_selection ... ok
+test e2e::tests::civil_date_converts_days ... ok
+test e2e::tests::libtest_lines_become_statuses ... ok
+test e2e::tests::rewrite_adds_unknown_tests_and_is_idempotent ... ok
+test e2e::tests::rewrite_ignores_a_suite_without_a_section ... ok
+test e2e::tests::slug_matches_a_title_to_its_rust_name ... ok
+test e2e::tests::rewrite_sets_the_os_column_and_date_of_a_known_row ... ok
+test fixtures::tests::aws_key_shape_is_a_secret ... ok
+test fixtures::tests::check_flags_missing_rows_missing_files_and_secrets ... ok
+Usage: scripts/clean.sh [--dry-run] [--yes] [--keep-assets]
+
+Removes the generated files of this checkout and of each agent worktree in .claude/worktrees, and the test leftovers
+in the system temp folder (sharex-*, sx-*, xtask-*, sxcu-*, parity-*; yours, unchanged for an hour).
+
+Always kept: target/parity (layout comparison pictures) and the agent worktrees themselves in .claude/worktrees (only
+their generated files go; their own work stays).
+
+  --dry-run      list what would be removed, remove nothing
+  --yes          do not ask for confirmation (needed when stdin is not a terminal)
+  --keep-assets  keep what is slow to get back: downloaded spike assets (fonts, models, ONNX runtime, tessdata,
+                 sample pictures), fixtures/sxcu-public, target/ts-oracle (needs Node + pnpm) and
+                 target/fake-ffmpeg. Everything else is removed.
+  --help         show this text
+Usage: scripts/clean.sh [--dry-run] [--yes] [--keep-assets]
+
+Removes the generated files of this checkout and of each agent worktree in .claude/worktrees, and the test leftovers
+in the system temp folder (sharex-*, sx-*, xtask-*, sxcu-*, parity-*; yours, unchanged for an hour).
+
+Always kept: target/parity (layout comparison pictures) and the agent worktrees themselves in .claude/worktrees (only
+their generated files go; their own work stays).
+
+  --dry-run      list what would be removed, remove nothing
+  --yes          do not ask for confirmation (needed when stdin is not a terminal)
+  --keep-assets  keep what is slow to get back: downloaded spike assets (fonts, models, ONNX runtime, tessdata,
+                 sample pictures), fixtures/sxcu-public, target/ts-oracle (needs Node + pnpm) and
+                 target/fake-ffmpeg. Everything else is removed.
+  --help         show this text
+test fixtures::tests::oracle_check_fails_on_unlisted_file_and_wrong_checksum ... ok
+test clean::tests::an_unknown_option_is_refused_by_the_script ... ok
+test fixtures::tests::sha256_matches_known_vectors ... ok
+test clean::tests::help_reaches_the_script_and_succeeds_without_deleting_anything ... ok
+test i18n_import::tests::maps_by_english_text_and_drops_accelerators ... ok
+test i18n_import::tests::parses_resx_values_entities_and_skips_binary_resources ... ok
+test i18n_import::tests::the_most_frequent_translation_wins_and_two_runs_are_identical ... ok
+test orig_check::tests::matching_pin_without_directory_passes ... ok
+test i18n_import::tests::unusable_translations_fall_back_to_english ... ok
+test orig_check::tests::missing_commit_prints_the_fetch_command ... ok
+test orig_check::tests::pin_file_parsing_rejects_malformed_input ... ok
+test orig_check::tests::reappearing_directory_fails ... ok
+test orig_check::tests::wrong_tree_id_fails ... ok
+test parity::tests::a_png_size_is_read_from_its_header ... ok
+test parity::tests::a_state_maps_to_its_design_section ... ok
+test parity::tests::the_kinds_table_is_read_from_its_rows ... ok
+test parity::tests::ui_p_1_01_the_old_pictures_are_read_from_the_reference_folder ... ok
+test parity::tests::ui_p_1_02_a_sidecar_scale_of_one_is_not_halved_by_a_guess ... ok
+test parity_image::tests::a_two_x_picture_is_averaged_to_logical_pixels ... ok
+test clean::tests::a_worktrees_folder_that_lost_its_git_link_is_left_alone_and_is_not_an_error ... ok
+test fixtures::tests::generated_layouts_equal_the_ts_fixtures_pixel_for_pixel ... ok
+test parity_image::tests::only_long_runs_are_boundaries ... ok
+test parity_image::tests::a_different_size_is_reported ... ok
+test parity_image::tests::font_differences_do_not_change_the_verdict ... ok
+test parity_image::tests::a_wider_sidebar_is_reported ... ok
+test clean::tests::old_test_leftovers_in_the_temp_folder_are_removed_and_fresh_or_foreign_ones_stay ... ok
+test clean::tests::cleaning_removes_generated_files_and_keeps_the_parity_pictures_worktrees_and_own_work ... ok
+test parity_image::tests::r1_a_control_row_only_in_electron_is_not_layout_ok ... ok
+test clean::tests::a_path_that_cannot_be_deleted_is_reported_and_the_others_still_go ... ok
+test port_count::tests::counts_it_and_test_openers_only ... ok
+test port_count::tests::every_case_needs_exactly_one_home ... ok
+test port_count::tests::only_full_ts_paths_are_resolved ... ok
+test settings_readers::tests::a_dotted_path_is_read_by_its_last_segment ... ok
+test settings_readers::tests::a_key_written_in_a_macro_or_read_as_a_field_counts ... ok
+test settings_readers::tests::a_path_nobody_reads_is_reported_with_its_line ... ok
+test settings_readers::tests::an_acronym_stays_one_word_in_the_field_name ... ok
+test settings_readers::tests::code_in_test_modules_and_test_functions_is_not_a_reader ... ok
+test settings_readers::tests::the_allow_list_needs_a_reason_and_goes_stale_when_the_gap_closes ... ok
+test settings_readers::tests::the_document_name_or_the_snake_case_field_is_a_reader ... ok
+test settings_readers::tests::the_paths_a_page_shows_are_found_and_actions_are_not_paths ... ok
+test status::tests::existing_rows_keep_status_owner_and_notes ... ok
+test status::tests::new_cards_are_inserted_after_their_phase_as_todo ... ok
+test parity::tests::r4_measure_one_compares_the_rust_picture_with_the_electron_picture ... ok
+test structure::tests::contracts_reject_logic_but_allow_const_fn_and_trait_impls ... ok
+test structure::tests::duplicates_reject_repeated_contribution_ids ... ok
+test structure::tests::layers_rejects_feature_to_feature_dependency ... ok
+test structure::tests::boundaries_reject_ui_reach_and_native_crates ... ok
+test structure::tests::only_the_optional_ui_edge_of_a_declared_ui_feature_may_reach_l4 ... ok
+test trace::ids::tests::card_ids_finds_cards_and_ignores_prose ... ok
+test trace::ids::tests::inventory_rows_with_the_card_right_of_the_sources_keep_their_owner ... ok
+test trace::ids::tests::ranges_expand_with_padding ... ok
+test trace::ids::tests::rows_become_items_with_owner_cards ... ok
+test trace::ports::tests::field_stops_at_the_next_label ... ok
+test trace::ports::tests::rust_card_ids_are_recognised ... ok
+test trace::tags::tests::a_running_test_still_earns_coverage ... ok
+test trace::tags::tests::an_ignored_test_does_not_hide_its_neighbours ... ok
+test trace::tags::tests::an_ignored_test_earns_no_coverage ... ok
+test trace::tags::tests::brackets_yield_ids_and_flag_ranges ... ok
+test trace::tags::tests::e2e_folder_counts_as_e2e_and_visual_as_visual ... ok
+test trace::tags::tests::ignore_is_found_before_test_and_across_a_wrapped_reason ... ok
+test trace::tags::tests::ignored_tests_are_still_counted_as_tests ... ok
+test trace::tags::tests::tags_outside_a_test_item_still_count ... ok
+test trace::tests::card_mode_limits_to_the_card ... ok
+test trace::tests::e2e_tag_counts_for_the_e2e_side ... ok
+test trace::tests::enforce_fails_on_a_done_card_without_tests_and_passes_with_them ... ok
+test trace::tests::range_tags_are_refused ... ok
+test trace::tests::report_mode_does_not_fail_and_todo_cards_are_not_enforced ... ok
+test ui_rule::tests::boolean_and_nested_arguments_fail ... ok
+test ui_rule::tests::convention_8_2_bad_example_fails ... ok
+test ui_rule::tests::convention_8_2_good_example_passes ... ok
+test ui_rule::tests::exemptions_pass ... ok
+test ui_rule::tests::invalid_source_is_an_error ... ok
+test ui_rule::tests::multi_statement_arms_fail ... ok
+test ui_rule::tests::scope_matches_ui_modules_only ... ok
+test structure::tests::layers_rejects_upward_dependency_and_accepts_downward ... ok
+test parity_image::tests::r1_a_control_row_only_in_rust_is_not_layout_ok ... ok
+test parity_image::tests::r1_a_row_touching_the_picture_edge_is_ignored ... ok
+test parity_image::tests::rows_that_start_lower_are_reported ... ok
+test parity_image::tests::r3_a_verdict_other_than_layout_ok_says_why ... ok
+test parity_image::tests::r5_losing_more_than_ten_percent_of_the_boundary_length_is_not_layout_ok ... ok
+test parity_image::tests::r2_a_divider_moved_by_up_to_four_px_stays_layout_ok ... ok
+
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.45s
+
+     Running tests/resource.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/20898b76951f18a8/out/resource-20898b76951f18a8)
+
+running 29 tests
+test resource_cases::a_half_soak_has_its_own_results_file ... ok
+test resource_cases::a_sample_file_name_holds_the_phase_the_run_the_point_and_the_tool ... ok
+test resource_cases::a_commit_label_that_is_not_a_plain_id_is_refused ... ok
+test resource_cases::a_commit_flag_labels_the_run_with_the_commit_of_the_binary ... ok
+test resource_cases::a_top_answer_without_a_sample_is_an_error_and_not_a_quiet_machine ... ok
+test resource_cases::an_unknown_phase_or_a_phase_on_another_scenario_is_refused ... ok
+test resource_cases::exactly_the_limit_is_still_quiet_and_a_tenth_above_is_not ... ok
+test resource_cases::a_row_without_a_scope_is_local ... ok
+test resource_cases::check_prints_min_median_and_max_of_the_runs ... ok
+test resource_cases::check_names_the_metric_that_breaks_a_hard_gate ... ok
+test resource_cases::idle_matrix_runs_each_flag_combination_exactly_once ... ok
+test resource_cases::a_ci_scope_row_fails_the_job_and_a_local_scope_row_only_warns ... ok
+test resource_cases::a_sample_is_saved_into_a_new_folder_as_it_is ... ok
+test resource_cases::only_the_size_scenario_is_exempt_from_the_quiet_check ... ok
+test resource_cases::every_gate_row_has_the_scope_of_plan_x1 ... ok
+test resource_cases::idle_matrix_reports_threads_for_every_variant ... ok
+test resource_cases::a_timed_launch_runs_with_an_empty_home_of_its_own ... ok
+test resource_cases::reads_the_footprint_and_malloc_large_from_footprint_output ... ok
+test resource_cases::the_harness_and_top_do_not_make_the_machine_busy ... ok
+test resource_cases::reads_cpu_wakeups_and_power_from_a_top_window ... ok
+test resource_cases::t1a_is_reduced_by_the_rule_of_d16 ... ok
+test resource_cases::the_not_verified_message_names_the_scenario_the_busy_processes_and_the_command ... ok
+test resource_cases::the_soak_phase_selects_the_captures_the_editor_cycles_or_both ... ok
+test resource_cases::the_budgets_file_matches_the_plan_gates ... ok
+test resource_cases::wakeups_of_a_window_are_the_growth_of_the_counter_between_the_two_samples ... ok
+test resource_cases::the_quiet_check_reads_the_last_sample_of_a_real_top_output ... ok
+test resource_cases::without_the_commit_flag_the_label_is_the_head_of_the_checkout ... ok
+test resource_cases::only_idle_first_run_leaves_the_start_screen_on ... ok
+test resource_cases::the_mac_sampler_returns_the_raw_text_of_footprint_and_vmmap_for_a_live_process ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.76s
+
+     Running tests/resource_quiet.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/2c1ece4200d1f1bd/out/resource_quiet-2c1ece4200d1f1bd)
+
+running 3 tests
+test the_size_scenario_runs_on_a_busy_machine ... ok
+test a_measuring_scenario_on_a_busy_machine_is_not_verified_and_exits_with_3 ... ok
+test the_quiet_check_flag_names_the_busy_process_and_exits_with_3 ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.31s
+
+     Running tests/resource_rules.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/bff403f07d29a061/out/resource_rules-bff403f07d29a061)
+
+running 7 tests
+test resource_rules_cases::no_bare_repaint_finds_the_bare_call_and_passes_the_delayed_one ... ok
+test resource_rules_cases::no_large_vec_clone_finds_a_pixel_copy_in_capture_and_tasks_only ... ok
+test resource_rules_cases::no_stored_context_finds_a_field_and_a_clone_and_passes_a_borrow ... ok
+test resource_rules_cases::no_file_uri_finds_a_file_picture_and_passes_a_thumbnail ... ok
+test resource_rules_cases::idle_audit_finds_a_short_constant_wait_and_passes_the_rest ... ok
+test resource_rules_cases::a_warn_mode_check_prints_and_exits_zero_and_an_enforcing_one_exits_one ... ok
+test resource_rules_cases::an_allow_entry_needs_a_reason_and_must_match_something ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/resource_size.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/3839b8ec95327356/out/resource_size-3839b8ec95327356)
+
+running 4 tests
+test resource_size_cases::a_symbol_names_its_defining_crate ... ok
+test resource_size_cases::update_ratchet_lowers_sets_and_never_raises ... ok
+test resource_size_cases::the_ratchet_rejects_growth_and_accepts_shrinking ... ok
+test resource_size_cases::sections_and_crate_attribution_from_a_fixture ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.32s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.35s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s

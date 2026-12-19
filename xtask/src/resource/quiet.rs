@@ -1,6 +1,8 @@
 //! The quiet-environment check (row N-27, owner answer S5 of 2026-12-19): a measuring scenario counts only on a machine where
 //! no other process uses more than 5 % of a CPU (plan P-02 step 2).
 
+use super::sample::Sampler;
+
 /// A process above the limit.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Busy {
@@ -71,12 +73,11 @@ pub(crate) fn busy_processes(top_text: &str, limit: f64, own_pid: u32) -> Result
     Ok(busy)
 }
 
-/// How many busy processes the message names before it counts the rest.
+/// How many busy processes a message names before it counts the rest.
 const NAMED_AT_MOST: usize = 5;
 
-/// The message of a scenario that was not measured because the machine is not quiet: the verdict word first, the busy
-/// processes, what was not written and the command to run in a quiet environment.
-pub(crate) fn not_verified_message(scenario: &str, busy: &[Busy], command: &str) -> String {
+/// The busy processes as one line: the first few with their pid and share, then the count of the rest.
+fn describe(busy: &[Busy]) -> String {
     // The first few processes with their pid and share
     let mut list = busy
         .iter()
@@ -90,7 +91,47 @@ pub(crate) fn not_verified_message(scenario: &str, busy: &[Busy], command: &str)
     if rest > 0 {
         list.push_str(&format!(", and {rest} more"));
     }
+    list
+}
+
+/// The message of a scenario that was not measured because the machine is not quiet: the verdict word first, the busy
+/// processes, what was not written and the command to run in a quiet environment.
+pub(crate) fn not_verified_message(scenario: &str, busy: &[Busy], command: &str) -> String {
     format!(
-        "NOT VERIFIED: `{scenario}` counts only in a quiet environment, and these processes use more than {QUIET_LIMIT_PERCENT:.0} % of a CPU: {list}. Nothing was measured and no results file was written. To measure it, run this in a quiet environment: {command}"
+        "NOT VERIFIED: `{scenario}` counts only in a quiet environment, and these processes use more than {QUIET_LIMIT_PERCENT:.0} % of a CPU: {}. Nothing was measured and no results file was written. To measure it, run this in a quiet environment: {command}",
+        describe(busy)
     )
+}
+
+/// Reads the machine for `QUIET_WINDOW_SECS` and returns the processes above the limit, except this harness and `top`.
+fn busy_now(sampler: &dyn Sampler) -> Result<Vec<Busy>, String> {
+    let text = sampler.busiest(QUIET_WINDOW_SECS)?;
+    busy_processes(&text, QUIET_LIMIT_PERCENT, std::process::id())
+}
+
+/// The gate of a measuring scenario (`label`) or case: `Ok` on a quiet machine, else the NOT VERIFIED message with `command`.
+pub(crate) fn require_quiet(sampler: &dyn Sampler, label: &str, command: &str) -> Result<(), String> {
+    let busy = busy_now(sampler)?;
+    // Another process above the limit: nothing is measured
+    if !busy.is_empty() {
+        return Err(not_verified_message(label, &busy, command));
+    }
+    println!(
+        "xtask: quiet check ok (no other process above {QUIET_LIMIT_PERCENT} % CPU in {QUIET_WINDOW_SECS} s)"
+    );
+    Ok(())
+}
+
+/// `cargo xtask resource --quiet-check`: says whether the machine is quiet now and measures nothing.
+pub(crate) fn status(sampler: &dyn Sampler) -> Result<(), String> {
+    let busy = busy_now(sampler)?;
+    // A busy machine is NOT VERIFIED (exit code 3), the same verdict as a scenario that would have been refused
+    if !busy.is_empty() {
+        return Err(format!(
+            "NOT VERIFIED: the machine is not quiet, these processes use more than {QUIET_LIMIT_PERCENT:.0} % of a CPU: {}",
+            describe(&busy)
+        ));
+    }
+    println!("quiet: no other process above {QUIET_LIMIT_PERCENT} % CPU in {QUIET_WINDOW_SECS} s");
+    Ok(())
 }

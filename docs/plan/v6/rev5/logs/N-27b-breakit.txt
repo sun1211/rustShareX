@@ -1,0 +1,4 @@
+== break-it: --quiet-check on a busy machine loses the NOT VERIFIED verdict (exit 1, not 3)
+test the_quiet_check_flag_names_the_busy_process_and_exits_with_3 ... FAILED
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.31s
+restored: quiet.rs identical
