@@ -294,25 +294,24 @@ pub(super) fn cg_image_to_rgba(image: &CGImage, opaque: bool) -> PlatformResult<
         .ok_or_else(|| PlatformError::Io("the image has no pixel data".into()))?;
     let data = CGDataProvider::data(Some(&provider))
         .ok_or_else(|| PlatformError::Io("the image data could not be copied".into()))?;
-    let bytes = data.to_vec();
     let (w32, h32) = (
         u32::try_from(w).map_err(|_| PlatformError::Io("image too wide".into()))?,
         u32::try_from(h).map_err(|_| PlatformError::Io("image too tall".into()))?,
     );
-    let mut rgba = frame::to_rgba(
-        &bytes,
+    // SAFETY: `data` is the copy the provider made for this call and no other handle to it exists, so its bytes do not change
+    // while they are read; reading them in place saves a second full-size copy (row K-01)
+    let bytes = unsafe { data.as_bytes_unchecked() };
+    // One pass from the OS bytes into the picture's own buffer; premultiplied sources (cursors) become straight alpha
+    frame::rgba_image_from_rows(
+        bytes,
         w32,
         h32,
         CGImage::bytes_per_row(Some(image)),
         order,
         opaque,
+        premultiplied && !opaque,
     )
-    .ok_or_else(|| PlatformError::Io("the image data does not match its size".into()))?;
-    // Premultiplied sources (cursors) become straight alpha, which is what `RgbaImage` holds
-    if premultiplied && !opaque {
-        frame::unpremultiply(&mut rgba);
-    }
-    frame::rgba_image(w32, h32, rgba).ok_or_else(|| PlatformError::Io("bad image size".into()))
+    .ok_or_else(|| PlatformError::Io("the image data does not match its size".into()))
 }
 
 /// The PNG bytes of an `NSImage`, `None` when it cannot be rendered.

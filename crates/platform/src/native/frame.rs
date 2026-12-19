@@ -21,17 +21,9 @@ pub fn rgba_image(width: u32, height: u32, data: Vec<u8>) -> Option<RgbaImage> {
     })
 }
 
-/// Converts rows of 4-byte pixels with the channels in `order` (index of R, G, B, A inside one source pixel) to
-/// RGBA. `row_bytes` may exceed `width * 4` (row padding). With `opaque` the alpha byte is forced to 255, which is
-/// what a screen grab means even when the source says "skip" for that byte. `None` for a buffer that is too short.
-pub fn to_rgba(
-    src: &[u8],
-    width: u32,
-    height: u32,
-    row_bytes: usize,
-    order: [usize; 4],
-    opaque: bool,
-) -> Option<Vec<u8>> {
+/// Checks that `src` holds `height` rows of `width` 4-byte pixels at a stride of `row_bytes`; the last row needs only its
+/// pixels, not the padding after them. `None` for a stride that is too small or a buffer that is too short.
+fn rows_fit(src: &[u8], width: u32, height: u32, row_bytes: usize) -> Option<()> {
     let (w, h) = (width as usize, height as usize);
     // One row needs `w * 4` bytes of the stride
     if row_bytes < w.checked_mul(4)? {
@@ -47,21 +39,90 @@ pub fn to_rgba(
     if src.len() < needed {
         return None;
     }
-    let mut out = Vec::with_capacity(w * h * 4);
+    Some(())
+}
+
+/// Writes the pixels of `src` into `out` (`width * height * 4` bytes) with the channels reordered as `order` says; the one loop
+/// behind `to_rgba` and `rgba_image_from_rows`. With `opaque` the alpha byte is forced to 255.
+fn convert_rows(
+    src: &[u8],
+    width: usize,
+    row_bytes: usize,
+    order: [usize; 4],
+    opaque: bool,
+    out: &mut [u8],
+) -> Option<()> {
+    // A picture without pixels has no rows to convert (and `chunks_exact_mut(0)` would panic)
+    if width == 0 {
+        return Some(());
+    }
     // Row by row so the padding at the end of each source row is skipped
-    for row in 0..h {
-        let line = src.get(row * row_bytes..row * row_bytes + w * 4)?;
+    for (row, target) in out.chunks_exact_mut(width * 4).enumerate() {
+        let line = src.get(row * row_bytes..row * row_bytes + width * 4)?;
         // Four bytes per pixel, reordered into R, G, B, A
-        for px in line.as_chunks::<4>().0 {
+        for (px, dst) in line.as_chunks::<4>().0.iter().zip(target.as_chunks_mut::<4>().0) {
             let channel = |i: usize| px.get(order[i]).copied().unwrap_or(0);
-            out.push(channel(0));
-            out.push(channel(1));
-            out.push(channel(2));
             // A screen is opaque whatever the unused byte held
-            out.push(if opaque { 255 } else { channel(3) });
+            let alpha = if opaque { 255 } else { channel(3) };
+            *dst = [channel(0), channel(1), channel(2), alpha];
         }
     }
+    Some(())
+}
+
+/// Converts rows of 4-byte pixels with the channels in `order` (index of R, G, B, A inside one source pixel) to
+/// RGBA. `row_bytes` may exceed `width * 4` (row padding). With `opaque` the alpha byte is forced to 255, which is
+/// what a screen grab means even when the source says "skip" for that byte. `None` for a buffer that is too short.
+pub fn to_rgba(
+    src: &[u8],
+    width: u32,
+    height: u32,
+    row_bytes: usize,
+    order: [usize; 4],
+    opaque: bool,
+) -> Option<Vec<u8>> {
+    // The geometry must fit the bytes before anything is allocated
+    rows_fit(src, width, height, row_bytes)?;
+    let (w, h) = (width as usize, height as usize);
+    // The output is `width * height * 4` bytes, computed with overflow checks
+    let mut out = vec![0_u8; w.checked_mul(h)?.checked_mul(4)?];
+    // The shared loop fills it row by row
+    convert_rows(src, w, row_bytes, order, opaque, &mut out)?;
     Some(out)
+}
+
+/// `len` zero bytes in the shared buffer a picture keeps.
+#[allow(unsafe_code)]
+fn zeroed_bytes(len: usize) -> Arc<[u8]> {
+    // SAFETY: an all-zero byte is a valid `u8`, so the zero-filled slice is fully initialised
+    unsafe { Arc::<[u8]>::new_zeroed_slice(len).assume_init() }
+}
+
+/// Like `to_rgba`, but the result is the shared picture itself: the converted pixels are written straight into the
+/// `Arc<[u8]>` it keeps, so a grab never holds a second full-size copy of them (row K-01). With `straighten` the colours of a
+/// premultiplied source are divided by their alpha before the picture is returned.
+pub fn rgba_image_from_rows(
+    src: &[u8],
+    width: u32,
+    height: u32,
+    row_bytes: usize,
+    order: [usize; 4],
+    opaque: bool,
+    straighten: bool,
+) -> Option<RgbaImage> {
+    // The geometry must fit the bytes before anything is allocated
+    rows_fit(src, width, height, row_bytes)?;
+    let (w, h) = (width as usize, height as usize);
+    // The picture's own buffer, `width * height * 4` bytes, computed with overflow checks
+    let mut data = zeroed_bytes(w.checked_mul(h)?.checked_mul(4)?);
+    // The buffer is not shared yet, so it can be written
+    let out = Arc::get_mut(&mut data)?;
+    convert_rows(src, w, row_bytes, order, opaque, out)?;
+    // Premultiplied sources (cursors) become straight alpha, which is what `RgbaImage` holds
+    if straighten {
+        unpremultiply(out);
+    }
+    Some(RgbaImage { width, height, data })
 }
 
 /// The pixels of `image` inside the rectangle `(x, y, w, h)`, copied exactly (no resampling).

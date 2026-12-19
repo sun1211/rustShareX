@@ -1,0 +1,31 @@
+== break-it: the extra full-size copy of the OS bytes is back (to_vec)
+test native::macos::capture::tests::a_grab_allocates_one_frame ... FAILED
+the grab held 16588816 bytes at once for a frame of 8294400 bytes
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.34s
+error: test failed, to rerun pass `-p sx-platform --lib`
+restored: crates/platform/src/native/macos/support.rs identical
+== break-it: the picture is built the old way (a Vec, then Arc::from)
+test native::macos::capture::tests::a_grab_allocates_one_frame ... FAILED
+the grab held 16588816 bytes at once for a frame of 8294400 bytes
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.46s
+error: test failed, to rerun pass `-p sx-platform --lib`
+restored: crates/platform/src/native/frame.rs identical
+== break-it NOT APPLIED: red and blue are swapped in the output
+== break-it: a premultiplied source is not straightened
+test native::macos::capture::tests::a_translucent_premultiplied_pixel_becomes_straight_alpha ... FAILED
+  left: [50, 25, 0, 100]
+ right: [128, 64, 0, 100]
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.32s
+error: test failed, to rerun pass `-p sx-platform --lib`
+restored: crates/platform/src/native/frame.rs identical
+== NOTE: the 'red and blue are swapped' break-it above was NOT APPLIED (rustfmt had split the line); redone here with the real text
+== break-it (redone): red and blue are swapped in the output
+test native::frame::tests::to_rgba_reorders_channels_and_skips_row_padding ... FAILED
+test native::macos::capture::tests::a_grab_has_the_same_pixels_as_before ... FAILED
+test native::macos::capture::tests::a_translucent_premultiplied_pixel_becomes_straight_alpha ... FAILED
+test native::macos::capture::tests::a_picture_in_the_display_colour_space_reads_in_srgb ... FAILED
+test result: FAILED. 19 passed; 4 failed; 0 ignored; 0 measured; 53 filtered out; finished in 0.30s
+error: test failed, to rerun pass `-p sx-platform --lib`
+restored: frame.rs identical
+== green again after the restores
+test result: ok. 76 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s

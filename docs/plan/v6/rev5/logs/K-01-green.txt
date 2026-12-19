@@ -1,0 +1,85 @@
+   Compiling sx-platform v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/platform)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 12.06s
+     Running unittests src/lib.rs (/Users/tam/sharex-rev5/target-xt/debug/build/sx-platform/28a74da058a33718/out/sx_platform-28a74da058a33718)
+
+running 76 tests
+test native::frame::tests::unpremultiply_divides_colour_by_alpha ... ok
+test native::frame::tests::crop_rejects_empty_and_outside_rectangles ... ok
+test native::frame::tests::blend_over_mixes_by_alpha_and_clips ... ok
+test native::frame::tests::crop_copies_the_inner_rectangle_exactly ... ok
+test native::frame::tests::to_rgba_reorders_channels_and_skips_row_padding ... ok
+test native::macos::hooks::tests::buttons_map_to_one_two_and_three ... ok
+test native::macos::hooks::tests::moves_and_drags_are_moves ... ok
+test native::macos::hooks::tests::other_event_types_are_ignored ... ok
+test native::macos::hooks::tests::the_mask_holds_exactly_the_mapped_types ... ok
+test native::macos::media::tests::screens_are_found_by_their_pseudo_name ... ok
+test native::macos::media::tests::routing_drivers_are_found_by_name ... ok
+test native::macos::media::tests::a_routing_driver_is_a_loopback_and_not_a_microphone ... ok
+test native::macos::media::tests::the_first_device_of_a_name_wins_and_empty_names_are_skipped ... ok
+test native::macos::media::tests::the_real_machine_lists_microphones_and_one_camera ... ok
+test native::macos::system_audio::tests::a_mono_source_fills_both_channels ... ok
+test native::macos::system_audio::tests::planar_float_becomes_interleaved_s16le_clipped ... ok
+test native::macos::windows::tests::the_own_window_is_the_one_of_this_process_at_the_asked_place ... ok
+test tests::fake_paths_are_distinct_folders_under_the_root ... ok
+test tests::fake_process_next_line_after_kill_is_the_end ... ok
+test tests::fake_process_next_line_tags_streams_and_ends ... ok
+test tests::fake_process_runner_follows_the_behaviour_table_and_records_argv ... ok
+test tests::fake_process_runner_passes_its_contract ... ok
+test tests::fake_process_streams_lines_and_passes_its_contract ... ok
+test tests::fake_single_instance_passes_its_contract ... ok
+test tests::fake_updater_passes_its_contract ... ok
+test tests::integration_policy_and_permission_fakes_pass_their_contracts ... ok
+test tests::manual_watcher_passes_the_watcher_contract ... ok
+test tests::memory_file_system_moves_directories_with_their_children_and_refuses_file_in_the_way ... ok
+test tests::clock_and_random_fakes_pass_their_contracts_and_are_deterministic ... ok
+test tests::memory_file_system_write_is_all_or_nothing ... ok
+test tests::memory_file_system_passes_the_file_system_contract ... ok
+test tests::name_matches_wildcards ... ok
+test tests::permission_request_honours_a_scripted_denial_and_keeps_decided_status ... ok
+test tests::recorders_forget_their_calls_on_clear ... ok
+test tests::recording_launcher_passes_its_contract_and_records_calls ... ok
+test tests::recording_tray_passes_its_contract_and_delivers_clicks ... ok
+test tests::scripted_dialogs_cancel_when_unscripted_and_answer_in_order ... ok
+test tests::sound_and_print_fakes_pass_their_contracts ... ok
+test tests::unsupported_answers_unsupported_and_never_succeeds ... ok
+test tests_c17::fake_ftp_and_sftp_pass_their_contracts ... ok
+test tests_c17::fake_hotkeys_pass_their_contract ... ok
+test tests_c17::fake_input_hooks_pass_their_contract_and_deliver_to_the_last_sink ... ok
+test tests_c17::fake_ml_passes_its_contract ... ok
+test tests_c17::fake_ocr_passes_its_contract ... ok
+test tests_c17::fake_smtp_passes_its_contract ... ok
+test native::macos::capture::tests::a_grab_has_the_same_pixels_as_before ... ok
+test native::macos::capture::tests::a_translucent_premultiplied_pixel_becomes_straight_alpha ... ok
+test tests_r111::clipboard_secure_store_history_and_http_fakes_pass_their_contracts ... ok
+test tests_r111::history_search_in_tags_and_favourites ... ok
+test native::macos::capture::tests::a_picture_in_the_display_colour_space_reads_in_srgb ... ok
+test tests::the_system_clock_reports_the_local_time_zone_offset ... ok
+test native::time_zone::tests::the_offset_is_what_the_date_command_prints ... ok
+test tests_r111::hotkey_conflict_and_status ... ok
+test tests_r111::hotkeys_list_their_accelerators_and_press_by_text ... ok
+test tests_r111::missing_fixture_folder_is_an_error ... ok
+test tests_r111::oauth_state_mismatch_is_rejected_and_match_is_delivered ... ok
+test tests_r111::replay_http_reports_mismatch_and_unexpected_requests ... ok
+test tests_r111::sftp_host_key_is_trusted_on_first_use_then_pinned ... ok
+test tests_r111::unsupported_platform_answers_unsupported_everywhere ... ok
+test tests_r802::fake_and_unsupported_pass_the_media_contracts ... ok
+test tests_r802::reads_the_drop_report_only_when_it_stands_on_a_line_of_its_own ... ok
+test tests_r111::capture_failure_paths ... ok
+test tests_r802::stop_lets_a_paused_helper_run_and_nothing_pauses_after_it ... ok
+test tests_r802::the_helper_is_paused_above_the_high_water_mark_and_resumed_below_the_low_one ... ok
+test tests_r802::the_media_contract_rejects_a_device_that_is_input_and_loopback - should panic ... ok
+test with_cursor::tests::a_failed_or_empty_read_keeps_the_capture_and_a_native_drawer_is_not_wrapped ... ok
+test with_cursor::tests::at_1x_the_corner_is_the_position_minus_the_hotspot ... ok
+test with_cursor::tests::blends_straight_alpha_and_leaves_transparent_pixels_alone ... ok
+test with_cursor::tests::at_retina_2x_the_hotspot_is_scaled_to_pixels ... ok
+test with_cursor::tests::draws_the_cursor_only_when_asked_on_displays_and_windows_and_claims_support ... ok
+test with_cursor::tests::places_by_the_bounds_clips_at_the_edge_and_skips_a_miss ... ok
+test tests_r111::negative_origin_layout_keeps_negative_bounds ... ok
+test native::macos::hooks::tests::a_panicking_sink_does_not_unwind_out_of_the_callback ... ok
+test tests_r111::mixed_dpi_capture_is_pixel_exact_per_display ... ok
+test tests_r111::capture_window_cursor_and_input_suites_accept_the_fakes ... ok
+test native::macos::capture::tests::a_grab_allocates_one_frame ... ok
+
+test result: ok. 76 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+test result: ok. 76 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s

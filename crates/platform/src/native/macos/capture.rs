@@ -372,7 +372,178 @@ impl ScreenCapturer for MacPlatform {
 #[allow(clippy::expect_used)]
 mod tests {
     use super::*;
-    use objc2_core_graphics::kCGColorSpaceDisplayP3;
+    use objc2_core_graphics::{
+        CGBitmapInfo, CGColorRenderingIntent, CGDataProvider, CGImageByteOrderInfo, kCGColorSpaceDisplayP3,
+    };
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// An allocator that counts the live bytes of the one thread that switched counting on (row K-01). The other tests of this
+    /// binary run on other threads and are not counted.
+    struct CountingAllocator;
+
+    thread_local! {
+        /// Whether this thread's allocations are counted; the initial value is a constant, so reading it never allocates.
+        static COUNTING: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// Live bytes of the counted thread since counting started.
+    static LIVE: AtomicUsize = AtomicUsize::new(0);
+    /// The highest value `LIVE` reached.
+    static PEAK: AtomicUsize = AtomicUsize::new(0);
+
+    /// Whether the calling thread is the counted one (false while a thread shuts down).
+    fn counted() -> bool {
+        COUNTING.try_with(Cell::get).unwrap_or(false)
+    }
+
+    /// Adds `size` live bytes and keeps the peak.
+    fn grew(size: usize) {
+        let live = LIVE.fetch_add(size, Ordering::SeqCst) + size;
+        PEAK.fetch_max(live, Ordering::SeqCst);
+    }
+
+    /// Removes `size` live bytes (a block allocated before counting started must not make the count negative).
+    fn shrank(size: usize) {
+        let _ = LIVE.try_update(Ordering::SeqCst, Ordering::SeqCst, |live| {
+            Some(live.saturating_sub(size))
+        });
+    }
+
+    // SAFETY: every call is forwarded to `System`, which upholds the contract; the counters are atomics
+    unsafe impl GlobalAlloc for CountingAllocator {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            // SAFETY: the layout is the caller's, passed on unchanged
+            let ptr = unsafe { System.alloc(layout) };
+            // Only a successful allocation of the counted thread counts
+            if !ptr.is_null() && counted() {
+                grew(layout.size());
+            }
+            ptr
+        }
+
+        unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+            // The counted thread gives the bytes back
+            if counted() {
+                shrank(layout.size());
+            }
+            // SAFETY: `ptr` and `layout` are the pair the caller got from this allocator
+            unsafe { System.dealloc(ptr, layout) };
+        }
+
+        unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+            // SAFETY: `ptr`, `layout` and `new_size` are the caller's, passed on unchanged
+            let moved = unsafe { System.realloc(ptr, layout, new_size) };
+            // The block changed size: the old bytes go, the new ones come
+            if !moved.is_null() && counted() {
+                shrank(layout.size());
+                grew(new_size);
+            }
+            moved
+        }
+    }
+
+    #[global_allocator]
+    static ALLOCATOR: CountingAllocator = CountingAllocator;
+
+    /// Starts counting the allocations of the calling thread from zero.
+    fn start_counting() {
+        LIVE.store(0, Ordering::SeqCst);
+        PEAK.store(0, Ordering::SeqCst);
+        COUNTING.with(|on| on.set(true));
+    }
+
+    /// Stops counting and returns the highest number of live bytes since `start_counting`.
+    fn stop_counting() -> usize {
+        COUNTING.with(|on| on.set(false));
+        PEAK.load(Ordering::SeqCst)
+    }
+
+    /// A `width` x `height` picture of one colour, in the layout of a screen grab of this machine.
+    fn solid_picture(width: usize, height: usize) -> CFRetained<CGImage> {
+        // The buffer belongs to the test and is made before counting starts; the image is a copy of it
+        let mut pixels = vec![200_u8; width * height * 4];
+        // SAFETY: the constant is a CFString that lives as long as the process
+        let space = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB })).expect("sRGB");
+        // SAFETY: the buffer holds `height` rows of `width * 4` bytes and outlives the context; the image is a copy of it
+        let context = unsafe {
+            CGBitmapContextCreate(
+                pixels.as_mut_ptr().cast(),
+                width,
+                height,
+                8,
+                width * 4,
+                Some(&space),
+                CGImageAlphaInfo::PremultipliedLast.0,
+            )
+        }
+        .expect("context");
+        CGBitmapContextCreateImage(Some(&context)).expect("picture")
+    }
+
+    /// Covers: [REQ-T1b] row K-01: a grab holds one full frame, not three (the OS bytes copied, the converted copy and the
+    /// shared copy of it used to be alive together)
+    #[test]
+    fn a_grab_allocates_one_frame() {
+        // One 1080p frame is 8,294,400 bytes
+        let (width, height) = (1920, 1080);
+        let frame_bytes = width * height * 4;
+        let image = solid_picture(width, height);
+        start_counting();
+        let rgba = cg_image_to_rgba(&image, true).expect("pixels");
+        let peak = stop_counting();
+        // The result is the whole frame
+        assert_eq!(rgba.data.len(), frame_bytes);
+        // The peak is the result itself plus a little: before the change it was about three frames
+        assert!(
+            peak <= frame_bytes + 1024 * 1024,
+            "the grab held {peak} bytes at once for a frame of {frame_bytes} bytes"
+        );
+    }
+
+    /// Covers: [REQ-INV2] row K-01: the pixels of a grab are the same as before the change: BGRA source rows with 4 bytes of
+    /// padding each become RGBA with alpha 255; the expected bytes are written out by hand from the input
+    #[test]
+    fn a_grab_has_the_same_pixels_as_before() {
+        // 3 x 2 pixels in blue, green, red, skipped order; every row is 12 bytes of pixels + 4 bytes of padding (0xEE)
+        static SOURCE: [u8; 32] = [
+            10, 20, 30, 0, 11, 21, 31, 0, 12, 22, 32, 0, 0xEE, 0xEE, 0xEE, 0xEE, //
+            40, 50, 60, 0, 41, 51, 61, 0, 42, 52, 62, 0, 0xEE, 0xEE, 0xEE, 0xEE,
+        ];
+        // SAFETY: the constant is a CFString that lives as long as the process
+        let space = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB })).expect("sRGB");
+        // SAFETY: the data is a static that lives for the whole process, and no release callback is needed
+        let provider = unsafe {
+            CGDataProvider::with_data(std::ptr::null_mut(), SOURCE.as_ptr().cast(), SOURCE.len(), None)
+        }
+        .expect("provider");
+        // SAFETY: the provider holds `height * bytes_per_row` bytes; a null `decode` means the default
+        let image = unsafe {
+            CGImage::new(
+                3,
+                2,
+                8,
+                32,
+                16,
+                Some(&space),
+                CGBitmapInfo(CGImageAlphaInfo::NoneSkipFirst.0 | CGImageByteOrderInfo::Order32Little.0),
+                Some(&provider),
+                std::ptr::null(),
+                false,
+                CGColorRenderingIntent::RenderingIntentDefault,
+            )
+        }
+        .expect("picture");
+        let rgba = cg_image_to_rgba(&image, true).expect("pixels");
+        // Red, green, blue and alpha 255 for each pixel, the padding gone
+        let expected: [u8; 24] = [
+            30, 20, 10, 255, 31, 21, 11, 255, 32, 22, 12, 255, //
+            60, 50, 40, 255, 61, 51, 41, 255, 62, 52, 42, 255,
+        ];
+        assert_eq!((rgba.width, rgba.height), (3, 2));
+        assert_eq!(&rgba.data[..], &expected[..]);
+    }
 
     /// A 2 x 2 sRGB picture of one colour.
     fn flat(rgba: [u8; 4]) -> CFRetained<CGImage> {
@@ -393,6 +564,41 @@ mod tests {
         }
         .expect("context");
         CGBitmapContextCreateImage(Some(&context)).expect("picture")
+    }
+
+    /// Covers: [REQ-INV2] row K-01: a translucent premultiplied pixel (a cursor) becomes straight alpha, the colours divided by
+    /// the alpha and rounded; the expected bytes are worked out by hand: 50 * 255 / 100 = 127.5, 25 * 255 / 100 = 63.75
+    #[test]
+    fn a_translucent_premultiplied_pixel_becomes_straight_alpha() {
+        // One pixel in red, green, blue, alpha order, colours already multiplied by the alpha (100 of 255)
+        static SOURCE: [u8; 4] = [50, 25, 0, 100];
+        // SAFETY: the constant is a CFString that lives as long as the process
+        let space = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB })).expect("sRGB");
+        // SAFETY: the data is a static that lives for the whole process, and no release callback is needed
+        let provider = unsafe {
+            CGDataProvider::with_data(std::ptr::null_mut(), SOURCE.as_ptr().cast(), SOURCE.len(), None)
+        }
+        .expect("provider");
+        // SAFETY: the provider holds `height * bytes_per_row` bytes; a null `decode` means the default
+        let image = unsafe {
+            CGImage::new(
+                1,
+                1,
+                8,
+                32,
+                4,
+                Some(&space),
+                CGBitmapInfo(CGImageAlphaInfo::PremultipliedLast.0),
+                Some(&provider),
+                std::ptr::null(),
+                false,
+                CGColorRenderingIntent::RenderingIntentDefault,
+            )
+        }
+        .expect("picture");
+        // Not opaque: the alpha is the source's own
+        let rgba = cg_image_to_rgba(&image, false).expect("pixels");
+        assert_eq!(&rgba.data[..], &[128, 64, 0, 100][..]);
     }
 
     /// Covers: [UI-P-2-07] a window picture that arrives in the display's colour space reads in the app's own sRGB
