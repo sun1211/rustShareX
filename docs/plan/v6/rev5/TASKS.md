@@ -6,10 +6,32 @@
 - **Attempt budget:** 2 (plan D17 default until answered).
 - **States:** `DONE` · `PARTIAL` · `NOT STARTED` · `IN PROGRESS` · `BLOCKED-BY <x>` · `STUCK` · `NOT VERIFIED` · `awaiting-verdict`. `DONE` needs every RP line of V6 §12.2 shown PASS (V6 §12.1 rule 1); a row with a missing RP line is `PARTIAL` and the missing line has its own row in Part C (plan RK-1, R10).
 
-## Checkpoint (after U-02)
+## Checkpoint (after U-11 block)
 
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
+| DONE | 12 | 16 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10, C-02, C-03, C-04) | 6 |
+| PARTIAL | 24 | 5 | 3 |
+| NOT STARTED | 6 | 12 | 21 |
+| BLOCKED-BY | 19 | 23 | 0 |
+| NOT VERIFIED | 2 | 0 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 12 | 16 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10, C-02, C-03, C-04) | 6 |
+| PARTIAL | 24 | 5 | 3 |
+| NOT STARTED | 6 | 12 | 21 |
+| BLOCKED-BY | 19 | 23 | 0 |
+| NOT VERIFIED | 2 | 0 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **30** |
+
+Total rows = 63 + 57 + 30 = **150**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
 | DONE | 12 | 16 (P-01, P-02, P-03, P-04, P-05, F-01, F-02, F-04, U-01, U-04, U-07, U-08, U-10, C-02, C-03, C-04) | 6 |
 | PARTIAL | 24 | 5 | 3 |
 | NOT STARTED | 6 | 13 | 21 |
@@ -562,7 +584,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | U-08 | Z4 | T4a | U-01 | DONE | 1/2 | — | CHECK: no change. E-32 analysed: (a) kept for the emoji picker, (b) script fonts about 0.3 MB not measured (the card calls it optional), (c) skipped by the card's rule | handoffs/E-31-E-32.md section 4 | none; T4a stays FAIL (D13b) |
 | U-09 | emoji table | T4a | U-01, D13 | DROPPED | — | — | owner decision D13: declined ("compress or download the emoji table (−7 MB, declined as D13)", `target-verdict/README.md:70`) and, 2026-12-19 dialog, "Gate stays, FAIL reported": T4a stays 38 MB and is reported FAIL | `rev5/QUESTIONS.md` Q-D13b | none |
 | U-10 | X1 | T4d | F-01 | DONE | 1/2 | — | scope column on all 20 rows, check --scope ci (ci rows fail, local rows warn), resource job in bench.yml, architect.md §16; 3 tests red then green, 4 break-its red, real runs incl. +3 MB red check; the GitHub run is NOT VERIFIED (owner); S4 asks what should fail a PR today | `rev5/logs/U-10-*.txt`, `rev5/evidence/U-10-run/` | owner answers S4 |
-| U-11 | X3-a | T1c | U-02, F-03 | NOT STARTED | 0/2 | — | — | — | |
+| U-11 | X3-a | T1c | U-02, F-03 | BLOCKED-BY F-03 (D26) | 0/2 | — | depends on U-02 and F-03 or its owner answer; F-03 waits for P-07's numbers and the owner's D26; the five soak cases would all be quiet-only (S5) | — | P-07 then Q-D26 then F-03 then U-11 |
 | U-12 | B2 | INV2 | P-01 | PARTIAL | 1/2 | — | core crate, 3 core tests, unedited shell tests, 24 dependents, gates, 14 e2e suites and visual_shell done; rest of e2e and visual NOT VERIFIED (N-04) | rev5/REPORT.md section U-12; logs/U-12-*.txt | N-04 full ci; U-13 adds ShowOverlay and HideOverlay (N-30) |
 | U-13 | B3 AppCore / AppUi | per V6 | I-02 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
 | U-14 | B4a | per V6 | I-02, U-13 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
