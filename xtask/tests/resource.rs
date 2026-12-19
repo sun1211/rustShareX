@@ -18,6 +18,7 @@ mod resource;
 
 /// The cases, in a module whose name holds `resource` so `cargo test -p xtask resource` (the plan's command) runs them.
 mod resource_cases {
+    use super::resource::quiet::{Busy, busy_processes, not_verified_message};
     use super::resource::report::{Metrics, Outcome, Run, check_in_scope, render_report, results_json};
     use super::resource::sample::{
         Footprint, MacSampler, ProcessSample, Sampler, parse_footprint, parse_top_samples, rows_under_header,
@@ -31,6 +32,50 @@ mod resource_cases {
 
     /// One mebibyte: `footprint` prints its sizes in powers of 1024.
     const MIB: u64 = 1024 * 1024;
+
+    /// A real `top -l 2 -s 3 -n 8 -o cpu -stats pid,command,cpu` output of the owner's machine (2026-12-19 23:17): the first
+    /// sample is "since launch" (all 0.0), the second is the 3 s window.
+    const TOP_REAL: &str = r#"Processes: 654 total, 5 running, 649 sleeping, 3884 threads 
+2026/12/19 23:17:35
+Load Avg: 6.57, 5.53, 5.02 
+CPU usage: 14.8% user, 15.66% sys, 70.25% idle 
+SharedLibs: 462M resident, 101M data, 85M linkedit.
+MemRegions: 874966 total, 5960M resident, 161M private, 1230M shared.
+PhysMem: 15G used (1995M wired, 4034M compressor), 95M unused.
+VM: 369T vsize, 57G framework vsize, 509708(0) swapins, 812083(0) swapouts.
+Networks: packets: 126462472/54G in, 109783842/31G out.
+Disks: 257799037/4145G read, 48639503/1845G written.
+
+PID    COMMAND          %CPU
+99980  adb              0.0 
+99306  containermanager 0.0 
+99305  ctkd             0.0 
+99303  adid             0.0 
+99278  keychainsharingm 0.0 
+99277  akd              0.0 
+98975  PerfPowerService 0.0 
+97903  audioanalyticsd  0.0 
+Processes: 645 total, 4 running, 641 sleeping, 3838 threads 
+2026/12/19 23:17:38
+Load Avg: 6.52, 5.54, 5.02 
+CPU usage: 22.21% user, 8.13% sys, 69.64% idle 
+SharedLibs: 462M resident, 101M data, 85M linkedit.
+MemRegions: 629 total, 25M resident, 161M private, 1249M shared.
+PhysMem: 15G used (2080M wired, 4028M compressor), 198M unused.
+VM: 365T vsize, 57G framework vsize, 509708(0) swapins, 812083(0) swapouts.
+Networks: packets: 126462910/54G in, 109784288/31G out.
+Disks: 257801049/4145G read, 48639851/1845G written.
+
+PID    COMMAND          %CPU
+22556  e2e_layout-67508 24.3
+200    WindowServer     20.5
+801    Finder           15.0
+50842  Code Helper (Ren 11.3
+0      kernel_task      8.9 
+554    BiomeAgent       5.0 
+1304   duetexpertd      3.5 
+55848  top              3.3 
+"#;
 
     /// `footprint -p` of the windowed release app 25 s after the start (research report A.1, cut to the rows that matter).
     const FOOTPRINT_A1: &str = "\
@@ -748,5 +793,111 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
             !vmmap.contains("Non-writable regions"),
             "the full listing was kept: {vmmap}"
         );
+    }
+
+    /// Covers: [PROC1] row N-27: only the last sample of `top` counts, and the command keeps the spaces `top` printed
+    #[test]
+    fn the_quiet_check_reads_the_last_sample_of_a_real_top_output() {
+        // 654 processes ran; the second sample names five above 5 %, in the order `top` printed them
+        let busy = busy_processes(TOP_REAL, 5.0, 1).unwrap();
+        let pids: Vec<u32> = busy.iter().map(|b| b.pid).collect();
+        assert_eq!(pids, vec![22556, 200, 801, 50842, 0], "{busy:?}");
+        assert_eq!(busy[0].command, "e2e_layout-67508");
+        assert!((busy[0].cpu_percent - 24.3).abs() < f64::EPSILON);
+        // `top` cuts the name to its column; the space inside it stays
+        assert_eq!(busy[3].command, "Code Helper (Ren");
+        // A busy first sample (since launch) and a calm second one is a quiet machine
+        let calm = "PID    COMMAND          %CPU\n801    Finder           76.5\nPID    COMMAND          %CPU\n801    Finder           0.4\n";
+        assert!(busy_processes(calm, 5.0, 1).unwrap().is_empty());
+    }
+
+    /// Covers: [PROC1] row N-27: the limit is "above 5 %", so exactly 5.0 is still quiet
+    #[test]
+    fn exactly_the_limit_is_still_quiet_and_a_tenth_above_is_not() {
+        let text = "PID    COMMAND          %CPU\n10     a                5.0\n11     b                5.1\n";
+        let busy = busy_processes(text, 5.0, 1).unwrap();
+        // Only the process above the limit is named
+        assert_eq!(busy.iter().map(|b| b.pid).collect::<Vec<_>>(), vec![11]);
+    }
+
+    /// Covers: [PROC1] row N-27: the harness itself and `top` are not "another process"
+    #[test]
+    fn the_harness_and_top_do_not_make_the_machine_busy() {
+        let text = "PID    COMMAND          %CPU\n4242   xtask            90.0\n4243   top              40.0\n4244   other            7.0\n";
+        // 4242 is this harness; `top` is the tool that reads the numbers
+        let busy = busy_processes(text, 5.0, 4242).unwrap();
+        assert_eq!(busy.iter().map(|b| b.pid).collect::<Vec<_>>(), vec![4244]);
+    }
+
+    /// Covers: [PROC1] row N-27: an answer that holds no sample is an error, never "quiet"
+    #[test]
+    fn a_top_answer_without_a_sample_is_an_error_and_not_a_quiet_machine() {
+        // Empty, text without a header and a header without a row
+        for bad in ["", "hello\nworld\n", "PID    COMMAND          %CPU\n"] {
+            let refused = busy_processes(bad, 5.0, 1);
+            // Each is an error that says what was missing
+            assert!(refused.is_err(), "{bad:?} was read as {refused:?}");
+        }
+    }
+
+    /// Covers: [PROC1] row N-27 (owner answer S5): every scenario that measures a running app needs the quiet check; `size`
+    /// reads a file and does not
+    #[test]
+    fn only_the_size_scenario_is_exempt_from_the_quiet_check() {
+        // Every scenario of the harness is classified
+        for scenario in Scenario::ALL {
+            assert_eq!(
+                scenario.needs_quiet(),
+                scenario.name() != "size",
+                "{}",
+                scenario.name()
+            );
+        }
+    }
+
+    /// Covers: [PROC1] row N-27: the message says NOT VERIFIED, why, what was not measured and the command for a quiet run
+    #[test]
+    fn the_not_verified_message_names_the_scenario_the_busy_processes_and_the_command() {
+        let busy = vec![
+            Busy {
+                pid: 801,
+                command: "Finder".to_owned(),
+                cpu_percent: 15.0,
+            },
+            Busy {
+                pid: 200,
+                command: "WindowServer".to_owned(),
+                cpu_percent: 20.5,
+            },
+        ];
+        let command = "cargo xtask resource --scenario idle-real --runs 3";
+        let message = not_verified_message("idle-real", &busy, command);
+        // The verdict word comes first, so a reader (and the exit code) cannot miss it
+        assert!(message.starts_with("NOT VERIFIED"), "{message}");
+        // Scenario, both processes with pid and share, the limit, the empty result and the command
+        for part in [
+            "idle-real",
+            "Finder",
+            "801",
+            "15.0",
+            "WindowServer",
+            "200",
+            "20.5",
+            "5 %",
+            "no results file",
+            command,
+        ] {
+            assert!(message.contains(part), "missing {part:?}: {message}");
+        }
+        // A long list is cut to five and the rest is counted
+        let many: Vec<Busy> = (1..=8)
+            .map(|n| Busy {
+                pid: n,
+                command: format!("p{n}"),
+                cpu_percent: 9.0,
+            })
+            .collect();
+        let long = not_verified_message("idle-real", &many, command);
+        assert!(long.contains("and 3 more"), "{long}");
     }
 }

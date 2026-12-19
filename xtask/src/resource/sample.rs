@@ -232,6 +232,8 @@ pub(crate) trait Sampler {
     fn footprint_text(&self, pid: u32) -> Result<String, String>;
     /// `vmmap -summary <pid>` as the tool printed it.
     fn vmmap_summary(&self, pid: u32) -> Result<String, String>;
+    /// `top -l 2 -s <seconds>` for the busiest processes of the machine, as the tool printed it (row N-27).
+    fn busiest(&self, seconds: u64) -> Result<String, String>;
 }
 
 /// The macOS tools.
@@ -260,6 +262,25 @@ impl Sampler for MacSampler {
     fn footprint_text(&self, pid: u32) -> Result<String, String> {
         // The same call as `footprint`, without the parsing
         output_of("footprint", &["-p", &pid.to_string()])
+    }
+
+    fn busiest(&self, seconds: u64) -> Result<String, String> {
+        // Two samples: the first is "since launch", the second is the window; the busiest twelve are enough to find one above 5 %
+        output_of(
+            "top",
+            &[
+                "-l",
+                "2",
+                "-s",
+                &seconds.to_string(),
+                "-n",
+                "12",
+                "-o",
+                "cpu",
+                "-stats",
+                "pid,command,cpu",
+            ],
+        )
     }
 
     fn vmmap_summary(&self, pid: u32) -> Result<String, String> {

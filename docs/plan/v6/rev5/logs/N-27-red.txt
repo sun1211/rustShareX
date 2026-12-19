@@ -1,0 +1,159 @@
+warning: struct `Busy` is never constructed
+ --> xtask/src/resource/quiet.rs:6:19
+  |
+6 | pub(crate) struct Busy {
+  |                   ^^^^
+  |
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `QUIET_LIMIT_PERCENT` is never used
+  --> xtask/src/resource/quiet.rs:16:18
+   |
+16 | pub(crate) const QUIET_LIMIT_PERCENT: f64 = 5.0;
+   |                  ^^^^^^^^^^^^^^^^^^^
+
+warning: function `busy_processes` is never used
+  --> xtask/src/resource/quiet.rs:20:15
+   |
+20 | pub(crate) fn busy_processes(_top_text: &str, _limit: f64, _own_pid: u32) -> Result<Vec<Busy>, String> {
+   |               ^^^^^^^^^^^^^^
+
+warning: function `not_verified_message` is never used
+  --> xtask/src/resource/quiet.rs:25:15
+   |
+25 | pub(crate) fn not_verified_message(_scenario: &str, _busy: &[Busy], _command: &str) -> String {
+   |               ^^^^^^^^^^^^^^^^^^^^
+
+warning: method `busiest` is never used
+   --> xtask/src/resource/sample.rs:236:8
+    |
+222 | pub(crate) trait Sampler {
+    |                  ------- method in this trait
+...
+236 |     fn busiest(&self, seconds: u64) -> Result<String, String>;
+    |        ^^^^^^^
+
+warning: method `needs_quiet` is never used
+  --> xtask/src/resource/scenario.rs:87:19
+   |
+43 | impl Scenario {
+   | ------------- method in this implementation
+...
+87 |     pub(crate) fn needs_quiet(self) -> bool {
+   |                   ^^^^^^^^^^^
+
+warning: `xtask` (bin "xtask") generated 6 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+     Running tests/resource.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/20898b76951f18a8/out/resource-20898b76951f18a8)
+
+running 29 tests
+test resource_cases::a_half_soak_has_its_own_results_file ... ok
+test resource_cases::a_sample_file_name_holds_the_phase_the_run_the_point_and_the_tool ... ok
+test resource_cases::a_commit_flag_labels_the_run_with_the_commit_of_the_binary ... ok
+test resource_cases::a_commit_label_that_is_not_a_plain_id_is_refused ... ok
+test resource_cases::a_row_without_a_scope_is_local ... ok
+test resource_cases::a_ci_scope_row_fails_the_job_and_a_local_scope_row_only_warns ... ok
+test resource_cases::an_unknown_phase_or_a_phase_on_another_scenario_is_refused ... ok
+test resource_cases::check_names_the_metric_that_breaks_a_hard_gate ... ok
+test resource_cases::check_prints_min_median_and_max_of_the_runs ... ok
+test resource_cases::idle_matrix_runs_each_flag_combination_exactly_once ... ok
+test resource_cases::a_top_answer_without_a_sample_is_an_error_and_not_a_quiet_machine ... FAILED
+test resource_cases::exactly_the_limit_is_still_quiet_and_a_tenth_above_is_not ... FAILED
+test resource_cases::reads_cpu_wakeups_and_power_from_a_top_window ... ok
+test resource_cases::only_the_size_scenario_is_exempt_from_the_quiet_check ... FAILED
+test resource_cases::idle_matrix_reports_threads_for_every_variant ... ok
+test resource_cases::reads_the_footprint_and_malloc_large_from_footprint_output ... ok
+test resource_cases::every_gate_row_has_the_scope_of_plan_x1 ... ok
+test resource_cases::t1a_is_reduced_by_the_rule_of_d16 ... ok
+test resource_cases::the_not_verified_message_names_the_scenario_the_busy_processes_and_the_command ... FAILED
+test resource_cases::the_harness_and_top_do_not_make_the_machine_busy ... FAILED
+test resource_cases::the_soak_phase_selects_the_captures_the_editor_cycles_or_both ... ok
+test resource_cases::the_budgets_file_matches_the_plan_gates ... ok
+test resource_cases::without_the_commit_flag_the_label_is_the_head_of_the_checkout ... ok
+test resource_cases::wakeups_of_a_window_are_the_growth_of_the_counter_between_the_two_samples ... ok
+test resource_cases::the_quiet_check_reads_the_last_sample_of_a_real_top_output ... FAILED
+test resource_cases::a_sample_is_saved_into_a_new_folder_as_it_is ... ok
+test resource_cases::a_timed_launch_runs_with_an_empty_home_of_its_own ... ok
+test resource_cases::only_idle_first_run_leaves_the_start_screen_on ... ok
+test resource_cases::the_mac_sampler_returns_the_raw_text_of_footprint_and_vmmap_for_a_live_process ... ok
+
+failures:
+
+---- resource_cases::a_top_answer_without_a_sample_is_an_error_and_not_a_quiet_machine stdout ----
+
+thread 'resource_cases::a_top_answer_without_a_sample_is_an_error_and_not_a_quiet_machine' (25351387) panicked at xtask/tests/resource.rs:839:13:
+"" was read as Ok([])
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- resource_cases::exactly_the_limit_is_still_quiet_and_a_tenth_above_is_not stdout ----
+
+thread 'resource_cases::exactly_the_limit_is_still_quiet_and_a_tenth_above_is_not' (25351392) panicked at xtask/tests/resource.rs:820:9:
+assertion `left == right` failed
+  left: []
+ right: [11]
+
+---- resource_cases::only_the_size_scenario_is_exempt_from_the_quiet_check stdout ----
+
+thread 'resource_cases::only_the_size_scenario_is_exempt_from_the_quiet_check' (25351396) panicked at xtask/tests/resource.rs:849:13:
+assertion `left == right` failed: start-silent
+  left: false
+ right: true
+
+---- resource_cases::the_not_verified_message_names_the_scenario_the_busy_processes_and_the_command stdout ----
+
+thread 'resource_cases::the_not_verified_message_names_the_scenario_the_busy_processes_and_the_command' (25351403) panicked at xtask/tests/resource.rs:868:9:
+
+
+---- resource_cases::the_harness_and_top_do_not_make_the_machine_busy stdout ----
+
+thread 'resource_cases::the_harness_and_top_do_not_make_the_machine_busy' (25351401) panicked at xtask/tests/resource.rs:829:9:
+assertion `left == right` failed
+  left: []
+ right: [4244]
+
+---- resource_cases::the_quiet_check_reads_the_last_sample_of_a_real_top_output stdout ----
+
+thread 'resource_cases::the_quiet_check_reads_the_last_sample_of_a_real_top_output' (25351404) panicked at xtask/tests/resource.rs:804:9:
+assertion `left == right` failed: []
+  left: []
+ right: [22556, 200, 801, 50842, 0]
+
+
+failures:
+    resource_cases::a_top_answer_without_a_sample_is_an_error_and_not_a_quiet_machine
+    resource_cases::exactly_the_limit_is_still_quiet_and_a_tenth_above_is_not
+    resource_cases::only_the_size_scenario_is_exempt_from_the_quiet_check
+    resource_cases::the_harness_and_top_do_not_make_the_machine_busy
+    resource_cases::the_not_verified_message_names_the_scenario_the_busy_processes_and_the_command
+    resource_cases::the_quiet_check_reads_the_last_sample_of_a_real_top_output
+
+test result: FAILED. 23 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+
+error: test failed, to rerun pass `-p xtask --test resource`
+     Running tests/resource_quiet.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/2c1ece4200d1f1bd/out/resource_quiet-2c1ece4200d1f1bd)
+
+running 2 tests
+test the_size_scenario_runs_on_a_busy_machine ... ok
+test a_measuring_scenario_on_a_busy_machine_is_not_verified_and_exits_with_3 ... FAILED
+
+failures:
+
+---- a_measuring_scenario_on_a_busy_machine_is_not_verified_and_exits_with_3 stdout ----
+
+thread 'a_measuring_scenario_on_a_busy_machine_is_not_verified_and_exits_with_3' (25351496) panicked at xtask/tests/resource_quiet.rs:42:5:
+assertion `left == right` failed: xtask resource: the app exited (exit status: 0) before +5 s
+
+  left: Some(1)
+ right: Some(3)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_measuring_scenario_on_a_busy_machine_is_not_verified_and_exits_with_3
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.02s
+
+error: test failed, to rerun pass `-p xtask --test resource_quiet`
+error: 2 targets failed:
+    `-p xtask --test resource`
+    `-p xtask --test resource_quiet`

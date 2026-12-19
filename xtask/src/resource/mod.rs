@@ -9,6 +9,7 @@
 //!
 //! Scenarios: `start-silent`, `start-window`, `idle-real` (the gate scenario), `idle-first-run`, `idle-tray`,
 //! `idle-matrix`, `idle-window`, `wake-main`, `size` on the release build (`--bin`, default `<target>/release/sharex-desktop`);
+//! A scenario other than `size` counts only in a quiet environment (`quiet`, row N-27): otherwise it is NOT VERIFIED, exit code 3.
 //! `wake-capture` and `soak-35` on the e2e build (default `<target>/e2e/sharex-desktop`). `<target>` is `CARGO_TARGET_DIR`
 //! or `target`. Runs default to 10 for latencies and 3 for states (plan §1.2).
 //!
@@ -69,6 +70,7 @@
 //! measures the state the app has today and says so in its notes. `T3e` is the real hotkey (card P4); `wake-capture` is
 //! the control-channel regression of it.
 
+pub(crate) mod quiet;
 pub(crate) mod report;
 pub(crate) mod sample;
 pub(crate) mod scenario;
@@ -187,6 +189,25 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
             "{}: no such binary (build it, or pass --bin)",
             bin.display()
         ));
+    }
+    // A scenario that times, counts or samples a running app counts only in a quiet environment (row N-27, owner answer S5);
+    // the check runs once, before the first run, and `size` (a file) is exempt
+    if scenario.needs_quiet() {
+        let text = sample::Sampler::busiest(&MacSampler, quiet::QUIET_WINDOW_SECS)?;
+        let busy = quiet::busy_processes(&text, quiet::QUIET_LIMIT_PERCENT, std::process::id())?;
+        // Another process above the limit: nothing is measured and the verdict is NOT VERIFIED (exit code 3)
+        if !busy.is_empty() {
+            return Err(quiet::not_verified_message(
+                scenario.name(),
+                &busy,
+                &format!("cargo xtask resource {}", args.join(" ")),
+            ));
+        }
+        println!(
+            "xtask resource: quiet check ok (no other process above {} % CPU in {} s)",
+            quiet::QUIET_LIMIT_PERCENT,
+            quiet::QUIET_WINDOW_SECS
+        );
     }
     // Which half of the soak to make (only `soak-35` accepts the flag)
     let phase = soak_phase(args, scenario)?;

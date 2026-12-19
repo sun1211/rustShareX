@@ -65,6 +65,10 @@ fn main() -> ExitCode {
             if command == "comments" && rest.iter().any(|arg| arg == "--hook") {
                 return ExitCode::from(2);
             }
+            // "NOT VERIFIED" (a measurement that needs a quiet environment) is neither a pass nor a broken gate: exit code 3
+            if message.starts_with("NOT VERIFIED") {
+                return ExitCode::from(3);
+            }
             ExitCode::FAILURE
         }
     }

@@ -1,0 +1,57 @@
+== break-it: the first sample (since launch) is read instead of the last
+test resource_cases::the_quiet_check_reads_the_last_sample_of_a_real_top_output ... FAILED
+test result: FAILED. 28 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+error: test failed, to rerun pass `-p xtask --test resource`
+test a_measuring_scenario_on_a_busy_machine_is_not_verified_and_exits_with_3 ... FAILED
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.06s
+error: test failed, to rerun pass `-p xtask --test resource_quiet`
+error: 2 targets failed:
+restored: xtask/src/resource/quiet.rs identical
+== break-it: exactly the limit counts as busy
+test resource_cases::exactly_the_limit_is_still_quiet_and_a_tenth_above_is_not ... FAILED
+test resource_cases::the_quiet_check_reads_the_last_sample_of_a_real_top_output ... FAILED
+test result: FAILED. 27 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
+error: test failed, to rerun pass `-p xtask --test resource`
+error: 1 target failed:
+restored: xtask/src/resource/quiet.rs identical
+== break-it: the harness and top are counted
+test resource_cases::the_harness_and_top_do_not_make_the_machine_busy ... FAILED
+test result: FAILED. 28 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+error: test failed, to rerun pass `-p xtask --test resource`
+error: 1 target failed:
+restored: xtask/src/resource/quiet.rs identical
+== break-it: an empty last sample is read as quiet
+test resource_cases::a_top_answer_without_a_sample_is_an_error_and_not_a_quiet_machine ... FAILED
+test result: FAILED. 28 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.76s
+error: test failed, to rerun pass `-p xtask --test resource`
+error: 1 target failed:
+restored: xtask/src/resource/quiet.rs identical
+== break-it: size also needs a quiet machine
+restored: xtask/src/resource/scenario.rs identical
+== break-it: run never asks for the quiet check
+test a_measuring_scenario_on_a_busy_machine_is_not_verified_and_exits_with_3 ... FAILED
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.01s
+error: test failed, to rerun pass `-p xtask --test resource_quiet`
+error: 1 target failed:
+restored: xtask/src/resource/mod.rs identical
+== break-it: NOT VERIFIED exits with 1 like a broken gate
+test a_measuring_scenario_on_a_busy_machine_is_not_verified_and_exits_with_3 ... FAILED
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.01s
+error: test failed, to rerun pass `-p xtask --test resource_quiet`
+error: 1 target failed:
+restored: xtask/src/main.rs identical
+== green again after the restores
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.62s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.96s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+== NOTE: break-it 'size also needs a quiet machine' above did NOT run (its search text occurs twice, the mutation was refused); redone here with a unique anchor
+test resource_cases::only_the_size_scenario_is_exempt_from_the_quiet_check ... FAILED
+test result: FAILED. 28 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+error: test failed, to rerun pass `-p xtask --test resource`
+test the_size_scenario_runs_on_a_busy_machine ... FAILED
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.33s
+error: test failed, to rerun pass `-p xtask --test resource_quiet`
+error: 2 targets failed:
+restored: scenario.rs identical

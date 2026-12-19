@@ -1,0 +1,12 @@
+# N-27 real run 2026-12-19 23:21:52, the machine as it is (no synthetic load)
+$ cargo xtask resource --scenario idle-real --runs 1 --window 10 --bin <HEAD release 4adcb05f>
+xtask resource: NOT VERIFIED: `idle-real` counts only in a quiet environment, and these processes use more than 5 % of a CPU: Finder (pid 801) 67.7 %, Code Helper (Ren (pid 84592) 19.6 %, WindowServer (pid 200) 18.3 %, kernel_task (pid 0) 11.3 %, Code Helper (pid 84589) 5.8 %. Nothing was measured and no results file was written. To measure it, run this in a quiet environment: cargo xtask resource --scenario idle-real --runs 1 --window 10 --bin /Users/tam/sharex-rev5/target/release/sharex-desktop --out /Users/tam/sharex-rev5/n27-scratch
+exit=3
+
+results folder exists: no
+
+$ size is exempt:
+[size] /Users/tam/sharex-rev5/target/release/sharex-desktop: 49884128 B (49.88 MB), gzip -9 21807498 B, xz -9e 14570540 B
+xtask resource: wrote /Users/tam/sharex-rev5/n27-scratch/size.json
+exit=0
+# note: the exit=0 after the size line above is the exit code of tail, not of xtask; the real-binary test asserts xtask's own exit code 0

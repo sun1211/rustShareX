@@ -46,6 +46,8 @@ jobs:
         run: cargo xtask resource --scenario size
       # Footprint, threads and wake-ups of the tray idle state; a 60 s window instead of the 5 minutes of the owner's run
       - name: cargo xtask resource --scenario idle-real
-        run: cargo xtask resource --scenario idle-real --runs 1 --window 60
+        run: |
+          # Exit code 3 is NOT VERIFIED: the runner was not quiet, nothing was measured (a warning here, not a failure)
+          cargo xtask resource --scenario idle-real --runs 1 --window 60 || { code=$?; if [ "$code" -eq 3 ]; then echo "::warning::idle-real NOT VERIFIED, the runner was not quiet"; else exit "$code"; fi; }
       - name: cargo xtask resource --check --scope ci
         run: cargo xtask resource --check --scope ci
