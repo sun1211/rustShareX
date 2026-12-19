@@ -1,0 +1,31 @@
+## BK1 (the plan's): the grab_done mark removed
+test perf_marks::tests::a_refused_grab_writes_both_marks_and_keeps_its_error ... FAILED
+test perf_marks::tests::a_full_size_grab_is_bracketed_by_its_two_marks ... FAILED
+panicked at apps/desktop/src/perf_marks.rs:176:9:
+  left: ["grab_started"]
+ right: ["grab_started", "grab_done"]
+panicked at apps/desktop/src/perf_marks.rs:144:9:
+  left: ["grab_started"]
+ right: ["grab_started", "grab_done"]
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.01s
+error: test failed, to rerun pass `-p sharex-desktop --lib`
+restored: diff -q prints nothing
+
+## BK2: the warm-up guard removed (a 64-pixel corner grab marks too)
+test perf_marks::tests::a_warm_up_corner_grab_writes_no_mark ... FAILED
+panicked at apps/desktop/src/perf_marks.rs:161:9:
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.01s
+error: test failed, to rerun pass `-p sharex-desktop --lib`
+restored: diff -q prints nothing
+
+## BK3: grab_done only after a successful grab (an error returns before it)
+test perf_marks::tests::a_refused_grab_writes_both_marks_and_keeps_its_error ... FAILED
+panicked at apps/desktop/src/perf_marks.rs:176:9:
+  left: ["grab_started"]
+ right: ["grab_started", "grab_done"]
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.01s
+error: test failed, to rerun pass `-p sharex-desktop --lib`
+restored: diff -q prints nothing
+
+## after the restores
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.01s

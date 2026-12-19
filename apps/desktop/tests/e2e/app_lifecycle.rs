@@ -18,7 +18,7 @@ use sx_e2e_client::editor::answer_dialog;
 use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::main_window::patch_application;
 use sx_e2e_client::mock_http::{MockReply, MockServer};
-use sx_e2e_client::pipeline::wait_for_dialog;
+use sx_e2e_client::pipeline::{accelerators_of, press_accelerator, wait_for_dialog};
 use sx_e2e_client::screens::texts_in;
 use sx_e2e_client::session::{Session, SessionOptions};
 
@@ -2237,6 +2237,101 @@ fn the_overlay_and_the_toast_write_their_first_frame_marks() {
         (!mark_lines(&perf_lines(&file), "toast_first_frame").is_empty()).then_some(())
     })
     .unwrap();
+    app.close();
+    let _ = std::fs::remove_file(&file);
+}
+
+/// Covers: [T3e][P2] one region capture started by a hotkey writes six marks, each after the one before: the OS reports the
+/// press (`hotkey_pressed`), the hotkeys feature accepts it (`hotkey_received`), the screen is grabbed (`grab_started`,
+/// `grab_done`), the overlay's windows are built (`overlay_window_created`) and drawn (`overlay_first_frame`). The five gaps
+/// between them are where the time of the real hotkey (T3e) goes (plan card P-05, owner decision D20).
+#[test]
+fn a_region_capture_writes_the_six_capture_marks_in_order() {
+    let file = perf_file("six-marks");
+    let layout = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts/single")
+        .canonicalize()
+        .unwrap();
+    let mut options = perf_options(&[], &file, true);
+    // One fake display, so the grab and the overlay have a screen
+    options.env.push((
+        "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+        layout.to_string_lossy().into_owned(),
+    ));
+    let mut app = Session::start(&options).unwrap();
+    when_idle(&mut app.client).unwrap();
+    // 1. The hotkeys are registered with the OS fake before one can be pressed (the wait itself is the check)
+    wait_for(Duration::from_secs(15), "registered hotkeys", || {
+        accelerators_of(&mut app.client).ok().filter(|a| !a.is_empty())
+    })
+    .unwrap();
+    // 2. No capture mark exists before the press
+    let names = [
+        "hotkey_pressed",
+        "hotkey_received",
+        "grab_started",
+        "grab_done",
+        "overlay_window_created",
+        "overlay_first_frame",
+    ];
+    // Every one of the six is absent before the press
+    for name in names {
+        assert!(
+            mark_lines(&perf_lines(&file), name).is_empty(),
+            "{name} before the press"
+        );
+    }
+    // 3. Ctrl+Option+1 is the region capture; the press goes through the same sink as a real one
+    assert!(press_accelerator(&mut app.client, "Control+Alt+1").unwrap());
+    wait_for(Duration::from_secs(15), "the overlay_first_frame mark", || {
+        (!mark_lines(&perf_lines(&file), "overlay_first_frame").is_empty()).then_some(())
+    })
+    .unwrap();
+    // Escape closes the overlay after its input delay
+    std::thread::sleep(Duration::from_millis(700));
+    app.client
+        .call(
+            "ui.key",
+            json!({ "key": "Escape", "viewport": "region-overlay-1" }),
+        )
+        .unwrap();
+    when_idle(&mut app.client).unwrap();
+    // 4. Each mark is written once for this capture, and the file lists them in this order
+    let lines = perf_lines(&file);
+    let mut last = None;
+    // The first line of each mark must come after the first line of the mark before it
+    for name in names {
+        let at = mark_lines(&lines, name);
+        assert!(!at.is_empty(), "no `{name}` mark in {lines:?}");
+        let first = at[0];
+        assert!(
+            last.is_none_or(|before| first > before),
+            "`{name}` (line {first}) does not come after the mark before it in {lines:?}"
+        );
+        last = Some(first);
+    }
+    // 5. The windows are built, then created by the OS and drawn in passes of their own: the first frame comes at least a
+    // millisecond later. Two marks written one after the other by the same pass (the overlay told its host at the same
+    // step twice) are microseconds apart and would make the gap between them a lie.
+    let at_ms = |name: &str| -> f64 {
+        let line = &lines[mark_lines(&lines, name)[0]];
+        // `[perf] +811.7ms overlay_first_frame`
+        let stamp = line.split_whitespace().nth(1).unwrap();
+        stamp
+            .trim_start_matches('+')
+            .trim_end_matches("ms")
+            .parse()
+            .unwrap()
+    };
+    let gap = at_ms("overlay_first_frame") - at_ms("overlay_window_created");
+    assert!(
+        gap >= 1.0,
+        "overlay_first_frame is only {gap} ms after overlay_window_created: {lines:?}"
+    );
+    // The five gaps of this capture, for the person reading the run (`--nocapture`); they decide nothing here
+    let stamps: Vec<f64> = names.iter().map(|name| at_ms(name)).collect();
+    let gaps: Vec<String> = stamps.windows(2).map(|w| format!("{:.1}", w[1] - w[0])).collect();
+    println!("the five gaps between the six marks, in ms: {}", gaps.join(" | "));
     app.close();
     let _ = std::fs::remove_file(&file);
 }

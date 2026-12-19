@@ -1,0 +1,36 @@
+$ cargo fmt --all -- --check
+exit=0
+$ cargo clippy -p sharex-desktop -p sx-feature-capture --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 07s
+$ cargo clippy -p sharex-desktop --features e2e --all-targets -- -D warnings
+error: use of `println!`
+error: use of `println!`
+error: use of `println!`
+error: use of `println!`
+error: use of `println!`
+error: could not compile `sharex-desktop` (test "idle_release") due to 5 previous errors
+warning: build failed, waiting for other jobs to finish...
+$ cargo xtask comments
+xtask comments: 2 comment violation(s)
+$ cargo xtask ui-rule
+xtask ui-rule: ok (293 files)
+$ cargo xtask layers
+xtask layers: ok (78 scanned)
+$ cargo xtask boundaries
+xtask boundaries: ok (78 scanned)
+$ cargo xtask comments
+apps/desktop/src/perf_marks.rs:167: [density] in `a_refused_grab_writes_both_marks_and_keeps_its_error`: 7 statements need 1 comment line(s), found 0
+xtask comments: 2 comment violation(s)
+$ cargo test -p sharex-desktop --lib perf_marks
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.01s
+(re-run after adding the two missing comment blocks)
+$ cargo xtask comments
+xtask comments: ok (2088 files, 0 baseline exceptions)
+$ cargo fmt --all -- --check
+exit=0
+$ cargo test -p sharex-desktop --lib perf_marks
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.01s
+$ cargo clippy -p sharex-desktop -p sx-feature-capture --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.35s
+$ cargo clippy -p sharex-desktop --features e2e --test app_lifecycle -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.28s

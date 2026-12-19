@@ -10,6 +10,26 @@
 
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
+| DONE | 11 | 5 (P-01, P-03, P-04, F-01, F-02) | 3 |
+| PARTIAL | 23 | 2 | 0 |
+| NOT STARTED | 10 | 27 | 21 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **24** |
+
+Total rows = 63 + 57 + 24 = **144**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 11 | 5 (P-01, P-03, P-04, F-01, F-02) | 3 |
+| PARTIAL | 23 | 1 | 0 |
+| NOT STARTED | 10 | 28 | 21 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **24** |
+
+Total rows = 63 + 57 + 24 = **144**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
 | DONE | 11 | 5 (P-01, P-03, P-04, F-01, F-02) | 2 |
 | PARTIAL | 23 | 1 | 0 |
 | NOT STARTED | 10 | 28 | 20 |
@@ -175,7 +195,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | P-02 | measuring environment | SP-2..4 | P-01, D24, D25 | PARTIAL | 1/2 | — | PF lines, empty-HOME launch (N-21) and the RR-2 tray launch PASS; the quiet check FAILS (the owner's Finder, VS Code, Chrome) so no timing number may be taken; Keychain break-it NOT VERIFIED (it needs the owner's click) | `rev5/evidence/P-02-*.txt`, `rev5/logs/P-02-build-release.txt` | owner answers S1 (quiet) and S2 (Keychain) in QUESTIONS.md §D, then re-check quiet and finish |
 | P-03 | decision batch | R3 | — | DONE | 1/2 | — | 13 questions answered 2026-12-19 (dialog + "approve all"); Q-D26 is asked after P-07 | `rev5/QUESTIONS.md` §B, §C | — |
 | P-04 | harness fixes | SP-5 | P-01, D16 | DONE | 1/2 | — | T1a by D16 (highest sample from +30 s) already in the code, now held by a test with two break-its; check lines print min / median / max; idle-matrix threads are stored and printed for every variant (the 0 was the hand-made E-09 table); real run on $BASE: 20 / 19 / 19 / 19 | `rev5/logs/P-04-*.txt`, `rev5/evidence/P-04-*` | — |
-| P-05 | T3e split marks | T3e | D20, P-02 | NOT STARTED | 0/2 | — | D20 approved (answered) | — | after P-02 |
+| P-05 | T3e split marks | T3e | D20, P-02 | PARTIAL | 1/2 | — | four marks added (D20 names), e2e order + gap test red then green, 5 break-its red, app_lifecycle 52/52; the real-hotkey run (RR-5 x10, five intervals) NOT VERIFIED: it needs the quiet machine and injects keys on the owner's screen (S1) | `rev5/logs/P-05-*.txt`, `apps/desktop/tests/e2e/E2E-REPORT.md` | owner answers S1; then RR-5 x10 on a release build of this commit |
 | P-06 | re-baseline + HEAD snapshot | PROC2 | P-02, P-04, D23, D24 | BLOCKED-BY P-02, P-04 | 0/2 | — | D24 answered (two displays); D23 answered "accept as is" but the later "approve all" would mean the 10-run re-run: asked again before P-06 runs | — | after P-02, P-04 |
 | P-07 | soak growth attribution | T1c | P-02 | NOT STARTED | 0/2 | — | — | — | |
 | P-08 | L8 step 1 finish | T1a | P-02, D22 | NOT STARTED | 0/2 | — | D22 retro-approved (answered) | — | after P-02 |
@@ -261,6 +281,8 @@ Every row must be `DONE` or `NOT VERIFIED (+ command)` before I-01 (plan RK-1). 
 | N-20 | F-01 step 4 | the budgets row `T4c` has `goal = 38.0`; V6:196 gives the hard gate "≤ binary + 2 MB" and the goal "–" (no number): a value the spec does not have (R2) | extend `the_budgets_file_matches_the_plan_gates` with T4c (no goal), red first, then remove the goal | DONE | `rev5/logs/N-20-*.txt`, `rev5/evidence/N-20-check.txt` |
 | N-21 | P-02 step 3, D25 | `cargo xtask resource` launched the app with the real `HOME` (`spawn` set only the four `SHAREX_*` variables), so a new release binary stops on a Keychain dialog inside the latency being measured; D25 (owner, 2026-12-19) says every timed launch gets an empty `HOME` | test `a_timed_launch_runs_with_an_empty_home_of_its_own` red first, then `HOME=<workspace>/h` in `launch_env`; real run shows the variable on the running process | DONE | `rev5/logs/N-21-*.txt`, `rev5/evidence/N-21-launch-env.txt` |
 | N-22 | P-04 real run | the `commit` field of every results JSON is `git rev-parse --short HEAD` of the checkout that runs xtask (`xtask/src/resource/mod.rs:180`), not the commit of the binary given with `--bin`: the real run of P-04 measured a `$BASE` build (`48df4d2a`) and its JSON says `9150aab3`; P-06 compares `$BASE` and HEAD tables | label by the binary: a `--commit <id>` flag, or the binary's own version string if it carries one; test first, then fix before P-06 | NOT STARTED | `rev5/evidence/P-04-matrix/idle-matrix.json` |
+| N-23 | P-05 (code reading, then the e2e red) | `overlay_first_frame` was marked when the overlay's windows were **built** (`announce()` in `render_open`), not when a window drew content: `show_immediate` makes the OS window in a creation pass that draws nothing and draws the content in a later pass. The mark's own doc says "the first pass that drew a region overlay window". So T3e (real hotkey → `overlay_first_frame`, E-09: 246.7 ms) stopped before the window creation and the first draw | test first: the e2e order test with a gap of at least 1 ms between `overlay_window_created` and `overlay_first_frame` (red: 0.2 ms); then the flag `drawn` set in the content closure | DONE | `rev5/logs/P-05-red-gap.txt`, `P-05-green-gap.txt`, `P-05-breakit-e2e.txt` |
+| N-24 | P-05 gates | `cargo clippy -p sharex-desktop --features e2e --all-targets -- -D warnings` fails in `apps/desktop/tests/e2e/idle_release.rs` (5 `println!` in helper functions, lines 128, 192, 203, 212, 213; `print_stdout` is deny, tests inside a `#[test]` fn are allowed); commit `ce05673b`, not touched by P-05 | the helpers print through the test harness's own channel or carry a reasoned `#[allow]`; red first = the clippy line | NOT STARTED | `rev5/logs/P-05-gates.txt` |
 
 ---
 

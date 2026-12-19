@@ -179,6 +179,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | the overlay and the toast write their first frame marks | | | pass | not run | not run | 2026-12-19 |
 | without the perf variable nothing is written | | | pass | not run | not run | 2026-12-19 |
 | app counters answers after a silent start | | | pass | not run | not run | 2026-12-19 |
+| a region capture writes the six capture marks in order | | | pass | not run | not run | 2026-12-19 |
 
 ## app-windows  (Rust: apps/desktop/tests/e2e/app_windows.rs · card R5-16 · $TS: apps/desktop/e2e/app-windows.test.ts)
 

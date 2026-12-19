@@ -1,0 +1,15 @@
+## E2E BK1 (the plan's): the grab_done mark removed
+test a_region_capture_writes_the_six_capture_marks_in_order ... FAILED
+panicked at apps/desktop/tests/e2e/app_lifecycle.rs:2305:9:
+no `grab_done` mark in ["[perf] +0.0ms main_entered", "[perf] +40.5ms kernel_ready", "[perf] +253.3ms tray_ready", "[perf] +253.9ms ui_ready", "[perf] +315.7ms main_window_first_frame", "[perf] +407.9ms hotkey_pressed", "[perf] +408.3ms hotkey_received", "[perf] +410.5ms grab_started", "[perf] +418.9ms overlay_window_created", "
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 51 filtered out; finished in 1.35s
+error: test failed, to rerun pass `-p sharex-desktop --test app_lifecycle`
+restored: diff -q prints nothing
+
+## E2E BK2 (N-23 regression): the host is told "drawn" as soon as the windows are built, before any content
+test a_region_capture_writes_the_six_capture_marks_in_order ... FAILED
+panicked at apps/desktop/tests/e2e/app_lifecycle.rs:2327:5:
+overlay_first_frame is only 0.10000000000002274 ms after overlay_window_created: ["[perf] +0.0ms main_entered", "[perf] +43.1ms kernel_ready", "[perf] +284.5ms tray_ready", "[perf] +285.2ms ui_ready", "[perf] +345.7ms main_window_first_frame", "[perf] +445.9ms hotkey_pressed", "[perf] +448.5ms hotkey_received", "[perf] +450.8ms 
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 51 filtered out; finished in 1.40s
+error: test failed, to rerun pass `-p sharex-desktop --test app_lifecycle`
+restored: diff -q prints nothing

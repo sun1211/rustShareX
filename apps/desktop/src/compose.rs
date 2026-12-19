@@ -224,6 +224,9 @@ pub fn compose_in(
     // One tray state, shared by the platform bundle and the host that draws the icon
     let tray = NativeTray::new();
     platform.tray = Arc::new(tray.clone());
+    // Every capture reaches the screen through this capturer, so it writes `grab_started` and `grab_done` (card P-05)
+    platform.capturer =
+        crate::perf_marks::marked(Arc::clone(&platform.capturer), crate::perf_marks::app_mark());
     // The CPU architecture selects the FFmpeg download
     let arch = if cfg!(target_arch = "aarch64") {
         Arch::Arm64
@@ -485,6 +488,8 @@ pub fn compose_in(
     // The three shell jobs no feature owns (open the main window, the tray menu, exit) reach the app through this queue
     let shell_jobs = crate::shell_jobs::ShellJobs::default();
     let builder = builder.add(crate::shell_jobs::ShellJobsFeature::new(shell_jobs.clone()));
+    // An accepted hotkey press writes `hotkey_received` (card P-05)
+    let builder = builder.add(crate::perf_marks::HotkeyMarks::new(crate::perf_marks::app_mark()));
     let kernel = builder.build().map_err(|e| e.to_string())?;
     let dispatcher = Dispatcher::new(kernel.registry, kernel.store);
     // Fill the job handler table from the registry

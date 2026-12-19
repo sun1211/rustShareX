@@ -45,6 +45,8 @@ struct DisplayWindow {
     pixels: sx_capture_math::RgbaImage,
     magnifier: MagnifierTexture,
     focused: bool,
+    // The window's content has been drawn at least once (its creation pass draws nothing: the OS window is made first)
+    drawn: bool,
     // Present only for a request that allows annotating (the on-demand part, PS-15)
     annotator: Option<Annotator>,
     // The inline box of the text tool while it is open
@@ -71,6 +73,8 @@ struct Shown {
     session: Arc<Session>,
     started: Instant,
     windows: Vec<DisplayWindow>,
+    /// The host was told that a window's content has been drawn.
+    told: bool,
 }
 
 /// Drives the overlay windows from the UI thread.
@@ -78,15 +82,19 @@ pub struct OverlayWindows {
     hub: Arc<OverlayHub>,
     shown: Option<Shown>,
     on_open: Box<dyn Fn(&str)>,
+    on_drawn: Box<dyn Fn()>,
 }
 
 impl OverlayWindows {
-    /// Windows for `hub`; `on_open` is told every window name when its window is first drawn (the control protocol names it).
-    pub fn new(hub: Arc<OverlayHub>, on_open: Box<dyn Fn(&str)>) -> Self {
+    /// Windows for `hub`. `on_open` is told every window name when a request's windows are built, before any of them is
+    /// drawn; `on_drawn` is told once per request, at the end of the first pass in which a window drew its content (the
+    /// overlay's first frame; the pass that creates the OS window draws none).
+    pub fn new(hub: Arc<OverlayHub>, on_open: Box<dyn Fn(&str)>, on_drawn: Box<dyn Fn()>) -> Self {
         Self {
             hub,
             shown: None,
             on_open,
+            on_drawn,
         }
     }
 
@@ -102,6 +110,8 @@ impl OverlayWindows {
         }
         // 3. Every display's window, then the first answer wins
         let answer = self.render_windows(ctx);
+        // The first pass that drew a window's content is the overlay's first frame
+        self.announce_drawn();
         // The hub ignores a late or duplicate answer
         if let Some(selection) = answer {
             self.hub.finish(session.id, selection);
@@ -127,6 +137,19 @@ impl OverlayWindows {
             answer = render_shown(ctx, shown, &self.hub);
         }
         answer
+    }
+
+    /// Tells the host once per request that a window's content has been drawn.
+    fn announce_drawn(&mut self) {
+        // The first pass in which any window drew its content is the first frame; later passes and requests already told say nothing
+        if let Some(shown) = self
+            .shown
+            .as_mut()
+            .filter(|s| !s.told && s.windows.iter().any(|w| w.drawn))
+        {
+            shown.told = true;
+            (self.on_drawn)();
+        }
     }
 
     /// Tells the host the windows' names.
@@ -252,6 +275,7 @@ fn build_shown(ctx: &Context, session: &Arc<Session>) -> Shown {
                 view: view.clone(),
                 magnifier: MagnifierTexture::default(),
                 focused: false,
+                drawn: false,
                 annotator: session
                     .allow_annotation
                     .then(|| Annotator::new(&view.frame))
@@ -266,6 +290,7 @@ fn build_shown(ctx: &Context, session: &Arc<Session>) -> Shown {
         session: session.clone(),
         started: Instant::now(),
         windows,
+        told: false,
     }
 }
 
@@ -303,6 +328,8 @@ fn show_display(ctx: &Context, window: &mut DisplayWindow, session: &Session, no
             render_focus(ctx, id, window);
         }
         effects = run_frame(ui, window, now);
+        // The content of this window is on its way to the screen: the creation pass never gets here
+        window.drawn = true;
     });
     effects
 }

@@ -11,6 +11,11 @@
 //! and `toast_first_frame` for every capture or toast) is written each time, so the harness reads the first line after the
 //! event it started from. The first presented frame is taken at the end of the pass that drew it: the OS presents it a moment
 //! later (one frame, about 8 to 16 ms).
+//!
+//! A capture started by a hotkey writes six marks in this order (card P-05, owner decision D20): `hotkey_pressed`,
+//! `hotkey_received`, `grab_started`, `grab_done`, `overlay_window_created`, `overlay_first_frame`. The five gaps between them
+//! are where the time of the real hotkey (gate T3e) goes. The marks of the hotkey, the grab and the overlay windows live in
+//! `perf_marks.rs` and `app.rs`, because the feature crates that run them cannot name this trace.
 
 use std::sync::OnceLock;
 use sx_kernel::observe::Perf;
@@ -28,7 +33,7 @@ pub const TRAY_READY: &str = "tray_ready";
 pub const UI_READY: &str = "ui_ready";
 /// The first pass that drew the main window after it was shown (at start, or after a second launch or a tray click).
 pub const MAIN_WINDOW_FIRST_FRAME: &str = "main_window_first_frame";
-/// The first pass that drew a region overlay window of a capture request.
+/// The end of the first pass that drew the region overlay windows of a capture request (after `OVERLAY_WINDOW_CREATED`).
 pub const OVERLAY_FIRST_FRAME: &str = "overlay_first_frame";
 /// The first pass that drew the content of a toast window after it opened.
 pub const TOAST_FIRST_FRAME: &str = "toast_first_frame";
@@ -36,6 +41,15 @@ pub const TOAST_FIRST_FRAME: &str = "toast_first_frame";
 pub const LAUNCH_RECEIVED: &str = "launch_received";
 /// The OS reported a registered hotkey.
 pub const HOTKEY_PRESSED: &str = "hotkey_pressed";
+/// The hotkeys feature accepted a press (not a held key, not while recording) and asked its workflow to run.
+pub const HOTKEY_RECEIVED: &str = "hotkey_received";
+/// A full-size screen grab is about to start (a warm-up's corner grab writes no mark).
+pub const GRAB_STARTED: &str = "grab_started";
+/// The grab ended, with pictures or with an error.
+pub const GRAB_DONE: &str = "grab_done";
+/// The overlay's windows of a capture request are built: their frames are loaded as textures and the pass that draws
+/// them comes next.
+pub const OVERLAY_WINDOW_CREATED: &str = "overlay_window_created";
 
 /// Creates the trace from `SHAREX_PERF` and `SHAREX_PERF_FILE`; called once, first thing in `run`.
 pub fn init() {

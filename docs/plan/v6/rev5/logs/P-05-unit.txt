@@ -1,0 +1,5 @@
+$ cargo test -p sharex-desktop --lib perf_marks
+test perf_marks::tests::a_warm_up_corner_grab_writes_no_mark ... ok
+test perf_marks::tests::a_refused_grab_writes_both_marks_and_keeps_its_error ... ok
+test perf_marks::tests::a_full_size_grab_is_bracketed_by_its_two_marks ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.01s

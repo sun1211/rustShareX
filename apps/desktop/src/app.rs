@@ -1321,10 +1321,12 @@ impl DesktopApp {
     pub fn set_overlay(&mut self, hub: Arc<sx_feature_capture::overlay::hub::OverlayHub>, waker: &UiWaker) {
         hub.set_wake(waker.as_fn());
         // The control protocol names the windows up front, so nothing is told here
-        // Each overlay window tells its name when its content is first drawn: that is the overlay's first frame
+        // The windows tell their names when they are built (`overlay_window_created`) and the first pass that draws them
+        // ends (`overlay_first_frame`): two marks, so the gap between them is the cost of the first draw
         self.overlay = Some(OverlayWindows::new(
             hub,
-            Box::new(|_| crate::perf::mark(crate::perf::OVERLAY_FIRST_FRAME)),
+            Box::new(|_| crate::perf::mark(crate::perf::OVERLAY_WINDOW_CREATED)),
+            Box::new(|| crate::perf::mark(crate::perf::OVERLAY_FIRST_FRAME)),
         ));
     }
 

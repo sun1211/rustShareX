@@ -1,0 +1,23 @@
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 9.07s
+     Running tests/e2e/app_lifecycle.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/6cf4048fb1f65bc0/out/app_lifecycle-6cf4048fb1f65bc0)
+
+running 1 test
+test a_region_capture_writes_the_six_capture_marks_in_order ... FAILED
+
+failures:
+
+---- a_region_capture_writes_the_six_capture_marks_in_order stdout ----
+
+thread 'a_region_capture_writes_the_six_capture_marks_in_order' (23990530) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:2327:5:
+overlay_first_frame is only 0.19999999999998863 ms after overlay_window_created: ["[perf] +0.0ms main_entered", "[perf] +44.8ms kernel_ready", "[perf] +249.1ms tray_ready", "[perf] +249.6ms ui_ready", "[perf] +309.5ms main_window_first_frame", "[perf] +402.9ms hotkey_pressed", "[perf] +409.5ms hotkey_received", "[perf] +411.7ms grab_started", "[perf] +411.8ms grab_done", "[perf] +421.5ms overlay_window_created", "[perf] +421.7ms overlay_first_frame"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_region_capture_writes_the_six_capture_marks_in_order
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 51 filtered out; finished in 1.36s
+
+error: test failed, to rerun pass `-p sharex-desktop --test app_lifecycle`
+exit=101

@@ -1,0 +1,11 @@
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.52s
+     Running tests/e2e/app_lifecycle.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/6cf4048fb1f65bc0/out/app_lifecycle-6cf4048fb1f65bc0)
+
+running 1 test
+test a_region_capture_writes_the_six_capture_marks_in_order ... the five gaps between the six marks, in ms: 0.5 | 2.6 | 0.2 | 8.0 | 17.1
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 51 filtered out; finished in 1.32s
+
+exit=0

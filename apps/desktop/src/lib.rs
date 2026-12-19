@@ -25,6 +25,7 @@ pub mod launch_router;
 pub mod logging;
 pub mod main_bounds;
 pub mod perf;
+pub mod perf_marks;
 pub mod recent_settings;
 pub mod recorder_host;
 pub mod region_source;
