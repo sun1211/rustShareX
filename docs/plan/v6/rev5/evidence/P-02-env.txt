@@ -1,0 +1,20 @@
+# Launch environment of every timed run (card P-02 step 3, owner decisions D24 and D25)
+#
+# Written by the harness (`launch_env` in xtask/src/resource/scenario.rs, test
+# `a_timed_launch_runs_with_an_empty_home_of_its_own`, row N-21) and by hand for RR-2 launches:
+HOME                    = <workspace>/h        an EMPTY folder created for the run (D25); never the real HOME
+SHAREX_PERSONAL_FOLDER  = <workspace>/p        seeded with the tray state below
+SHAREX_DOCUMENTS_FOLDER = <workspace>/d        empty
+SHAREX_PERF             = 1
+SHAREX_PERF_FILE        = <workspace>/perf.txt
+argv                    = <binary> -silent     (+ `-multi -NSAppSleepDisabled YES` for idle-tray)
+stdin/stdout            = /dev/null            stderr to <workspace>/app.log (the harness) or err.log (RR-2 by hand)
+#
+# Seed written to <workspace>/p/ApplicationConfig.json for the state `tray` (V6 section 13.4 RR-2; the after-capture job is
+# save-only so no capture reaches the clipboard of the person at the machine, C-16):
+{"ShowStartScreen": false, "DefaultTaskSettings": {"UseDefaultAfterCaptureJob": true, "AfterCaptureJob": "SaveImageToFile"}}
+#
+# Displays (PF-4, evidence/P-02-pf.txt): 2 (2560x1440 + 1080x1920, scale 1.0), the owner's answer to D24.
+# Binary of the launch below: ~/sharex-rev5/target/release/sharex-desktop, release profile, built from 35f4db7d in a worktree of its own;
+#   no file under apps/ crates/ features/ or Cargo.lock differs between that commit and HEAD (git diff --stat prints nothing).
+# Size: 49884096 bytes.

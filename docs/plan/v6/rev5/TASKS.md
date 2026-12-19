@@ -11,6 +11,16 @@
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
 | DONE | 11 | 5 (P-01, P-03, P-04, F-01, F-02) | 2 |
+| PARTIAL | 23 | 1 | 0 |
+| NOT STARTED | 10 | 28 | 20 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **22** |
+
+Total rows = 63 + 57 + 22 = **142**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 11 | 5 (P-01, P-03, P-04, F-01, F-02) | 2 |
 | PARTIAL | 23 | 0 | 0 |
 | NOT STARTED | 10 | 29 | 20 |
 | BLOCKED-BY | 19 | 22 | 0 |
@@ -162,7 +172,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | id | title | req | depends on | state | attempts | last failure | reason | evidence | next |
 |---|---|---|---|---|---|---|---|---|---|
 | P-01 | ledger reconciliation | SP-1 | — | DONE | 1/2 | — | this file | `rev5/evidence/P-01-*.txt` | — |
-| P-02 | measuring environment | SP-2..4 | P-01, D24, D25 | NOT STARTED | 0/2 | — | D24 = two displays, D25 = empty HOME answered; the PF lines that read the machine run first; `displays=2` needs the owner to connect the 2560×1440 display | — | start: rebuild TOOLS, PF lines, quiet check |
+| P-02 | measuring environment | SP-2..4 | P-01, D24, D25 | PARTIAL | 1/2 | — | PF lines, empty-HOME launch (N-21) and the RR-2 tray launch PASS; the quiet check FAILS (the owner's Finder, VS Code, Chrome) so no timing number may be taken; Keychain break-it NOT VERIFIED (it needs the owner's click) | `rev5/evidence/P-02-*.txt`, `rev5/logs/P-02-build-release.txt` | owner answers S1 (quiet) and S2 (Keychain) in QUESTIONS.md §D, then re-check quiet and finish |
 | P-03 | decision batch | R3 | — | DONE | 1/2 | — | 13 questions answered 2026-12-19 (dialog + "approve all"); Q-D26 is asked after P-07 | `rev5/QUESTIONS.md` §B, §C | — |
 | P-04 | harness fixes | SP-5 | P-01, D16 | DONE | 1/2 | — | T1a by D16 (highest sample from +30 s) already in the code, now held by a test with two break-its; check lines print min / median / max; idle-matrix threads are stored and printed for every variant (the 0 was the hand-made E-09 table); real run on $BASE: 20 / 19 / 19 / 19 | `rev5/logs/P-04-*.txt`, `rev5/evidence/P-04-*` | — |
 | P-05 | T3e split marks | T3e | D20, P-02 | NOT STARTED | 0/2 | — | D20 approved (answered) | — | after P-02 |

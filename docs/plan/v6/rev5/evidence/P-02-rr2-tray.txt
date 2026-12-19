@@ -1,0 +1,7 @@
+# RR-2 `tray` launch, HEAD release binary, empty HOME, 2026-12-19 (card P-02 step 4). NOT a measurement: the quiet check failed (P-02-quiet.txt).
+$ env HOME=<rr>/h SHAREX_PERSONAL_FOLDER=<rr>/p SHAREX_DOCUMENTS_FOLDER=<rr>/d SHAREX_PERF=1 SHAREX_PERF_FILE=<rr>/perf.txt $BIN -silent
+[perf] +0.0ms main_entered
+[perf] +37.9ms kernel_ready
+[perf] +432.1ms tray_ready
+[perf] +432.3ms ui_ready
+# no dialog; HOME still empty after 4 s; the process (pid started by this step) was stopped with kill <pid>; pgrep -x sharex-desktop afterwards: 0

@@ -178,3 +178,20 @@ Plan: `docs/plan/v7/plan_v6_rev5_remain.md` §10. One section per card: criteria
 | real run | `ps eww -p <pid>` of the app the P-04 run started | `HOME=.../sx-resource-47740-0/h`, `SHAREX_PERSONAL_FOLDER=.../p`, `SHAREX_PERF=1`; the `h` folder was empty at +20 s | `evidence/N-21-launch-env.txt` |
 
 **Verdict: PASS.** **NOT VERIFIED:** that the empty `HOME` removes the Keychain wait on a binary the OS has not seen (the P-02 break-it, which needs a new binary and a quiet machine). **Why this is a row of its own:** plan P-02 step 3 asks for the environment of "every timed run", but the harness set no `HOME`; the plan did not list that change (R10).
+
+---
+
+## P-02 · Measuring environment (PARTIAL)
+
+**Criteria (plan card P-02).** PF-1, 3, 4, 5, 13, 15, 17, 18 re-run and saved; a quiet check before measuring; the launch environment saved; one RR-2 `tray` launch reaches `tray_ready` without a dialog; the break-it with the real `HOME`.
+
+| Step | Command / source | Result (verbatim, trimmed) | File | Verdict |
+|---|---|---|---|---|
+| PF-1, 3, 4, 5, 13, 15, 17, 18 | the commands of V6 section 13.1 | 24 of 24 tools; `screen_recording_granted=true`, `accessibility_trusted=true`; `displays=2` (2560x1440 + 1080x1920, scale 1.0); data volume 54 GiB free; nothing running; `sudo: a password is required` (expected, B-4: `kidwatch` replaces `fs_usage`); 198 commits since `e77f4460`; `trace (card, unit): 0 ids checked, 0 with gaps` | `evidence/P-02-pf.txt` | PASS (PF-15 is the known B-4) |
+| quiet check | `ps -A -o pid,%cpu,comm`, `top -l N -s S -o cpu`, `ioreg HIDIdleTime`, `sample <Finder>` | FAIL at the first check and at all four sample sets of the later block: Finder 62-80 % (it is sizing folders), a VS Code renderer 6-20 %, a Chrome helper 5-8 %, WindowServer 7-11 % | `evidence/P-02-quiet.txt` | **FAIL** (not mine to fix) |
+| launch environment | `launch_env` (N-21) + the RR-2 seed | `HOME` empty, four `SHAREX_*` variables, `-silent`, seed `SaveImageToFile` | `evidence/P-02-env.txt` | PASS |
+| HEAD release binary | `CARGO_TARGET_DIR=~/sharex-rev5/target cargo build --release -p sharex-desktop` in a worktree at `35f4db7d` | `Finished release ... in 6m 22s`, `exit=0`; 49 884 096 bytes; no file under `apps/ crates/ features/` or `Cargo.lock` differs from HEAD | `logs/P-02-build-release.txt` | PASS |
+| RR-2 `tray` launch | the recipe by hand, empty `HOME`, `SHAREX_PERF=1` | `main_entered +0.0`, `kernel_ready +37.9`, `tray_ready +432.1`, `ui_ready +432.3` ms; no dialog; `HOME` still empty; stopped by its own pid; `pgrep -x sharex-desktop` afterwards 0 | `evidence/P-02-rr2-tray.txt` | PASS (reaches `tray_ready` inside 1 s; the 432 ms is **not** a measurement: the machine was not quiet) |
+| break-it (real `HOME`) | `HOME=$HOME SHAREX_PERF=1 SHAREX_PERF_FILE=<file> <fresh copy of the release binary> -silent` | not run: it raises a Keychain dialog on the owner's screen that needs the owner's click and asks for items of the login keychain (R13) | QUESTIONS S2 | **NOT VERIFIED** (command given) |
+
+**Verdict: PARTIAL.** Tooling and environment are ready; the machine is not. **Consequence:** every card step that needs a CPU, wake-up, power or latency number waits for S1 (P-05 real run, P-06, P-07, P-08, P-09, K-01, U-01, U-03); non-timing work goes on. **Assumed:** a 432 ms start of the HEAD binary and a 266 ms of the `$BASE` binary (E-09) are not comparable on this machine today; P-06 decides that with a quiet machine. **Left open:** S1, S2 (QUESTIONS.md section D); the plan's own "Verify" line `TOOLS/preflight shows displays=2` PASS, `perf.txt` has `tray_ready` within 1 s PASS.

@@ -22,3 +22,15 @@ PID    COMMAND          %CPU
 
 $ ioreg -c IOHIDSystem | grep HIDIdleTime  (ns since the last keyboard/mouse input)
 HIDIdle=65.2 s
+
+## Later readings, 2026-12-19 18:45: three more quiet checks, all FAIL (a process above 5 % CPU)
+$ sample <Finder pid> 2   (read-only; the Finder is the owner's, it was not touched)
+  Finder threads busy: "Slow TFolderSizingThread::GetFolderSizingQueue: vRefNum = -100 '/'" (1023 of 1023 samples) and "Fast TFolderSizingThread" (118): Finder is sizing folders of the boot volume (an Info window, or a list view with "Calculate All Sizes").
+$ top -l 3 -s 4 -pid <Finder pid>      -> Finder 0.0 (first sample, since launch, ignored), 74.7, 28.5
+$ top -l 2 -s 3 -n 8 -o cpu            -> duetexpertd 43.5, Finder 11.2, WindowServer 7.6, kernel_task 6.3, Code Helper (Renderer) 5.1
+$ top -l 5 -s 5 -n 12 -o cpu, processes over 5 % per sample (samples 1 to 4 after the first)
+  1: Chrome helper 8.5, WindowServer 8.1, Code Helper (Renderer) 6.0, Finder 5.9, Chrome 5.1
+  2: Code Helper (Renderer) 16.9, WindowServer 9.0
+  3: Finder 12.2, WindowServer 7.8, Code Helper (Renderer) 6.4, kernel_task 6.1
+  4: Finder 79.8, Code Helper (Renderer) 16.5, kernel_task 9.8, WindowServer 7.2
+VERDICT: FAIL. Every one of the four sample sets of this block has a process above 5 %. The sources are the owner's interactive apps, not a process of the harness.
