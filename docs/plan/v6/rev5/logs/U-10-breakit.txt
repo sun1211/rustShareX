@@ -1,0 +1,40 @@
+## BK1: every row is enforced in the CI job (the scope is ignored)
+test resource_cases::a_row_without_a_scope_is_local ... FAILED
+test resource_cases::a_ci_scope_row_fails_the_job_and_a_local_scope_row_only_warns ... FAILED
+panicked at xtask/tests/resource.rs:520:9:
+  left: 1
+ right: 0
+panicked at xtask/tests/resource.rs:485:9:
+test result: FAILED. 12 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## BK2: a row without a scope counts as ci
+test resource_cases::a_row_without_a_scope_is_local ... FAILED
+panicked at xtask/tests/resource.rs:520:9:
+  left: 1
+ right: 0
+test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## BK3: a ci row never fails the job (the inverse test)
+test resource_cases::a_ci_scope_row_fails_the_job_and_a_local_scope_row_only_warns ... FAILED
+panicked at xtask/tests/resource.rs:479:9:
+  left: 0
+ right: 1
+test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## BK4: the latency row T3e is made a ci row in the budgets file
+test resource_cases::every_gate_row_has_the_scope_of_plan_x1 ... FAILED
+panicked at xtask/tests/resource.rs:564:13:
+  left: Some("ci")
+ right: Some("local")
+test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: diff -q prints nothing
+
+## after the restores
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

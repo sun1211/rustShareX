@@ -18,7 +18,7 @@ mod resource;
 
 /// The cases, in a module whose name holds `resource` so `cargo test -p xtask resource` (the plan's command) runs them.
 mod resource_cases {
-    use super::resource::report::{Metrics, Outcome, Run, check, render_report, results_json};
+    use super::resource::report::{Metrics, Outcome, Run, check_in_scope, render_report, results_json};
     use super::resource::sample::{
         Footprint, ProcessSample, parse_footprint, parse_top_samples, rows_under_header, wakeups_in_window,
     };
@@ -114,7 +114,7 @@ PID    %CPU IDLEW POWER #TH #PORTS
     /// Covers: [T1a][T4d] `--check` names the metric that breaks a hard gate and exits 1; at a looser gate it exits 0
     #[test]
     fn check_names_the_metric_that_breaks_a_hard_gate() {
-        let broken = check(&budget(40), &[RESULTS_47.to_owned()]).unwrap();
+        let broken = check_in_scope(&budget(40), &[RESULTS_47.to_owned()], None).unwrap();
         // 47 MB against a hard gate of 40 MB: exit 1 and a line that starts with the gate id
         assert_eq!(broken.exit_code, 1, "{:?}", broken.lines);
         assert!(
@@ -126,7 +126,7 @@ PID    %CPU IDLEW POWER #TH #PORTS
             broken.lines
         );
         // The same results against a hard gate of 50 MB pass, and the goal miss is only a warning
-        let loose = check(&budget(50), &[RESULTS_47.to_owned()]).unwrap();
+        let loose = check_in_scope(&budget(50), &[RESULTS_47.to_owned()], None).unwrap();
         assert_eq!(loose.exit_code, 0, "{:?}", loose.lines);
         assert!(
             loose
@@ -406,7 +406,7 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
     fn check_prints_min_median_and_max_of_the_runs() {
         // Three runs of idle-real: 46, 47 and 52 MB; the median 47 is what the gate reads
         let results = r#"{"scenario":"idle-real","runs":[],"min":{"T1a":46.0},"median":{"T1a":47.0},"max":{"T1a":52.0},"p50":{},"p95":{}}"#;
-        let verdict = check(&budget(40), &[results.to_owned()]).unwrap();
+        let verdict = check_in_scope(&budget(40), &[results.to_owned()], None).unwrap();
         // The failing line names the gate and shows the spread, so a borderline verdict can be read from it
         assert!(
             verdict
@@ -417,7 +417,7 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
             verdict.lines
         );
         // A results file without min and max (older runs) still gets a line, with the median only
-        let old = check(&budget(40), &[RESULTS_47.to_owned()]).unwrap();
+        let old = check_in_scope(&budget(40), &[RESULTS_47.to_owned()], None).unwrap();
         assert!(
             old.lines
                 .iter()
@@ -456,5 +456,121 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
         );
         assert!(env.contains_key("SHAREX_DOCUMENTS_FOLDER") && env.contains_key("SHAREX_PERF_FILE"));
         assert_eq!(env.get("SHAREX_PERF").and_then(|v| v.to_str()), Some("1"));
+    }
+
+    /// Two broken gates, one of each scope: T4a (binary size, `ci`) at 41 MB over 38 and T3a (latency, `local`) at 300 ms over 200.
+    const TWO_ROWS: &str = "[[gate]]\nid = \"T4a\"\nunit = \"MB\"\nhard = 38.0\nscope = \"ci\"\n\n[[gate]]\nid = \"T3a\"\nunit = \"ms\"\nhard = 200.0\nscope = \"local\"\n";
+
+    /// A results file of one scenario with the given medians.
+    fn results_of(scenario: &str, medians: &str) -> String {
+        format!(r#"{{"scenario":"{scenario}","runs":[],"median":{{{medians}}},"p50":{{}},"p95":{{}}}}"#)
+    }
+
+    /// Covers: [PROC1][T4d] card U-10 (X1): in the CI job a broken `ci` row fails the job and a broken `local` row only warns;
+    /// on the owner's machine (no scope given) every row is enforced as before
+    #[test]
+    fn a_ci_scope_row_fails_the_job_and_a_local_scope_row_only_warns() {
+        let both = [
+            results_of("size", r#""T4a":41.0"#),
+            results_of("start-silent", r#""T3a":300.0"#),
+        ];
+        // 1. Both rows are broken in the CI job: the job fails because of T4a, and T3a is a warning that says why
+        let ci = check_in_scope(TWO_ROWS, &both, Some("ci")).unwrap();
+        assert_eq!(ci.exit_code, 1, "{:?}", ci.lines);
+        assert!(
+            ci.lines.iter().any(|l| l.starts_with("FAIL  T4a")),
+            "{:?}",
+            ci.lines
+        );
+        assert!(
+            ci.lines
+                .iter()
+                .any(|l| l.starts_with("warn  T3a") && l.contains("local")),
+            "{:?}",
+            ci.lines
+        );
+        assert!(
+            !ci.lines.iter().any(|l| l.starts_with("FAIL  T3a")),
+            "{:?}",
+            ci.lines
+        );
+        // 2. Only the local row is broken: the CI job passes
+        let only_local = [
+            results_of("size", r#""T4a":30.0"#),
+            results_of("start-silent", r#""T3a":300.0"#),
+        ];
+        let ci = check_in_scope(TWO_ROWS, &only_local, Some("ci")).unwrap();
+        assert_eq!(ci.exit_code, 0, "{:?}", ci.lines);
+        // 3. The owner's machine judges every row: the same results fail on T3a
+        let local = check_in_scope(TWO_ROWS, &only_local, None).unwrap();
+        assert_eq!(local.exit_code, 1, "{:?}", local.lines);
+        assert!(
+            local.lines.iter().any(|l| l.starts_with("FAIL  T3a")),
+            "{:?}",
+            local.lines
+        );
+    }
+
+    /// Covers: [PROC1] a row without a `scope` is a `local` one: a gate nobody classified never turns the CI job red
+    #[test]
+    fn a_row_without_a_scope_is_local() {
+        // A binary-size row with no `scope` line, 3 MB over its gate
+        let budget = "[[gate]]\nid = \"T4a\"\nunit = \"MB\"\nhard = 38.0\n";
+        let results = [results_of("size", r#""T4a":41.0"#)];
+        // In the CI job it does not fail the job ...
+        let ci = check_in_scope(budget, &results, Some("ci")).unwrap();
+        assert_eq!(ci.exit_code, 0, "{:?}", ci.lines);
+        // ... and it is still reported, as a warning
+        assert!(
+            ci.lines.iter().any(|l| l.starts_with("warn  T4a")),
+            "{:?}",
+            ci.lines
+        );
+    }
+
+    /// Covers: [PROC1][REQ-T4d] every row of the budgets file carries the scope plan v6 section 5.7 (X1) gives it: the gates that
+    /// do not depend on the speed of the machine (footprints, wake-ups, frames, threads, binary size) are `ci`; latency and
+    /// CPU share and CPU time are `local`
+    #[test]
+    fn every_gate_row_has_the_scope_of_plan_x1() {
+        let doc: toml::Table = BUDGETS.parse().unwrap();
+        let rows = doc["gate"].as_array().unwrap();
+        // The scope of each id, typed from X1 (not read from the file): the rows named by its list are `ci`
+        let expected = [
+            ("T1a", "ci"),
+            ("T1b", "ci"),
+            ("T1c", "ci"),
+            ("T1d", "ci"),
+            ("T1e", "ci"),
+            ("T2a", "local"),
+            ("T2b", "ci"),
+            ("T2c", "ci"),
+            ("T2d", "ci"),
+            ("T3a", "local"),
+            ("T3b", "local"),
+            ("T3c", "local"),
+            ("T3d", "local"),
+            ("T3e", "local"),
+            ("T3f", "local"),
+            ("T4a", "ci"),
+            ("T4b-gzip", "ci"),
+            ("T4b-xz", "ci"),
+            ("T4c", "ci"),
+            ("T4d", "ci"),
+        ];
+        // Every expected id has a row with exactly that scope
+        for (id, scope) in expected {
+            let row = rows
+                .iter()
+                .find(|r| r["id"].as_str() == Some(id))
+                .unwrap_or_else(|| panic!("no row {id}"));
+            assert_eq!(
+                row.get("scope").and_then(toml::Value::as_str),
+                Some(scope),
+                "{id}"
+            );
+        }
+        // A row that the plan does not name would be an unclassified gate
+        assert_eq!(rows.len(), expected.len());
     }
 }

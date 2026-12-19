@@ -10,6 +10,26 @@
 
 | | Part A (63 original rows) | Part B (57 cards) | Part C (new rows) |
 |---|---|---|---|
+| DONE | 12 | 6 (P-01, P-03, P-04, F-01, F-02, U-10) | 3 |
+| PARTIAL | 23 | 2 | 0 |
+| NOT STARTED | 9 | 26 | 21 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **24** |
+
+Total rows = 63 + 57 + 24 = **144**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
+| DONE | 11 | 6 (P-01, P-03, P-04, F-01, F-02, U-10) | 3 |
+| PARTIAL | 23 | 2 | 0 |
+| NOT STARTED | 10 | 26 | 21 |
+| BLOCKED-BY | 19 | 22 | 0 |
+| DROPPED | 0 | 1 | 0 |
+| **Total** | **63** | **57** | **24** |
+
+Total rows = 63 + 57 + 24 = **144**. Counts are produced by `ledger.py` over this file (script output saved in `rev5/evidence/`), not by hand.
+
+---|---|---|---|
 | DONE | 11 | 5 (P-01, P-03, P-04, F-01, F-02) | 3 |
 | PARTIAL | 23 | 2 | 0 |
 | NOT STARTED | 10 | 27 | 21 |
@@ -152,7 +172,7 @@ Total rows = 63 + 57 + 19 = **139** (unchanged by P-03). Previous total (plan §
 | E-30 | C5 low QoS | NOT STARTED | no handoff, no commit with `Refs: V6-C5` | `rev5/evidence/P-01-git-log.txt` (no `V6-C5`) | U-06 |
 | E-31 | Z3 dependency diet | PARTIAL | "analysed; no change; (a) and (d) `awaiting-verdict`" | `handoffs/E-31-E-32.md` §4 | I-03 |
 | E-32 | Z4 assets | PARTIAL | "analysed; no change; (b) `awaiting-verdict`" | `handoffs/E-31-E-32.md` §4 | I-03 |
-| E-33 | X1 budgets and CI job | NOT STARTED | "the budget file has its rows … and the check exists; the pass and the red check were not run" | `handoffs/E-33-E-36.md` | U-10 |
+| E-33 | X1 budgets and CI job | DONE | done by U-10 (X1) | `rev5/logs/U-10-*.txt` | U-10 |
 | E-34 | X3-a soak suites | NOT STARTED | "NOT STARTED (partly covered)" | `handoffs/E-33-E-36.md` | U-11 |
 | E-35 | B2 ShellCore / ShellUi | NOT STARTED | not done | `handoffs/E-33-E-36.md` | U-12 |
 | E-36 | wave-3 gate | PARTIAL | "replaced by the final verdict sessions" on `482e40c0` (one display, empty `HOME`; raw per-run files no longer exist); the wave-3 gate on the wave's last commit is I-01 | `target-verdict/README.md` §2, §6; `handoffs/E-33-E-36.md` | I-01 |
@@ -214,7 +234,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | U-07 | Z3 | T4a | U-01 | NOT STARTED | 0/2 | — | E-31 analysed in HEAD, no change | `handoffs/E-31-E-32.md` | |
 | U-08 | Z4 | T4a | U-01 | NOT STARTED | 0/2 | — | E-32 analysed in HEAD, no change | `handoffs/E-31-E-32.md` | |
 | U-09 | emoji table | T4a | U-01, D13 | DROPPED | — | — | owner decision D13: declined ("compress or download the emoji table (−7 MB, declined as D13)", `target-verdict/README.md:70`) and, 2026-12-19 dialog, "Gate stays, FAIL reported": T4a stays 38 MB and is reported FAIL | `rev5/QUESTIONS.md` Q-D13b | none |
-| U-10 | X1 | T4d | F-01 | NOT STARTED | 0/2 | — | — | — | |
+| U-10 | X1 | T4d | F-01 | DONE | 1/2 | — | scope column on all 20 rows, check --scope ci (ci rows fail, local rows warn), resource job in bench.yml, architect.md §16; 3 tests red then green, 4 break-its red, real runs incl. +3 MB red check; the GitHub run is NOT VERIFIED (owner); S4 asks what should fail a PR today | `rev5/logs/U-10-*.txt`, `rev5/evidence/U-10-run/` | owner answers S4 |
 | U-11 | X3-a | T1c | U-02, F-03 | NOT STARTED | 0/2 | — | — | — | |
 | U-12 | B2 | INV2 | P-01 | NOT STARTED | 0/2 | — | independent: real work | — | |
 | U-13 | B3 AppCore / AppUi | per V6 | I-02 | BLOCKED-BY I-02 | 0/2 | — | — | — | |

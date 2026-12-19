@@ -1,0 +1,10 @@
+# P-05 verify line: no diagnostic counters in the release binary of 4adcb05f (49884128 bytes)
+$ strings $BIN | grep -c app.counters
+0
+# the six capture marks are compiled in (static names; Rust string literals are not NUL-terminated, so the count is of strings runs that contain the name, not exact lines):
+hotkey_pressed           1
+hotkey_received          1
+grab_started             1
+grab_done                1
+overlay_window_created   1
+overlay_first_frame      1

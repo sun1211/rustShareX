@@ -1,0 +1,10 @@
+## U-10 green
+Removes the generated files of this checkout and of each agent worktree in .claude/worktrees, and the test leftovers
+Removes the generated files of this checkout and of each agent worktree in .claude/worktrees, and the test leftovers
+test clean::tests::a_worktrees_folder_that_lost_its_git_link_is_left_alone_and_is_not_an_error ... ok
+test clean::tests::old_test_leftovers_in_the_temp_folder_are_removed_and_fresh_or_foreign_ones_stay ... ok
+test trace::ids::tests::inventory_rows_with_the_card_right_of_the_sources_keep_their_owner ... ok
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.86s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.87s

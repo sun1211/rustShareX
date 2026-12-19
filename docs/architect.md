@@ -969,6 +969,8 @@ Logging uses `tracing`; one redacting layer runs before every sink and keeps onl
 | Idle CPU | 0.1 % | ≈ 0 % |
 | Installer size | Electron + Chromium | < 40 MB (FFmpeg downloaded separately) |
 
+**Resource budgets in CI (plan v6 card X1).** `xtask/budgets/resource.toml` has one row per gate of plan v6 §1.2, and each row carries a `scope`. The `resource` job of `.github/workflows/bench.yml` runs on a pull request that touches `crates/**` or `apps/**`, builds the release binary, runs the `size` and `idle-real` scenarios and then `cargo xtask resource --check --scope ci`. Only the rows of scope `ci` (footprints, wake-ups, frames, threads, binary size: numbers that do not depend on the speed of the machine) can fail the job; the rows of scope `local` (latency, CPU share, CPU time) only warn there and are judged by `cargo xtask resource --check` on the owner's machine, which enforces every row. A budget changes only in a commit that says why; the size ratchet moves down only (`--update-ratchet`, run by a person after accepting a build).
+
 ---
 
 ## 17. Testability seams

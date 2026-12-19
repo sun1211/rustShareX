@@ -1,16 +1,25 @@
 name: bench
 
-# Benchmarks are slow and noisy: nightly and on demand, never on every push (completion plan E §B2).
+# Benchmarks are slow and noisy: nightly and on demand, never on every push (completion plan E §B2). The one exception is the
+# `resource` job (plan v6 card X1): it judges the gates that do not depend on the speed of the machine, on a pull request that
+# touches the code.
 on:
   workflow_dispatch:
   schedule:
     - cron: "0 3 * * *"
+  pull_request:
+    paths:
+      - "crates/**"
+      - "apps/**"
+      - "xtask/budgets/resource.toml"
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   budget:
+    # The criterion benches are slow and noisy: never on a pull request
+    if: github.event_name != 'pull_request'
     # The budgets were measured on macOS arm64, so that is where they are judged.
     runs-on: macos-14
     steps:
@@ -20,3 +29,23 @@ jobs:
       # Runs the criterion benches and fails when a median breaks xtask/budgets/imaging.toml.
       - name: cargo xtask budget
         run: cargo xtask budget
+
+  resource:
+    # Release build, then the scenarios whose numbers do not depend on how fast the machine is. `--scope ci` fails the job only
+    # for the rows of `xtask/budgets/resource.toml` whose scope is "ci"; latency rows (scope "local") only warn here and are
+    # judged on the owner's machine. A budget changes only in a commit that says why.
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: build the release binary
+        run: cargo build --release -p sharex-desktop
+      # Binary size, gzip and xz size (T4a, T4b), and the ratchet (T4d)
+      - name: cargo xtask resource --scenario size
+        run: cargo xtask resource --scenario size
+      # Footprint, threads and wake-ups of the tray idle state; a 60 s window instead of the 5 minutes of the owner's run
+      - name: cargo xtask resource --scenario idle-real
+        run: cargo xtask resource --scenario idle-real --runs 1 --window 60
+      - name: cargo xtask resource --check --scope ci
+        run: cargo xtask resource --check --scope ci

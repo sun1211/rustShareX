@@ -1,0 +1,25 @@
+$ cargo fmt --all -- --check
+exit=0
+$ cargo clippy -p xtask --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.36s
+$ cargo test -p xtask
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.19s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+$ cargo xtask comments
+xtask comments: 2 comment violation(s)
+$ cargo xtask deny
+bans ok, licenses ok, sources ok
+(re-run after the two comment fixes)
+$ cargo xtask comments
+xtask comments: ok (2088 files, 0 baseline exceptions)
+$ cargo fmt --all -- --check
+exit=0
+$ cargo clippy -p xtask --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.20s
+$ cargo test -p xtask
+test result: ok. 103 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.24s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s

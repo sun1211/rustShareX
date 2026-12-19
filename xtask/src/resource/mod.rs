@@ -77,7 +77,7 @@ pub(crate) mod size;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use report::{Verdict, check, read_results, render_report, results_json};
+use report::{Verdict, check_in_scope, read_results, render_report, results_json};
 use sample::MacSampler;
 use scenario::{Ctx, Scenario};
 
@@ -118,7 +118,13 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     // `--check`: compare what the runs left in the folder with the budget file
     if args.iter().any(|a| a == "--check") {
         let budget_path = flag_value(args, "--budget")?.unwrap_or(BUDGET);
-        let verdict = check_folder(Path::new(budget_path), &out_dir)?;
+        // `--scope ci` is the CI job: only the rows of that scope can fail it; no flag judges every row
+        let scope = flag_value(args, "--scope")?;
+        // A scope the budgets file does not use would silently demote every row
+        if let Some(name) = scope.filter(|name| !matches!(*name, "ci" | "local")) {
+            return Err(format!("--scope: `{name}` is not `ci` or `local`"));
+        }
+        let verdict = check_folder(Path::new(budget_path), &out_dir, scope)?;
         // The lines say which gate broke; the exit code is the verdict
         for line in &verdict.lines {
             println!("{line}");
@@ -131,7 +137,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         };
     }
     let name = flag_value(args, "--scenario")?.ok_or(format!(
-        "usage: cargo xtask resource --scenario <{}> | --check",
+        "usage: cargo xtask resource --scenario <{}> | --check [--scope ci|local]",
         Scenario::ALL.map(Scenario::name).join("|")
     ))?;
     let scenario = Scenario::parse(name).ok_or(format!("unknown scenario `{name}`"))?;
@@ -213,9 +219,9 @@ fn update_size_ratchet(scenario: Scenario, outcome: &report::Outcome) -> Result<
 }
 
 /// Reads the budget file and the results of `dir` and returns the verdict.
-fn check_folder(budget: &Path, dir: &Path) -> Result<Verdict, String> {
+fn check_folder(budget: &Path, dir: &Path, scope: Option<&str>) -> Result<Verdict, String> {
     let text = std::fs::read_to_string(budget).map_err(|e| format!("{}: {e}", budget.display()))?;
-    check(&text, &read_results(dir))
+    check_in_scope(&text, &read_results(dir), scope)
 }
 
 /// Rebuilds `<dir>/report.md` from the results files of the folder.
@@ -225,7 +231,7 @@ fn write_report(dir: &Path) -> Result<(), String> {
         .filter_map(|text| serde_json::from_str(text).ok())
         .collect();
     // The gate lines are part of the report when the budget file can be read
-    let verdict = check_folder(Path::new(BUDGET), dir).ok();
+    let verdict = check_folder(Path::new(BUDGET), dir, None).ok();
     let path = dir.join("report.md");
     std::fs::write(&path, render_report(&results, verdict.as_ref()))
         .map_err(|e| format!("{}: {e}", path.display()))

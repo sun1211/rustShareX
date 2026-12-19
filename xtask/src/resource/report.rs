@@ -143,8 +143,17 @@ fn number(row: &toml::Value, key: &str) -> Option<f64> {
 /// Holds the median of every gate id in `results` (the text of the JSON files) to the rows of `budget` (the TOML text).
 ///
 /// A row is `id`, `what`, `unit`, and any of `hard` (a median above it fails), `goal` (above it warns) and `ratchet`
-/// (above it fails: the value the last accepted build reached); `metric` names the result key when it is not the id.
-pub(crate) fn check(budget: &str, results: &[String]) -> Result<Verdict, String> {
+/// (above it fails: the value the last accepted build reached); `metric` names the result key when it is not the id, and
+/// `scope` (`"ci"` or `"local"`, plan v6 card X1) says whether a CI job enforces the row.
+///
+/// With `scope = Some("ci")` (a job that runs on another machine than the owner's) only the rows whose `scope` is `"ci"` can
+/// fail the job; a row of another scope, or one without a `scope`, that breaks its hard gate or ratchet prints `warn` and
+/// does not fail. `None` judges every row, as the owner's machine does.
+pub(crate) fn check_in_scope(
+    budget: &str,
+    results: &[String],
+    scope: Option<&str>,
+) -> Result<Verdict, String> {
     let doc: toml::Table = budget.parse().map_err(|e| format!("budget file: {e}"))?;
     // 1. The medians by gate id, from every result file
     let mut measured: BTreeMap<String, Measured> = BTreeMap::new();
@@ -197,16 +206,29 @@ pub(crate) fn check(budget: &str, results: &[String]) -> Result<Verdict, String>
         let spread = spread.map_or(String::new(), |(min, max)| {
             format!("; min {min:.2} / median {value:.2} / max {max:.2}")
         });
+        // A row without a scope is a local one: a gate nobody classified never turns another machine's job red
+        let row_scope = row.get("scope").and_then(toml::Value::as_str).unwrap_or("local");
+        // In a scoped run only the rows of that scope can fail it; the others say what they would have failed as a warning
+        let enforced = scope.is_none_or(|wanted| wanted == row_scope);
+        // An enforced row says FAIL; a demoted one says warn and why, so the reader of the CI log sees what it would have failed
+        let (verdict, note) = if enforced {
+            ("FAIL ", String::new())
+        } else {
+            (
+                "warn ",
+                format!("; scope {row_scope}: only a warning in this job"),
+            )
+        };
         // The hard gate and the ratchet fail the check; the goal only warns
         if let Some(limit) = hard.filter(|limit| value > limit) {
-            failed = true;
+            failed |= enforced;
             lines.push(format!(
-                "FAIL  {id}: {value:.2} {unit} is above the hard gate {limit} {unit} (scenario {scenario}{spread})"
+                "{verdict} {id}: {value:.2} {unit} is above the hard gate {limit} {unit} (scenario {scenario}{spread}{note})"
             ));
         } else if let Some(limit) = ratchet.filter(|limit| *value > limit + tolerance) {
-            failed = true;
+            failed |= enforced;
             lines.push(format!(
-                "FAIL  {id}: {value:.2} {unit} is above the ratchet {limit} {unit} + {tolerance} {unit} (scenario {scenario}{spread})"
+                "{verdict} {id}: {value:.2} {unit} is above the ratchet {limit} {unit} + {tolerance} {unit} (scenario {scenario}{spread}{note})"
             ));
         } else if let Some(limit) = goal.filter(|limit| value > limit) {
             lines.push(format!(

@@ -1,0 +1,5 @@
+   Compiling sx-feature-capture v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/capture)
+   Compiling sx-catalog v0.0.0 (/Users/tam/sharex-rev5/wt/features/catalog)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/sharex-rev5/wt/apps/desktop)
+    Finished `release` profile [optimized] target(s) in 4m 18s
+exit=0

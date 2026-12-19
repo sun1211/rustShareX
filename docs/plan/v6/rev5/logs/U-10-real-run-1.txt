@@ -1,0 +1,21 @@
+$ cargo xtask resource --scenario size --bin <release binary of 4adcb05f> --out <dir>
+xtask resource: size on /Users/tam/sharex-rev5/target/release/sharex-desktop (1 run(s))
+[size] /Users/tam/sharex-rev5/target/release/sharex-desktop: 49884128 B (49.88 MB), gzip -9 21807498 B, xz -9e 14570540 B
+xtask resource: wrote docs/plan/v6/rev5/evidence/U-10-run/size.json
+exit=0
+
+$ cargo xtask resource --check --scope ci --out <dir>   (the real budgets file)
+FAIL  T4a: 49.88 MB is above the hard gate 38 MB (scenario size; min 49.88 / median 49.88 / max 49.88)
+FAIL  T4b-gzip: 21.81 MB is above the hard gate 17 MB (scenario size; min 21.81 / median 21.81 / max 21.81)
+FAIL  T4b-xz: 14.57 MB is above the hard gate 11 MB (scenario size; min 14.57 / median 14.57 / max 14.57)
+ok    T4d: 49.88 MB (scenario size; min 49.88 / median 49.88 / max 49.88)
+xtask resource: a hard gate or a ratchet is broken (lines marked FAIL above)
+exit=1
+
+$ cargo xtask resource --check --out <dir>   (no scope: the owner's machine)
+FAIL  T4a: 49.88 MB is above the hard gate 38 MB (scenario size; min 49.88 / median 49.88 / max 49.88)
+FAIL  T4b-gzip: 21.81 MB is above the hard gate 17 MB (scenario size; min 21.81 / median 21.81 / max 21.81)
+FAIL  T4b-xz: 14.57 MB is above the hard gate 11 MB (scenario size; min 14.57 / median 14.57 / max 14.57)
+ok    T4d: 49.88 MB (scenario size; min 49.88 / median 49.88 / max 49.88)
+xtask resource: a hard gate or a ratchet is broken (lines marked FAIL above)
+exit=1

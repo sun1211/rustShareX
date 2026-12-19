@@ -1,0 +1,15 @@
+
+## A. the real binary, scratch budgets (T4d ratchet 49.885 MB), --scope ci
+warn  T4a: 49.88 MB is above the hard gate 38 MB (scenario size; min 49.88 / median 49.88 / max 49.88; scope local: only a warning in this job)
+warn  T4b-gzip: 21.81 MB is above the hard gate 17 MB (scenario size; min 21.81 / median 21.81 / max 21.81; scope local: only a warning in this job)
+warn  T4b-xz: 14.57 MB is above the hard gate 11 MB (scenario size; min 14.57 / median 14.57 / max 14.57; scope local: only a warning in this job)
+ok    T4d: 49.88 MB (scenario size; min 49.88 / median 49.88 / max 49.88)
+exit=0
+
+## B. the same binary with 3 MB of zeros appended (a deliberate +3 MB, not committed), same budgets, --scope ci
+warn  T4a: 53.03 MB is above the hard gate 38 MB (scenario size; min 53.03 / median 53.03 / max 53.03; scope local: only a warning in this job)
+warn  T4b-gzip: 21.81 MB is above the hard gate 17 MB (scenario size; min 21.81 / median 21.81 / max 21.81; scope local: only a warning in this job)
+warn  T4b-xz: 14.57 MB is above the hard gate 11 MB (scenario size; min 14.57 / median 14.57 / max 14.57; scope local: only a warning in this job)
+FAIL  T4d: 53.03 MB is above the ratchet 49.885 MB + 0.1 MB (scenario size; min 53.03 / median 53.03 / max 53.03)
+xtask resource: a hard gate or a ratchet is broken (lines marked FAIL above)
+exit=1

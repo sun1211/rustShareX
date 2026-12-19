@@ -1,0 +1,9 @@
+$ cargo xtask resource --check --scope ci --out docs/plan/v6/baseline-raw   (E-09 results: T3a 265.97 ms against 200 ms, scope local)
+skip  T1a: not measured
+skip  T2b: not measured
+skip  T2d: not measured
+warn  T3a: 265.97 ms is above the hard gate 200 ms (scenario start-silent; min 242.20 / median 265.97 / max 290.75; scope local: only a warning in this job)
+warn  T3b: 307.51 ms is above the hard gate 300 ms (scenario start-window; min 290.20 / median 307.51 / max 405.19; scope local: only a warning in this job)
+warn  T3f: 0.31 s is above the hard gate 0.3 s (scenario start-silent; min 0.30 / median 0.31 / max 0.34; scope local: only a warning in this job)
+xtask resource: a hard gate or a ratchet is broken (lines marked FAIL above)
+exit=1

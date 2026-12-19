@@ -18,7 +18,7 @@ mod resource;
 
 /// The cases, in a module whose name holds `resource_size` so `cargo test -p xtask resource_size` runs them.
 mod resource_size_cases {
-    use super::resource::report::check;
+    use super::resource::report::check_in_scope;
     use super::resource::size::{attribute, crate_of, text_range, update_ratchet};
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
@@ -211,7 +211,7 @@ mod resource_size_cases {
     /// The verdict of `check` for a binary of `mb` megabytes.
     fn verdict(mb: f64) -> (u8, String) {
         let result = format!("{{\"scenario\":\"size\",\"median\":{{\"T4a\":{mb}}}}}");
-        let v = check(BUDGET, &[result]).unwrap();
+        let v = check_in_scope(BUDGET, &[result], None).unwrap();
         (v.exit_code, v.lines.join("\n"))
     }
 
