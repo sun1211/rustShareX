@@ -1,0 +1,3 @@
+xtask resource: idle-first-run on /Users/tam/sharex-rev5/target-base/release/sharex-desktop (3 run(s))
+[idle-first-run run 1] pid 21804, arguments ["-silent"]
+[idle-first-run run 1] +5s: footprint 113.0 MB, Malloc Large 58.0 MB, rss 185.9 MB, cpu 1090 ms, threads 26, fds 45

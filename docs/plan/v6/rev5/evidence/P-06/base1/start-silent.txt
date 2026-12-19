@@ -1,0 +1,12 @@
+xtask resource: start-silent on /Users/tam/sharex-rev5/target-base/release/sharex-desktop (10 run(s))
+[start-silent] run 1: mark `tray_ready` after 402 ms, cpu to +5 s 480 ms
+[start-silent] run 2: mark `tray_ready` after 362 ms, cpu to +5 s 550 ms
+[start-silent] run 3: mark `tray_ready` after 556 ms, cpu to +5 s 480 ms
+[start-silent] run 4: mark `tray_ready` after 309 ms, cpu to +5 s 430 ms
+[start-silent] run 5: mark `tray_ready` after 307 ms, cpu to +5 s 410 ms
+[start-silent] run 6: mark `tray_ready` after 341 ms, cpu to +5 s 460 ms
+[start-silent] run 7: mark `tray_ready` after 305 ms, cpu to +5 s 410 ms
+[start-silent] run 8: mark `tray_ready` after 311 ms, cpu to +5 s 390 ms
+[start-silent] run 9: mark `tray_ready` after 293 ms, cpu to +5 s 400 ms
+[start-silent] run 10: mark `tray_ready` after 313 ms, cpu to +5 s 400 ms
+xtask resource: wrote /Users/tam/data/ai/shareX_Rust/docs/plan/v6/rev5/evidence/P-06/base1/start-silent.json

@@ -1,0 +1,63 @@
+# before size at 22:51:47, loadavg { 4.09 8.23 5.92 }
+  801  79.9 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+50773  30.3 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+50842  29.4 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS
+  200  24.3 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+47400  24.1 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+52621   6.9 claude
+# after size at 22:52:12, loadavg { 5.31 8.17 5.97 }
+  801  60.9 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+50773  32.9 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+47400  22.2 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+  200  21.0 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+ 5616   3.6 claude
+47625   2.8 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+# before start-silent at 22:52:12, loadavg { 5.31 8.17 5.97 }
+  801  60.9 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+50773  32.9 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+  200  22.8 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+47400  22.2 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+ 5616   3.6 claude
+47625   2.8 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+# after start-silent at 22:53:06, loadavg { 5.70 7.78 5.94 }
+  801  51.8 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  41.9 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+50842  35.2 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS
+50773  27.0 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+47400  22.2 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+  672  20.1 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent
+# before start-window at 22:53:06, loadavg { 5.70 7.78 5.94 }
+  801  51.8 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  41.9 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+50842  35.2 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS
+50773  27.0 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+47400  22.2 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+  672  20.1 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent
+# after start-window at 22:54:01, loadavg { 6.17 7.71 6.04 }
+  801  65.6 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  39.8 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+47625  24.6 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+50773  18.7 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+47400  17.2 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+  672  13.7 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent
+# before idle-real at 22:54:01, loadavg { 6.17 7.71 6.04 }
+  801  65.7 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  50.1 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+47625  24.6 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+  672  21.7 /System/Library/CoreServices/MenuBarAgent.app/Contents/MacOS/MenuBarAgent
+50773  21.4 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+47400  17.2 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+# after idle-real at 23:13:35, loadavg { 2.45 3.33 4.26 }
+68035  90.8 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+84949  58.5 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helpe
+  801  50.7 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+  200  21.3 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+84583  18.9 /Applications/Visual Studio Code.app/Contents/MacOS/Code
+  311  12.8 /System/Library/PrivateFrameworks/BackgroundTaskManagement.framework/Resources/backgroundtaskmanag
+# before idle-first-run at 23:13:35, loadavg { 2.45 3.33 4.26 }
+68035  90.8 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159
+  801  59.3 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+84949  36.2 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helpe
+  200  31.9 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  468  12.3 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Version
+84592  12.1 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS

@@ -1,0 +1,10 @@
+# pass on 48df4d2a: bin=/Users/tam/sharex-rev5/target-base/release/sharex-desktop (54451680 bytes) e2e=/Users/tam/sharex-rev5/target-base/e2e/sharex-desktop; displays=2; started Sat Dec 19 22:51:47 +07 2026
+=== size runs=1 start 22:51:47
+=== size exit=0 end 22:52:12
+=== start-silent runs=10 start 22:52:12
+=== start-silent exit=0 end 22:53:06
+=== start-window runs=10 start 22:53:06
+=== start-window exit=0 end 22:54:01
+=== idle-real runs=3 start 22:54:01
+=== idle-real exit=0 end 23:13:35
+=== idle-first-run runs=3 start 23:13:35
