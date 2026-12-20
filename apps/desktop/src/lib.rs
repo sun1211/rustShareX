@@ -667,6 +667,8 @@ fn show(
             data_tools.hub().set_waker(waker.as_fn());
             image_tools.hub().set_waker(waker.as_fn());
             screen_tools.hub().set_waker(waker.as_fn());
+            // The scrolling capture loop reports on its own thread; the hub wakes the UI, so its windows do not poll
+            scrolling_hub.set_waker(waker.as_fn());
             bridge.set_visible(!silent);
             // The native path is warmed once at start, off the UI thread, only with the permission granted
             std::thread::spawn(move || warmup.warm_started());

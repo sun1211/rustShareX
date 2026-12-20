@@ -112,8 +112,8 @@ impl WindowContent for ScrollingCaptureWindow {
                 ScrollAction::SaveOptions(options) => self.render_save_options(options),
             }
         }
-        // The loop runs on its own thread: keep polling the hub
-        ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        // The loop runs on its own thread and wakes the UI through the hub when it reports something, so the window does
+        // not poll (plan v6 card R-01, RC3)
     }
 
     fn wants_open(&self, _view: &ReadView) -> Option<bool> {
@@ -166,7 +166,7 @@ impl WindowContent for ScrollBorderWindow {
             .show(ui, |ui| {
                 sx_ui_kit::widgets::region_frame(ui.painter(), ui.max_rect());
             });
-        ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        // The hub wakes the UI when the region moves, so the border does not poll (plan v6 card R-01, RC3)
     }
 
     fn wants_open(&self, _view: &ReadView) -> Option<bool> {

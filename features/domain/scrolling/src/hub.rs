@@ -34,10 +34,15 @@ pub struct ScrollSnapshot {
     pub border: Option<(i32, i32, u32, u32)>,
 }
 
+/// What wakes the UI: a frame is asked for when the capture loop changes what the window shows.
+type Waker = Arc<dyn Fn() + Send + Sync>;
+
 /// The shared state.
 pub struct ScrollingHub {
     inner: Mutex<ScrollSnapshot>,
     backend: Arc<dyn ScrollingBackend>,
+    /// The callback that wakes the UI, once one is attached.
+    waker: Mutex<Option<Waker>>,
 }
 
 impl ScrollingHub {
@@ -53,7 +58,23 @@ impl ScrollingHub {
                 border: None,
             }),
             backend,
+            waker: Mutex::new(None),
         })
+    }
+
+    /// Sets the callback that wakes the UI: the capture loop runs on its own thread, so the window does not poll the hub, it is
+    /// told (plan v6 card R-01, RC3).
+    pub fn set_waker(&self, waker: Waker) {
+        *self.waker.lock().unwrap_or_else(PoisonError::into_inner) = Some(waker);
+    }
+
+    /// Wakes the UI when one is attached. The snapshot lock is never held here, so a waker may read the hub.
+    fn wake(&self) {
+        let waker = self.waker.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        // Only an attached UI has something to wake
+        if let Some(wake) = waker {
+            wake();
+        }
     }
 
     fn lock(&self) -> MutexGuard<'_, ScrollSnapshot> {
@@ -72,27 +93,34 @@ impl ScrollingHub {
 
     /// Applies one event of the capture loop.
     pub fn apply(&self, event: &ScrollingEvent) {
-        let mut s = self.lock();
-        // Each event changes one part of the picture the window draws
-        match event {
-            ScrollingEvent::State(state) => s.state = *state,
-            ScrollingEvent::Message(message) => s.message = *message,
-            ScrollingEvent::Progress { width, height, .. } => s.size = Some((*width, *height)),
+        {
+            let mut s = self.lock();
+            // Each event changes one part of the picture the window draws
+            match event {
+                ScrollingEvent::State(state) => s.state = *state,
+                ScrollingEvent::Message(message) => s.message = *message,
+                ScrollingEvent::Progress { width, height, .. } => s.size = Some((*width, *height)),
+            }
         }
+        // The window draws the change on its next frame
+        self.wake();
     }
 
     /// The stitched picture of the last capture.
     pub fn set_preview(&self, png: Vec<u8>) {
         self.lock().preview = Some(Arc::new(png));
+        self.wake();
     }
 
     /// Shows (`Some`) or hides (`None`) the border around the captured region.
     pub fn set_border(&self, border: Option<(i32, i32, u32, u32)>) {
         self.lock().border = border;
+        self.wake();
     }
 
     /// The options were saved.
     pub fn set_options(&self, options: ScrollingOptions) {
         self.lock().options = options;
+        self.wake();
     }
 }
