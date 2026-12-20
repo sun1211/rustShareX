@@ -1,0 +1,52 @@
+======================================================================
+sharex-desktop [1337]: 64-bit    Footprint: 189 MB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+ 135 MB        0 B          0 B         28    Malloc Large
+  25 MB        0 B      6416 KB         21    Malloc Small
+7824 KB        0 B          0 B         25    Owned physical footprint (unmapped) (graphics)
+5216 KB        0 B          0 B         39    IOSurface
+3888 KB        0 B        64 KB         41    Untagged
+1902 KB        0 B          0 B       1005    __DATA_DIRTY
+1732 KB        0 B          0 B       1025    __DATA
+1360 KB        0 B      3552 KB         79    IOAccelerator (graphics)
+1280 KB        0 B          0 B       1071    __DATA_CONST
+1200 KB        0 B          0 B         12    Malloc Metadata
+1104 KB        0 B          0 B          4    CG Image
+ 833 KB        0 B          0 B          1    page table
+ 527 KB        0 B          0 B        553    __AUTH
+ 384 KB        0 B          0 B          3    Accelerate Framework
+ 288 KB        0 B        48 KB         18    Stack
+ 272 KB        0 B          0 B          1    Malloc Tiny
+ 272 KB        0 B          0 B         19    CoreAnimation
+ 233 KB        0 B          0 B       2737    unused dyld shared cache area
+ 224 KB        0 B        80 KB          1    Dispatch Continuations
+ 160 KB        0 B          0 B          3    CoreUI Image Data
+ 112 KB        0 B          0 B          4    __TPRO_CONST
+  64 KB        0 B          0 B          2    IOAccelerator
+  64 KB        0 B          0 B          4    CoreGraphics
+  64 KB        0 B          0 B          5    IOKit
+  37 KB        0 B          0 B          1    __OBJC_RW
+  32 KB        0 B          0 B          1    Activity Tracing
+  32 KB        0 B          0 B          2    ColorSync
+  16 KB        0 B          0 B          1    Deferred Reclaim
+  16 KB        0 B          0 B          1    OS Alloc Once
+  16 KB        0 B          0 B          1    Foundation
+    0 B        0 B        16 KB          2    Image IO
+    0 B      20 MB          0 B       1158    __TEXT
+    0 B      16 MB          0 B         34    mapped file
+    0 B      96 KB          0 B          4    __LINKEDIT
+    0 B        0 B          0 B          1    __OBJC_RO
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B       1063    __AUTH_CONST
+    0 B        0 B          0 B         14    Owned physical footprint (unmapped)
+    ---        ---          ---        ---    ---
+ 189 MB      36 MB        10 MB       8988    TOTAL
+
+Auxiliary data:
+    phys_footprint: 189 MB
+    phys_footprint_peak: 423 MB
+

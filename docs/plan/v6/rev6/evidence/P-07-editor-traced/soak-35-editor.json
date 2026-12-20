@@ -1,0 +1,76 @@
+{
+  "commit": "29fcac51",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "Finder",
+        "cpu_percent": 54.7,
+        "pid": 801
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 16.7,
+        "pid": 200
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 11.5,
+        "pid": 0
+      },
+      {
+        "command": "Google Chrome He",
+        "cpu_percent": 11.3,
+        "pid": 38236
+      },
+      {
+        "command": "Code Helper",
+        "cpu_percent": 5.4,
+        "pid": 84589
+      }
+    ],
+    "busiest_unreadable": null,
+    "uptime": "11:40  up 4 days, 18 hrs, 2 users, load averages: 3.68 11.33 11.17"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "growth_mb": 279.0,
+    "s0_after_mb": 375.0,
+    "s0_mb": 96.0
+  },
+  "median": {
+    "growth_mb": 279.0,
+    "s0_after_mb": 375.0,
+    "s0_mb": 96.0
+  },
+  "min": {
+    "growth_mb": 279.0,
+    "s0_after_mb": 375.0,
+    "s0_mb": 96.0
+  },
+  "notes": [
+    "e2e build, fake display 320x200: the pictures are small, so this is the count of captures and editor cycles, not the 1080p / 4K / 5760x2160 mix of plan §1.1 (the release build's real soak is recipe RR-12); the gate T1c is read on the release build"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "growth_mb": 279.0,
+    "s0_after_mb": 375.0,
+    "s0_mb": 96.0
+  },
+  "p95": {
+    "growth_mb": 279.0,
+    "s0_after_mb": 375.0,
+    "s0_mb": 96.0
+  },
+  "runs": [
+    {
+      "label": "editor",
+      "metrics": {
+        "growth_mb": 279.0,
+        "s0_after_mb": 375.0,
+        "s0_mb": 96.0
+      }
+    }
+  ],
+  "scenario": "soak-35"
+}

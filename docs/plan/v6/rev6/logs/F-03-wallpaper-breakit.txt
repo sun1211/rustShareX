@@ -1,0 +1,9 @@
+test windows_opening_a_session_does_not_read_the_wallpaper ... FAILED
+test windows_the_background_panel_asks_for_the_wallpaper_once ... FAILED
+assertion `left == right` failed: the wallpaper was read for nothing
+  left: 2
+ right: 0
+assertion `left == right` failed: the panel did not ask once
+  left: 2
+ right: 1
+restored identical

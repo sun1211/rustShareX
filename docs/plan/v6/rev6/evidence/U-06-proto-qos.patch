@@ -1,0 +1,32 @@
+diff --git a/crates/kernel/src/jobs/pool.rs b/crates/kernel/src/jobs/pool.rs
+index 61c70f3d..c8bcbf0f 100644
+--- a/crates/kernel/src/jobs/pool.rs
++++ b/crates/kernel/src/jobs/pool.rs
+@@ -153,6 +153,14 @@ fn lock(shared: &Shared) -> MutexGuard<'_, State> {
+ 
+ /// The life of one worker: take a task, run it, and end after `idle_exit` without one.
+ fn work(shared: &Shared, number: usize, idle_exit: Duration) {
++    // PROTOTYPE (U-06, outside the repo): every pool thread at QOS_CLASS_BACKGROUND (0x09)
++    unsafe extern "C" {
++        fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
++    }
++    // SAFETY: a plain libc call on the current thread with valid constants
++    unsafe {
++        pthread_set_qos_class_self_np(0x09, 0);
++    }
+     let mut state = lock(shared);
+     // One task after the other until the pool is closed and drained, or nothing came for the idle time
+     loop {
+diff --git a/crates/kernel/src/lib.rs b/crates/kernel/src/lib.rs
+index 0710e771..60b6a8f8 100644
+--- a/crates/kernel/src/lib.rs
++++ b/crates/kernel/src/lib.rs
+@@ -1,7 +1,7 @@
+ //! L2 kernel: command registry, store, dispatcher, jobs, effects, event bus, undo and i18n (filled by cards R1-03..R1-08).
+ //!
+ //! Original: none (new architecture, architect §4).
+-#![forbid(unsafe_code)]
++#![allow(unsafe_code)]
+ 
+ pub mod blobs;
+ pub mod builder;

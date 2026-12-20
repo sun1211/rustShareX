@@ -1,0 +1,84 @@
+   Compiling aead v0.6.1
+   Compiling skia-bindings v0.158.0
+   Compiling wgpu-hal v30.0.2
+   Compiling suppaftp v13.0.0
+   Compiling egui-winit v0.37.0
+   Compiling aes-gcm v0.11.1
+   Compiling pkcs5 v0.8.1
+   Compiling ssh-cipher v0.3.0
+   Compiling pkcs8 v0.11.0
+   Compiling elliptic-curve v0.14.3
+   Compiling ed25519 v3.0.0
+   Compiling rsa v0.10.0
+   Compiling wgpu-core-deps-apple v30.0.2
+   Compiling primeorder v0.14.0
+   Compiling ecdsa v0.17.0
+   Compiling ed25519-dalek v3.0.0
+   Compiling wgpu-core v30.0.2
+   Compiling p256 v0.14.0
+   Compiling p384 v0.14.0
+   Compiling p521 v0.14.0
+   Compiling skia-safe v0.158.0
+   Compiling ssh-key v0.7.0-rc.12
+   Compiling sx-raster v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/raster)
+   Compiling sx-codecs v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/codecs)
+   Compiling sx-annotations v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/annotations)
+   Compiling wgpu v30.0.2
+   Compiling sx-beautify v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/beautify)
+   Compiling sx-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/effects)
+   Compiling russh v0.65.4
+   Compiling egui-wgpu v0.37.0
+   Compiling sx-editor-core v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/editor-core)
+   Compiling eframe v0.37.0
+   Compiling sx-platform v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/platform)
+   Compiling sx-kernel v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/kernel)
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+   Compiling sx-shell-core v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell-core)
+   Compiling sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+   Compiling sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 41.44s
+     Running tests/windows.rs (/Users/tam/sharex-rev5/target-xt/debug/build/sx-feature-editor/ed803387933d4ff3/out/windows-ed803387933d4ff3)
+
+running 16 tests
+test windows_opening_a_session_does_not_read_the_wallpaper ... FAILED
+test windows_a_drop_of_files_that_are_no_picture_changes_nothing_and_a_real_one_among_them_opens ... ok
+test windows_empty_clipboard_shows_the_error_line ... ok
+test windows_open_file_loads_the_chosen_picture ... ok
+test windows_beautify_session_opens_the_panel_and_the_result_replaces_the_picture ... ok
+test windows_a_picture_dropped_on_the_start_screen_opens_and_save_does_not_overwrite_it ... ok
+test windows_pictures_dropped_on_an_open_editor_are_inserted_when_the_dialog_is_off ... ok
+test windows_picture_is_smoothed_when_shrunk_and_crisp_when_magnified ... ok
+test windows_plain_task_session_keeps_the_panel_closed_and_the_picture_unframed ... ok
+test windows_standalone_save_writes_the_picture ... ok
+test windows_task_session_cancels_without_changes ... ok
+test windows_task_session_continues_with_the_picture ... ok
+test windows_the_insert_dialog_on_asks_about_the_first_dropped_picture_only ... ok
+test windows_the_background_panel_asks_for_the_wallpaper_once ... FAILED
+test releasing_the_editor_frees_its_textures ... ok
+test windows_new_image_dialog_creates_the_picture ... ok
+
+failures:
+
+---- windows_opening_a_session_does_not_read_the_wallpaper stdout ----
+
+thread 'windows_opening_a_session_does_not_read_the_wallpaper' (29537768) panicked at features/domain/editor/tests/windows.rs:555:5:
+assertion `left == right` failed: the wallpaper was read for nothing
+  left: 2
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- windows_the_background_panel_asks_for_the_wallpaper_once stdout ----
+
+thread 'windows_the_background_panel_asks_for_the_wallpaper_once' (29537775) panicked at features/domain/editor/tests/windows.rs:573:5:
+assertion `left == right` failed: the panel did not ask once
+  left: 2
+ right: 1
+
+
+failures:
+    windows_opening_a_session_does_not_read_the_wallpaper
+    windows_the_background_panel_asks_for_the_wallpaper_once
+
+test result: FAILED. 14 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+
+error: test failed, to rerun pass `-p sx-feature-editor --test windows`

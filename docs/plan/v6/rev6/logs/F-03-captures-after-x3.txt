@@ -1,0 +1,6 @@
+[soak-35] run 1: S0 41.0 MB
+[soak-35] run 1: S0' 51.0 MB (+10.0 MB)
+[soak-35] run 2: S0 48.0 MB
+[soak-35] run 2: S0' 56.0 MB (+8.0 MB)
+[soak-35] run 3: S0 45.0 MB
+[soak-35] run 3: S0' 56.0 MB (+11.0 MB)

@@ -37,3 +37,19 @@ tracked `#[ignore = "known FAIL, card U-05 …"]` so `cargo xtask ci` does not s
 
 **Question (may stay unanswered):** is a covered main window allowed to draw until U-30 lands (what S6 (a) assumed), or should
 U-30 move before the other Phase 2 cards? The default keeps the plan's order.
+
+### U-06 · awaiting-verdict (2026-12-20) · question for the owner, not blocking
+
+Default S7 (a) was applied: a throwaway prototype outside the repo (every `Pool::Io` worker at `QOS_CLASS_BACKGROUND`,
+`evidence/U-06-proto-qos.patch`) is **built** (`logs/U-06-proto-build.txt`, release, 5m09s; binary
+`~/sharex-rev5/bin/sharex-desktop-proto-qos`, the HEAD binary beside it as `sharex-desktop-3755b37f`; the worktree is clean again).
+**It is not measured**, because the only measurement the card accepts is real: eight to ten region-capture hotkeys per run, each one
+a full-screen overlay that takes the screen, the mouse and the keyboard for one to three seconds (4 runs of about 1.5 minutes, about
+32 overlays). I did not start them while you work on this machine. The card is energy only (no T1 to T4 gate), and the plan says that
+no gain is `awaiting-verdict` and never a block, so Phase 2 goes on.
+
+**To measure** (about 6 minutes, you away from the screen, nothing else running that uses the keyboard): tell me, or run
+`for r in 1 2; do for b in sharex-desktop-3755b37f sharex-desktop-proto-qos; do docs/plan/v6/rev6/evidence/U-06-run-script.sh ~/sharex-rev5/bin/$b 8 $b-r$r; done; done`
+and then `python3 docs/plan/v6/rev6/evidence/U-06-parse.py <perf file named in the output>` per run. Read: T3e p50 (not worse than +5 ms)
+and the process CPU over the presses; a gain only counts if both pairs agree. **Or** choose (c) drop U-06.
+

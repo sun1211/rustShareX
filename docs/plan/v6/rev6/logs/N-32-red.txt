@@ -1,0 +1,24 @@
+   Compiling xtask v0.0.0 (/Users/tam/data/ai/shareX_Rust/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.15s
+     Running tests/resource.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/20898b76951f18a8/out/resource-20898b76951f18a8)
+
+running 1 test
+test resource_cases::three_idle_real_runs_have_one_median_and_a_matrix_keeps_its_variants ... FAILED
+
+failures:
+
+---- resource_cases::three_idle_real_runs_have_one_median_and_a_matrix_keeps_its_variants stdout ----
+
+thread 'resource_cases::three_idle_real_runs_have_one_median_and_a_matrix_keeps_its_variants' (29964824) panicked at xtask/tests/resource.rs:428:9:
+assertion `left == right` failed: {"commit":"x","groups":{"run 1":{"max":{"T1a":41.0},"median":{"T1a":41.0},"min":{"T1a":41.0},"runs":1},"run 2":{"max":{"T1a":42.0},"median":{"T1a":42.0},"min":{"T1a":42.0},"runs":1},"run 3":{"max":{"T1a":39.0},"median":{"T1a":39.0},"min":{"T1a":39.0},"runs":1}},"machine":"x","max":{},"median":{},"min":{},"notes":[],"os":"x","p50":{},"p95":{},"runs":[{"label":"run 1","metrics":{"T1a":41.0}},{"label":"run 2","metrics":{"T1a":42.0}},{"label":"run 3","metrics":{"T1a":39.0}}],"scenario":"idle-real"}
+  left: None
+ right: Some(41.0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    resource_cases::three_idle_real_runs_have_one_median_and_a_matrix_keeps_its_variants
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p xtask --test resource`

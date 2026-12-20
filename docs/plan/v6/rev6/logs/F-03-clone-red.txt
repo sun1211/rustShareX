@@ -1,0 +1,24 @@
+   Compiling sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.94s
+     Running tests/windows.rs (/Users/tam/sharex-rev5/target-xt/debug/build/sx-feature-editor/ed803387933d4ff3/out/windows-ed803387933d4ff3)
+
+running 1 test
+test windows_a_frame_of_an_open_session_makes_no_copy_of_its_picture ... FAILED
+
+failures:
+
+---- windows_a_frame_of_an_open_session_makes_no_copy_of_its_picture stdout ----
+
+thread 'windows_a_frame_of_an_open_session_makes_no_copy_of_its_picture' (29549152) panicked at features/domain/editor/tests/windows.rs:645:5:
+assertion `left == right` failed: 20 frames copied the picture 20 times
+  left: 20
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    windows_a_frame_of_an_open_session_makes_no_copy_of_its_picture
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.13s
+
+error: test failed, to rerun pass `-p sx-feature-editor --test windows`

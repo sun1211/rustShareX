@@ -81,3 +81,111 @@ The window of every run was on screen (`onscreen=1`, 460x562 and 850x632) and th
 ## U-05 · Covered window draws no frames
 
 **State: PARKED** (first pass of two). Measured FAIL, cause and the question in QUESTIONS §C; the case is kept with a tracked `#[ignore]` so `cargo xtask ci` is not red for a known gap. Second pass after U-30 / U-21.
+
+---
+
+## U-06 · Low QoS for background threads
+
+**State: NOT VERIFIED (awaiting-verdict, not a block).** Default S7 (a), ASSUMED. Criteria (card C5): (1) `top` power not above today's on a 4K capture and upload run; (2) capture latency T3e not worse than +5 ms. Both need real hotkey runs.
+
+**Done.** Prototype outside the repo: `evidence/U-06-proto-qos.patch` (two files of the kernel crate: `pthread_set_qos_class_self_np(0x09, 0)` at the start of every pool worker, `unsafe_code` allowed in that copy only). Built in the release worktree: `cargo build --release -p sharex-desktop` → `Finished release ... in 5m 09s`, exit 0 (`logs/U-06-proto-build.txt`); the worktree was restored with the reverse patch and `git status --short` is empty. The capture script `evidence/U-06-run-script.sh` is the rev5 P-05 script with one added line (process CPU over the presses).
+
+**Not done, and why.** The measurement is 32 full-screen region overlays on the owner's own screen; I did not run them while the owner works here. **Finding for the card before any build:** the prototype puts every `Pool::Io` worker at BACKGROUND, and the capture grab runs on that pool (rev5 QUESTIONS S7), so the first thing the measurement will show is the latency cost of the capture path; the card's "capture stays user-interactive" needs a class per job (about 25 job definitions), not a pool class.
+
+**Command for the owner** is in QUESTIONS §C (U-06). Verdict: **NOT VERIFIED**, nothing built in the repo.
+
+---
+
+## R-03 · The capture warm-up holds no memory at idle (check on HEAD)
+
+**State: DONE (the gap is not there; nothing built).** Criteria (plan row 14, RC6): in the tray state the footprint at +5 s is not above the steady state, `Malloc Large` is 0 (the warm-up's full-size pictures are gone). Method: CHECK on the real release app, three runs. Command: `cargo xtask resource --scenario idle-real --runs 3 --window 30 --bin ~/sharex-rev5/bin/sharex-desktop-3755b37f --commit 3755b37f --out docs/plan/v6/rev6/evidence/R-03-idle-real` (`logs/R-03-idle-real.txt`, exit 0; load `11.73 10.54 8.01`, Finder 47.7 %, kernel_task 32.4 %, WindowServer 29.3 % recorded in the results `load`).
+
+| Run | footprint +5 s | +15 s | +30 s | +60 s | +90 s | end | Malloc Large |
+|---|---|---|---|---|---|---|---|
+| 1 | 41.0 MB | 41.0 | 41.0 | 39.0 | 39.0 | 39.0 | 0.0 |
+| 2 | 42.0 MB | 41.0 | 41.0 | 41.0 | 41.0 | 41.0 | 0.0 |
+| 3 | 41.0 MB | 41.0 | 39.0 | 39.0 | 39.0 | 39.0 | 0.0 |
+
+**Verdict: PASS.** The +5 s sample is within 1 to 3 MB of the later ones and `Malloc Large` is 0.0 in all 18 samples; before E-12 the median at +5 s was 100 MB against 51 MB later (rev5 `TASKS.md` E-12). So the warm-up spike is gone and the card needs no change. **Also read from these runs (information for I-01):** T1a on the tray state is 41.0 / 41.0 / 39.0 MB against the hard gate 40 and the goal under 30; so T1 is not met yet and the remaining 10 to 12 MB is the resident UI stack (design B).
+
+
+---
+
+## N-32 · The gate check could not read three idle runs (found at R-03, fixed)
+
+**State: DONE.** Found while reading the R-03 results: `cargo xtask resource --check` printed `skip  T1a: not measured` for a file that holds three measured runs.
+
+**Cause.** `idle` stored each run's console name (`run 1`, `run 2`, …) as its label. The report makes one group per distinct label and leaves the overall `median` empty when there is more than one (the `idle-matrix` variant rule), so every multi-run `idle-real`, `idle-tray` and `idle-window` file had `"median": {}` (`evidence/R-03-idle-real/idle-real.json`: groups `run 1`, `run 2`, `run 3`).
+
+**Red** (`logs/N-32-red.txt`): `three_idle_real_runs_have_one_median_and_a_matrix_keeps_its_variants ... FAILED`, `left: None / right: Some(41.0)`, and the JSON printed in the message shows the three groups. **Change:** `stored_label` in `xtask/src/resource/scenario.rs` keeps the label only for `idle-matrix`. **Green** (`logs/N-32-green.txt`): `test result: ok. 31 passed; 0 failed` in `xtask/tests/resource.rs`; clippy `-D warnings` and `cargo xtask comments` clean. Real use: the I-01 run below was checked with `--check` and the gates were read (no `not measured`). Commit `6850a566`, `Refs: V6-rev6-N-32`.
+
+---
+
+## P-07 · Where the soak growth comes from
+
+**State: DONE (attribution), measurement on the e2e build only.** Criteria (plan row 16, T1c): every owner of the S0 → S0′ growth is named, with a number and a proof, and each is marked "ours" or "the system".
+
+**Method.** `cargo xtask resource --scenario soak-35 --phase captures|editor|both` (the phases are the harness's own), then `footprint -p` category tables of the end sample, then an allocation trace of the editor half in a build with the `alloc-trace` feature (`evidence/P-07-editor-trace.txt`, 143 allocations of 1 MiB or more, 729 MiB).
+
+| Phase (e2e build, HEAD before the editor fixes, 1 run each) | S0 → S0′ | Source |
+|---|---|---|
+| 35 captures only | 49 → 55 MB (+6.0) | `evidence/P-07-captures/`, `logs/P-07-soak-phases.txt` |
+| 5 editor open/close cycles only | 50 → 189 MB (+139.0) | `evidence/P-07-editor/` |
+| both | 49 → 222 MB (+173.0) | `evidence/P-07-both/` |
+
+So the growth is the **editor cycles**, not the captures. `footprint -p` of the editor run: `Malloc Large` 0 → 135 MB in 28 regions.
+
+**Owners (alloc trace, top rows of `P-07-editor-trace.txt`):** `ActiveSession` clone 118.7 MiB; `offers_wallpaper` desktop read 66.6 + 47.9 MiB, and its PNG encode (`ns_image_png`) 66.6 MiB; egui tessellation 60 MiB; image decode/render copies 39.6 MiB each × 5 sessions. **Ours:** the two first rows (the editor window cloned the whole session, picture included, on every frame; it read the desktop picture at every session start, twice). **The system:** the rest of the retained part. E-20's handoff measured that opening an editor window parses the system font once per open (AppKit CFData doubling to 31.7 MiB, libmalloc large-block cache); `malloc_zone_pressure_relief` changed nothing there. Decode and tessellation copies are transient and freed.
+
+**What this does not say.** One run per phase, and the e2e build is not the release build; the e2e build is the only one that can drive 35 captures and 5 editor sessions by script. The release soak (RR-12) needs the owner away and stays NOT VERIFIED.
+
+---
+
+## F-03 · Soak growth fix (the owners that are our code, default D26)
+
+**State: DONE for the two owners that are ours; the T1c gate (≤ S0 + 3 MB) is NOT met on the e2e soak and cannot be met by our code alone.**
+
+**Fix 1 (commit `e129feae`, `Refs: V6-rev6-P-07`).** The editor read and PNG-encoded the whole desktop picture to answer "is there a wallpaper" at the first frame of every session. Now it asks when the Background panel opens (the only place that lists the wallpaper). Tests in `features/domain/editor/tests/windows.rs`: red `windows_opening_a_session_does_not_read_the_wallpaper ... FAILED  left: 2  right: 0` and `windows_the_background_panel_asks_for_the_wallpaper_once ... FAILED` (`logs/F-03-wallpaper-red.txt`); green: `cargo test -p sx-feature-editor` 193 passed, 0 failed (`logs/F-03-wallpaper-green.txt`); break-it: eager ask put back → both red, restored identical (`logs/F-03-wallpaper-breakit.txt`).
+
+**Fix 2 (commit `c76a8606`).** `begin_session` called `hub.active()` (a clone of the session, picture included) every frame and threw it away. Test with a counting allocator: red `20 frames copied the picture 20 times` (`logs/F-03-clone-red.txt`), green after the change (194 passed, 0 failed, `logs/F-03-clone-green.txt`), break-it red `copied the picture 20 times`, restored identical (`logs/F-03-clone-breakit.txt`).
+
+**Real run, A/B in one session, alternating** (`logs/F-03-editor-ab.txt`, `evidence/F-03-ab-{before,after}-r{1,2,3}/`; e2e builds of `29fcac51` and `c76a8606`; load recorded in each file, Finder at 70 to 80 % CPU all the time, rule N1):
+
+| Round | before S0′ − S0 | after S0′ − S0 | `Malloc Large` before → after (end sample) |
+|---|---|---|---|
+| 1 | +80 MB | +55 MB | 65 MB (14 regions) → 16 MB (2 regions) |
+| 2 | +88 MB | +55 MB | 65 MB (14) → 16 MB (2) |
+| 3 | +70 MB | +47 MB | 65 MB (14) → 16 MB (2) |
+| median | +80 | +55 | −49 MB in every pair |
+
+**Verdict: PASS for the fix, FAIL for the gate.** The `Malloc Large` drop is the same in three of three pairs; the total drops by 25 MB (median 80 → 55) because the `Owned physical footprint (unmapped) (graphics)` line, which the OS assigns, was 0 to 24 MB before and 32 to 40 MB after (`soak-samples/editor-run1-s1-footprint.txt` of each run), so not all of the 49 MB shows in the total. The remaining +47 to +66 MB of the editor-only soak are `Malloc Large` 16 MB, graphics 32 to 40 MB and `Malloc Small` +5 MB: GPU surfaces and system caches, not blocks our code allocates.
+
+Other batches of the same build (not alternating, other times): editor-only +65/+66/+65 MB (`logs/F-03-soak-after-x3.txt`), both +74/+74/+64, captures only +10/+8/+11 MB (`logs/F-03-captures-after-x3.txt`). Captures only is the card U-02's accept line (+10 MB, T1c ≤ +3 hard) and is still above the T1c hard gate; its cause was not traced (the P-07 trace covers the editor half only).
+
+**Regression:** the release binary at `6850a566` is 49,933,728 B, the same size as `3755b37f` (+0 B, limit +100 KB). **Not verified:** the release soak (RR-12) and the T1c gate on a release build; command for the owner: `cargo xtask resource --scenario soak-35 --runs 3 --bin <release binary>` with the machine left alone.
+
+---
+
+## U-03 · Start-up work off the first-frame path (S2 a–f)
+
+**State: PARTIAL, left as awaiting-verdict for I-03.** (f) is in HEAD (commits `9683b82d`, `befb9f69`, 3 tests, break-it red; rev5 REPORT §U-03). (a) to (e) each move 1 to 7 ms of work (E-27's numbers) and each changes behaviour (what is ready at the first frame); that is below the ±15 ms run-to-run drift of the tray-ready mark, so a pair cannot show it, and rule N5 says a measurement-only gain never blocks. Nothing built; the question stays in QUESTIONS §C.
+
+---
+
+## U-28 · Tray first, no GPU at start (S3)
+
+**State: not feasible inside eframe; belongs to design B (U-12 and after).** Evidence: `eframe-0.37.0/src/native/wgpu_integration.rs:459-489` — `resumed` creates the root window (`create_window`) and then `init_run_state`, which builds the wgpu instance, painter and surface, and only then runs the app creator. The application has no hook before that, so the tray cannot appear before the GPU is touched while `eframe::run_native` owns the loop (`apps/desktop/src/lib.rs:496`). No workaround is tried (rule: no replacement approach without approval). Design B (phase 3) removes the root window, so the card is carried there.
+
+---
+
+## U-29 (C3) and U-30 (G2) · Design-A cards; the first is skipped by its own spec when design B lands
+
+**State: both BLOCKED, nothing built.** Reasons, quoted from `PLAN_v6_improve_resource_consume.md`:
+- **U-29 (C3, deferred viewports):** "This card is **skipped if B4 lands first** (design B draws each window on its own surface and gets the same effect); decide at the B0 gate." Rev6 makes the B0 gate the entry rule after I-01 (automatic), so the card waits for that decision. Converting about 40 windows to deferred viewports (shared state in `Arc<Mutex<…>>`) and then replacing the whole host would be work that the next phase throws away. If Phase 3 is entered the card is closed as "skipped by spec" (ASSUMED, QUESTIONS §A, the owner may veto).
+- **U-30 (G2, toast and dialog exist only while shown):** "Depends: B4 (design B), or S3 (design A)". S3 is U-28 and cannot be built inside eframe (see U-28), and the card text says "removing the parking is part of B8 … in design B this card is closed by B8 (E-47)". Evidence that the parked windows matter: U-05 (covered window draws frames because the hidden toast and dialog count as visible). It is carried to U-21.
+
+---
+
+## P-08 · L8 step 1 (small allocations at start-up)
+
+**State: DONE (by the owner's answer D22 and the existing report).** Criteria (card L8 accept): the report exists with named owners; each follow-up lists its measured saving; no change without a number. `docs/plan/v6/small-allocations-start-up.md` (row E-25) lists the top 10 owners of each residue (small allocations, ColorSync, dirty data pages) and its §5 says no owner outside the window system and the Fluent resources is above 1 MB, so no new fix card; the Fluent saving is row E-27d (`awaiting-verdict`, 1.4 MB live, no sample above 1 ms). **Deviation, already approved:** the 64 KiB tracer was replaced by `malloc_history` (Q-D22, "Retro-approve", owner dialog 2026-12-19). **Not verified:** repeatability of the study's figures (ColorSync 4.4 MB, 37,000 allocations); the report says so itself. Nothing was re-run in this session.

@@ -1,0 +1,8 @@
+== phase editor (after the two editor fixes, commit c76a8606)
+xtask: soak-35: load: 13:51  up 4 days, 20:11, 1 user, load averages: 1.70 2.07 2.04; busiest: Finder (pid 801) 79.7 %, mediaanalysisd (pid 38369) 15.6 %, sysmond (pid 98894) 11.9 %, kernel_task (pid 0) 10.7 %,
+[soak-35] run 1: S0 41.0 MB
+[soak-35] run 1: S0' 94.0 MB (+53.0 MB)
+== phase both (after the two editor fixes, commit c76a8606)
+xtask: soak-35: load: 13:53  up 4 days, 20:13, 1 user, load averages: 2.82 2.27 2.12; busiest: Finder (pid 801) 71.5 %, kernel_task (pid 0) 12.4 %, Google Chrome (pid 50753) 5.4 %, claude (pid 53846) 4.1 %, Goo
+[soak-35] run 1: S0 40.0 MB
+[soak-35] run 1: S0' 114.0 MB (+74.0 MB)

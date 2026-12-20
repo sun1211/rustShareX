@@ -1,0 +1,39 @@
+   Compiling xtask v0.0.0 (/Users/tam/data/ai/shareX_Rust/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.15s
+     Running tests/resource.rs (/Users/tam/sharex-rev5/target-xt/debug/build/xtask/20898b76951f18a8/out/resource-20898b76951f18a8)
+
+running 31 tests
+test resource_cases::a_half_soak_has_its_own_results_file ... ok
+test resource_cases::a_sample_file_name_holds_the_phase_the_run_the_point_and_the_tool ... ok
+test resource_cases::a_commit_flag_labels_the_run_with_the_commit_of_the_binary ... ok
+test resource_cases::a_commit_label_that_is_not_a_plain_id_is_refused ... ok
+test resource_cases::a_top_answer_without_a_sample_is_an_error_and_not_a_quiet_machine ... ok
+test resource_cases::a_top_that_cannot_be_read_is_a_note_and_not_an_error ... ok
+test resource_cases::an_unknown_phase_or_a_phase_on_another_scenario_is_refused ... ok
+test resource_cases::a_row_without_a_scope_is_local ... ok
+test resource_cases::a_ci_scope_row_fails_the_job_and_a_local_scope_row_only_warns ... ok
+test resource_cases::check_prints_min_median_and_max_of_the_runs ... ok
+test resource_cases::exactly_the_limit_is_still_quiet_and_a_tenth_above_is_not ... ok
+test resource_cases::idle_matrix_runs_each_flag_combination_exactly_once ... ok
+test resource_cases::reads_cpu_wakeups_and_power_from_a_top_window ... ok
+test resource_cases::check_names_the_metric_that_breaks_a_hard_gate ... ok
+test resource_cases::reads_the_footprint_and_malloc_large_from_footprint_output ... ok
+test resource_cases::the_harness_and_top_do_not_make_the_machine_busy ... ok
+test resource_cases::t1a_is_reduced_by_the_rule_of_d16 ... ok
+test resource_cases::idle_matrix_reports_threads_for_every_variant ... ok
+test resource_cases::every_gate_row_has_the_scope_of_plan_x1 ... ok
+test resource_cases::the_budgets_file_matches_the_plan_gates ... ok
+test resource_cases::the_load_keeps_the_uptime_line_and_the_five_busiest_processes ... ok
+test resource_cases::the_quiet_check_reads_the_last_sample_of_a_real_top_output ... ok
+test resource_cases::the_soak_phase_selects_the_captures_the_editor_cycles_or_both ... ok
+test resource_cases::the_results_file_gets_the_busiest_processes_with_pid_command_and_share ... ok
+test resource_cases::three_idle_real_runs_have_one_median_and_a_matrix_keeps_its_variants ... ok
+test resource_cases::without_the_commit_flag_the_label_is_the_head_of_the_checkout ... ok
+test resource_cases::wakeups_of_a_window_are_the_growth_of_the_counter_between_the_two_samples ... ok
+test resource_cases::a_sample_is_saved_into_a_new_folder_as_it_is ... ok
+test resource_cases::a_timed_launch_runs_with_an_empty_home_of_its_own ... ok
+test resource_cases::only_idle_first_run_leaves_the_start_screen_on ... ok
+test resource_cases::the_mac_sampler_returns_the_raw_text_of_footprint_and_vmmap_for_a_live_process ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+

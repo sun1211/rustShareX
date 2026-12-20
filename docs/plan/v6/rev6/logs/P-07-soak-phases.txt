@@ -1,0 +1,18 @@
+== phase captures
+xtask: soak-35: load: 11:22  up 4 days, 17:42, 2 users, load averages: 7.61 8.70 8.13; busiest: Finder (pid 801) 55.2 %, WindowServer (pid 200) 34.8 %, kernel_task (pid 0) 17.9 %, Google Chrome He (pid 32468) 16.5 %, Code Helper (Ren (pid 50842) 11.0 %
+xtask resource: soak-35 on /Users/tam/sharex-rev5/target-dev/e2e/sharex-desktop (1 run(s))
+[soak-35] run 1: S0 49.0 MB
+[soak-35] run 1: S0' 55.0 MB (+6.0 MB)
+xtask resource: wrote docs/plan/v6/rev6/evidence/P-07-captures/soak-35-captures.json
+== phase editor
+xtask: soak-35: load: 11:26  up 4 days, 17:45, 2 users, load averages: 4.43 7.15 7.62; busiest: Finder (pid 801) 73.8 %, gitext (pid 1083) 72.4 %, WindowServer (pid 200) 18.2 %, duetexpertd (pid 1304) 18.0 %, Code Helper (Ren (pid 84592) 12.4 %
+xtask resource: soak-35 on /Users/tam/sharex-rev5/target-dev/e2e/sharex-desktop (1 run(s))
+[soak-35] run 1: S0 50.0 MB
+[soak-35] run 1: S0' 189.0 MB (+139.0 MB)
+xtask resource: wrote docs/plan/v6/rev6/evidence/P-07-editor/soak-35-editor.json
+== phase both
+xtask: soak-35: load: 11:28  up 4 days, 17:48, 2 users, load averages: 2.83 5.37 6.80; busiest: Finder (pid 801) 29.4 %, WindowServer (pid 200) 22.7 %, e2e_layout-ae58e (pid 57483) 14.8 %, Code Helper (Ren (pid 84592) 12.5 %, kernel_task (pid 0) 10.5 %
+xtask resource: soak-35 on /Users/tam/sharex-rev5/target-dev/e2e/sharex-desktop (1 run(s))
+[soak-35] run 1: S0 49.0 MB
+[soak-35] run 1: S0' 222.0 MB (+173.0 MB)
+xtask resource: wrote docs/plan/v6/rev6/evidence/P-07-both/soak-35.json

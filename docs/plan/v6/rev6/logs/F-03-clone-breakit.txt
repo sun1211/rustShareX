@@ -1,0 +1,4 @@
+test windows_a_frame_of_an_open_session_makes_no_copy_of_its_picture ... FAILED
+assertion `left == right` failed: 20 frames copied the picture 20 times
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.12s
+restored identical

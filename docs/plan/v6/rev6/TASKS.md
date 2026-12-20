@@ -9,20 +9,26 @@
 
 ## Checkpoint
 
-Checkpoint after R-01, N-31 and U-05 (2026-12-20). Total = previous 153 + 1 new row (N-31) = 154. Rows changed since the start of
-Revision 6: R-01 NOT STARTED → DONE; U-05 BLOCKED-BY → PARKED; N-27 and N-28 PARTIAL → DROPPED (replaced by N-31); N-31 new, DONE.
-PARKED questions: U-05 (QUESTIONS §C). Next card: U-06.
+Checkpoint after R-03, P-07, F-03, P-08, U-06, U-28, U-29, U-30 and N-32 (2026-12-20). Total = previous 154 + 1 new row (N-32) = 155.
+Rows changed since the previous checkpoint: P-07 NOT STARTED → DONE; P-08 NOT STARTED → DONE; R-03 NOT STARTED → DONE; F-03
+BLOCKED-BY → DONE (the T1c gate itself is not met on the e2e soak, see its reason); U-06 BLOCKED-BY → NOT VERIFIED (awaiting the
+owner away); U-28 BLOCKED-BY I-02 → BLOCKED-BY U-12 (not feasible in eframe); U-29 BLOCKED-BY I-02 → BLOCKED-BY I-01 (C3 is
+skipped by its own spec when design B lands); U-30 BLOCKED-BY I-02 → BLOCKED-BY U-21 (closed by B8); N-32 new, DONE.
+PARKED questions: U-05 (QUESTIONS §C). Awaiting-verdict: U-06 and U-03 (a)-(e) (QUESTIONS §C). Next cards: K-01 (needs the owner away
+for RR-5 / RR-13), U-02, P-09, P-06, then I-01 (its run is in progress: `evidence/I-01`).
 
 | state | Part A | Part B | Part C |
 |---|---|---|---|
-| BLOCKED-BY | 19 | 22 | 0 |
-| DONE | 12 | 17 | 7 |
+| BLOCKED-BY | 19 | 20 | 0 |
+| DONE | 12 | 21 | 8 |
 | DROPPED | 0 | 1 | 2 |
-| NOT STARTED | 6 | 14 | 21 |
-| NOT VERIFIED | 2 | 0 | 0 |
+| NOT STARTED | 6 | 11 | 21 |
+| NOT VERIFIED | 2 | 1 | 0 |
 | PARKED | 0 | 1 | 0 |
 | PARTIAL | 24 | 5 | 1 |
-| **Total** | 63 | 60 | 31 |
+| **Total** | 63 | 60 | 32 |
+
+---
 
 ## Part A · the original rows E-00 … E-62
 
@@ -108,20 +114,20 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | P-04 | harness fixes | SP-5 | P-01, D16 | DONE | 1/2 | — | T1a by D16 (highest sample from +30 s) already in the code, now held by a test with two break-its; check lines print min / median / max; idle-matrix threads are stored and printed for every variant (the 0 was the hand-made E-09 table); real run on $BASE: 20 / 19 / 19 / 19 | `rev5/logs/P-04-*.txt`, `rev5/evidence/P-04-*` | — |
 | P-05 | T3e split marks | T3e | D20, P-02 | DONE | 1/2 | — | six marks in order (e2e red then green, 5 break-its), N-23 fixed; real run in the tray state x10 twice: T3e p50 397.6 / 389.5 ms (observation: gate 150 FAIL), A/B with the window open 113.0 ms; strings app.counters = 0 | `rev5/logs/P-05-*.txt`, `rev5/evidence/P-05-*` | — |
 | P-06 | re-baseline + HEAD snapshot | PROC2 | P-02, P-04, D23, D24 | PARTIAL | 1/2 | — | HEAD pass (4adcb05f) running since 20:21 on 2026-12-19 in docs/plan/v6/rev5/evidence/P-06/head; then BASE pass 1 and pass 2 (48df4d2a); D23 = accept as is; machine not quiet (S1), load saved per scenario | `rev5/evidence/P-06/` | HEAD pass, then BASE x2, then the tables |
-| P-07 | soak growth attribution | T1c | P-02 | NOT STARTED | 0/2 | — | — | — | |
-| P-08 | L8 step 1 finish | T1a | P-02, D22 | NOT STARTED | 0/2 | — | D22 retro-approved (answered) | — | after P-02 |
+| P-07 | soak growth attribution | T1c | P-02 | DONE | 1/2 | — | attribution: editor cycles (+139 of +173 MB); ours = session clone per frame and wallpaper read per session; the rest is system (fonts, GPU) | rev6/REPORT.md section P-07; evidence/P-07-*; logs/P-07-* |  |
+| P-08 | L8 step 1 finish | T1a | P-02, D22 | DONE | 1/2 | — | L8 step 1 report exists with the top 10 owners per residue (docs/plan/v6/small-allocations-start-up.md, row E-25); the 64 KiB tracer was replaced by malloc_history and the owner retro-approved it (D22, 2026-12-19); step 2: no owner above 1 MB outside the window system and the Fluent resources (row E-27d), so no new card; figures are NOT VERIFIED for repeatability (other app state) | docs/plan/v6/small-allocations-start-up.md; rev5/QUESTIONS.md row 9 | after P-02 |
 | P-09 | `$BASE` profile | T3a | D21, P-02 | NOT STARTED | 0/2 | — | D21 = accept + record `$BASE` (answered) | — | after P-02 |
 | F-01 | budgets = spec (T3e) | PROC1 | D15 | DONE | 1/2 | — | every row of the budgets file equals V6 §1.2 (18 numeric rows + T4c and T4d checked for no number); T3e was already 150 / 100; E-09's verdict corrected to FAIL; T4c fixed by N-20 | `rev5/logs/F-01-*.txt`, `rev5/evidence/F-01-check.txt` | — |
 | F-02 | V6 corrections appendix | CC-4 | P-01 | DONE | 1/2 | — | Appendix F (R5-1 … R5-4) added to the V6 plan with pointers at §0.2 item 0, C-11, F1, F5 and §2.2 reading 3 | `PLAN_v6_improve_resource_consume.md` Appendix F; `rev5/logs/F-02-checks.txt` | — |
-| F-03 | soak growth fix | T1c | P-07, D26 | BLOCKED-BY P-07, D26 | 0/2 | — | — | — | |
+| F-03 | soak growth fix | T1c | P-07, D26 | DONE (fix); T1c not met on e2e | 1/2 | — | two owners that are ours fixed (e129feae, c76a8606); editor-only soak +80 -> +55 MB median, Malloc Large 65 -> 16 MB in 3 of 3 pairs; captures-only +8..+11 MB; release soak RR-12 NOT VERIFIED | rev6/REPORT.md section F-03; logs/F-03-*; evidence/F-03-ab-* |  |
 | F-04 | icon buffers | — | D27 | DONE | 1/2 | — | D27 = record only (owner dialog 2026-12-19): the finding is written in REPORT.md, no code | REPORT.md section F-04; E-05 table row 1,048,576 to 1,048,592 B, 5 to 11 buffers | none; a fix needs a new card if the owner asks |
 | K-01 | one RGBA buffer per grab | T1b, T3e | D18, P-02, P-05 | PARTIAL | 1/2 | — | code, unit tests (3 new, 4 break-its), gates and e2e (capture_kinds + pipeline_*: 37 passed) done, commit 54bb14a2: peak of one 1080p grab 24,883,216 B -> one frame; the real runs (RR-13, RR-5, idle-real with 2 displays) and --visual count only on a quiet machine (S5) | logs/K-01-red.txt, K-01-green.txt, K-01-breakit.txt, K-01-e2e.txt | cargo xtask resource --scenario idle-real --runs 1 --window 30 on a quiet machine; cargo xtask e2e --visual |
 | U-01 | Z2 | T4a | P-01, P-02 | DONE | 1/2 | — | CHECK: no change. Cargo.toml [profile.release] has lto=fat, codegen-units=1, strip=true with a comment per setting (commit 482e40c0, owner accepted fat LTO 2026-12-19); the release build of 4adcb05f is 49,884,128 B against the table's 49,867,568 B (E-24); the panic-boundary test passes (logs/U-01-check.txt) | handoffs/E-24.md tables; rev5 logs/U-01-check.txt; evidence/P-06/head/size.txt | none; T4a stays FAIL at 49.88 MB against 38 (D13b); the (d) break-it is quoted from E-24 section 3, not re-run (it rebuilds every dependency with panic=abort) |
-| U-02 | L3 | T1c, INV1 | P-07 | PARTIAL | 1/2 | — | L3 in HEAD (5d3e06b7): 4 tests green, break-it red; accept line missed at E-26 (+11.0 vs +10 MB), real run NOT VERIFIED (quiet) | rev5/REPORT.md section U-02; logs/U-02-green.txt, U-02-breakit.txt; handoffs/E-26.md | P-07 names the owner of the growth, then F-03 (D26) |
-| U-03 | S2 a–f | T3a | P-02, P-09, D19 | PARTIAL | 1/2 | — | (f) in HEAD (9683b82d, befb9f69): 3 tests green, break-it red; (a)-(e) awaiting-verdict (E-27 numbers), measured pair NOT VERIFIED (quiet) | rev5/REPORT.md section U-03; logs/U-03-breakit.txt; handoffs/E-27.md | I-03 applies the verdicts on (a)-(e); quiet run of start-silent x10 |
+| U-02 | L3 | T1c, INV1 | P-07 | PARTIAL | 1/2 | — | L3 in HEAD (5d3e06b7); accept line: captures-only soak +10/+8/+11 MB on c76a8606 (3 runs) vs +10 MB; release run NOT VERIFIED | rev5/REPORT.md section U-02; logs/U-02-green.txt, U-02-breakit.txt; handoffs/E-26.md | P-07 names the owner of the growth, then F-03 (D26) |
+| U-03 | S2 a–f | T3a | P-02, P-09, D19 | PARTIAL | 1/2 | — | (f) in HEAD; (a)-(e) 1-7 ms each below the +-15 ms drift: awaiting-verdict for I-03 (rev6 REPORT section U-03) | rev5/REPORT.md section U-03; logs/U-03-breakit.txt; handoffs/E-27.md | I-03 applies the verdicts on (a)-(e); quiet run of start-silent x10 |
 | U-04 | G3 | T1d | P-01 | DONE | 1/2 | — | CHECK: no change. E-28 measured memory hints 0 MB and power preference +2 MB (power 0), not kept; HEAD has neither; a re-measure of T1d is a measurement and counts only on a quiet machine (S5) | handoffs/E-28-E-29.md section 3 | none; T1d is judged by P-06 on a quiet machine |
 | U-05 | G4 | T2c | P-01 | PARKED | 1/2 | — | covered main window still draws (60 passes in 5 s): parked toast and dialog windows count as visible to eframe; second pass after U-30 / U-21; case is a tracked #[ignore] | rev6/QUESTIONS.md section C; rev6/REPORT.md section U-05; logs/R-01-e2e-green3.txt | second pass after U-30 or design B (U-21); question in QUESTIONS section C may stay unanswered |
-| U-06 | C5 | — | P-01 | BLOCKED-BY Q-D29 (owner) | 0/2 | — | read, not built: the spec contradicts the code (CPU pool has 0 users, capture and uploads share the I/O pool); options in QUESTIONS S7; both accept lines are quiet-only measurements | `rev5/QUESTIONS.md` S7; `rev5/REPORT.md` U-06 | owner chooses (a) measure with a prototype first (recommended), (b) build per job now, (c) drop |
+| U-06 | C5 | — | P-01 | NOT VERIFIED (awaiting-verdict: the prototype is built, the real capture A/B needs the owner away from the screen) | 1/2 | — | energy-only card; prototype outside the repo built (logs/U-06-proto-build.txt), real run of 32 full-screen overlays not started while the owner works; nothing built in the repo | rev6/REPORT.md section U-06; evidence/U-06-proto-qos.patch; evidence/U-06-run-script.sh | owner away ~6 min: command in QUESTIONS section C, or drop |
 | U-07 | Z3 | T4a | U-01 | DONE | 1/2 | — | CHECK: no change. E-31 analysed: skia features (a) need a prebuilt or a Skia build from source, rxing formats (d) at most 0.3 MB, (b) nothing to do, (c) not changed; no measured saving justifies a change | handoffs/E-31-E-32.md section 4 | none; T4a stays FAIL (D13b) |
 | U-08 | Z4 | T4a | U-01 | DONE | 1/2 | — | CHECK: no change. E-32 analysed: (a) kept for the emoji picker, (b) script fonts about 0.3 MB not measured (the card calls it optional), (c) skipped by the card's rule | handoffs/E-31-E-32.md section 4 | none; T4a stays FAIL (D13b) |
 | U-09 | emoji table | T4a | U-01, D13 | DROPPED | — | — | owner decision D13: declined ("compress or download the emoji table (−7 MB, declined as D13)", `target-verdict/README.md:70`) and, 2026-12-19 dialog, "Gate stays, FAIL reported": T4a stays 38 MB and is reported FAIL | `rev5/QUESTIONS.md` Q-D13b | none |
@@ -143,9 +149,9 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | U-25 | B10 | per V6 | I-02, U-24 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
 | U-26 | Z5 | per V6 | I-02, U-25 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
 | U-27 | X4-2 | per V6 | I-02, U-26 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-28 | S3 | per V6 | I-02 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-29 | C3 | per V6 | I-02, U-28 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-30 | G2 | per V6 | I-02, U-29 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
+| U-28 | S3 | per V6 | I-02 | BLOCKED-BY U-12 (design B) | 1/2 | — | eframe resumed() creates window and wgpu surface before the app creator runs (wgpu_integration.rs:459-489); no hook, no workaround tried | rev6/REPORT.md section U-28 |  |
+| U-29 | C3 | per V6 | I-02, U-28 | BLOCKED-BY I-01 (Phase 3 entry rule) | 0/2 | — | V6 C3: 'skipped if B4 lands first (design B draws each window on its own surface); decide at the B0 gate'. The B0 gate is I-01 (rev6 Phase 3 entry rule). If Phase 3 is entered the card is skipped by its own spec; nothing built meanwhile | — |  |
+| U-30 | G2 | per V6 | I-02, U-29 | BLOCKED-BY U-21 (design B, B8) | 0/2 | — | V6 G2 depends on S3 (U-28, not feasible in eframe, see U-28) or B4; it says 'removing the parking is part of B8; in design B this card is closed by B8 (E-47)'. Parked windows are also the cause of U-05 | — |  |
 | U-31 | X4-2 (4′) | per V6 | I-02, U-30 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
 | I-01 | wave-3 gate | all | I-04b | NOT STARTED | 0/2 | — | — | — | |
 | I-02 | G0 decision | CC-2 | I-01 | NOT STARTED | — | — | owner STOP-6 | — | |
@@ -161,7 +167,7 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | C-06 | final report | all | C-01 … C-05 | NOT STARTED | 0/2 | — | — | — | |
 | R-01 | repaint audit: every source, e2e `idle_frames`, one source stopped per commit | RC1, RC3, T2c | P-01 | DONE | 1/2 | — | 5 leaks stopped (A8, C13..C16), e2e cases red then green, 2 break-its, real release A/B (4 pairs: 440-870 ms vs 0-20 ms CPU in 20 s) | rev6/REPORT.md section R-01; logs/R-01-*.txt; evidence/R-01-* | - |
 | R-02 | e2e counter of live UI objects equals 0 in Down | RC4 | U-19 (green after), P-01 | NOT STARTED | 0/2 | — | new in Revision 6; written red first on the current host | — | after Phase 3 starts |
-| R-03 | capture warm-up holds no memory at idle (G-02 on HEAD) | RC6, INV3 | P-01 | NOT STARTED | 0/2 | — | new in Revision 6 | — | check G-02 on HEAD |
+| R-03 | capture warm-up holds no memory at idle (G-02 on HEAD) | RC6, INV3 | P-01 | DONE | 1/2 | — | CHECK on HEAD: no +5 s spike (41.0/42.0/41.0 vs 41.0/41.0/39.0 later), Malloc Large 0.0 in 18 samples; nothing to build | rev6/REPORT.md section R-03; logs/R-03-idle-real.txt; evidence/R-03-idle-real/ | - |
 
 **Count check (plan §7.2):** 9 P + 4 F + 1 K + 31 U + 6 I + 6 C = **57**. Rows above, one per id: P-01 … P-09 (9), F-01 … F-04 (4), K-01 (1), U-01 … U-31 (31), I-01, I-02, I-03, I-04a, I-04b, I-04c (6), C-01 … C-06 (6) = **57**. Equal.
 
@@ -204,6 +210,7 @@ Every row must be `DONE` or `NOT VERIFIED (+ command)` before I-01 (plan RK-1). 
 | N-29 | U-05 root cause | the covered main window keeps drawing; three questions are open: (1) who asks the main window for a frame every 1000 ms while an upload runs (`repaint_ms: 1000`; the progress loop asks for 100 ms), (2) why the OS occlusion report reaches the app in only 3 of 6 runs while a standalone window gets it 3 of 3, (3) whether the parked `dialog` and `toast` windows are the only visible children | find the 1000 ms requester (a repaint trace or the bridge's `repaint_ms` per pass), then repeat the covered case 5 times and count how often `occluded` is true; red first: the case itself; command: `cargo xtask e2e --quiet --suite idle_frames` | NOT STARTED (belongs to U-05 / Q-D28) | `rev5/logs/U-05-run9.txt`, `U-05-run10.txt` |
 | N-30 | U-12 | `ShowOverlay{displays}` and `HideOverlay` of the card's `UiRequest` list are not in the enum, and "settings follow" stays in `Shell` (the theme needs egui) | add `ShowOverlay` and `HideOverlay` with the card that creates overlays on them (U-13 / B3), with a test that the overlay windows exist only during a capture; the theme follow stays in the UI half unless the owner wants it split; command: `cargo test -p sx-shell-core` | NOT STARTED (belongs to U-13) | `rev5/REPORT.md` section U-12 |
 | N-31 | owner instruction of 2026-12-20, rule N1 of revision 6 ("not need to test in quiet env also") | rows N-27 and N-28 (owner answer S5) made every measuring scenario and five e2e cases refuse to run unless no other process used more than 5 % CPU; N1 replaces that: the load is recorded as information beside the numbers and nothing is refused | `cargo xtask resource` (every scenario except `size`) and `cargo xtask e2e --quiet` print `load: <uptime>; busiest: <top five>` and put a `load` object in the results file; `--quiet-check` names the busy processes and exits 0; `needs_quiet`, `require_quiet`, `not_verified_message` and the exit code 3 are gone; the frame-count e2e cases (start idle, covered window, idle tool windows) are no longer quiet-only, the toast case stays quiet-only because it judges the spacing of frames in ms (QUESTIONS §B) | DONE (code and 3 + 3 tests: `cargo test -p xtask` 106 + 30 + 3 + 7 + 4 passed, clippy and fmt clean; 2 break-its red then restored identical: `logs/N-31-breakit.txt`) | `rev6/REPORT.md` section N-31 |
+| N-32 | found at R-03, 2026-12-20: `cargo xtask resource --check` printed "T1a: not measured" for a results file with three measured runs | `idle` stored `run n` as the run label, the report made one group per label and left the median empty (the idle-matrix variant rule) | only `idle-matrix` keeps its label (`stored_label`); the other scenarios store the empty label, so their runs are one group with a median | DONE (test red `left: None / right: Some(41.0)`, green 31 passed in `xtask/tests/resource.rs`; clippy, fmt, comments clean; commit `6850a566`) | `rev6/REPORT.md` section N-32 |
 
 ---
 

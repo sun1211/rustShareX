@@ -1,0 +1,14 @@
+== phase editor x3 after c76a8606
+[soak-35] run 1: S0 40.0 MB
+[soak-35] run 1: S0' 105.0 MB (+65.0 MB)
+[soak-35] run 2: S0 39.0 MB
+[soak-35] run 2: S0' 105.0 MB (+66.0 MB)
+[soak-35] run 3: S0 41.0 MB
+[soak-35] run 3: S0' 106.0 MB (+65.0 MB)
+== phase both x3 after c76a8606
+[soak-35] run 1: S0 39.0 MB
+[soak-35] run 1: S0' 113.0 MB (+74.0 MB)
+[soak-35] run 2: S0 41.0 MB
+[soak-35] run 2: S0' 115.0 MB (+74.0 MB)
+[soak-35] run 3: S0 40.0 MB
+[soak-35] run 3: S0' 104.0 MB (+64.0 MB)

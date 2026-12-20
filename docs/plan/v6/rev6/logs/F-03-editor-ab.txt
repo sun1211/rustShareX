@@ -1,0 +1,25 @@
+== round 1 before (29fcac51)
+xtask: soak-35: load: 14:22  up 4 days, 20:41, 1 user, load averages: 2.33 3.77 4.84; busiest: Finder (pid 801) 63.0 %, kernel_task (pid 0) 11.4 %, WindowServer (pid 200)
+[soak-35] run 1: S0 49.0 MB
+[soak-35] run 1: S0' 129.0 MB (+80.0 MB)
+== round 1 after (c76a8606)
+xtask: soak-35: load: 14:24  up 4 days, 20:44, 1 user, load averages: 3.11 3.41 4.50; busiest: Finder (pid 801) 64.3 %, WindowServer (pid 200) 17.7 %, Code Helper (Ren (p
+[soak-35] run 1: S0 49.0 MB
+[soak-35] run 1: S0' 104.0 MB (+55.0 MB)
+== round 2 before (29fcac51)
+xtask: soak-35: load: 14:27  up 4 days, 20:47, 1 user, load averages: 4.17 3.81 4.47; busiest: Finder (pid 801) 78.1 %, WindowServer (pid 200) 30.7 %, Google Chrome (pid 
+[soak-35] run 1: S0 49.0 MB
+[soak-35] run 1: S0' 137.0 MB (+88.0 MB)
+== round 2 after (c76a8606)
+xtask: soak-35: load: 14:30  up 4 days, 20:49, 1 user, load averages: 2.52 3.20 4.10; busiest: Finder (pid 801) 77.9 %, Code Helper (Ren (pid 84592) 14.7 %, WindowServer 
+[soak-35] run 1: S0 48.0 MB
+[soak-35] run 1: S0' 103.0 MB (+55.0 MB)
+== round 3 before (29fcac51)
+xtask: soak-35: load: 14:32  up 4 days, 20:52, 1 user, load averages: 1.63 2.62 3.71; busiest: Finder (pid 801) 74.2 %, WindowServer (pid 200) 32.8 %, Google Chrome He (p
+[soak-35] run 1: S0 50.0 MB
+[soak-35] run 1: S0' 120.0 MB (+70.0 MB)
+== round 3 after (c76a8606)
+xtask: soak-35: load: 14:35  up 4 days, 20:55, 1 user, load averages: 2.87 2.61 3.50; busiest: Finder (pid 801) 80.7 %, WindowServer (pid 200) 36.8 %, Google Chrome (pid 
+[soak-35] run 1: S0 49.0 MB
+[soak-35] run 1: S0' 96.0 MB (+47.0 MB)
+done
