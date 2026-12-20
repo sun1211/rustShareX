@@ -83,3 +83,71 @@ fn a_deadline_wants_one_frame_then_and_the_earlier_ask_wins() {
     });
     assert_eq!(both, FADE_PERIOD);
 }
+
+/// One pass of `ctx` at `time` seconds in which `body` draws into the root `Ui`; the delay the pass asks for.
+fn pass_ui(ctx: &egui::Context, time: f64, body: &mut dyn FnMut(&mut egui::Ui)) -> Duration {
+    let input = egui::RawInput {
+        time: Some(time),
+        ..egui::RawInput::default()
+    };
+    let output = ctx.run_ui(input, |ui| body(ui));
+    let delay = output
+        .viewport_output
+        .get(&egui::ViewportId::ROOT)
+        .map_or(Duration::MAX, |root| root.repaint_delay);
+    // Nothing paints here, so the texture uploads have no consumer
+    output.drop_without_applying_deltas();
+    delay
+}
+
+/// The delay a settled context asks for after a pass in which `body` draws into the root `Ui` (the pass after four empty ones,
+/// as in [`asked`]; the body runs in the last pass only).
+fn asked_ui(mut body: impl FnMut(&mut egui::Ui)) -> Duration {
+    let ctx = egui::Context::default();
+    // The theme installs the fonts before any widget is drawn, as the app does
+    let theme = sx_ui_kit::theme::Theme::new(
+        sx_ui_kit::theme::Mode::Dark,
+        sx_ui_kit::theme::Accent::default_accent(),
+    );
+    theme.apply(&ctx);
+    // Four passes with nothing in them let the context settle
+    for step in 0..4 {
+        pass_ui(&ctx, f64::from(step) * 0.1, &mut |_| {});
+    }
+    pass_ui(&ctx, 0.5, &mut body)
+}
+
+/// Covers: [RC3] [R-01] a determinate progress bar (a task whose share only changes when a result arrives) asks for no frame;
+/// the result that moves it asks for its own.
+#[test]
+fn a_determinate_progress_bar_asks_for_no_frame() {
+    let theme = sx_ui_kit::theme::Theme::new(
+        sx_ui_kit::theme::Mode::Dark,
+        sx_ui_kit::theme::Accent::default_accent(),
+    );
+    let delay = asked_ui(|ui| {
+        sx_ui_kit::widgets::progress_bar(ui, &theme, "r01-determinate", Some(0.4), 200.0);
+    });
+    assert_eq!(
+        delay,
+        Duration::MAX,
+        "a bar that only waits for a result asked for a frame after {delay:?}"
+    );
+}
+
+/// Covers: [RC3] [R-01] the sweep of an indeterminate bar is a visible animation: it asks for the next frame itself (about 60 a
+/// second), so the control above is not a test that nothing ever asks.
+#[test]
+fn an_indeterminate_progress_bar_asks_for_its_sweep() {
+    let theme = sx_ui_kit::theme::Theme::new(
+        sx_ui_kit::theme::Mode::Dark,
+        sx_ui_kit::theme::Accent::default_accent(),
+    );
+    let delay = asked_ui(|ui| {
+        sx_ui_kit::widgets::progress_bar(ui, &theme, "r01-indeterminate", None, 200.0);
+    });
+    assert!(
+        delay <= Duration::from_millis(20),
+        "the sweep asked for a frame only after {delay:?}"
+    );
+}
