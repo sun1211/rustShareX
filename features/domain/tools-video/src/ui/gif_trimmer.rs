@@ -574,9 +574,11 @@ impl WindowContent for GifTrimmerWindow {
         let host = Arc::clone(&self.host);
         // The tool frame draws its own margins and panels, straight on the window's area
         let commands = render_window(ui, &look, &mut self.form, &state, &*host);
-        // Progress arrives from the kernel while a cut runs
-        ui.ctx()
-            .request_repaint_after(std::time::Duration::from_millis(200));
+        // Progress arrives from the kernel while a cut runs; an idle window asks for nothing (plan v6 card R-01, RC3)
+        if state.trimming {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(200));
+        }
         // Handle each item in turn
         for command in commands {
             cx.intents.push(Intent::Run(

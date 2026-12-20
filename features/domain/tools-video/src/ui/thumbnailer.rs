@@ -661,9 +661,11 @@ impl WindowContent for VideoThumbnailerWindow {
         }
         // The tool frame draws its own margins, panels and scroll, straight on the window's area
         let commands = render_window(ui, &look, &mut self.form, &job, &*host);
-        // Progress arrives from the kernel while a job runs
-        ui.ctx()
-            .request_repaint_after(std::time::Duration::from_millis(200));
+        // Progress arrives from the kernel while a job runs; an idle window asks for nothing (plan v6 card R-01, RC3)
+        if job.is_running() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(200));
+        }
         // Handle each item in turn
         for command in commands {
             cx.intents.push(Intent::Run(
