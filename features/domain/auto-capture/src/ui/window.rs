@@ -73,9 +73,12 @@ impl WindowContent for AutoCaptureWindow {
             .frame(egui::Frame::NONE)
             .show(ui, |ui| render_window(ui, &look, &view, &mut self.state))
             .inner;
-        // The countdown is a timer in the kernel: keep reading it
-        ui.ctx()
-            .request_repaint_after(std::time::Duration::from_millis(200));
+        // The countdown is a timer in the kernel: keep reading it while a run is under way; an idle window asks for nothing
+        // (plan v6 card R-01, RC3)
+        if view.running {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(200));
+        }
         // Each action is a command, or the host's region pick
         for action in &actions {
             // The pick is not a command
