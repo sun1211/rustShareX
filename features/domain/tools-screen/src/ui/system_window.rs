@@ -348,8 +348,11 @@ pub fn run_network_frame(ui: &mut Ui, state: &NetworkState, look: &Look<'_>) -> 
         view: &view,
     };
     let actions = show_network(ui, &draw);
-    // Checks arrive from a worker; look again soon so the numbers move
-    ui.ctx().request_repaint_after(Duration::from_secs(1));
+    // Checks arrive from a worker and wake the UI themselves; while it monitors, look again every second so the chart and the
+    // clock move, and when it does not, ask for nothing (plan v6 card R-01, RC3)
+    if view.monitoring {
+        ui.ctx().request_repaint_after(Duration::from_secs(1));
+    }
     actions.into_iter().filter_map(|a| state.apply(a)).collect()
 }
 
