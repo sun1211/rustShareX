@@ -81,6 +81,18 @@ impl EditorWindow {
         self.chrome.notice = None;
     }
 
+    /// Whether the Background panel lists the wallpaper. The host answers by reading the whole desktop picture, so it is asked
+    /// only when the panel is open, and once per session: every other frame reuses the answer.
+    pub(super) fn ask_wallpaper(&mut self) {
+        // An unconnected window has no host to ask
+        let Some(link) = self.link.as_mut() else {
+            return;
+        };
+        self.chrome.can_wallpaper = *link
+            .wallpaper
+            .get_or_insert_with(|| link.background.offers_wallpaper());
+    }
+
     /// Per frame: sets what the host offers and picks up a waiting session.
     pub(super) fn sync_link(&mut self, ctx: &egui::Context) {
         // An unconnected window has no host to offer
@@ -89,10 +101,6 @@ impl EditorWindow {
         };
         self.chrome.can_print = true;
         self.chrome.can_upload = true;
-        // The host is asked once per session; every other frame reuses the answer
-        self.chrome.can_wallpaper = *link
-            .wallpaper
-            .get_or_insert_with(|| link.background.offers_wallpaper());
         self.chrome.recent_files = self.state.core.tool_options().recent_image_files.clone();
         // The settings the host copied in rule the confirmation and the automatic actions
         self.settings = link.hub.settings();
@@ -110,6 +118,11 @@ impl EditorWindow {
             self.state.core.set_tool_options(seed);
         }
         self.begin_session();
+        // A panel that is open when a new session starts asks again, so a changed desktop picture is noticed; a closed one
+        // asks when it opens
+        if self.chrome.background_open && self.link.as_ref().is_some_and(|l| l.wallpaper.is_none()) {
+            self.ask_wallpaper();
+        }
         self.poll_download(ctx);
     }
 

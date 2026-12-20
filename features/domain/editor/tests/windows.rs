@@ -8,6 +8,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use sx_feature_editor::background::BackgroundHost;
 use sx_feature_editor::host::{EditorHost, EditorPlatform, EditorServices};
 use sx_feature_editor::hub::EditorSettings;
@@ -59,6 +60,27 @@ impl BackgroundHost for NoBackground {
     }
 }
 
+/// A host that offers a wallpaper and counts how often it is asked: answering reads the wallpaper file.
+struct CountingBackground {
+    asked: Arc<AtomicUsize>,
+}
+
+impl BackgroundHost for CountingBackground {
+    fn offers_wallpaper(&self) -> bool {
+        // Every question is one read of the desktop picture in the real host
+        self.asked.fetch_add(1, Ordering::SeqCst);
+        true
+    }
+
+    fn read_wallpaper(&self) -> Option<(RgbaImage, sx_beautify::WallpaperLayout)> {
+        None
+    }
+
+    fn pick_image(&self) -> Option<(String, RgbaImage)> {
+        None
+    }
+}
+
 /// The window, its hub and the fakes behind its host.
 struct Rig {
     window: EditorWindow,
@@ -74,6 +96,10 @@ struct Rig {
 
 impl Rig {
     fn new() -> Self {
+        Self::with_background(Arc::new(NoBackground))
+    }
+
+    fn with_background(background: Arc<dyn BackgroundHost>) -> Self {
         // Set up, act, then check the result
         let (fs, dialogs) = (MemoryFileSystem::new(), ScriptedDialogs::new());
         let platform = EditorPlatform {
@@ -91,7 +117,7 @@ impl Rig {
             .unwrap();
         let kernel = TestKernel::with(KernelBuilder::new()).start().unwrap();
         Self {
-            window: EditorWindow::connected(false, hub.clone(), host, Arc::new(NoBackground)),
+            window: EditorWindow::connected(false, hub.clone(), host, background),
             hub,
             fs,
             dialogs,
@@ -509,4 +535,44 @@ fn releasing_the_editor_frees_its_textures() {
         "the reopened editor holds {} picture bytes",
         picture_bytes(&h.ctx)
     );
+}
+
+/// Covers: [R-01][P-07] windows: opening a session reads no wallpaper. The host answers "is there a wallpaper" by reading the
+/// whole desktop picture (a HEIC one is decoded and re-encoded by the OS), and only the Background panel needs the answer.
+#[test]
+fn windows_opening_a_session_does_not_read_the_wallpaper() {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let rig = Rig::with_background(Arc::new(CountingBackground {
+        asked: Arc::clone(&asked),
+    }));
+    rig.hub.open(SessionRequest {
+        image: Some(picture()),
+        ..SessionRequest::default()
+    });
+    let h = harness(rig);
+    // The editor is drawn with its picture and the panel is closed: nobody needed the answer
+    assert!(has(&h, "bb-save"));
+    assert_eq!(
+        asked.load(Ordering::SeqCst),
+        0,
+        "the wallpaper was read for nothing"
+    );
+}
+
+/// Covers: [R-01][P-07] windows: the Background panel asks the host once for the session, however many frames it draws.
+#[test]
+fn windows_the_background_panel_asks_for_the_wallpaper_once() {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let rig = Rig::with_background(Arc::new(CountingBackground {
+        asked: Arc::clone(&asked),
+    }));
+    rig.hub.open(SessionRequest {
+        image: Some(picture()),
+        ..SessionRequest::default()
+    });
+    let mut h = harness(rig);
+    click(&mut h, "tb-Background");
+    h.run_steps(5);
+    // Opening the panel is the moment the answer is needed, and it is asked for once
+    assert_eq!(asked.load(Ordering::SeqCst), 1, "the panel did not ask once");
 }

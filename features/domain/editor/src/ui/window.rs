@@ -217,6 +217,8 @@ impl EditorWindow {
             self.chrome.background.close();
         } else if !self.chrome.background.is_open() {
             self.chrome.background.open();
+            // The panel just opened: its type list needs to know whether the wallpaper is offered, in this very frame
+            self.ask_wallpaper();
         }
     }
 
