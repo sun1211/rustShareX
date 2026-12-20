@@ -147,8 +147,13 @@ impl EditorWindow {
         let Some(link) = self.link.as_mut() else {
             return;
         };
-        // A session starts only when the hub has one and the window has none
-        let Some(active) = link.hub.active().filter(|_| link.id.is_none()) else {
+        // A session is on screen: the hub is not asked, because `active()` copies the session, picture included (8 MiB per frame
+        // for a 1080p picture)
+        if link.id.is_some() {
+            return;
+        }
+        // A session starts only when the hub has one
+        let Some(active) = link.hub.active() else {
             // Stop: nothing to do
             return;
         };

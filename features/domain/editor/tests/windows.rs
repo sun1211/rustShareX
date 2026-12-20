@@ -2,10 +2,11 @@
 //! saves, the exit dialog Yes saves, and the New image dialog makes a picture. Real window, real hub, real host over
 //! in-memory platform pieces (nothing under test is mocked).
 #![cfg(feature = "ui")]
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(unsafe_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -25,6 +26,53 @@ use sx_raster::RgbaImage;
 use sx_shell::intents::{Intent, Intents};
 use sx_shell::windows::{WindowContent, WindowCx};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
+
+/// The bytes of the picture of the copy test below: a size no other test or frame allocates.
+const COPY_PICTURE_BYTES: usize = 1013 * 777 * 4;
+/// How many blocks of exactly that size were allocated in this process.
+static PICTURE_COPIES: AtomicUsize = AtomicUsize::new(0);
+
+/// `System` that counts the allocations that are the size of the copy test's picture.
+struct CountingPictures;
+
+// SAFETY: every call is forwarded unchanged to `System`, which upholds the `GlobalAlloc` contract; the counter is an atomic
+// and takes no lock and makes no allocation.
+unsafe impl GlobalAlloc for CountingPictures {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        // A block as large as the picture is one copy of it
+        if layout.size() == COPY_PICTURE_BYTES {
+            PICTURE_COPIES.fetch_add(1, Ordering::SeqCst);
+        }
+        // SAFETY: the caller's layout is passed through as it came
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        // SAFETY: `ptr` and `layout` are the pair the caller got from this allocator
+        unsafe { System.dealloc(ptr, layout) }
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        // A zeroed block as large as the picture is one copy of it too
+        if layout.size() == COPY_PICTURE_BYTES {
+            PICTURE_COPIES.fetch_add(1, Ordering::SeqCst);
+        }
+        // SAFETY: the caller's layout is passed through as it came
+        unsafe { System.alloc_zeroed(layout) }
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        // A block that grows to the picture's size is one copy of it
+        if new_size == COPY_PICTURE_BYTES {
+            PICTURE_COPIES.fetch_add(1, Ordering::SeqCst);
+        }
+        // SAFETY: `ptr` and `layout` are the pair the caller got from this allocator
+        unsafe { System.realloc(ptr, layout, new_size) }
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: CountingPictures = CountingPictures;
 
 /// Services with a fixed pattern path.
 struct Services;
@@ -575,4 +623,24 @@ fn windows_the_background_panel_asks_for_the_wallpaper_once() {
     h.run_steps(5);
     // Opening the panel is the moment the answer is needed, and it is asked for once
     assert_eq!(asked.load(Ordering::SeqCst), 1, "the panel did not ask once");
+}
+
+/// Covers: [R-01][P-07] windows: a frame of an open session does not copy the session's picture. The window used to clone the
+/// hub's front session (picture included) on every frame just to learn that one is already on screen: 8 MiB per frame for a
+/// 1080p picture, 33 MiB for a 4K one.
+#[test]
+fn windows_a_frame_of_an_open_session_makes_no_copy_of_its_picture() {
+    let rig = Rig::new();
+    rig.hub.open(SessionRequest {
+        image: Some(RgbaImage::new(1013, 777, vec![90; COPY_PICTURE_BYTES]).unwrap()),
+        ..SessionRequest::default()
+    });
+    let mut h = harness(rig);
+    // The session started and the canvas settled
+    h.run_steps(5);
+    let before = PICTURE_COPIES.load(Ordering::SeqCst);
+    h.run_steps(20);
+    let copies = PICTURE_COPIES.load(Ordering::SeqCst) - before;
+    // Twenty frames of an open, unchanged session: no block the size of the picture
+    assert_eq!(copies, 0, "20 frames copied the picture {copies} times");
 }
