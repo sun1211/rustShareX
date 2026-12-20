@@ -26,7 +26,7 @@ mod resource_cases {
     };
     use super::resource::scenario::{
         Scenario, SoakPhase, Workspace, gate_metrics, idle_matrix_args, launch_args, launch_env, record,
-        sample_file_name, save_sample, seed_personal_folder,
+        sample_file_name, save_sample, seed_personal_folder, stored_label,
     };
     use super::resource::{commit_label, results_file_name, soak_phase};
 
@@ -406,6 +406,30 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
             report.matches("| threads_100s | 10.00 | 10.00 | 10.00 |").count(),
             4,
             "{report}"
+        );
+    }
+
+    /// Covers: [PROC1] rule N1 / R-01: the runs of `idle-real` are one group: three runs have a median, so `--check` can read
+    /// the gate (before, each run was labelled `run n`, the report made three groups and left the median empty)
+    #[test]
+    fn three_idle_real_runs_have_one_median_and_a_matrix_keeps_its_variants() {
+        let mut outcome = Outcome::default();
+        // Three launches, as `idle` makes them: named `run n` for the console, stored under the scenario's own label
+        for (n, mb) in [(1, 41.0), (2, 42.0), (3, 39.0)] {
+            let mut metrics = Metrics::new();
+            metrics.insert("T1a".to_owned(), Some(mb));
+            outcome.runs.push(Run {
+                label: stored_label(Scenario::IdleReal, &format!("run {n}")),
+                metrics,
+            });
+        }
+        let json = results_json("idle-real", "x", "x", "x", &outcome);
+        // One overall median, the middle of the three runs
+        assert_eq!(json["median"]["T1a"].as_f64(), Some(41.0), "{json}");
+        // The matrix is the one scenario whose label is its variant
+        assert_eq!(
+            stored_label(Scenario::IdleMatrix, "-silent -multi"),
+            "-silent -multi"
         );
     }
 

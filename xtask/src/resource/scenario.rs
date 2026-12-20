@@ -458,9 +458,21 @@ fn idle_run(
     // 4. The gate ids this scenario owns
     gate_metrics(scenario, offsets, &mut metrics);
     Ok(Run {
-        label: label.to_owned(),
+        label: stored_label(scenario, label),
         metrics,
     })
+}
+
+/// The label a run is stored under. Only `idle-matrix` has variants: the report makes one group per distinct label and leaves
+/// the overall median empty then, so the runs of a plain scenario (`run 1`, `run 2`, …, named for the console line) all carry
+/// the empty label and stay one group, and `--check` reads their median.
+pub(crate) fn stored_label(scenario: Scenario, label: &str) -> String {
+    // The matrix names each argument set; every other scenario has one set
+    if scenario == Scenario::IdleMatrix {
+        label.to_owned()
+    } else {
+        String::new()
+    }
 }
 
 /// Adds the gate ids (`T1a` …) of the scenarios that are gate runs; the diagnostic scenarios keep their raw names only.
