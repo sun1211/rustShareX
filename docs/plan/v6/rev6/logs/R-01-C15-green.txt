@@ -1,0 +1,10 @@
+   Compiling sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.91s
+     Running tests/hub_waker.rs (/Users/tam/sharex-rev5/target-xt/debug/build/sx-feature-scrolling/feddc7476cede434/out/hub_waker-feddc7476cede434)
+
+running 2 tests
+test a_hub_without_a_waker_still_takes_the_reports ... ok
+test what_the_loop_reports_wakes_the_ui ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

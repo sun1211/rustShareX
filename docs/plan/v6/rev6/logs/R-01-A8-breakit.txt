@@ -1,0 +1,10 @@
+# break-it: the fix reverted
+test an_animation_wants_a_frame_after_its_period ... ok
+test an_intent_or_a_change_wants_the_next_frame ... ok
+test an_indeterminate_progress_bar_asks_for_its_sweep ... ok
+test a_determinate_progress_bar_asks_for_no_frame ... FAILED
+test a_pass_that_asks_for_nothing_wants_no_frame ... ok
+test a_deadline_wants_one_frame_then_and_the_earlier_ask_wins ... ok
+assertion `left == right` failed: a bar that only waits for a result asked for a frame after 1s
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+restored identical

@@ -1,0 +1,38 @@
+== rerun 1 10:12:26 load averages: 3.91 5.87 6.27
+test a_task_that_waits_for_its_upload_draws_no_frames ... ok
+test a_toast_draws_frames_only_while_it_fades ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`
+test a_window_covered_by_another_app_draws_no_frames ... ignored, known FAIL, card U-05 is PARKED until the parked toast and dialog windows go (design B, card U-21): run it with `cargo test --profile 
+test five_seconds_after_start_no_frame_is_drawn ... ok
+test the_idle_auto_capture_window_draws_no_frames ... FAILED
+test the_idle_gif_trimmer_draws_no_frames ... FAILED
+test the_idle_scrolling_capture_window_draws_no_frames ... FAILED
+test the_idle_video_converter_draws_no_frames ... FAILED
+test the_idle_video_thumbnailer_draws_no_frames ... ok
+test the_idle_video_trimmer_draws_no_frames ... FAILED
+test the_paused_network_monitor_draws_no_frames ... FAILED
+called `Result::unwrap()` on an `Err` value: "12 passes in 4 s with the `auto-capture` window open and idle (job `AutoCapture`); windows: [{\"name\":\"auto-capture\",\"occluded\":true,\"repaint_ms\":n
+called `Result::unwrap()` on an `Err` value: "16 passes in 4 s with the `gif-trimmer` window open and idle (job `AnimatedGifTrimmer`); windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":n
+called `Result::unwrap()` on an `Err` value: "12 passes in 4 s with the scrolling-capture window at rest; windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"
+called `Result::unwrap()` on an `Err` value: "8 passes in 4 s with the `video-converter` window open and idle (job `VideoConverter`); windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":nu
+called `Result::unwrap()` on an `Err` value: "8 passes in 4 s with the `video-trimmer` window open and idle (job `VideoTrimmer`); windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\
+called `Result::unwrap()` on an `Err` value: "28 passes in 4 s with the network monitor paused; windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"m
+test result: FAILED. 3 passed; 6 failed; 2 ignored; 0 measured; 0 filtered out; finished in 67.57s
+== rerun 2 10:20:03 load averages: 7.45 7.72 7.12
+test a_task_that_waits_for_its_upload_draws_no_frames ... ok
+test a_toast_draws_frames_only_while_it_fades ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`
+test a_window_covered_by_another_app_draws_no_frames ... ignored, known FAIL, card U-05 is PARKED until the parked toast and dialog windows go (design B, card U-21): run it with `cargo test --profile 
+test five_seconds_after_start_no_frame_is_drawn ... ok
+test the_idle_auto_capture_window_draws_no_frames ... FAILED
+test the_idle_gif_trimmer_draws_no_frames ... FAILED
+test the_idle_scrolling_capture_window_draws_no_frames ... FAILED
+test the_idle_video_converter_draws_no_frames ... FAILED
+test the_idle_video_thumbnailer_draws_no_frames ... ok
+test the_idle_video_trimmer_draws_no_frames ... FAILED
+test the_paused_network_monitor_draws_no_frames ... FAILED
+called `Result::unwrap()` on an `Err` value: "12 passes in 4 s with the `auto-capture` window open and idle (job `AutoCapture`); windows: [{\"name\":\"auto-capture\",\"occluded\":false,\"repaint_ms\":
+called `Result::unwrap()` on an `Err` value: "20 passes in 4 s with the `gif-trimmer` window open and idle (job `AnimatedGifTrimmer`); windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":n
+called `Result::unwrap()` on an `Err` value: "8 passes in 4 s with the scrolling-capture window at rest; windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"n
+called `Result::unwrap()` on an `Err` value: "4 passes in 4 s with the `video-converter` window open and idle (job `VideoConverter`); windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":nu
+called `Result::unwrap()` on an `Err` value: "12 passes in 4 s with the `video-trimmer` window open and idle (job `VideoTrimmer`); windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,
+called `Result::unwrap()` on an `Err` value: "12 passes in 4 s with the network monitor paused; windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"m
+test result: FAILED. 3 passed; 6 failed; 2 ignored; 0 measured; 0 filtered out; finished in 67.34s

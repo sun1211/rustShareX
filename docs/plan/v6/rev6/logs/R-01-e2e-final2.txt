@@ -1,0 +1,110 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+   Compiling sx-feature-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/capture)
+   Compiling sx-feature-remote-storage v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/remote-storage)
+   Compiling sx-feature-workflows v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/workflows)
+   Compiling sx-feature-permissions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/permissions)
+   Compiling sx-feature-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-image)
+   Compiling sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+   Compiling sx-feature-update v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/update)
+   Compiling sx-feature-recording v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/recording)
+   Compiling sx-feature-viewer v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/viewer)
+   Compiling sx-feature-main-window v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/main-window)
+   Compiling sx-feature-auto-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/auto-capture)
+   Compiling sx-feature-pin v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/pin)
+   Compiling sx-feature-tools-screen v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-screen)
+   Compiling sx-feature-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/effects)
+   Compiling sx-feature-settings v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/settings)
+   Compiling sx-feature-tasks v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tasks)
+   Compiling sx-feature-actions-toolbar v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions-toolbar)
+   Compiling sx-feature-notifications v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/notifications)
+   Compiling sx-feature-tools-data v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-data)
+   Compiling sx-feature-history v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/history)
+   Compiling sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+   Compiling sx-feature-print v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/print)
+   Compiling sx-feature-tools-video v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-video)
+   Compiling sx-feature-upload v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/upload)
+   Compiling sx-feature-logs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/logs)
+   Compiling sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5m 17s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test idle_frames -- --test-threads=1
+
+running 11 tests
+test a_task_that_waits_for_its_upload_draws_no_frames ... ok
+test a_toast_draws_frames_only_while_it_fades ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`
+test a_window_covered_by_another_app_draws_no_frames ... ignored, known FAIL, card U-05 is PARKED until the parked toast and dialog windows go (design B, card U-21): run it with `cargo test --profile e2e -p sharex-desktop --features e2e --test idle_frames -- --ignored --exact a_window_covered_by_another_app_draws_no_frames`
+test five_seconds_after_start_no_frame_is_drawn ... ok
+test the_idle_auto_capture_window_draws_no_frames ... FAILED
+test the_idle_gif_trimmer_draws_no_frames ... ok
+test the_idle_scrolling_capture_window_draws_no_frames ... FAILED
+test the_idle_video_converter_draws_no_frames ... ok
+test the_idle_video_thumbnailer_draws_no_frames ... FAILED
+test the_idle_video_trimmer_draws_no_frames ... ok
+test the_paused_network_monitor_draws_no_frames ... ok
+
+failures:
+
+---- the_idle_auto_capture_window_draws_no_frames stdout ----
+
+thread 'the_idle_auto_capture_window_draws_no_frames' (28885761) panicked at apps/desktop/tests/e2e/idle_frames.rs:426:13:
+called `Result::unwrap()` on an `Err` value: "4 passes in 4 s with the `auto-capture` window open and idle (job `AutoCapture`); windows: [{\"name\":\"auto-capture\",\"occluded\":true,\"repaint_ms\":null,\"title\":\"auto-capture\"},{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"main\",\"occluded\":false,\"repaint_ms\":55466,\"title\":\"ShareX\"},{\"name\":\"toast\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"toast\"}]"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- the_idle_scrolling_capture_window_draws_no_frames stdout ----
+
+thread 'the_idle_scrolling_capture_window_draws_no_frames' (28887546) panicked at apps/desktop/tests/e2e/idle_frames.rs:515:13:
+called `Result::unwrap()` on an `Err` value: "32 passes in 4 s with the scrolling-capture window at rest; windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"main\",\"occluded\":false,\"repaint_ms\":52129,\"title\":\"ShareX\"},{\"name\":\"scrolling-capture\",\"occluded\":false,\"repaint_ms\":null,\"title\":\"scrolling-capture\"},{\"name\":\"toast\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"toast\"}]"
+
+---- the_idle_video_thumbnailer_draws_no_frames stdout ----
+
+thread 'the_idle_video_thumbnailer_draws_no_frames' (28889431) panicked at apps/desktop/tests/e2e/idle_frames.rs:426:13:
+called `Result::unwrap()` on an `Err` value: "149 passes in 4 s with the `video-thumbnailer` window open and idle (job `VideoThumbnailer`); windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"main\",\"occluded\":false,\"repaint_ms\":54993,\"title\":\"ShareX\"},{\"name\":\"toast\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"toast\"},{\"name\":\"video-thumbnailer\",\"occluded\":false,\"repaint_ms\":null,\"title\":\"video-thumbnailer\"}]"
+
+
+failures:
+    the_idle_auto_capture_window_draws_no_frames
+    the_idle_scrolling_capture_window_draws_no_frames
+    the_idle_video_thumbnailer_draws_no_frames
+
+test result: FAILED. 6 passed; 3 failed; 2 ignored; 0 measured; 0 filtered out; finished in 67.53s
+
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+   Compiling sx-feature-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/capture)
+   Compiling sx-feature-remote-storage v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/remote-storage)
+   Compiling sx-feature-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/effects)
+   Compiling sx-feature-permissions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/permissions)
+   Compiling sx-feature-update v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/update)
+   Compiling sx-feature-actions-toolbar v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions-toolbar)
+   Compiling sx-feature-viewer v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/viewer)
+   Compiling sx-feature-recording v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/recording)
+   Compiling sx-feature-main-window v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/main-window)
+   Compiling sx-feature-tools-screen v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-screen)
+   Compiling sx-feature-pin v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/pin)
+   Compiling sx-feature-settings v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/settings)
+   Compiling sx-feature-tools-data v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-data)
+   Compiling sx-feature-tasks v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tasks)
+   Compiling sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+   Compiling sx-feature-notifications v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/notifications)
+   Compiling sx-feature-history v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/history)
+   Compiling sx-feature-tools-video v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-video)
+   Compiling sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+   Compiling sx-feature-print v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/print)
+   Compiling sx-feature-upload v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/upload)
+   Compiling sx-feature-auto-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/auto-capture)
+   Compiling sx-feature-logs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/logs)
+   Compiling sx-feature-workflows v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/workflows)
+   Compiling sx-feature-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-image)
+   Compiling sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5m 37s
+     Running tests/e2e/idle_frames.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/6f5df01788bf3ad8/out/idle_frames-6f5df01788bf3ad8)
+error: test failed, to rerun pass `-p sharex-desktop --test idle_frames`
+xtask e2e: 1 suite(s), 11 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask e2e: failing suite(s): idle_frames
+exit 1

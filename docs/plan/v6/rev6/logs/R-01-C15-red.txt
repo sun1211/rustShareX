@@ -1,0 +1,15 @@
+   Compiling sx-shell-core v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell-core)
+   Compiling sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+   Compiling skia-safe v0.158.0
+   Compiling sx-raster v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/raster)
+   Compiling sx-stitching v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/stitching)
+   Compiling sx-codecs v0.0.0 (/Users/tam/data/ai/shareX_Rust/libs/codecs)
+   Compiling sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+error[E0599]: no method named `set_waker` found for struct `Arc<ScrollingHub>` in the current scope
+  --> features/domain/scrolling/tests/hub_waker.rs:26:9
+   |
+26 |     hub.set_waker(Arc::new(move || {
+   |         ^^^^^^^^^ method not found in `Arc<ScrollingHub>`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `sx-feature-scrolling` (test "hub_waker") due to 1 previous error

@@ -1,0 +1,74 @@
+R-01 step 1 · every source that asks egui for a frame (repaint request, timer, animation), by symbol
+===================================================================================================
+Taken on commit 8b1ea35a (HEAD of rust_migrate, 2026-12-20) with
+  rg -n "request_repaint|repaint::(animate|at|for_change|for_intent|for_result)|repaint_after|request_discard" apps crates features libs -g '*.rs' -g '!**/tests/**'
+and
+  rg -n "Spinner|\.spinner\(|animate_bool|animate_value|ProgressBar::|request_repaint_after_secs" apps crates features libs -g '*.rs' -g '!**/tests/**'
+Every site was read with its surrounding condition. Column "fires with nothing changing?" answers RC3: does the request
+keep coming while nothing on screen moves? (egui's own request for input, hover and focus is not in this list: egui does it.)
+
+Verdicts:   OK  = fires only for a visible change, a result, or a known moment (one shot), or while a visible animation runs.
+            LEAK = fires while nothing visibly changes -> step 3 stops it, one source per commit.
+            e2e  = only in the e2e build (control bridge); not in the release build (INV4).
+
+A. The shell and the kit (every window)
+---------------------------------------
+ #  | symbol (file:line)                                                | fires when                                           | nothing changing? | verdict
+ A1 | Shell::schedule_repaint  crates/shell/src/lib.rs:245 animate(PROGRESS_PERIOD 100 ms) | while ProgressTracker has a running task   | no: the pulsing bar is visible | OK
+ A2 | Shell::schedule_repaint  crates/shell/src/lib.rs:249 at(next toast expiry)           | one shot at the expiry                      | no | OK
+ A3 | Shell::schedule_repaint  crates/shell/src/lib.rs:253 at(next viewport release)       | one shot, a minute after a window closed    | no | OK
+ A4 | Shell::schedule_timer_repaint crates/shell/src/lib.rs:274 at(next scheduler deadline) | one shot per pending timer (timers are one-shot: `Scheduler::schedule`, a debounce) | no | OK
+ A5 | Waker::wake  crates/ui-kit/src/waker.rs:43/44 for_result / at                         | a result arrived from another thread        | no: a result is a change | OK
+ A6 | repaint::for_intent / for_change / for_result  crates/ui-kit/src/repaint.rs           | the helpers themselves (`request_repaint`)   | see each caller below | OK
+ A7 | repaint::animate / at  crates/ui-kit/src/repaint.rs                                   | the helpers themselves (`request_repaint_after`) | see each caller below | OK
+ A8 | widgets::progress_bar  crates/ui-kit/src/widgets/mod.rs:454 request_repaint_after_secs(get_repaint_delay) | EVERY frame in which the bar is drawn: 1/60 s for an indeterminate bar, **1.0 s for a determinate bar** | indeterminate: no (the sweep moves). **determinate: YES, the value only changes when a result arrives (A5), yet the bar asks for a frame every second** | **LEAK (determinate)**; the indeterminate sweep is OK
+    callers of a determinate bar: main-window tile (features/domain/main-window/src/ui/grid.rs:447, a running task), recording downloader (ffmpeg_prompt.rs:284), recording bar (render.rs:323), update (render.rs:163), hash (hash/ui/render.rs:159), data tools (kit.rs:262), auto-capture (render.rs:269), tools-video (parts.rs:279, thumbnailer.rs:515).
+ A9 | areas_view::render_progress_row  crates/shell/src/areas_view.rs:109-111 egui::ProgressBar (no animate) | pulse drawn from the time, frames come from A1 | no | OK
+ A10| Shell::logic RequestPaintWhileHidden  crates/shell/src/lib.rs:~283 (a viewport command, not a repaint request) | root hidden and a parked toast/dialog waits for a pass | n/a: see card U-05 (N-29) | OK for R-01, studied in U-05
+
+B. The main window and the app (apps/desktop)
+---------------------------------------------
+ B1 | MainApp  apps/desktop/src/app.rs:1041 request_repaint_after(Watch::Wait)             | after a move or resize, until the bounds are quiet for the debounce | no | OK (one shot)
+ B2 | run_tray_click  apps/desktop/src/app.rs:1587 request_repaint_after(ms)               | a single tray click waits for a second click | no | OK (one shot)
+ B3 | finish_hint_wait  apps/desktop/src/app.rs:1680 request_repaint_after(50 ms)          | after the first close, until the hint window opens or HINT_WAIT ends | no | OK (bounded)
+ B4 | finish_click_wait  apps/desktop/src/app.rs:1692 request_repaint_after(rest)          | one shot at the end of the double-click interval | no | OK
+ B5 | hide_silent_start  apps/desktop/src/app.rs:1735 for_change                           | once, on the first frame of a silent start | no | OK
+ B6 | window_state  apps/desktop/src/window_state.rs:244 (Wait) and :256 (for_intent)      | a window moved or resized / a bounds edit was queued | no | OK (one shot)
+ B7 | e2e only: apps/desktop/src/e2e.rs:95, :415, :1163, :1168 request_repaint             | the control channel | e2e | e2e
+ B8 | e2e only: crates/control/src/bridge.rs:541, :588, :792, :938, :1015                  | the control channel's `ui.inspect`, `settle` | e2e | e2e
+
+C. Feature windows (each fires only while its own window is open)
+-----------------------------------------------------------------
+ id | symbol (file:line)                                                          | fires when                                  | nothing changing? | verdict
+ C1 | main-window grid  features/domain/main-window/src/ui/grid.rs:178 (for_change)           | the range of tiles near the screen changed | no | OK
+ C2 | tasks quick menu  features/domain/tasks/src/ui/render.rs:229 (for_change)               | the window was resized to fit its card     | no | OK
+ C3 | after-upload  features/domain/tasks/src/ui/after_upload.rs:664 (for_intent), :692 (at)  | an intent was queued / one shot at the auto-close minute | no | OK
+ C4 | toast  features/core/notifications/src/ui/window.rs:75 animate(FADE_PERIOD), :84 at     | while fading / one shot at the fade start  | no (only while fading) | OK (proved by a_toast_draws_frames_only_while_it_fades)
+ C5 | permissions panel  features/core/permissions/src/ui/panel.rs:70 animate(SPINNER_PERIOD) | while the refresh icon turns               | no | OK
+ C6 | capture overlay  features/domain/capture/src/ui/overlay.rs:724 (for_change)             | the picture changed                        | no | OK
+ C7 | editor  features/domain/editor/src/ui/window.rs:274 (for_change on input), :282/:373 (request_discard), :352 (50 ms while the effect preview is busy); window_host.rs:367/:384 (100 ms while an image downloads) | input / a bar action / a pending job | no | OK
+ C8 | effects  features/domain/effects/src/ui/window.rs:136, :149 (debounce)                  | one shot after a change                    | no | OK
+ C9 | tools-data hash :30 (50 ms while working), qr :35 (50 ms while scanning), ocr :69/:174 (BUSY_POLL while busy), indexer :25 and metadata :31 (for_change while a job is pending), data_tools mod.rs:15 (for_intent) | a job runs | no | OK
+ C10| tools-image  features/domain/tools-image/src/ui/window.rs:35 (for_intent), :99, :128, :163, :395 (BUSY_POLL while busy / a notice fades) | a job runs | no | OK
+ C11| tools-screen  window.rs:32 (for_intent), :55 (BUSY_POLL while a pick runs), :193 (for_change when the pick ends), :243 (100 ms while the ruler pill waits to hide); system_window.rs:105 (POLL while picking), :267 (MOTION_PERIOD in the motion test), :269 (IDLE while the monitor-test controls are visible) | state-conditional | no | OK
+ C12| tools-screen MouseOverlayWindow  features/domain/tools-screen/src/ui/window.rs:423 request_repaint_after(16 ms) | EVERY frame while the mouse-overlay window is open | the overlay follows the mouse, so it is a visible animation while the tool is on | OK (kept: an animation by design; the window exists only while the tool runs)
+ C13| tools-screen network window  features/domain/tools-screen/src/ui/system_window.rs:352 request_repaint_after(1 s) | EVERY frame while the network-monitor window is open | checks arrive from a worker; the window is idle between checks, and the check result does not wake it (no waker) | **LEAK, 1 frame per second**; needs a wake from the worker (feature change) -> recorded as C13, taken after A8 and the video tools
+ C14| auto-capture window  features/domain/auto-capture/src/ui/window.rs:78 request_repaint_after(200 ms) | EVERY frame while the window is open, running or not | when no capture is armed nothing changes | **LEAK, 5 frames per second**
+ C15| scrolling capture  features/domain/scrolling/src/ui/window.rs:116 and :169 request_repaint_after(250 ms) | EVERY frame while its two windows are open | the loop runs on its own thread and reports through a hub, no waker | **LEAK, 4 frames per second per window** while open and not capturing
+ C16| video tools  thumbnailer.rs:666, gif_trimmer.rs:579, trimmer.rs:578, converter.rs:597 request_repaint_after(200 ms) (tools-video/src/ui/) | EVERY frame while the window is open, "progress arrives from the kernel while a job runs" | no job running -> nothing changes | **LEAK, 5 frames per second**
+ C17| video player  features/domain/tools-video/src/ui/player.rs:148 (50 ms) | only while playing or loading | no | OK
+ C18| video gif trimmer preview  gif_trimmer.rs:476 animate(FADE_PERIOD) | only while the preview plays | no | OK
+ C19| video parts  features/domain/tools-video/src/ui/parts.rs:595 (for_change) | a row height changed | no | OK
+ C20| recording bar  features/domain/recording/src/ui/window.rs:137 repaint_after (250 ms) | only while recording (model.rs:222) | the timer text moves | OK
+ C21| recording render  features/domain/recording/src/ui/render.rs:319 egui::Spinner | while the state is "preparing" | no | OK
+ C22| scrolling render  features/domain/scrolling/src/ui/render.rs:209 ui.spinner() | StatusLead::Spinner = capturing or stopping | no | OK
+ C23| upload custom  features/domain/upload/src/ui/custom.rs:474 (for_intent) | the user asked something | no | OK
+ C24| egui itself | text caret blink of a focused text box (0.5 s), hover and focus animations (finite) | a focused text box blinks: allowed by RC3 ("cursor blink only while visible and focused") | OK
+
+D. Result of the audit
+----------------------
+Fires while nothing changes (LEAK): A8 (determinate progress bar, 1 frame/s, in the MAIN window whenever a task has a progress bar),
+C13 (network window 1/s), C14 (auto-capture window 5/s), C15 (scrolling windows 4/s each), C16 (four video tool windows 5/s each).
+Everything else is conditional on a visible change, a result, or a one-shot moment.
+The main window with no running task draws 0 frames (existing e2e five_seconds_after_start_no_frame_is_drawn, C2-5);
+the LEAK that reaches the main window is A8. Step 3 order: A8, C16, C14, C15, C13 (one commit each, each with its own test).

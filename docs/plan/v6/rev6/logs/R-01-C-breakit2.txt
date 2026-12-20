@@ -1,0 +1,87 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e
+   Compiling sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+   Compiling sx-feature-tools-video v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-video)
+   Compiling sx-feature-tools-screen v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-screen)
+   Compiling sx-feature-auto-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/auto-capture)
+   Compiling sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4m 53s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test idle_frames -- --test-threads=1
+
+running 11 tests
+test a_task_that_waits_for_its_upload_draws_no_frames ... ok
+test a_toast_draws_frames_only_while_it_fades ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`
+test a_window_covered_by_another_app_draws_no_frames ... ignored, known FAIL, card U-05 is PARKED until the parked toast and dialog windows go (design B, card U-21): run it with `cargo test --profile e2e -p sharex-desktop --features e2e --test idle_frames -- --ignored --exact a_window_covered_by_another_app_draws_no_frames`
+test five_seconds_after_start_no_frame_is_drawn ... ok
+test the_idle_auto_capture_window_draws_no_frames ... FAILED
+test the_idle_gif_trimmer_draws_no_frames ... FAILED
+test the_idle_scrolling_capture_window_draws_no_frames ... FAILED
+test the_idle_video_converter_draws_no_frames ... FAILED
+test the_idle_video_thumbnailer_draws_no_frames ... FAILED
+test the_idle_video_trimmer_draws_no_frames ... FAILED
+test the_paused_network_monitor_draws_no_frames ... FAILED
+
+failures:
+
+---- the_idle_auto_capture_window_draws_no_frames stdout ----
+
+thread 'the_idle_auto_capture_window_draws_no_frames' (29179317) panicked at apps/desktop/tests/e2e/idle_frames.rs:457:13:
+called `Result::unwrap()` on an `Err` value: "the windows did not rest for 2s within 20s: 400 passes in that time; windows: [{\"name\":\"auto-capture\",\"occluded\":false,\"repaint_ms\":200,\"title\":\"auto-capture\"},{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"main\",\"occluded\":false,\"repaint_ms\":39658,\"title\":\"ShareX\"},{\"name\":\"toast\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"toast\"}]"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- the_idle_gif_trimmer_draws_no_frames stdout ----
+
+thread 'the_idle_gif_trimmer_draws_no_frames' (29180393) panicked at apps/desktop/tests/e2e/idle_frames.rs:457:13:
+called `Result::unwrap()` on an `Err` value: "the windows did not rest for 2s within 20s: 400 passes in that time; windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"gif-trimmer\",\"occluded\":false,\"repaint_ms\":200,\"title\":\"gif-trimmer\"},{\"name\":\"main\",\"occluded\":false,\"repaint_ms\":39869,\"title\":\"ShareX\"},{\"name\":\"toast\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"toast\"}]"
+
+---- the_idle_scrolling_capture_window_draws_no_frames stdout ----
+
+thread 'the_idle_scrolling_capture_window_draws_no_frames' (29181367) panicked at apps/desktop/tests/e2e/idle_frames.rs:557:13:
+called `Result::unwrap()` on an `Err` value: "the windows did not rest for 2s within 20s: 317 passes in that time; windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"main\",\"occluded\":false,\"repaint_ms\":37070,\"title\":\"ShareX\"},{\"name\":\"scrolling-capture\",\"occluded\":false,\"repaint_ms\":250,\"title\":\"scrolling-capture\"},{\"name\":\"toast\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"toast\"}]"
+
+---- the_idle_video_converter_draws_no_frames stdout ----
+
+thread 'the_idle_video_converter_draws_no_frames' (29182577) panicked at apps/desktop/tests/e2e/idle_frames.rs:457:13:
+called `Result::unwrap()` on an `Err` value: "the windows did not rest for 2s within 20s: 404 passes in that time; windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"main\",\"occluded\":false,\"repaint_ms\":39675,\"title\":\"ShareX\"},{\"name\":\"toast\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"toast\"},{\"name\":\"video-converter\",\"occluded\":false,\"repaint_ms\":200,\"title\":\"video-converter\"}]"
+
+---- the_idle_video_thumbnailer_draws_no_frames stdout ----
+
+thread 'the_idle_video_thumbnailer_draws_no_frames' (29183544) panicked at apps/desktop/tests/e2e/idle_frames.rs:457:13:
+called `Result::unwrap()` on an `Err` value: "the windows did not rest for 2s within 20s: 619 passes in that time; windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"main\",\"occluded\":false,\"repaint_ms\":39695,\"title\":\"ShareX\"},{\"name\":\"toast\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"toast\"},{\"name\":\"video-thumbnailer\",\"occluded\":false,\"repaint_ms\":0,\"title\":\"video-thumbnailer\"}]"
+
+---- the_idle_video_trimmer_draws_no_frames stdout ----
+
+thread 'the_idle_video_trimmer_draws_no_frames' (29184681) panicked at apps/desktop/tests/e2e/idle_frames.rs:457:13:
+called `Result::unwrap()` on an `Err` value: "the windows did not rest for 2s within 20s: 424 passes in that time; windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"main\",\"occluded\":true,\"repaint_ms\":39767,\"title\":\"ShareX\"},{\"name\":\"toast\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"toast\"},{\"name\":\"video-trimmer\",\"occluded\":true,\"repaint_ms\":200,\"title\":\"video-trimmer\"}]"
+
+---- the_paused_network_monitor_draws_no_frames stdout ----
+
+thread 'the_paused_network_monitor_draws_no_frames' (29185777) panicked at apps/desktop/tests/e2e/idle_frames.rs:603:13:
+called `Result::unwrap()` on an `Err` value: "the windows did not rest for 3s within 20s: 79 passes in that time; windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"main\",\"occluded\":false,\"repaint_ms\":40526,\"title\":\"ShareX\"},{\"name\":\"network-monitor\",\"occluded\":false,\"repaint_ms\":1000,\"title\":\"ShareX - Network monitor\"},{\"name\":\"toast\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"toast\"}]"
+
+
+failures:
+    the_idle_auto_capture_window_draws_no_frames
+    the_idle_gif_trimmer_draws_no_frames
+    the_idle_scrolling_capture_window_draws_no_frames
+    the_idle_video_converter_draws_no_frames
+    the_idle_video_thumbnailer_draws_no_frames
+    the_idle_video_trimmer_draws_no_frames
+    the_paused_network_monitor_draws_no_frames
+
+test result: FAILED. 2 passed; 7 failed; 2 ignored; 0 measured; 0 filtered out; finished in 164.72s
+
+   Compiling sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+   Compiling sx-feature-tools-video v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-video)
+   Compiling sx-feature-tools-screen v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-screen)
+   Compiling sx-feature-auto-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/auto-capture)
+   Compiling sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5m 01s
+     Running tests/e2e/idle_frames.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/6f5df01788bf3ad8/out/idle_frames-6f5df01788bf3ad8)
+error: test failed, to rerun pass `-p sharex-desktop --test idle_frames`
+xtask e2e: 1 suite(s), 11 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask e2e: failing suite(s): idle_frames
+exit 1
+restored identical (7 files, diff -q empty)

@@ -1,0 +1,9 @@
+test resource_cases::the_load_keeps_the_uptime_line_and_the_five_busiest_processes ... FAILED
+thread 'resource_cases::the_load_keeps_the_uptime_line_and_the_five_busiest_processes' (28706737) panicked at xtask/tests/resource.rs:852:9:
+test result: FAILED. 29 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+error: test failed, to rerun pass `-p xtask --test resource`
+test a_measuring_scenario_on_a_busy_machine_starts_and_prints_the_load ... FAILED
+thread 'a_measuring_scenario_on_a_busy_machine_starts_and_prints_the_load' (28708818) panicked at xtask/tests/resource_quiet.rs:105:5:
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.76s
+error: test failed, to rerun pass `-p xtask --test resource_quiet`
+restored identical

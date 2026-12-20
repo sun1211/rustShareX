@@ -1,0 +1,30 @@
+   Compiling egui_kittest v0.37.0
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 58.61s
+     Running tests/repaint.rs (/Users/tam/sharex-rev5/target-xt/debug/build/sx-ui-kit/1c5e4bbaabc746d3/out/repaint-1c5e4bbaabc746d3)
+
+running 6 tests
+test a_deadline_wants_one_frame_then_and_the_earlier_ask_wins ... ok
+test an_indeterminate_progress_bar_asks_for_its_sweep ... ok
+test an_animation_wants_a_frame_after_its_period ... ok
+test a_pass_that_asks_for_nothing_wants_no_frame ... ok
+test an_intent_or_a_change_wants_the_next_frame ... ok
+test a_determinate_progress_bar_asks_for_no_frame ... FAILED
+
+failures:
+
+---- a_determinate_progress_bar_asks_for_no_frame stdout ----
+
+thread 'a_determinate_progress_bar_asks_for_no_frame' (28167098) panicked at crates/ui-kit/tests/repaint.rs:125:5:
+assertion `left == right` failed: a bar that only waits for a result asked for a frame after 1s
+  left: 1s
+ right: 18446744073709551615.999999999s
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_determinate_progress_bar_asks_for_no_frame
+
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sx-ui-kit --test repaint`

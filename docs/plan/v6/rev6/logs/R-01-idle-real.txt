@@ -1,0 +1,12 @@
+xtask: idle-real: load: 11:03  up 4 days, 17:22, 2 users, load averages: 4.02 4.97 5.87; busiest: Finder (pid 801) 49.5 %, Code Helper (Ren (pid 84592) 17.4 %, WindowServer (pid 200) 15.8 %, mds_stores (pid 468) 13.3 %, kernel_task (pid 0) 11.0 %
+xtask resource: idle-real on /Users/tam/sharex-rev5/target/release/sharex-desktop (1 run(s))
+[idle-real run 1] pid 19084, arguments ["-silent"]
+[idle-real run 1] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 116.1 MB, cpu 330 ms, threads 13, fds 44
+[idle-real run 1] +15s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 116.0 MB, cpu 330 ms, threads 10, fds 44
+[idle-real run 1] +30s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 89.4 MB, cpu 360 ms, threads 10, fds 44
+[idle-real run 1] +60s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 89.5 MB, cpu 360 ms, threads 8, fds 44
+[idle-real run 1] +90s: footprint 42.0 MB, Malloc Large 0.0 MB, rss 93.3 MB, cpu 370 ms, threads 8, fds 44
+[idle-real run 1] window 31.1 s: cpu 30 ms (0.0966 %), top cpu 0 %, wake-ups 1 in 30 s (0.03/s, 1 since the start), power 0
+[idle-real run 1] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 89.8 MB, cpu 400 ms, threads 7, fds 44
+xtask resource: wrote docs/plan/v6/rev6/evidence/R-01-idle-real/idle-real.json
+exit 0

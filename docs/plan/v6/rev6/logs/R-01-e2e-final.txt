@@ -1,0 +1,209 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4m 57s
+xtask fixtures: built ./target/fake-ffmpeg/ffmpeg
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test auto_capture -- --test-threads=1
+
+running 5 tests
+test auto_capture_drops_the_annotation_task_of_the_default_task_settings ... ok
+test auto_capture_runs_the_after_capture_tasks_of_the_default_task_settings ... ok
+test auto_capture_shots_follow_the_screenshots_folder_and_name_pattern ... ok
+test the_options_are_saved_and_come_back_after_a_restart ... ok
+test the_timing_options_lock_while_the_run_is_active_and_unlock_on_stop ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.76s
+
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5m 08s
+     Running tests/e2e/auto_capture.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/5a8ca08404cdb57c/out/auto_capture-5a8ca08404cdb57c)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test cov_d_main_window -- --test-threads=1
+
+running 4 tests
+test a_video_file_s_tile_has_the_play_badge_and_its_right_click_opens_the_task_menu ... ok
+test shows_the_title_bar_with_the_app_name_and_with_no_tasks_the_configured_hotkeys_as_tips ... ok
+test the_accent_colour_of_the_theme_options_colours_the_title_bar_logo ... ok
+test the_run_action_submenu_lists_the_actions_and_runs_the_chosen_program_on_the_file ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.79s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.49s
+     Running tests/e2e/cov_d_main_window.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/4dd3138b873dc770/out/cov_d_main_window-4dd3138b873dc770)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test idle_frames -- --test-threads=1
+
+running 11 tests
+test a_task_that_waits_for_its_upload_draws_no_frames ... ok
+test a_toast_draws_frames_only_while_it_fades ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`
+test a_window_covered_by_another_app_draws_no_frames ... ignored, known FAIL, card U-05 is PARKED until the parked toast and dialog windows go (design B, card U-21): run it with `cargo test --profile e2e -p sharex-desktop --features e2e --test idle_frames -- --ignored --exact a_window_covered_by_another_app_draws_no_frames`
+test five_seconds_after_start_no_frame_is_drawn ... ok
+test the_idle_auto_capture_window_draws_no_frames ... ok
+test the_idle_gif_trimmer_draws_no_frames ... ok
+test the_idle_scrolling_capture_window_draws_no_frames ... ok
+test the_idle_video_converter_draws_no_frames ... ok
+test the_idle_video_thumbnailer_draws_no_frames ... ok
+test the_idle_video_trimmer_draws_no_frames ... ok
+test the_paused_network_monitor_draws_no_frames ... ok
+
+test result: ok. 9 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 67.12s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 7.14s
+     Running tests/e2e/idle_frames.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/6f5df01788bf3ad8/out/idle_frames-6f5df01788bf3ad8)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test main_window -- --test-threads=1
+
+running 5 tests
+test a_capture_appears_as_a_tile_double_click_the_context_menu_and_shortcuts_act_on_its_file ... ok
+test a_double_click_on_a_tile_opens_its_file_under_select_and_the_click_action_setting_picks_what_a_click_does ... ok
+test a_tile_is_titled_by_the_name_of_its_saved_file ... ok
+test opens_with_the_navigation_the_hotkey_tips_and_no_tiles ... ok
+test the_capture_submenu_offers_the_cursor_toggle_and_the_delay_radios_choosing_a_delay_is_saved_and_marked ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.38s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.27s
+     Running tests/e2e/main_window.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/fe88c3b42fe66f7e/out/main_window-fe88c3b42fe66f7e)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test scrolling -- --test-threads=1
+
+running 6 tests
+test auto_upload_hands_the_result_to_the_image_pipeline ... ok
+test stop_brings_a_running_capture_back_to_ready ... ok
+test the_options_dialog_saves_the_options_and_they_come_back_after_a_restart ... ok
+test the_scripted_page_is_stitched_taller_than_the_region ... ok
+test the_scrolling_job_opens_the_window_with_capture_and_options ... ok
+test the_upload_button_hands_the_result_to_the_image_pipeline ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.80s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 7.50s
+     Running tests/e2e/scrolling.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/1a616d59299e5ded/out/scrolling-1a616d59299e5ded)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test tools_screen_windows -- --test-threads=1
+
+running 8 tests
+test the_colour_picker_starts_on_red_and_hex_fills_the_boxes ... ok
+test the_highlighter_start_follows_the_input_monitoring_grant ... ok
+test the_highlighter_starts_with_the_app_when_activate_on_startup_is_saved ... ok
+test the_highlighter_window_holds_the_form_and_an_edit_is_saved_where_the_highlighter_reads ... ok
+test the_ruler_drag_snaps_and_right_click_removes_or_closes ... ok
+test the_ruler_measures_the_stripe_and_the_box ... ok
+test the_screen_picker_copies_in_the_saved_format ... ok
+test the_screen_picker_copies_the_pixel_under_the_pointer ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 43.00s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 10.14s
+     Running tests/e2e/tools_screen_windows.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/6d93822e46563dd0/out/tools_screen_windows-6d93822e46563dd0)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test video_tools -- --test-threads=1
+
+running 8 tests
+test a_video_dropped_on_the_player_opens_and_loads_it ... ok
+test the_gif_maker_creates_a_gif_from_two_pictures ... ok
+test the_gif_trimmer_saves_a_cut_of_a_chosen_gif ... ok
+test the_idle_window_asks_for_a_video_and_a_conversion_reports_its_output ... ok
+test the_player_opens_on_a_video_and_loads_its_length ... ok
+test the_thumbnailer_creates_files_from_a_chosen_video ... ok
+test the_thumbnailers_options_survive_a_restart ... ok
+test the_trimmer_saves_a_cut_of_a_chosen_video ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.51s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 7.46s
+     Running tests/e2e/video_tools.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/b7a102f92806b950/out/video_tools-b7a102f92806b950)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test w3_mac_jobs -- --test-threads=1
+
+running 81 tests
+test a_recording_of_the_active_window_without_one_answers_not_started ... ok
+test abort_screen_recording ... ok
+test active_monitor ... ok
+test analyze_image ... ok
+test analyze_image_captures_a_region_through_the_overlay ... ok
+test animated_gif_trimmer ... ok
+test auto_capture ... ok
+test background_remover ... ok
+test borderless_window ... ok
+test clipboard_upload ... ok
+test clipboard_upload_with_content_viewer ... ok
+test clipboard_viewer ... ok
+test color_picker ... ok
+test custom_region ... ok
+test disable_hotkeys ... ok
+test drag_drop_upload ... ok
+test exit_sharex ... ok
+test file_upload ... ok
+test folder_upload ... ok
+test hash_check ... ok
+test icon_converter ... ok
+test image_beautifier ... ok
+test image_combiner ... ok
+test image_comparer ... ok
+test image_converter ... ok
+test image_editor ... ok
+test image_effects ... ok
+test image_resizer ... ok
+test image_splitter ... ok
+test image_thumbnailer ... ok
+test image_viewer ... ok
+test image_watermark ... ok
+test index_folder ... ok
+test inspect_window ... ok
+test last_region ... ok
+test metadata ... ok
+test monitor_test ... ok
+test mouse_highlighter ... ok
+test network_monitor ... ok
+test ocr ... ok
+test open_history ... ok
+test open_image_history ... ok
+test open_main_window ... ok
+test open_screenshots_folder ... ok
+test pause_screen_recording ... ok
+test pin_to_screen ... ok
+test pin_to_screen_close_all ... ok
+test pin_to_screen_from_clipboard ... ok
+test pin_to_screen_from_file ... ok
+test pin_to_screen_from_screen ... ok
+test print_screen ... ok
+test qr_code ... ok
+test qr_code_decode_from_screen ... ok
+test qr_code_scan_region ... ok
+test qr_code_scan_region_decodes_a_drawn_code_in_the_picked_region ... ok
+test rectangle_region ... ok
+test ruler ... ok
+test screen_color_picker ... ok
+test screen_recorder ... ok
+test screen_recorder_active_window ... ok
+test screen_recorder_custom_region ... ok
+test screen_recorder_gif ... ok
+test screen_recorder_gif_active_window ... ok
+test screen_recorder_gif_custom_region ... ok
+test scrolling_capture ... ok
+test shorten_url ... ok
+test start_auto_capture ... ok
+test stop_auto_capture ... ok
+test stop_screen_recording ... ok
+test stop_uploads ... ok
+test the_gif_trimmer_job_opens_the_window_on_its_file_and_length ... ok
+test the_ocr_region_job_keeps_the_app_answering_until_the_user_decides ... ok
+test the_table_covers_every_job_but_none ... ok
+test the_video_converter_job_opens_the_window_on_its_file ... ok
+test the_video_trimmer_job_opens_the_window_on_its_file_and_length ... ok
+test toggle_actions_toolbar ... ok
+test upload_text ... ok
+test upload_url ... ok
+test video_converter ... ok
+test video_thumbnailer ... ok
+test video_trimmer ... ok
+
+test result: ok. 81 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 72.76s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 13.30s
+     Running tests/e2e/w3_mac_jobs.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/417ae42851822532/out/w3_mac_jobs-417ae42851822532)
+xtask e2e: 8 suite(s), 128 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+exit 0

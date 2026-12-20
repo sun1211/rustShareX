@@ -1,0 +1,14 @@
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.46s
+     Running tests/repaint.rs (/Users/tam/sharex-rev5/target-xt/debug/build/sx-ui-kit/1c5e4bbaabc746d3/out/repaint-1c5e4bbaabc746d3)
+
+running 6 tests
+test a_pass_that_asks_for_nothing_wants_no_frame ... ok
+test an_animation_wants_a_frame_after_its_period ... ok
+test a_deadline_wants_one_frame_then_and_the_earlier_ask_wins ... ok
+test a_determinate_progress_bar_asks_for_no_frame ... ok
+test an_indeterminate_progress_bar_asks_for_its_sweep ... ok
+test an_intent_or_a_change_wants_the_next_frame ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

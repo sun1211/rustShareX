@@ -1,0 +1,48 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5m 01s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test idle_frames -- --test-threads=1
+
+running 11 tests
+test a_task_that_waits_for_its_upload_draws_no_frames ... ok
+test a_toast_draws_frames_only_while_it_fades ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`
+test a_window_covered_by_another_app_draws_no_frames ... FAILED
+test five_seconds_after_start_no_frame_is_drawn ... ok
+test the_idle_auto_capture_window_draws_no_frames ... ok
+test the_idle_gif_trimmer_draws_no_frames ... ok
+test the_idle_scrolling_capture_window_draws_no_frames ... FAILED
+test the_idle_video_converter_draws_no_frames ... ok
+test the_idle_video_thumbnailer_draws_no_frames ... ok
+test the_idle_video_trimmer_draws_no_frames ... ok
+test the_paused_network_monitor_draws_no_frames ... ok
+
+failures:
+
+---- a_window_covered_by_another_app_draws_no_frames stdout ----
+
+thread 'a_window_covered_by_another_app_draws_no_frames' (28570642) panicked at apps/desktop/tests/e2e/idle_frames.rs:364:13:
+called `Result::unwrap()` on an `Err` value: "60 passes in 5 s with the window covered by another app, 20 of them the main window's own (its `occluded` as its last pass saw it: true; the windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"main\",\"occluded\":true,\"repaint_ms\":44556,\"title\":\"ShareX\"},{\"name\":\"toast\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"toast\"}])"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- the_idle_scrolling_capture_window_draws_no_frames stdout ----
+
+thread 'the_idle_scrolling_capture_window_draws_no_frames' (28574924) panicked at apps/desktop/tests/e2e/idle_frames.rs:500:13:
+called `Result::unwrap()` on an `Err` value: "741 passes in 4 s with the scrolling-capture window at rest"
+
+
+failures:
+    a_window_covered_by_another_app_draws_no_frames
+    the_idle_scrolling_capture_window_draws_no_frames
+
+test result: FAILED. 8 passed; 2 failed; 1 ignored; 0 measured; 0 filtered out; finished in 90.93s
+
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4m 51s
+     Running tests/e2e/idle_frames.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/6f5df01788bf3ad8/out/idle_frames-6f5df01788bf3ad8)
+error: test failed, to rerun pass `-p sharex-desktop --test idle_frames`
+xtask e2e: 1 suite(s), 11 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask e2e: failing suite(s): idle_frames
+exit 1

@@ -1,0 +1,138 @@
+diff --git a/features/domain/auto-capture/src/ui/window.rs b/features/domain/auto-capture/src/ui/window.rs
+index 6f48fc2a..b4be53be 100644
+--- a/features/domain/auto-capture/src/ui/window.rs
++++ b/features/domain/auto-capture/src/ui/window.rs
+@@ -73,9 +73,12 @@ impl WindowContent for AutoCaptureWindow {
+             .frame(egui::Frame::NONE)
+             .show(ui, |ui| render_window(ui, &look, &view, &mut self.state))
+             .inner;
+-        // The countdown is a timer in the kernel: keep reading it
+-        ui.ctx()
+-            .request_repaint_after(std::time::Duration::from_millis(200));
++        // The countdown is a timer in the kernel: keep reading it while a run is under way; an idle window asks for nothing
++        // (plan v6 card R-01, RC3)
++        if view.running {
++            ui.ctx()
++                .request_repaint_after(std::time::Duration::from_millis(200));
++        }
+         // Each action is a command, or the host's region pick
+         for action in &actions {
+             // The pick is not a command
+diff --git a/features/domain/scrolling/src/ui/window.rs b/features/domain/scrolling/src/ui/window.rs
+index eb2a418a..dcedcab5 100644
+--- a/features/domain/scrolling/src/ui/window.rs
++++ b/features/domain/scrolling/src/ui/window.rs
+@@ -112,8 +112,8 @@ impl WindowContent for ScrollingCaptureWindow {
+                 ScrollAction::SaveOptions(options) => self.render_save_options(options),
+             }
+         }
+-        // The loop runs on its own thread: keep polling the hub
+-        ctx.request_repaint_after(std::time::Duration::from_millis(250));
++        // The loop runs on its own thread and wakes the UI through the hub when it reports something, so the window does
++        // not poll (plan v6 card R-01, RC3)
+     }
+ 
+     fn wants_open(&self, _view: &ReadView) -> Option<bool> {
+@@ -166,7 +166,7 @@ impl WindowContent for ScrollBorderWindow {
+             .show(ui, |ui| {
+                 sx_ui_kit::widgets::region_frame(ui.painter(), ui.max_rect());
+             });
+-        ctx.request_repaint_after(std::time::Duration::from_millis(250));
++        // The hub wakes the UI when the region moves, so the border does not poll (plan v6 card R-01, RC3)
+     }
+ 
+     fn wants_open(&self, _view: &ReadView) -> Option<bool> {
+diff --git a/features/domain/tools-screen/src/ui/system_window.rs b/features/domain/tools-screen/src/ui/system_window.rs
+index 49c392a0..73c1860f 100644
+--- a/features/domain/tools-screen/src/ui/system_window.rs
++++ b/features/domain/tools-screen/src/ui/system_window.rs
+@@ -348,8 +348,11 @@ pub fn run_network_frame(ui: &mut Ui, state: &NetworkState, look: &Look<'_>) ->
+         view: &view,
+     };
+     let actions = show_network(ui, &draw);
+-    // Checks arrive from a worker; look again soon so the numbers move
+-    ui.ctx().request_repaint_after(Duration::from_secs(1));
++    // Checks arrive from a worker and wake the UI themselves; while it monitors, look again every second so the chart and the
++    // clock move, and when it does not, ask for nothing (plan v6 card R-01, RC3)
++    if view.monitoring {
++        ui.ctx().request_repaint_after(Duration::from_secs(1));
++    }
+     actions.into_iter().filter_map(|a| state.apply(a)).collect()
+ }
+ 
+diff --git a/features/domain/tools-video/src/ui/converter.rs b/features/domain/tools-video/src/ui/converter.rs
+index d9a70e98..209bf37a 100644
+--- a/features/domain/tools-video/src/ui/converter.rs
++++ b/features/domain/tools-video/src/ui/converter.rs
+@@ -592,9 +592,11 @@ impl WindowContent for VideoConverterWindow {
+         let host = Arc::clone(&self.host);
+         // The tool frame draws its own margins and panels, straight on the window's area
+         let commands = render_window(ui, &look, &mut self.form, &job, &*host);
+-        // Progress arrives from the kernel while a job runs
+-        ui.ctx()
+-            .request_repaint_after(std::time::Duration::from_millis(200));
++        // Progress arrives from the kernel while a job runs; an idle window asks for nothing (plan v6 card R-01, RC3)
++        if job.is_running() {
++            ui.ctx()
++                .request_repaint_after(std::time::Duration::from_millis(200));
++        }
+         // Handle each item in turn
+         for command in commands {
+             cx.intents.push(Intent::Run(
+diff --git a/features/domain/tools-video/src/ui/gif_trimmer.rs b/features/domain/tools-video/src/ui/gif_trimmer.rs
+index d0b5a206..052c94e1 100644
+--- a/features/domain/tools-video/src/ui/gif_trimmer.rs
++++ b/features/domain/tools-video/src/ui/gif_trimmer.rs
+@@ -574,9 +574,11 @@ impl WindowContent for GifTrimmerWindow {
+         let host = Arc::clone(&self.host);
+         // The tool frame draws its own margins and panels, straight on the window's area
+         let commands = render_window(ui, &look, &mut self.form, &state, &*host);
+-        // Progress arrives from the kernel while a cut runs
+-        ui.ctx()
+-            .request_repaint_after(std::time::Duration::from_millis(200));
++        // Progress arrives from the kernel while a cut runs; an idle window asks for nothing (plan v6 card R-01, RC3)
++        if state.trimming {
++            ui.ctx()
++                .request_repaint_after(std::time::Duration::from_millis(200));
++        }
+         // Handle each item in turn
+         for command in commands {
+             cx.intents.push(Intent::Run(
+diff --git a/features/domain/tools-video/src/ui/thumbnailer.rs b/features/domain/tools-video/src/ui/thumbnailer.rs
+index 2723d6b3..69e873a5 100644
+--- a/features/domain/tools-video/src/ui/thumbnailer.rs
++++ b/features/domain/tools-video/src/ui/thumbnailer.rs
+@@ -661,9 +661,11 @@ impl WindowContent for VideoThumbnailerWindow {
+         }
+         // The tool frame draws its own margins, panels and scroll, straight on the window's area
+         let commands = render_window(ui, &look, &mut self.form, &job, &*host);
+-        // Progress arrives from the kernel while a job runs
+-        ui.ctx()
+-            .request_repaint_after(std::time::Duration::from_millis(200));
++        // Progress arrives from the kernel while a job runs; an idle window asks for nothing (plan v6 card R-01, RC3)
++        if job.is_running() {
++            ui.ctx()
++                .request_repaint_after(std::time::Duration::from_millis(200));
++        }
+         // Handle each item in turn
+         for command in commands {
+             cx.intents.push(Intent::Run(
+diff --git a/features/domain/tools-video/src/ui/trimmer.rs b/features/domain/tools-video/src/ui/trimmer.rs
+index 83e931b5..0804d594 100644
+--- a/features/domain/tools-video/src/ui/trimmer.rs
++++ b/features/domain/tools-video/src/ui/trimmer.rs
+@@ -573,9 +573,11 @@ impl WindowContent for VideoTrimmerWindow {
+         let host = Arc::clone(&self.host);
+         // The tool frame draws its own margins and panels, straight on the window's area
+         let commands = render_window(ui, &look, &mut self.form, &state, &*host);
+-        // Progress arrives from the kernel while a cut runs
+-        ui.ctx()
+-            .request_repaint_after(std::time::Duration::from_millis(200));
++        // Progress arrives from the kernel while a cut runs; an idle window asks for nothing (plan v6 card R-01, RC3)
++        if state.running {
++            ui.ctx()
++                .request_repaint_after(std::time::Duration::from_millis(200));
++        }
+         // Handle each item in turn
+         for command in commands {
+             cx.intents.push(Intent::Run(

@@ -1,0 +1,29 @@
+diff --git a/crates/ui-kit/src/widgets/mod.rs b/crates/ui-kit/src/widgets/mod.rs
+index 66da1b0a..468c6ce6 100644
+--- a/crates/ui-kit/src/widgets/mod.rs
++++ b/crates/ui-kit/src/widgets/mod.rs
+@@ -451,15 +451,19 @@ pub fn progress_bar(ui: &mut Ui, theme: &Theme, id: &str, fraction: Option<f32>,
+     a11y::annotate(ui.ctx(), &response, id);
+     a11y::set_role(ui.ctx(), &response, accesskit::Role::ProgressIndicator);
+     a11y::set_range(ui.ctx(), &response, 0.0, 100.0, get_percent(fraction));
+-    ui.request_repaint_after_secs(get_repaint_delay(fraction));
++    // Only the sweep of an indeterminate bar moves by itself; a determinate bar changes when the value does, and the result that
++    // changes it asks for its own frame (plan v6 card R-01, RC3), so it must not keep one coming every second
++    if let Some(delay) = get_repaint_delay(fraction) {
++        ui.request_repaint_after_secs(delay);
++    }
+     response
+ }
+ 
+-/// Seconds until the next repaint: animate the indeterminate sweep, idle otherwise.
+-fn get_repaint_delay(fraction: Option<f32>) -> f32 {
++/// Seconds until the next repaint: the indeterminate sweep animates, a determinate bar asks for nothing.
++fn get_repaint_delay(fraction: Option<f32>) -> Option<f32> {
+     // Determinate bars only change when the value does
+     match fraction {
+-        Some(_) => 1.0,
+-        None => 1.0 / 60.0,
++        Some(_) => None,
++        None => Some(1.0 / 60.0),
+     }
+ }

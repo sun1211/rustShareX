@@ -1,0 +1,97 @@
+== round 1 before AutoCapture
+# label=before-r1 bin=/Users/tam/sharex-rev5/bin/sharex-desktop-4adcb05f (49884128 bytes) jobs=AutoCapture
+# date: 2026-12-20 10:57:36
+# uptime: 10:57  up 4 days, 17:17, 2 users, load averages: 5.77 6.42 6.67
+# busiest 5 (ps, by cpu):
+#     801  95.8 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#   50842  61.8 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code 
+#   53846  20.4 claude
+#   34715  16.9 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.815
+#     200  16.4 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+before-r1 | job=AutoCapture | windows: onscreen layer=0 size=460x562 name="auto-capture" total=4 onscreen=1  | cpu in 20 s: 870 ms | top(pid cpu idlew power): 10534  4.0  6     4.0   | log lines with panic/error/fatal: 0 | alive
+# uptime after: 10:58  up 4 days, 17:18, 2 users, load averages: 4.73 6.06 6.53
+== round 1 after AutoCapture
+# label=after-r1 bin=/Users/tam/sharex-rev5/target/release/sharex-desktop (49933728 bytes) jobs=AutoCapture
+# date: 2026-12-20 10:58:16
+# uptime: 10:58  up 4 days, 17:18, 2 users, load averages: 4.73 6.06 6.53
+# busiest 5 (ps, by cpu):
+#     801  53.0 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#   11178  24.3 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Su
+#   11179  20.2 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Su
+#   11180  19.7 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Su
+#   11183  19.3 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Su
+after-r1 | job=AutoCapture | windows: onscreen layer=0 size=460x562 name="auto-capture" total=4 onscreen=1  | cpu in 20 s: 10 ms | top(pid cpu idlew power): 11224  0.0  0     0.0   | log lines with panic/error/fatal: 0 | alive
+# uptime after: 10:58  up 4 days, 17:18, 2 users, load averages: 3.90 5.69 6.37
+== round 1 before VideoConverter
+# label=before-r1 bin=/Users/tam/sharex-rev5/bin/sharex-desktop-4adcb05f (49884128 bytes) jobs=VideoConverter
+# date: 2026-12-20 10:58:56
+# uptime: 10:58  up 4 days, 17:18, 2 users, load averages: 3.90 5.69 6.37
+# busiest 5 (ps, by cpu):
+#     801  57.5 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#   12641  46.7 /Users/tam/tmp/rust_git_ext/target/debug/gitext
+#     200  19.5 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#   50773   8.3 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.815
+#   97293   5.3 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.815
+before-r1 | job=VideoConverter | windows: onscreen layer=0 size=850x632 name="video-converter" total=4 onscreen=1  | cpu in 20 s: 530 ms | top(pid cpu idlew power): 13095  4.2  10    4.2   | log lines with panic/error/fatal: 0 | alive
+# uptime after: 10:59  up 4 days, 17:19, 2 users, load averages: 3.68 5.40 6.23
+== round 1 after VideoConverter
+# label=after-r1 bin=/Users/tam/sharex-rev5/target/release/sharex-desktop (49933728 bytes) jobs=VideoConverter
+# date: 2026-12-20 10:59:36
+# uptime: 10:59  up 4 days, 17:19, 2 users, load averages: 3.68 5.40 6.23
+# busiest 5 (ps, by cpu):
+#   14692  71.2 /usr/sbin/spindump
+#     801  49.3 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#     468  31.6 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Su
+#   14735  21.0 /Users/tam/.rustup/toolchains/1.97.0-aarch64-apple-darwin/bin/cargo
+#     200  14.3 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+after-r1 | job=VideoConverter | windows: onscreen layer=0 size=850x632 name="video-converter" total=13 onscreen=1  | cpu in 20 s: 20 ms | top(pid cpu idlew power): 14788  0.0  0     0.0   | log lines with panic/error/fatal: 0 | alive
+# uptime after: 11:00  up 4 days, 17:20, 2 users, load averages: 4.78 5.44 6.20
+== round 2 before AutoCapture
+# label=before-r2 bin=/Users/tam/sharex-rev5/bin/sharex-desktop-4adcb05f (49884128 bytes) jobs=AutoCapture
+# date: 2026-12-20 11:00:16
+# uptime: 11:00  up 4 days, 17:20, 2 users, load averages: 4.78 5.44 6.20
+# busiest 5 (ps, by cpu):
+#     801  58.7 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#   52621  20.8 claude
+#     200  16.8 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#   50842  16.6 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code 
+#   50773   9.4 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.815
+before-r2 | job=AutoCapture | windows: onscreen layer=0 size=460x562 name="auto-capture" total=4 onscreen=1  | cpu in 20 s: 850 ms | top(pid cpu idlew power): 15821  4.0  8+    4.0   | log lines with panic/error/fatal: 0 | alive
+# uptime after: 11:00  up 4 days, 17:20, 2 users, load averages: 3.49 5.03 6.02
+== round 2 after AutoCapture
+# label=after-r2 bin=/Users/tam/sharex-rev5/target/release/sharex-desktop (49933728 bytes) jobs=AutoCapture
+# date: 2026-12-20 11:00:57
+# uptime: 11:00  up 4 days, 17:20, 2 users, load averages: 3.49 5.03 6.02
+# busiest 5 (ps, by cpu):
+#     801  67.4 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#     200  17.4 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#   50773  10.7 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.815
+#   97293   5.7 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.815
+#     386   4.5 /usr/sbin/coreaudiod
+after-r2 | job=AutoCapture | windows: onscreen layer=0 size=460x562 name="auto-capture" total=4 onscreen=1  | cpu in 20 s: 0 ms | top(pid cpu idlew power): 16472  0.0  1     0.0   | log lines with panic/error/fatal: 0 | alive
+# uptime after: 11:01  up 4 days, 17:21, 2 users, load averages: 5.81 5.42 6.11
+== round 2 before VideoConverter
+# label=before-r2 bin=/Users/tam/sharex-rev5/bin/sharex-desktop-4adcb05f (49884128 bytes) jobs=VideoConverter
+# date: 2026-12-20 11:01:37
+# uptime: 11:01  up 4 days, 17:21, 2 users, load averages: 5.81 5.42 6.11
+# busiest 5 (ps, by cpu):
+#   50842  77.8 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code 
+#   97293  64.5 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.815
+#     801  51.1 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#     200  14.5 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#   50774   6.4 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.815
+before-r2 | job=VideoConverter | windows: onscreen layer=0 size=850x632 name="video-converter" total=4 onscreen=1  | cpu in 20 s: 440 ms | top(pid cpu idlew power): 17122  4.3  13+   4.3   | log lines with panic/error/fatal: 0 | alive
+# uptime after: 11:02  up 4 days, 17:22, 2 users, load averages: 5.39 5.36 6.06
+== round 2 after VideoConverter
+# label=after-r2 bin=/Users/tam/sharex-rev5/target/release/sharex-desktop (49933728 bytes) jobs=VideoConverter
+# date: 2026-12-20 11:02:17
+# uptime: 11:02  up 4 days, 17:22, 2 users, load averages: 5.39 5.36 6.06
+# busiest 5 (ps, by cpu):
+#   84592  71.8 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code 
+#     801  66.1 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#   50842  63.5 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code 
+#     200  17.7 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#   50773  11.1 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.815
+after-r2 | job=VideoConverter | windows: onscreen layer=0 size=850x632 name="video-converter" total=4 onscreen=1  | cpu in 20 s: 0 ms | top(pid cpu idlew power): 18171  0.0  1     0.0   | log lines with panic/error/fatal: 0 | alive
+# uptime after: 11:02  up 4 days, 17:22, 2 users, load averages: 4.11 5.04 5.90
+done
