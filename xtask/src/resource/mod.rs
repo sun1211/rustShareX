@@ -9,7 +9,8 @@
 //!
 //! Scenarios: `start-silent`, `start-window`, `idle-real` (the gate scenario), `idle-first-run`, `idle-tray`,
 //! `idle-matrix`, `idle-window`, `wake-main`, `size` on the release build (`--bin`, default `<target>/release/sharex-desktop`);
-//! A scenario other than `size` counts only in a quiet environment (`quiet`, row N-27): otherwise it is NOT VERIFIED, exit code 3.
+//! A scenario other than `size` records the load of the machine beside its numbers (`quiet`, rule N1 of revision 6: information,
+//! never a refusal).
 //! `wake-capture` and `soak-35` on the e2e build (default `<target>/e2e/sharex-desktop`). `<target>` is `CARGO_TARGET_DIR`
 //! or `target`. Runs default to 10 for latencies and 3 for states (plan §1.2).
 //!
@@ -194,15 +195,11 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
             bin.display()
         ));
     }
-    // A scenario that times, counts or samples a running app counts only in a quiet environment (row N-27, owner answer S5);
-    // the check runs once, before the first run, and `size` (a file) is exempt
-    if scenario.needs_quiet() {
-        quiet::require_quiet(
-            &MacSampler,
-            scenario.name(),
-            &format!("cargo xtask resource {}", args.join(" ")),
-        )?;
-    }
+    // The load of the machine is recorded as information next to the numbers; a busy machine never stops a run (revision 6
+    // rule N1, owner instruction of 2026-12-20). `size` reads a file, so no load changes it and it records none
+    let load = scenario
+        .launches_app()
+        .then(|| quiet::record_load(&MacSampler, scenario.name(), &first_line("uptime", &[])));
     // Which half of the soak to make (only `soak-35` accepts the flag)
     let phase = soak_phase(args, scenario)?;
     let ctx = Ctx {
@@ -230,7 +227,9 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     let commit = commit_label(args, || first_line("git", &["rev-parse", "--short", "HEAD"]))?;
     let os = format!("macOS {}", first_line("sw_vers", &["-productVersion"]));
     let machine = first_line("sysctl", &["-n", "machdep.cpu.brand_string"]);
-    let document = results_json(scenario.name(), &commit, &os, &machine, &outcome);
+    let mut document = results_json(scenario.name(), &commit, &os, &machine, &outcome);
+    // What the machine was doing, so a reader can judge the numbers (null for `size`)
+    document["load"] = load.as_ref().map_or(serde_json::Value::Null, quiet::load_json);
     std::fs::create_dir_all(&out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
     let file = out_dir.join(results_file_name(scenario, phase));
     let text = serde_json::to_string_pretty(&document).map_err(|e| e.to_string())?;

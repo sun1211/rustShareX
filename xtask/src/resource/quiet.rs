@@ -1,5 +1,7 @@
-//! The quiet-environment check (row N-27, owner answer S5 of 2026-12-19): a measuring scenario counts only on a machine where
-//! no other process uses more than 5 % of a CPU (plan P-02 step 2).
+//! The load of the machine around a run. Row N-27 (owner answer S5 of 2026-12-19) made a measuring scenario count only on a
+//! machine where no other process uses more than 5 % of a CPU; the owner's instruction of 2026-12-20 (revision 6, rule N1: "not
+//! need to test in quiet env also") replaced that: the load is recorded next to the numbers as information, a busy machine never
+//! stops a run, and a verdict on a gate is read with the load beside it (plan §4).
 
 use super::sample::Sampler;
 
@@ -94,44 +96,95 @@ fn describe(busy: &[Busy]) -> String {
     list
 }
 
-/// The message of a scenario that was not measured because the machine is not quiet: the verdict word first, the busy
-/// processes, what was not written and the command to run in a quiet environment.
-pub(crate) fn not_verified_message(scenario: &str, busy: &[Busy], command: &str) -> String {
-    format!(
-        "NOT VERIFIED: `{scenario}` counts only in a quiet environment, and these processes use more than {QUIET_LIMIT_PERCENT:.0} % of a CPU: {}. Nothing was measured and no results file was written. To measure it, run this in a quiet environment: {command}",
-        describe(busy)
-    )
+/// What the machine was doing around a run (revision 6 rule N1): recorded as information, never a reason to refuse a run.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Load {
+    /// The `uptime` line (it carries the load averages), or `unknown`.
+    pub uptime: String,
+    /// The busiest processes at the time, the first few, by CPU share; empty when `top` could not be read.
+    pub busiest: Vec<Busy>,
+    /// Why `busiest` is empty when `top` could not be read.
+    pub unreadable: Option<String>,
+}
+
+/// How many of the busiest processes a run keeps.
+const KEPT: usize = 5;
+
+/// The load from the `uptime` line and the text of `top -l 2 …`: the first few processes by CPU share, except this harness and
+/// `top`. An unreadable `top` answer is kept as a note, not as an error: a run is never stopped by the load it records.
+pub(crate) fn load_from(uptime: &str, top_text: Result<String, String>, own_pid: u32) -> Load {
+    // Any share above 0 counts: the list is the busiest few, not only the ones above a limit
+    let read = top_text.and_then(|text| busy_processes(&text, 0.0, own_pid));
+    // One arm per answer of the reading
+    match read {
+        Ok(mut busy) => {
+            busy.truncate(KEPT);
+            Load {
+                uptime: uptime.to_owned(),
+                busiest: busy,
+                unreadable: None,
+            }
+        }
+        Err(why) => Load {
+            uptime: uptime.to_owned(),
+            busiest: Vec::new(),
+            unreadable: Some(why),
+        },
+    }
+}
+
+/// The load as one line for the log of a run.
+pub(crate) fn describe_load(load: &Load) -> String {
+    // A reading that failed says so instead of listing nobody
+    let busiest = match &load.unreadable {
+        Some(why) => format!("busiest processes not read ({why})"),
+        None if load.busiest.is_empty() => "no other process above 0 % CPU".to_owned(),
+        None => format!("busiest: {}", describe(&load.busiest)),
+    };
+    format!("load: {}; {busiest}", load.uptime)
+}
+
+/// The load as the `load` object of a results file.
+pub(crate) fn load_json(load: &Load) -> serde_json::Value {
+    serde_json::json!({
+        "uptime": load.uptime,
+        "busiest": load.busiest.iter().map(|b| serde_json::json!({
+            "pid": b.pid, "command": b.command, "cpu_percent": b.cpu_percent
+        })).collect::<Vec<_>>(),
+        "busiest_unreadable": load.unreadable,
+    })
+}
+
+/// Reads the load now: `uptime` and `top` for `QUIET_WINDOW_SECS`.
+pub(crate) fn read_load(sampler: &dyn Sampler, uptime: &str) -> Load {
+    load_from(uptime, sampler.busiest(QUIET_WINDOW_SECS), std::process::id())
+}
+
+/// Reads the load, prints it with `label`, and returns it. A busy machine never stops a run (revision 6 rule N1): the line and
+/// the `load` object of the results file are what a reader uses to judge a number.
+pub(crate) fn record_load(sampler: &dyn Sampler, label: &str, uptime: &str) -> Load {
+    let load = read_load(sampler, uptime);
+    println!("xtask: {label}: {}", describe_load(&load));
+    load
+}
+
+/// `cargo xtask resource --quiet-check`: prints the load now and measures nothing (it never fails: the load is information).
+pub(crate) fn status(sampler: &dyn Sampler) -> Result<(), String> {
+    let busy = busy_now(sampler)?;
+    // A busy machine is named, a quiet one says so; both end well
+    if busy.is_empty() {
+        println!("quiet: no other process above {QUIET_LIMIT_PERCENT} % CPU in {QUIET_WINDOW_SECS} s");
+    } else {
+        println!(
+            "not quiet (information only, nothing is refused): these processes use more than {QUIET_LIMIT_PERCENT:.0} % of a CPU: {}",
+            describe(&busy)
+        );
+    }
+    Ok(())
 }
 
 /// Reads the machine for `QUIET_WINDOW_SECS` and returns the processes above the limit, except this harness and `top`.
 fn busy_now(sampler: &dyn Sampler) -> Result<Vec<Busy>, String> {
     let text = sampler.busiest(QUIET_WINDOW_SECS)?;
     busy_processes(&text, QUIET_LIMIT_PERCENT, std::process::id())
-}
-
-/// The gate of a measuring scenario (`label`) or case: `Ok` on a quiet machine, else the NOT VERIFIED message with `command`.
-pub(crate) fn require_quiet(sampler: &dyn Sampler, label: &str, command: &str) -> Result<(), String> {
-    let busy = busy_now(sampler)?;
-    // Another process above the limit: nothing is measured
-    if !busy.is_empty() {
-        return Err(not_verified_message(label, &busy, command));
-    }
-    println!(
-        "xtask: quiet check ok (no other process above {QUIET_LIMIT_PERCENT} % CPU in {QUIET_WINDOW_SECS} s)"
-    );
-    Ok(())
-}
-
-/// `cargo xtask resource --quiet-check`: says whether the machine is quiet now and measures nothing.
-pub(crate) fn status(sampler: &dyn Sampler) -> Result<(), String> {
-    let busy = busy_now(sampler)?;
-    // A busy machine is NOT VERIFIED (exit code 3), the same verdict as a scenario that would have been refused
-    if !busy.is_empty() {
-        return Err(format!(
-            "NOT VERIFIED: the machine is not quiet, these processes use more than {QUIET_LIMIT_PERCENT:.0} % of a CPU: {}",
-            describe(&busy)
-        ));
-    }
-    println!("quiet: no other process above {QUIET_LIMIT_PERCENT} % CPU in {QUIET_WINDOW_SECS} s");
-    Ok(())
 }

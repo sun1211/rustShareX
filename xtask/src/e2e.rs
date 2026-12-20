@@ -19,8 +19,9 @@ const FAKE_FFMPEG: &str = "target/fake-ffmpeg";
 /// Marker of a row nobody has ported yet.
 const PLACEHOLDER: &str = "(not ported)";
 
-/// The e2e cases that measure the app (a footprint, a latency, a count of frames) and so count only in a quiet environment
-/// (row N-28, owner answer S5 of 2026-12-19): `(suite, test)`. Each carries `#[ignore = "quiet environment only ..."]`, so a
+/// The e2e cases that measure the app (a footprint, a latency) and so count only in a quiet environment (row N-28, owner
+/// answer S5 of 2026-12-19): `(suite, test)`. The cases that count frames left the list in revision 6 (rule N1: a pass counter
+/// does not depend on the load); the toast fade stays, because it judges the spacing of frames in milliseconds. Each carries `#[ignore = "quiet environment only ..."]`, so a
 /// normal run reports it as not run; `cargo xtask e2e --quiet` runs exactly these after the quiet check.
 pub const QUIET_ONLY: &[(&str, &str)] = &[
     (
@@ -31,9 +32,7 @@ pub const QUIET_ONLY: &[(&str, &str)] = &[
         "idle_release",
         "five_editor_sessions_grow_the_footprint_by_at_most_5_mb",
     ),
-    ("idle_frames", "five_seconds_after_start_no_frame_is_drawn"),
     ("idle_frames", "a_toast_draws_frames_only_while_it_fades"),
-    ("idle_frames", "a_window_covered_by_another_app_draws_no_frames"),
     (
         "capture_overlay",
         "the_overlay_appears_within_150_ms_of_the_request",
@@ -448,13 +447,15 @@ fn stop_leftovers(dir: &Path) {
 pub fn run(args: &[String]) -> Result<(), String> {
     let options = parse_args(args)?;
     let suites = select(&options, &available_suites()?)?;
-    // The quiet-only cases count only on a quiet machine (row N-28): otherwise nothing is built or run and the verdict is NOT VERIFIED
+    // The cases of `--quiet` (a footprint, a latency, the spacing of frames) are judged with the load of the machine beside them,
+    // recorded as information (revision 6 rule N1); a busy machine does not stop them
     if options.quiet {
-        crate::resource::quiet::require_quiet(
-            &crate::resource::sample::MacSampler,
-            "e2e --quiet",
-            &format!("cargo xtask e2e {}", args.join(" ")),
-        )?;
+        let uptime = Command::new("uptime")
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .map_or_else(|| "unknown".to_owned(), |t| t.trim().to_owned());
+        crate::resource::quiet::record_load(&crate::resource::sample::MacSampler, "e2e --quiet", &uptime);
     }
     // 1. One e2e build; the profile keeps debug assertions (architect §18)
     println!("$ cargo build --profile e2e -p sharex-desktop --features e2e");
@@ -683,7 +684,8 @@ mod tests {
             .collect();
         let options = parse_args(&["--quiet".to_owned()]).unwrap();
         assert!(options.quiet);
-        // The three suites with quiet-only cases, in the order of the available list
+        // The three suites with quiet-only cases, in the order of the available list (of `idle_frames` only the toast fade
+        // stays: it judges milliseconds; its frame counters do not depend on the load, so revision 6 rule N1 took their mark away)
         assert_eq!(
             select(&options, &available).unwrap(),
             vec!["capture_overlay", "idle_frames", "idle_release"]

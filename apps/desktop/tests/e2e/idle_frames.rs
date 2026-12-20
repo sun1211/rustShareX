@@ -7,6 +7,9 @@
 //! frame while it is only shown, one every 33 ms while it fades, and none after it closed. A reading of the counter does not
 //! itself draw a frame.
 //! Card G4 (row U-05): a window that another app covers draws no frame either, even while a task keeps asking for them.
+//! Card R-01 (revision 6, contract RC1 and RC3): an open window that is idle draws no frame, whatever it shows: a task whose
+//! progress bar waits for the next result, and each tool window with no job running.
+//! A frame counter does not depend on the load of the machine, so none of these cases is quiet-only (revision 6 rule N1).
 //! Run: `cargo xtask e2e --suite idle_frames`.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
@@ -71,7 +74,6 @@ fn frame_gaps(session: &mut Session, window: Duration) -> Result<Vec<u128>, Stri
 
 /// Covers: [C2-5] [T2c] five seconds after the app is up and idle no frame is drawn.
 #[test]
-#[ignore = "quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`"]
 fn five_seconds_after_start_no_frame_is_drawn() {
     run_test(&APP, &options(), "idle_frames", "start", |s| {
         when_idle(&mut s.client)?;
@@ -102,6 +104,8 @@ fn sleep_until(since: Instant, seconds: f64) {
 }
 
 /// Covers: [C2-2] [C2-3] [T2c] a toast draws no frame while it is only shown, one every 33 ms while it fades, none after.
+/// The spacing of the fade frames (33 ± 5 ms) is a time, not a count: a busy machine stretches it (measured 40 ms median on
+/// 2026-12-20 under a load of 4), so this one case stays quiet-only (owner answer S5); the counts of the other cases do not move.
 #[test]
 #[ignore = "quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`"]
 fn a_toast_draws_frames_only_while_it_fades() {
@@ -198,6 +202,71 @@ fn covered_options() -> SessionOptions {
     }
 }
 
+/// Starts a capture whose upload the provider mock holds for a minute, and returns when the main window shows the task running
+/// (its title carries the percentage): the task's tile then draws a progress bar that waits for a result.
+fn hold_an_upload(s: &mut Session) -> Result<(), String> {
+    when_idle(&mut s.client)?;
+    // An upload that stays open for a minute
+    s.server.reply(
+        "POST /__host/uploads.example.test/upload",
+        MockReply {
+            body: br#"{"link":"https://cdn.example.test/a.png"}"#.to_vec(),
+            delay: Some(Duration::from_secs(60)),
+            ..MockReply::default()
+        },
+    );
+    configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
+    trigger_job(
+        &mut s.client,
+        "tasks.configure_upload",
+        json!({ "imageDestination": "CustomImageUploader", "afterUpload": 0 }),
+    )?;
+    start_capture(&mut s.client, "SaveImageToFile, UploadImageToHost")?;
+    // The window title shows the task's percentage once the upload runs
+    wait_for(Duration::from_secs(10), "the held upload", || {
+        let state = s.client.call("window.state", json!({})).ok()?;
+        state["title"].as_str()?.starts_with("ShareX - ").then_some(())
+    })
+}
+
+/// What each window asked for at its latest pass (`repaint_ms`: the delay it asked to be drawn again in), for the message of a
+/// case that found a window drawing: a window that asks for 200 ms is the one that polls.
+fn who_asked(session: &mut Session) -> String {
+    session
+        .client
+        .call("window.state", json!({}))
+        .map_or_else(|e| e, |state| state["windows"].to_string())
+}
+
+/// Waits until no window has drawn for `quiet` in a row, for at most `limit`: the passes that follow a new window (its layout,
+/// the OS reporting its place, focus and occlusion) come later on a slow or disturbed machine, so a fixed wait would count them.
+/// A window that keeps drawing never gets quiet, and that is the failure this wait reports, with the passes it saw.
+fn wait_until_quiet(session: &mut Session, quiet: Duration, limit: Duration) -> Result<(), String> {
+    let start = Instant::now();
+    let first = passes(session)?;
+    let mut last = first;
+    let mut last_change = Instant::now();
+    // Read the counter until the windows have been still for `quiet`
+    while last_change.elapsed() < quiet {
+        // A window that is still drawing when the limit comes does not rest
+        if start.elapsed() > limit {
+            return Err(format!(
+                "the windows did not rest for {quiet:?} within {limit:?}: {} passes in that time; windows: {}",
+                last.saturating_sub(first),
+                who_asked(session)
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        let now = passes(session)?;
+        // Any pass restarts the quiet time
+        if now != last {
+            last = now;
+            last_change = Instant::now();
+        }
+    }
+    Ok(())
+}
+
 /// The passes every viewport ran during `window` (the counter read before and after).
 fn passes_during(session: &mut Session, window: Duration) -> Result<u64, String> {
     let before = passes(session)?;
@@ -255,47 +324,29 @@ fn cover(binary: &Path, outer: &[f64]) -> Result<Cover, String> {
     Ok(guard)
 }
 
-/// Covers: [G4] [T2c] a window that another app covers draws no frame, though a held upload asks for one every second: the
+/// Covers: [G4] [T2c] a window that another app covers draws no frame, though a stream of wake-ups asks for one every 500 ms: the
 /// counter runs while the window is in view, stands still for 5 s while a window of another process is over it, and runs
 /// again when that window is gone (the two readings in view make the reading under the cover mean something).
 #[test]
-#[ignore = "quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`"]
+#[ignore = "known FAIL, card U-05 is PARKED until the parked toast and dialog windows go (design B, card U-21): run it with `cargo test --profile e2e -p sharex-desktop --features e2e --test idle_frames -- --ignored --exact a_window_covered_by_another_app_draws_no_frames`"]
 fn a_window_covered_by_another_app_draws_no_frames() {
     let occluder = build_occluder().expect("the covering window compiles");
     let outcome = run_test(&COVERED_APP, &covered_options(), "idle_frames", "covered", |s| {
         when_idle(&mut s.client)?;
-        // An upload that stays open for a minute: while it runs its clock asks for a frame every second
-        s.server.reply(
-            "POST /__host/uploads.example.test/upload",
-            MockReply {
-                body: br#"{"link":"https://cdn.example.test/a.png"}"#.to_vec(),
-                delay: Some(Duration::from_secs(60)),
-                ..MockReply::default()
-            },
-        );
-        configure_pipeline(&mut s.client, &s.personal_folder, &json!({}))?;
-        trigger_job(
-            &mut s.client,
-            "tasks.configure_upload",
-            json!({ "imageDestination": "CustomImageUploader", "afterUpload": 0 }),
-        )?;
-        start_capture(&mut s.client, "SaveImageToFile, UploadImageToHost")?;
-        // The window title shows the task's percentage once the upload runs
-        wait_for(Duration::from_secs(10), "the held upload", || {
-            let state = s.client.call("window.state", json!({})).ok()?;
-            state["title"].as_str()?.starts_with("ShareX - ").then_some(())
-        })?;
-        // The passes of the start-up and of the upload's first moments are over after three seconds, so what is counted
-        // below is only what keeps going
+        // Something keeps asking for a frame: a stream of wake-ups every 500 ms for a minute, as a worker that keeps reporting
+        // would make (the held upload did this through a progress bar that asked every second; that was a leak and is gone)
+        s.client
+            .call("ui.animate", json!({ "periodMs": 500, "seconds": 60 }))?;
+        // The passes of the start-up are over after three seconds, so what is counted below is only what keeps going
         std::thread::sleep(Duration::from_secs(3));
-        // In view: the running upload's own clock draws a frame about every second (measured: gaps of 1005 ms), so 5 s show
-        // at least three passes; without them a quiet window under a cover would prove nothing
+        // In view: each wake-up draws a frame (a frame is three passes: the main window's, the toast's and the dialog's), so 5 s
+        // show at least three passes; without them a quiet window under a cover would prove nothing
         let in_view = passes_during(s, Duration::from_secs(5))?;
         // A stimulus that has stopped makes the reading under the cover meaningless, so the case ends here
         if in_view < 3 {
             // The message says why, for the one who reads the report
             return Err(format!(
-                "{in_view} passes in 5 s with the window in view: the held upload draws nothing, so a quiet window under a cover would prove nothing"
+                "{in_view} passes in 5 s with the window in view: the wake-ups draw nothing, so a quiet window under a cover would prove nothing"
             ));
         }
         // Where the main window is: its top-left corner and the size of its content, in points
@@ -350,5 +401,204 @@ fn a_window_covered_by_another_app_draws_no_frames() {
     });
     // The compiled helper is this test's own file
     let _ = std::fs::remove_file(&occluder);
+    outcome.unwrap();
+}
+
+/// A launch of its own for the task that waits for its upload: the same one-display screen and custom uploader as the covered
+/// window, but no cover.
+static STALLED_APP: FileSession = OnceLock::new();
+
+/// Covers: [RC3] [R-01] [T2c] a task that only waits for its upload draws no frame: the progress bar of its tile changes when a
+/// result arrives, and the result asks for its own frame, so the bar must not ask for one every second.
+#[test]
+fn a_task_that_waits_for_its_upload_draws_no_frames() {
+    run_test(&STALLED_APP, &covered_options(), "idle_frames", "stalled_upload", |s| {
+        hold_an_upload(s)?;
+        // The start-up passes and the first moments of the upload are over after three seconds
+        std::thread::sleep(Duration::from_secs(3));
+        let drawn = passes_during(s, Duration::from_secs(5))?;
+        // Nothing moved, so nothing may be drawn
+        if drawn != 0 {
+            return Err(format!(
+                "{drawn} passes in 5 s while a task only waits for its upload (its tile shows a progress bar that does not move); windows: {}",
+                who_asked(s)
+            ));
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Opens the tool window of `job` (its viewport is `viewport`) in a fresh app, lets its first passes finish, and fails when
+/// the window then draws anything in four seconds. A fresh app per window, because the counter is the passes of every window:
+/// a window that kept drawing would blame the next one.
+fn an_open_tool_window_that_is_idle_draws_no_frames(job: &str, viewport: &str) {
+    let mut s = Session::start(&options()).expect("the app starts");
+    let outcome = (|| -> Result<(), String> {
+        when_idle(&mut s.client)?;
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": job }))?;
+        wait_for(Duration::from_secs(20), "the tool window", || {
+            s.client.inspect(viewport).ok()
+        })?;
+        // Its first passes (layout, fonts, textures, the OS reporting place and occlusion) are over when nothing draws for two
+        // seconds in a row
+        wait_until_quiet(&mut s, Duration::from_secs(2), Duration::from_secs(20))?;
+        let drawn = passes_during(&mut s, Duration::from_secs(4))?;
+        // No job runs and nothing moves, so nothing may be drawn
+        if drawn != 0 {
+            return Err(format!(
+                "{drawn} passes in 4 s with the `{viewport}` window open and idle (job `{job}`); windows: {}",
+                who_asked(&mut s)
+            ));
+        }
+        Ok(())
+    })();
+    s.close();
+    outcome.unwrap();
+}
+
+/// Covers: [RC1] [R-01] [T2c] the idle video thumbnailer draws no frame.
+#[test]
+fn the_idle_video_thumbnailer_draws_no_frames() {
+    an_open_tool_window_that_is_idle_draws_no_frames("VideoThumbnailer", "video-thumbnailer");
+}
+
+/// Covers: [RC1] [R-01] [T2c] the idle video converter draws no frame.
+#[test]
+fn the_idle_video_converter_draws_no_frames() {
+    an_open_tool_window_that_is_idle_draws_no_frames("VideoConverter", "video-converter");
+}
+
+/// Covers: [RC1] [R-01] [T2c] the idle video trimmer draws no frame.
+#[test]
+fn the_idle_video_trimmer_draws_no_frames() {
+    an_open_tool_window_that_is_idle_draws_no_frames("VideoTrimmer", "video-trimmer");
+}
+
+/// Covers: [RC1] [R-01] [T2c] the idle animated GIF trimmer draws no frame.
+#[test]
+fn the_idle_gif_trimmer_draws_no_frames() {
+    an_open_tool_window_that_is_idle_draws_no_frames("AnimatedGifTrimmer", "gif-trimmer");
+}
+
+/// Covers: [RC1] [R-01] [T2c] the auto-capture window draws no frame while no auto capture runs.
+#[test]
+fn the_idle_auto_capture_window_draws_no_frames() {
+    an_open_tool_window_that_is_idle_draws_no_frames("AutoCapture", "auto-capture");
+}
+
+/// Covers: [RC1] [R-01] [T2c] the scrolling-capture window draws no frame once its capture has ended. The job that opens the
+/// window also starts a capture (its button reads Stop, and the spinner is a visible animation), so the case lets the scripted page
+/// run to its end first, as `scrolling.rs` does.
+#[test]
+fn the_idle_scrolling_capture_window_draws_no_frames() {
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts/single")
+        .canonicalize()
+        .expect("the fixture folder exists");
+    let mut s = Session::start(&SessionOptions {
+        env: vec![
+            (
+                "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+                fixture.to_string_lossy().into_owned(),
+            ),
+            ("SHAREX_E2E_FAKE_SCROLL".to_owned(), "1".to_owned()),
+        ],
+        ..options()
+    })
+    .expect("the app starts");
+    // A node of the window, `None` until it is drawn
+    let node = |s: &mut Session, id: &str| -> Option<serde_json::Value> {
+        let tree = s.client.inspect("scrolling-capture").ok()?;
+        tree["nodes"]
+            .as_array()?
+            .iter()
+            .find(|n| n["id"].as_str() == Some(id))
+            .cloned()
+    };
+    let outcome = (|| -> Result<(), String> {
+        when_idle(&mut s.client)?;
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": "ScrollingCapture" }))?;
+        wait_for(Duration::from_secs(20), "the window", || {
+            node(&mut s, "sc-capture")
+        })?;
+        // The region is picked on the overlay, as the user does (keys and first clicks are ignored for 500 ms)
+        wait_for(Duration::from_secs(15), "the overlay", || {
+            s.client
+                .inspect("region-overlay-1")
+                .ok()
+                .filter(|t| t["nodes"].is_array())
+        })?;
+        std::thread::sleep(Duration::from_millis(700));
+        s.client.call(
+            "ui.drag",
+            json!({ "from": { "x": 20.0, "y": 20.0 }, "to": { "x": 220.0, "y": 150.0 }, "viewport": "region-overlay-1", "modifiers": [] }),
+        )?;
+        // The run ends by itself: the preview is drawn and Options can be used again
+        wait_for(Duration::from_secs(60), "the run to end", || {
+            node(&mut s, "sc-options").filter(|n| n["enabled"].as_bool() == Some(true))
+        })?;
+        wait_for(Duration::from_secs(10), "the preview", || {
+            node(&mut s, "sc-preview")
+        })?;
+        // Its last passes (the overlay going, the preview's texture) are over when nothing draws for two seconds in a row
+        wait_until_quiet(&mut s, Duration::from_secs(2), Duration::from_secs(20))?;
+        let drawn = passes_during(&mut s, Duration::from_secs(4))?;
+        // No capture runs and nothing moves, so nothing may be drawn
+        if drawn != 0 {
+            return Err(format!(
+                "{drawn} passes in 4 s with the scrolling-capture window at rest; windows: {}",
+                who_asked(&mut s)
+            ));
+        }
+        Ok(())
+    })();
+    s.close();
+    outcome.unwrap();
+}
+
+/// Covers: [RC1] [R-01] [T2c] the network-monitor window draws no frame once its checks are paused. It opens checking (a check
+/// is a change: a new sample every interval, and the chart moves), so the case pauses it first.
+#[test]
+fn the_paused_network_monitor_draws_no_frames() {
+    let mut s = Session::start(&options()).expect("the app starts");
+    let outcome = (|| -> Result<(), String> {
+        when_idle(&mut s.client)?;
+        trigger_job(&mut s.client, "jobs.run", json!({ "job": "NetworkMonitor" }))?;
+        wait_for(Duration::from_secs(20), "the Pause button", || {
+            let tree = s.client.inspect("network-monitor").ok()?;
+            tree["nodes"]
+                .as_array()?
+                .iter()
+                .find(|n| n["id"].as_str() == Some("nm-pause"))
+                .map(|_| ())
+        })?;
+        s.client.call(
+            "ui.clickId",
+            json!({ "id": "nm-pause", "viewport": "network-monitor" }),
+        )?;
+        // Paused: the button offers Start
+        wait_for(Duration::from_secs(10), "the Start button", || {
+            let tree = s.client.inspect("network-monitor").ok()?;
+            tree["nodes"]
+                .as_array()?
+                .iter()
+                .find(|n| n["id"].as_str() == Some("nm-start"))
+                .map(|_| ())
+        })?;
+        // A check that was in flight lands within its timeout; its last passes are over when nothing draws for three seconds
+        // in a row
+        wait_until_quiet(&mut s, Duration::from_secs(3), Duration::from_secs(20))?;
+        let drawn = passes_during(&mut s, Duration::from_secs(4))?;
+        // Nothing is checked and nothing moves, so nothing may be drawn
+        if drawn != 0 {
+            return Err(format!(
+                "{drawn} passes in 4 s with the network monitor paused; windows: {}",
+                who_asked(&mut s)
+            ));
+        }
+        Ok(())
+    })();
+    s.close();
     outcome.unwrap();
 }

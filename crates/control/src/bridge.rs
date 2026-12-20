@@ -793,6 +793,23 @@ impl UiBridge {
                 Ok(json!("queued"))
             }
             "ui.inspect" => self.inspect(&name, viewport),
+            // A stream of wake-ups from another thread, as a worker that keeps reporting would make: the viewport is asked for a
+            // frame every `periodMs` for `seconds`. A test uses it as a legitimate reason to draw (plan v6 card U-05: a covered
+            // window must not draw even then); it is not a product feature and the release build has no control channel
+            "ui.animate" => {
+                let period = Duration::from_millis(number(params, "periodMs")?.max(1.0) as u64);
+                let seconds = number(params, "seconds")?.max(0.0);
+                let ctx = self.ctx()?;
+                std::thread::spawn(move || {
+                    let end = Instant::now() + Duration::from_secs_f32(seconds);
+                    // One wake-up per period until the time is over
+                    while Instant::now() < end {
+                        ctx.request_repaint_of(viewport);
+                        std::thread::sleep(period);
+                    }
+                });
+                Ok(json!("started"))
+            }
             "ui.clickId" => {
                 let id = params["id"].as_str().ok_or("`id` must be a string")?;
                 let pos = self.find(viewport, &format!("with id `{id}`"), |_, n| {

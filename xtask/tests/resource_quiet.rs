@@ -1,4 +1,5 @@
-//! Row N-27 (owner answer S5): `cargo xtask resource` refuses to measure on a machine that is not quiet, and says so.
+//! Rule N1 (owner instruction of 2026-12-20, replacing row N-27 / answer S5): `cargo xtask resource` does not refuse to measure on
+//! a machine that is not quiet; it records the load beside the numbers.
 //!
 //! These cases run the real `xtask` binary against a real busy process (`yes` writing to /dev/null uses one whole core), so
 //! nothing is mocked. Run: `cargo test -p xtask --test resource_quiet`.
@@ -76,41 +77,37 @@ fn out_dir(case: &str) -> PathBuf {
     dir
 }
 
-/// Covers: [PROC1] row N-27: a measuring scenario on a busy machine is NOT VERIFIED, exits with 3 and writes nothing
+/// Covers: [PROC1] rule N1: a measuring scenario on a busy machine is not refused: it starts the run and prints the load with
+/// the busy process named (here the app is `/usr/bin/true`, which ends at once, so the run fails later and for its own reason)
 #[test]
-fn a_measuring_scenario_on_a_busy_machine_is_not_verified_and_exits_with_3() {
+fn a_measuring_scenario_on_a_busy_machine_starts_and_prints_the_load() {
     let out = out_dir("busy");
     let busy = busy_process();
-    // `--bin /bin/ls` is a file that exists, so the binary check passes and only the quiet check can stop the run
     let result = run_xtask(
         &[
             "resource",
             "--scenario",
             "idle-real",
             "--bin",
-            "/bin/ls",
+            "/usr/bin/true",
             "--out",
             &out.to_string_lossy(),
         ],
         None,
     );
     drop(busy);
+    let stdout = String::from_utf8_lossy(&result.stdout);
     let stderr = String::from_utf8_lossy(&result.stderr);
-    // Exit code 3 is "not verified": not a pass (0) and not a broken gate (1)
-    assert_eq!(result.status.code(), Some(3), "{stderr}");
-    assert!(stderr.contains("NOT VERIFIED"), "{stderr}");
-    // The busy process is named, with its command
-    assert!(stderr.contains("yes"), "{stderr}");
-    // The command for a quiet run is the one that was typed
-    assert!(
-        stderr.contains("cargo xtask resource --scenario idle-real"),
-        "{stderr}"
-    );
-    // Nothing was measured, so nothing was written
-    assert!(!out.exists(), "a results folder was written: {}", out.display());
+    // The old verdict is gone: not exit code 3, no NOT VERIFIED
+    assert_ne!(result.status.code(), Some(3), "{stdout}{stderr}");
+    assert!(!stderr.contains("NOT VERIFIED"), "{stderr}");
+    // The load line comes first, with the busy process named
+    assert!(stdout.contains("load: "), "{stdout}");
+    assert!(stdout.contains("yes"), "the busy process is not named: {stdout}");
+    let _ = std::fs::remove_dir_all(&out);
 }
 
-/// Covers: [PROC1] row N-27: `size` reads a file, so a busy machine does not stop it
+/// Covers: [PROC1] rule N1: `size` reads a file, so a busy machine neither stops it nor adds a load to it
 #[test]
 fn the_size_scenario_runs_on_a_busy_machine() {
     let out = out_dir("size");
@@ -142,38 +139,18 @@ fn the_size_scenario_runs_on_a_busy_machine() {
     let _ = std::fs::remove_dir_all(&out);
 }
 
-/// Covers: [PROC1] row N-27: `--quiet-check` only reads the machine: with a busy process it names it and exits with 3
+/// Covers: [PROC1] rule N1: `--quiet-check` only reads the machine: with a busy process it names it and still exits with 0
 #[test]
-fn the_quiet_check_flag_names_the_busy_process_and_exits_with_3() {
+fn the_quiet_check_flag_names_the_busy_process_and_exits_with_0() {
     let busy = busy_process();
     // No scenario, no binary: the flag reads the machine and measures nothing
     let result = run_xtask(&["resource", "--quiet-check"], None);
     drop(busy);
-    let stderr = String::from_utf8_lossy(&result.stderr);
-    // Exit code 3 is NOT VERIFIED, as for a scenario
-    assert_eq!(result.status.code(), Some(3), "{stderr}");
-    assert!(stderr.contains("NOT VERIFIED"), "{stderr}");
-    // The busy process is named with its command
-    assert!(stderr.contains("yes"), "{stderr}");
-}
-
-/// Covers: [PROC1] row N-28: `e2e --quiet` on a busy machine is NOT VERIFIED, exits with 3 and builds nothing
-#[test]
-fn an_e2e_quiet_run_on_a_busy_machine_is_not_verified_and_builds_nothing() {
-    let busy = busy_process();
-    // The suites are found from the repository root, which is the folder above the xtask package
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let result = run_xtask(&["e2e", "--quiet", "--suite", "idle_release"], Some(&root));
-    drop(busy);
     let stdout = String::from_utf8_lossy(&result.stdout);
     let stderr = String::from_utf8_lossy(&result.stderr);
-    // Exit code 3 and the command to run in a quiet environment
-    assert_eq!(result.status.code(), Some(3), "{stderr}");
-    assert!(stderr.contains("NOT VERIFIED"), "{stderr}");
-    assert!(
-        stderr.contains("cargo xtask e2e --quiet --suite idle_release"),
-        "{stderr}"
-    );
-    // The check comes before the build: no cargo command was printed
-    assert!(!stdout.contains("$ cargo build"), "{stdout}");
+    // The load is information: nothing is refused
+    assert_eq!(result.status.code(), Some(0), "{stdout}{stderr}");
+    assert!(!stderr.contains("NOT VERIFIED"), "{stderr}");
+    // The busy process is named with its command
+    assert!(stdout.contains("yes"), "{stdout}");
 }

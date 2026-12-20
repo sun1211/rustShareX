@@ -83,12 +83,6 @@ impl Scenario {
         self != Scenario::Size
     }
 
-    /// Whether the scenario counts only in a quiet environment (row N-27).
-    pub(crate) fn needs_quiet(self) -> bool {
-        // `size` reads a file, so no load changes it; every other scenario times, counts or samples a running app
-        self != Scenario::Size
-    }
-
     /// Whether the scenario needs the e2e build and its control channel.
     pub(crate) fn needs_e2e(self) -> bool {
         matches!(self, Scenario::WakeCapture | Scenario::Soak35)

@@ -18,7 +18,7 @@ mod resource;
 
 /// The cases, in a module whose name holds `resource` so `cargo test -p xtask resource` (the plan's command) runs them.
 mod resource_cases {
-    use super::resource::quiet::{Busy, busy_processes, not_verified_message};
+    use super::resource::quiet::{busy_processes, describe_load, load_from, load_json};
     use super::resource::report::{Metrics, Outcome, Run, check_in_scope, render_report, results_json};
     use super::resource::sample::{
         Footprint, MacSampler, ProcessSample, Sampler, parse_footprint, parse_top_samples, rows_under_header,
@@ -840,64 +840,65 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
         }
     }
 
-    /// Covers: [PROC1] row N-27 (owner answer S5): every scenario that measures a running app needs the quiet check; `size`
-    /// reads a file and does not
+    /// Covers: [PROC1] rule N1 (owner instruction of 2026-12-20): the load around a run is recorded as information: the `uptime`
+    /// line and the busiest few processes, the harness and `top` left out, never more than five
     #[test]
-    fn only_the_size_scenario_is_exempt_from_the_quiet_check() {
-        // Every scenario of the harness is classified
-        for scenario in Scenario::ALL {
-            assert_eq!(
-                scenario.needs_quiet(),
-                scenario.name() != "size",
-                "{}",
-                scenario.name()
-            );
-        }
+    fn the_load_keeps_the_uptime_line_and_the_five_busiest_processes() {
+        let load = load_from("load averages: 3.90 4.04 4.17", Ok(TOP_REAL.to_owned()), 1);
+        // The uptime line is kept as it was read
+        assert_eq!(load.uptime, "load averages: 3.90 4.04 4.17");
+        // Five of the second sample's processes, in the order `top` printed them (busiest first)
+        let pids: Vec<u32> = load.busiest.iter().map(|b| b.pid).collect();
+        assert_eq!(pids.len(), 5, "{load:?}");
+        assert_eq!(pids[0], 22556, "{load:?}");
+        assert!(load.unreadable.is_none());
+        // The line for the log names the uptime and the first process
+        let line = describe_load(&load);
+        assert!(
+            line.starts_with("load: load averages: 3.90 4.04 4.17; busiest: "),
+            "{line}"
+        );
+        assert!(line.contains("e2e_layout-67508"), "{line}");
     }
 
-    /// Covers: [PROC1] row N-27: the message says NOT VERIFIED, why, what was not measured and the command for a quiet run
+    /// Covers: [PROC1] rule N1: a `top` that cannot be read does not stop a run; the load says it was not read
     #[test]
-    fn the_not_verified_message_names_the_scenario_the_busy_processes_and_the_command() {
-        let busy = vec![
-            Busy {
-                pid: 801,
-                command: "Finder".to_owned(),
-                cpu_percent: 15.0,
-            },
-            Busy {
-                pid: 200,
-                command: "WindowServer".to_owned(),
-                cpu_percent: 20.5,
-            },
-        ];
-        let command = "cargo xtask resource --scenario idle-real --runs 3";
-        let message = not_verified_message("idle-real", &busy, command);
-        // The verdict word comes first, so a reader (and the exit code) cannot miss it
-        assert!(message.starts_with("NOT VERIFIED"), "{message}");
-        // Scenario, both processes with pid and share, the limit, the empty result and the command
-        for part in [
-            "idle-real",
-            "Finder",
-            "801",
-            "15.0",
-            "WindowServer",
-            "200",
-            "20.5",
-            "5 %",
-            "no results file",
-            command,
-        ] {
-            assert!(message.contains(part), "missing {part:?}: {message}");
-        }
-        // A long list is cut to five and the rest is counted
-        let many: Vec<Busy> = (1..=8)
-            .map(|n| Busy {
-                pid: n,
-                command: format!("p{n}"),
-                cpu_percent: 9.0,
-            })
-            .collect();
-        let long = not_verified_message("idle-real", &many, command);
-        assert!(long.contains("and 3 more"), "{long}");
+    fn a_top_that_cannot_be_read_is_a_note_and_not_an_error() {
+        let load = load_from("up 1 day", Err("cannot start top: no such file".to_owned()), 1);
+        assert!(load.busiest.is_empty());
+        assert!(
+            load.unreadable.as_deref().unwrap().contains("cannot start top"),
+            "{load:?}"
+        );
+        let line = describe_load(&load);
+        assert!(line.contains("not read"), "{line}");
+        // The results file carries the note instead of a list
+        let json = load_json(&load);
+        assert_eq!(json["uptime"], "up 1 day");
+        assert!(
+            json["busiest_unreadable"]
+                .as_str()
+                .unwrap()
+                .contains("cannot start top"),
+            "{json}"
+        );
+    }
+
+    /// Covers: [PROC1] rule N1: the `load` object of a results file lists pid, command and share of each process
+    #[test]
+    fn the_results_file_gets_the_busiest_processes_with_pid_command_and_share() {
+        let text =
+            "PID    COMMAND          %CPU\n801    Finder           15.0\n200    WindowServer     20.5\n";
+        let load = load_from("up", Ok(text.to_owned()), 1);
+        let json = load_json(&load);
+        let first = &json["busiest"][0];
+        assert_eq!(first["pid"], 801);
+        assert_eq!(first["command"], "Finder");
+        assert!((first["cpu_percent"].as_f64().unwrap() - 15.0).abs() < f64::EPSILON);
+        assert_eq!(json["busiest"].as_array().unwrap().len(), 2);
+        // A line of the log names both processes with their share
+        let line = describe_load(&load);
+        assert!(line.contains("Finder (pid 801) 15.0 %"), "{line}");
+        assert!(line.contains("WindowServer (pid 200) 20.5 %"), "{line}");
     }
 }
