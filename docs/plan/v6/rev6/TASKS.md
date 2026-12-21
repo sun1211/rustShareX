@@ -13,15 +13,16 @@ Checkpoint after I-01, R-02, U-11 and N-33 (2026-12-21). Total = previous 155 + 
 checkpoint: I-01 NOT STARTED → PARTIAL (table and entry decision written; T3e, T3d, T4c, T1c release NOT VERIFIED); R-02 NOT STARTED →
 PARTIAL (red written, green after U-19); U-11 BLOCKED-BY → PARTIAL (two cases written; the toast case waits for B8); P-09 stays NOT
 STARTED with its reason; N-33 new, NOT STARTED. **Decision taken at I-01: enter Phase 3 (design B)**, in `handoffs/B0.md` §8, owner may
-veto in QUESTIONS §A row 4. PARKED questions: U-05 (QUESTIONS §C). Awaiting-verdict: U-06, U-03 (a)-(e). Next cards: K-01 and U-02 (real
+veto in QUESTIONS §A row 4. PARKED questions: U-05 (QUESTIONS §C). Awaiting-verdict: U-06, U-03 (a)-(e). Rows changed in the last step: I-02 NOT STARTED → DONE (the plan replaced it by the automatic rule); U-13 … U-27 and U-31
+BLOCKED-BY I-02 → NOT STARTED (Phase 3 entered, none begun); U-29 BLOCKED-BY U-16 (B4). Next cards: K-01 and U-02 (real
 runs RR-5 / RR-13, owner away), then Phase 3 from U-13 (see `HANDOFF.md`).
 
 | state | Part A | Part B | Part C |
 |---|---|---|---|
-| BLOCKED-BY | 19 | 19 | 0 |
-| DONE | 12 | 21 | 8 |
+| BLOCKED-BY | 19 | 3 | 0 |
+| DONE | 12 | 22 | 8 |
 | DROPPED | 0 | 1 | 2 |
-| NOT STARTED | 6 | 9 | 22 |
+| NOT STARTED | 6 | 24 | 22 |
 | NOT VERIFIED | 2 | 1 | 0 |
 | PARKED | 0 | 1 | 0 |
 | PARTIAL | 24 | 8 | 1 |
@@ -133,27 +134,27 @@ Columns as plan §7: id | title | req | depends on | state | attempts | last fai
 | U-10 | X1 | T4d | F-01 | DONE | 1/2 | — | scope column on all 20 rows, check --scope ci (ci rows fail, local rows warn), resource job in bench.yml, architect.md §16; 3 tests red then green, 4 break-its red, real runs incl. +3 MB red check; the GitHub run is NOT VERIFIED (owner); S4 asks what should fail a PR today | `rev5/logs/U-10-*.txt`, `rev5/evidence/U-10-run/` | owner answers S4 |
 | U-11 | X3-a | T1c | U-02, F-03 | PARTIAL | 1/2 | — | X3-a: idle-return case (frames 495 to 495 green; footprint +6.0 MB vs 3 = known FAIL T1c) and overlay-gone guard (green, break-it red, restored) written; the two existing cases got their ids; toast-gone case is X3-b (needs B8, U-24); nightly job in .github/workflows/e2e.yml not built | rev6/REPORT.md section U-11; logs/U-11-*.txt; commit de1bd012 | P-07 then Q-D26 then F-03 then U-11 |
 | U-12 | B2 | INV2 | P-01 | PARTIAL | 1/2 | — | core crate, 3 core tests, unedited shell tests, 24 dependents, gates, 14 e2e suites and visual_shell done; rest of e2e and visual NOT VERIFIED (N-04) | rev5/REPORT.md section U-12; logs/U-12-*.txt | N-04 full ci; U-13 adds ShowOverlay and HideOverlay (N-30) |
-| U-13 | B3 AppCore / AppUi | per V6 | I-02 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-14 | B4a | per V6 | I-02, U-13 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-15 | B4b | per V6 | I-02, U-14 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-16 | B4c | per V6 | I-02, U-15 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-17 | B4d | per V6 | I-02, U-16 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-18 | B5 | per V6 | I-02, U-17 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-19 | B6 | per V6 | I-02, U-18 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-20 | B7 | per V6 | I-02, U-19 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-21 | B8 | per V6 | I-02, U-20 | BLOCKED-BY I-02 | 0/2 | — | input from P-05: the tray-state T3e is 390 to 398 ms against 150 (N-25), 113 ms with the window open | — |  |
-| U-22 | B9 | per V6 | I-02, U-21 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-23 | B4e | per V6 | I-02, U-22 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-24 | X3-b | per V6 | I-02, U-23 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-25 | B10 | per V6 | I-02, U-24 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-26 | Z5 | per V6 | I-02, U-25 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
-| U-27 | X4-2 | per V6 | I-02, U-26 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
+| U-13 | B3 AppCore / AppUi | per V6 | I-02 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-14 | B4a | per V6 | I-02, U-13 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-15 | B4b | per V6 | I-02, U-14 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-16 | B4c | per V6 | I-02, U-15 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-17 | B4d | per V6 | I-02, U-16 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-18 | B5 | per V6 | I-02, U-17 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-19 | B6 | per V6 | I-02, U-18 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-20 | B7 | per V6 | I-02, U-19 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-21 | B8 | per V6 | I-02, U-20 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-22 | B9 | per V6 | I-02, U-21 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-23 | B4e | per V6 | I-02, U-22 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-24 | X3-b | per V6 | I-02, U-23 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-25 | B10 | per V6 | I-02, U-24 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-26 | Z5 | per V6 | I-02, U-25 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
+| U-27 | X4-2 | per V6 | I-02, U-26 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
 | U-28 | S3 | per V6 | I-02 | BLOCKED-BY U-12 (design B) | 1/2 | — | eframe resumed() creates window and wgpu surface before the app creator runs (wgpu_integration.rs:459-489); no hook, no workaround tried | rev6/REPORT.md section U-28 |  |
-| U-29 | C3 | per V6 | I-02, U-28 | BLOCKED-BY I-01 (Phase 3 entry rule) | 0/2 | — | V6 C3: 'skipped if B4 lands first (design B draws each window on its own surface); decide at the B0 gate'. The B0 gate is I-01 (rev6 Phase 3 entry rule). If Phase 3 is entered the card is skipped by its own spec; nothing built meanwhile | — |  |
+| U-29 | C3 | per V6 | I-02, U-28 | BLOCKED-BY U-16 (B4) | 0/2 | — | V6 C3 is skipped by its own spec when B4 lands; Phase 3 is entered (I-01) but B4 is not built; nothing built meanwhile | — |  |
 | U-30 | G2 | per V6 | I-02, U-29 | BLOCKED-BY U-21 (design B, B8) | 0/2 | — | V6 G2 depends on S3 (U-28, not feasible in eframe, see U-28) or B4; it says 'removing the parking is part of B8; in design B this card is closed by B8 (E-47)'. Parked windows are also the cause of U-05 | — |  |
-| U-31 | X4-2 (4′) | per V6 | I-02, U-30 | BLOCKED-BY I-02 | 0/2 | — | — | — | |
+| U-31 | X4-2 (4′) | per V6 | I-02, U-30 | NOT STARTED | 0/2 | — | Phase 3 entered at I-01 (2026-12-21); not begun in this session: the first commit is the move of ShellCore out of Shell, then AppCore/AppUi (about 30 uses of Context in apps/desktop/src/app.rs) and a parity run of the 14 window suites per card; sized in HANDOFF.md | — |  |
 | I-01 | wave-3 gate | all | I-04b | PARTIAL | 1/2 | — | table of T1-T4 on HEAD 6850a566 written with load recorded; A/B of T3a (30 + 30 starts): 218.0 vs 217.6 ms, no change; decision: enter Phase 3 (T1a 40 MB, T3d n/a, T3e 397.6 ms last measured); NOT VERIFIED: T3e on HEAD, T3d, T4c, T1c release | rev6/REPORT.md section I-01; handoffs/B0.md section 8; evidence/I-01*, logs/I-01-* |  |
-| I-02 | G0 decision | CC-2 | I-01 | NOT STARTED | — | — | owner STOP-6 | — | |
+| I-02 | G0 decision | CC-2 | I-01 | DONE (replaced by the rule) | — | — | plan row 'I-02 replaced: automatic rule in Phase 3'; the rule was applied at I-01 on 2026-12-21: enter design B; written in handoffs/B0.md section 8 and QUESTIONS section A row 4 | rev6/REPORT.md section I-01 |  |
 | I-03 | apply verdicts | — | I-02 | NOT STARTED | 0/2 | — | — | — | |
 | I-04a | STEP 2 re-run after P/F/K | all | P, F, K cards | NOT STARTED | 0/2 | — | — | — | |
 | I-04b | STEP 2 re-run after U-01 … U-12 | all | U-01 … U-12 | NOT STARTED | 0/2 | — | — | — | |
