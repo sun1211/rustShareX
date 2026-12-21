@@ -1880,6 +1880,18 @@ impl eframe::App for DesktopApp {
             self.close_main_window(ctx);
         }
         self.finish_hint_wait(ctx, hint_window_open);
+        // The gauge of plan card R-02: the native windows that exist (each holds a GPU surface), the root window `Main` included;
+        // the state Down of design B has none. Counted only in the e2e build, so a release frame does not walk the kinds.
+        #[cfg(feature = "e2e")]
+        {
+            let viewports = self.shell.viewports();
+            // One count per kind whose native window was created and not yet released
+            let created = ViewportKind::ALL
+                .iter()
+                .filter(|kind| viewports.is_created(**kind))
+                .count();
+            crate::counters::set("live_ui_objects", created as u64);
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {

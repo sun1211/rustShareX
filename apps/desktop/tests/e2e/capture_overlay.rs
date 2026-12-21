@@ -139,6 +139,42 @@ fn a_quick_drag_saves_exactly_the_dragged_rectangle() {
     .unwrap();
 }
 
+/// Covers: [F-RGN-01] [PERF-SOAK] an overlay made for a capture is gone after it, on every display: after Esc and after a capture
+/// that saved (the Rust meaning of the `$TS` "overlay is made again after the idle delay": an overlay here is created for one
+/// request and dropped with it, so none is kept to be refreshed; plan v6 card X3-a).
+#[test]
+fn an_overlay_made_for_a_capture_is_gone_after_it() {
+    run_test(&APP, &options(), "capture_overlay", "gone", |s| {
+        when_idle(&mut s.client)?;
+        // 1. Esc: both displays had an overlay, and neither draws one afterwards
+        open_overlay(s, "2")?;
+        wait_for(Duration::from_secs(5), "the overlay of display 1", || {
+            overlay_state(s, "1")
+        })?;
+        cancel(s)?;
+        // Each display lets go of its overlay
+        for id in ["1", "2"] {
+            wait_for(Duration::from_secs(5), "the overlay to go", || {
+                overlay_state(s, id).is_none().then_some(())
+            })
+            .map_err(|e| format!("display {id} after Esc: {e}"))?;
+        }
+        // 2. A drag that saves: the same
+        open_overlay(s, "2")?;
+        drag(s, (50.0, 40.0), (150.0, 120.0), &[])?;
+        saved(s, 1)?;
+        // Each display lets go of its overlay
+        for id in ["1", "2"] {
+            wait_for(Duration::from_secs(5), "the overlay to go", || {
+                overlay_state(s, id).is_none().then_some(())
+            })
+            .map_err(|e| format!("display {id} after a capture: {e}"))?;
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
 /// Covers: [F-RGN-19][FS-05-04] a rectangle drawn in the overlay with the toolbar is part of the saved pixels
 #[test]
 fn an_annotation_drawn_in_the_overlay_is_flattened_into_the_saved_file() {

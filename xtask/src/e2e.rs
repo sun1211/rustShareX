@@ -32,6 +32,10 @@ pub const QUIET_ONLY: &[(&str, &str)] = &[
         "idle_release",
         "five_editor_sessions_grow_the_footprint_by_at_most_5_mb",
     ),
+    (
+        "idle_release",
+        "an_idle_app_returns_to_its_start_footprint_and_draws_no_frame",
+    ),
     ("idle_frames", "a_toast_draws_frames_only_while_it_fades"),
     (
         "capture_overlay",
@@ -711,6 +715,7 @@ mod tests {
                 "--exact",
                 "thirty_five_captures_grow_the_footprint_by_at_most_20_mb",
                 "five_editor_sessions_grow_the_footprint_by_at_most_5_mb",
+                "an_idle_app_returns_to_its_start_footprint_and_draws_no_frame",
                 "--test-threads=1"
             ]
         );

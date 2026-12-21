@@ -2336,7 +2336,7 @@ fn a_region_capture_writes_the_six_capture_marks_in_order() {
     let _ = std::fs::remove_file(&file);
 }
 
-/// Covers: [P2b] after a silent start `app.counters` lists the six counters the app registers (their values belong to the
+/// Covers: [P2b] after a silent start `app.counters` lists the seven counters the app registers (their values belong to the
 /// cards that count the events)
 #[test]
 fn app_counters_answers_after_a_silent_start() {
@@ -2360,6 +2360,7 @@ fn app_counters_answers_after_a_silent_start() {
         "gpu_surface_created",
         "toast_requested",
         "parked_windows",
+        "live_ui_objects",
     ] {
         assert!(
             counters.contains_key(name),

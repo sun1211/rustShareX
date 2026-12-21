@@ -58,7 +58,7 @@ Viewports are addressed by name (`viewport`, default `main`). Widgets are addres
 | `ui.screenshot` | `{path?}` | `{width, height, scale, png}` (base64 PNG; also written to `path`); `scale` is the viewport's pixels per point, so `width / scale` is the width in points |
 | `app.settle` | `{timeout_ms?}` (default 5000) | `"ok"` when the engine and UI are idle; otherwise error `settle timed out; still busy: jobs, ui` |
 | `app.quit` | `{force?}` | `{}`; the app exits 0 |
-| `app.counters` | `{}` | `{counters: {<name>: u64}}`: the counters the app registered at start (`history_opened`, `window_contents_built`, `window_contents_dropped`, `gpu_surface_created`, `toast_requested`, `parked_windows`) with their values; static names, no user content; the cards that own an event assert the values |
+| `app.counters` | `{}` | `{counters: {<name>: u64}}`: the counters the app registered at start (`history_opened`, `window_contents_built`, `window_contents_dropped`, `gpu_surface_created`, `toast_requested`, `parked_windows`, `live_ui_objects`) with their values; static names, no user content; the cards that own an event assert the values |
 
 Answered by the desktop app's e2e extension (R5-19, `apps/desktop/src/e2e.rs`) with recording fakes for the clipboard,
 the shell launcher and the sound player:

@@ -436,6 +436,11 @@ path = "tests/e2e/idle_release.rs"
 required-features = ["e2e"]
 
 [[test]]
+name = "ui_lifecycle"
+path = "tests/e2e/ui_lifecycle.rs"
+required-features = ["e2e"]
+
+[[test]]
 name = "import_wizard"
 path = "tests/e2e/import_wizard.rs"
 required-features = ["e2e"]

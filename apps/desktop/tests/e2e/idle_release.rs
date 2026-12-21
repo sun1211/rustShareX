@@ -105,17 +105,12 @@ fn footprint_categories(pid: u32) -> String {
         .join("\n")
 }
 
-/// The soak: S0, the 35 captures, 90 s, S0'.
-fn soak(session: &mut Session) -> Result<(), String> {
-    when_idle(&mut session.client)?;
-    // S0: the state 30 s after the start (the tray idle has settled by then)
-    std::thread::sleep(Duration::from_secs(30));
-    let pid = session.pid();
-    let s0 = footprint_mib(pid)?;
-    // 35 captures that only save: one display per size, each as often as the mix says
-    for (index, (_, _, count)) in MIX.iter().enumerate() {
+/// Runs `counts[i]` captures of display `i`, each to its end before the next starts; they only save their file.
+fn capture_mix(session: &mut Session, counts: [usize; 3]) -> Result<(), String> {
+    // One display per entry of the mix
+    for (index, count) in counts.into_iter().enumerate() {
         // Each capture runs to its end before the next starts
-        for _ in 0..*count {
+        for _ in 0..count {
             trigger_job(
                 &mut session.client,
                 "capture.monitor",
@@ -124,6 +119,18 @@ fn soak(session: &mut Session) -> Result<(), String> {
             when_idle(&mut session.client)?;
         }
     }
+    Ok(())
+}
+
+/// The soak: S0, the 35 captures, 90 s, S0'.
+fn soak(session: &mut Session) -> Result<(), String> {
+    when_idle(&mut session.client)?;
+    // S0: the state 30 s after the start (the tray idle has settled by then)
+    std::thread::sleep(Duration::from_secs(30));
+    let pid = session.pid();
+    let s0 = footprint_mib(pid)?;
+    // 35 captures that only save: one display per size, each as often as the mix says
+    capture_mix(session, MIX.map(|(_, _, count)| count))?;
     // Every capture saved its file
     let personal = session.personal_folder.clone();
     wait_for(Duration::from_secs(60), "the 35 screenshots", || {
@@ -145,8 +152,8 @@ fn soak(session: &mut Session) -> Result<(), String> {
     Ok(())
 }
 
-/// 35 captures of the plan's mix, then 90 s: the footprint is at most 20 MB over its start (the thumbnails of card L1; before
-/// them every toast kept its capture's file, its decoded pixels and a texture).
+/// Covers: [F-PIPE-06] [PERF-SOAK] 35 captures of the plan's mix, then 90 s: the footprint is at most 20 MB over its start (the
+/// thumbnails of card L1; before them every toast kept its capture's file, its decoded pixels and a texture).
 #[test]
 #[ignore = "quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_release`"]
 fn thirty_five_captures_grow_the_footprint_by_at_most_20_mb() {
@@ -233,8 +240,8 @@ fn editor_cycles(session: &mut Session) -> Result<(), String> {
     Ok(())
 }
 
-/// Five editor sessions on a 4K picture, then 90 s: the footprint is at most 5 MB over its start (card L5: the closed editor lets
-/// go of its textures after a minute).
+/// Covers: [PERF-SOAK] five editor sessions on a 4K picture, then 90 s: the footprint is at most 5 MB over its start (card L5:
+/// the closed editor lets go of its textures after a minute).
 #[test]
 #[ignore = "quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_release`"]
 fn five_editor_sessions_grow_the_footprint_by_at_most_5_mb() {
@@ -245,6 +252,79 @@ fn five_editor_sessions_grow_the_footprint_by_at_most_5_mb() {
     let mut session = Session::start(&options).expect("the app starts");
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| editor_cycles(&mut session)));
     session.close();
+    // A failed body or a panic in it fails the test after the app is closed
+    match outcome {
+        Ok(Ok(())) => {}
+        Ok(Err(message)) => panic!("{message}"),
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
+}
+
+// Plan v6 card X3-a (row U-11): an app that did its work is idle again.
+
+/// How many captures of each display the idle-return case makes: a few of every size, enough to build the toasts and the pipeline.
+const IDLE_MIX: [usize; 3] = [3, 3, 1];
+
+/// What the footprint may be over its start after the work, in MiB (gate T1c: S0 + 3 MB).
+const IDLE_RETURN_MIB: f64 = 3.0;
+
+/// S0, a few captures, 90 s, then 5 s of watching: no frame is drawn and the footprint is back within [`IDLE_RETURN_MIB`].
+fn idle_return(session: &mut Session) -> Result<(), String> {
+    when_idle(&mut session.client)?;
+    // S0: the state 30 s after the start
+    std::thread::sleep(Duration::from_secs(30));
+    let pid = session.pid();
+    let s0 = footprint_mib(pid)?;
+    capture_mix(session, IDLE_MIX)?;
+    // 90 s later the toasts are gone and the memory has been given back
+    std::thread::sleep(Duration::from_secs(90));
+    let (before, after_mib) = (
+        session.client.inspect("main")?["frame"].as_u64(),
+        footprint_mib(pid)?,
+    );
+    // 5 s of watching the frame counter
+    std::thread::sleep(Duration::from_secs(5));
+    let after = session.client.inspect("main")?["frame"].as_u64();
+    let growth = after_mib - s0;
+    report(&format!(
+        "idle return: S0 {s0:.1} MB, after {after_mib:.1} MB, growth {growth:+.1} MB, frames {before:?} to {after:?}"
+    ));
+    // Nothing was drawn while the app sat idle
+    if before != after {
+        return Err(format!(
+            "frames were drawn in 5 idle seconds after the work: {before:?} to {after:?}"
+        ));
+    }
+    // The memory is back
+    if growth > IDLE_RETURN_MIB {
+        return Err(format!(
+            "after {} captures and 90 s the footprint is {growth:.1} MB over its start (S0 {s0:.1}); the limit is {IDLE_RETURN_MIB} MB",
+            IDLE_MIX.iter().sum::<usize>()
+        ));
+    }
+    Ok(())
+}
+
+/// Covers: [PERF-SOAK] [T1c] [T2c] after a few captures and 90 s of rest the app draws no frame and its footprint is within 3 MB
+/// of its start. Known FAIL on the footprint half while gate T1c is open: 2026-12-21, S0 133.0 MB, after 139.0 MB (+6.0 MB, seven
+/// captures); the frame counter did not move (495 to 495).
+#[test]
+#[ignore = "quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_release`"]
+fn an_idle_app_returns_to_its_start_footprint_and_draws_no_frame() {
+    let layout = std::env::temp_dir().join(format!("sx-idle-layout-{}", std::process::id()));
+    write_layout(&layout).expect("the layout is written");
+    let options = SessionOptions {
+        app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
+        env: vec![(
+            "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+            layout.to_string_lossy().into_owned(),
+        )],
+        ..SessionOptions::default()
+    };
+    let mut session = Session::start(&options).expect("the app starts");
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| idle_return(&mut session)));
+    session.close();
+    let _ = std::fs::remove_dir_all(&layout);
     // A failed body or a panic in it fails the test after the app is closed
     match outcome {
         Ok(Ok(())) => {}
