@@ -1,0 +1,234 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e
+    Finished `e2e` profile [optimized] target(s) in 0.37s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test app_lifecycle -- --test-threads=1
+
+running 52 tests
+test a_file_named_on_the_command_line_is_uploaded_when_the_app_starts ... ok
+test a_file_named_with_auto_close_on_the_command_line_is_uploaded_then_the_app_ends_with_code_zero ... ok
+test a_region_capture_writes_the_six_capture_marks_in_order ... ok
+test a_second_launch_forwards_to_the_first_instance_and_exits_with_zero ... ok
+test a_second_launch_with_an_uploader_file_over_a_hidden_main_window_asks_its_question_and_the_app_keeps_running ... ok
+test a_second_launch_with_arguments_leaves_a_hidden_main_window_hidden ... ok
+test a_second_launch_without_arguments_puts_the_tray_icon_back_and_one_with_arguments_does_not ... ok
+test a_second_launch_without_arguments_shows_a_hidden_main_window ... ok
+test a_second_launch_writes_launch_received_and_the_window_first_frame_follows ... ok
+test a_silent_start_writes_the_start_marks_in_order ... ok
+test app_counters_answers_after_a_silent_start ... ok
+test auto_close_ends_the_app_with_code_zero_once_the_upload_is_done ... ok
+test auto_close_still_ends_the_app_when_the_upload_fails ... ok
+test auto_close_with_two_uploads_ends_only_after_the_second_has_reached_the_host ... ok
+test auto_close_without_any_task_keeps_the_app_running ... ok
+test exit_saves_the_settings_synchronously_even_though_the_debounced_save_has_not_run_yet ... ok
+test main_window_broken_settings_give_the_default_bounds_and_the_app_runs ... ok
+test main_window_ignores_saved_bounds_when_both_remember_settings_are_off_and_writes_nothing ... ok
+test main_window_opens_at_the_saved_size_and_position ... FAILED
+test main_window_resize_is_written_once_at_the_end_and_the_next_start_opens_at_that_size ... ok
+test main_window_saved_position_on_no_display_is_dropped_for_the_default_position ... ok
+test main_window_saved_width_below_the_minimum_is_raised_to_760 ... ok
+test main_window_with_only_the_position_remembered_keeps_the_default_size ... ok
+test main_window_with_only_the_size_remembered_does_not_use_the_saved_position ... ok
+test multi_starts_an_independent_instance_next_to_a_running_one ... ok
+test personal_folder_cfg_beside_the_exe_beats_the_cfg_in_the_default_folder ... ok
+test personal_folder_cfg_expands_the_mydocuments_variable ... ok
+test personal_folder_cfg_in_the_default_folder_names_the_folder ... ok
+test personal_folder_change_is_refused_in_the_sandbox ... ok
+test personal_folder_change_is_refused_with_a_portable_file ... ok
+test personal_folder_change_is_refused_with_the_personal_path_policy ... ok
+test personal_folder_change_is_refused_with_the_portable_flag ... ok
+test personal_folder_changed_in_settings_is_used_after_a_restart_and_changing_it_back_works ... ok
+test personal_folder_chosen_in_the_folder_dialog_is_stored_and_the_dialog_says_to_restart ... ok
+test personal_folder_default_is_documents_sharex ... ok
+test personal_folder_empty_cfg_is_ignored ... ok
+test personal_folder_named_by_the_environment_alone_is_still_used_over_every_rule ... ok
+test personal_folder_policy_beats_both_cfg_files ... ok
+test personal_folder_portable_file_uses_the_exe_folder_over_policy_and_cfg ... ok
+test personal_folder_portable_flag_uses_the_exe_folder_over_policy_and_cfg ... ok
+test personal_folder_relative_cfg_path_resolves_against_the_exe_folder ... ok
+test personal_folder_sandbox_wins_over_every_other_rule_and_creates_nothing ... ok
+test personal_folder_that_cannot_be_created_falls_back_to_the_default_with_a_notice ... ok
+test restart_now_relaunches_with_silent_and_leaves_the_running_app ... ok
+test sandbox_creates_no_files_and_nothing_is_written_to_the_settings_folder ... ok
+test silent_with_the_tray_icon_off_still_shows_the_main_window ... ok
+test the_first_instance_runs_the_arguments_of_a_second_launch ... ok
+test the_open_buttons_of_the_paths_page_open_the_personal_and_the_screenshots_folder ... ok
+test the_overlay_and_the_toast_write_their_first_frame_marks ... ok
+test the_silent_run_setting_keeps_the_main_window_closed_at_start ... ok
+test without_auto_close_the_app_keeps_running_after_the_upload ... ok
+test without_the_perf_variable_nothing_is_written ... ok
+
+failures:
+
+---- main_window_opens_at_the_saved_size_and_position stdout ----
+
+thread 'main_window_opens_at_the_saved_size_and_position' (4109904) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:1720:5:
+saved position: the window is at (80, 140), expected (120, 140) (two points of rounding allowed)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    main_window_opens_at_the_saved_size_and_position
+
+test result: FAILED. 51 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 131.13s
+
+    Finished `e2e` profile [optimized] target(s) in 0.33s
+     Running tests/e2e/app_lifecycle.rs (target/e2e/build/sharex-desktop/0ead90a2292878a3/out/app_lifecycle-0ead90a2292878a3)
+error: test failed, to rerun pass `-p sharex-desktop --test app_lifecycle`
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test custom_uploader -- --test-threads=1
+
+running 17 tests
+test an_empty_url_template_uses_the_body_an_error_message_template_maps_the_error_a_body_that_is_not_json_says_so ... ok
+test an_image_multipart_without_a_form_name_fails_before_sending_a_text_multipart_without_one_sends_only_its_arguments ... ok
+test an_imported_authorization_header_goes_to_the_secure_store_not_the_json_exporting_it_warns_before_writing_the_credential ... ok
+test data_bodies_input_is_json_escaped_in_a_json_body_and_xml_escaped_in_an_xml_body_other_braces_stay_text ... ok
+test every_editor_tab_edits_its_fields_capabilities_method_parameters_headers_body_types_response_templates_and_variable_menus ... ok
+test form_text_json_url_shortener_and_binary_file_bodies_have_their_content_types_and_payloads ... ok
+test importing_old_files_a_query_string_moves_into_parameters_a_13x_files_dollar_syntax_is_migrated_and_uploads_a_1231_file_is_refused ... ok
+test imports_sxcu_files_by_the_picker_export_all_writes_them_back_and_a_re_import_is_equal ... ok
+test multipart_image_the_file_goes_as_the_form_name_filename_is_url_encoded_in_the_url_only_parameters_and_arguments_are_sent ... ok
+test new_duplicate_remove_search_and_clear_all_edit_the_library_saved_on_disk ... ok
+test opening_a_sxcu_from_the_os_no_only_adds_it_cancel_imports_nothing ... ok
+test opening_a_sxcu_from_the_os_that_cannot_be_read_or_is_not_supported_asks_nothing_and_shows_the_reason ... ok
+test opening_a_sxcu_from_the_os_yes_adds_it_and_makes_it_the_active_uploader_for_its_types_switching_the_default_destinations ... ok
+test opens_from_the_main_navigation_at_1120_by_760_with_the_empty_library_and_the_applied_immediately_status ... FAILED
+test select_asks_through_the_parser_select_window_one_button_per_option_in_a_sharex_select_window_the_clicked_option_goes_into_the_request ... ok
+test test_runs_each_destination_type_against_the_mock_host_and_shows_the_response_the_text_test_asks_for_its_text_first ... ok
+test the_url_syntax_overlay_opens_with_the_sample_response_and_the_result_url_template_evaluates_live_and_close_returns ... ok
+
+failures:
+
+---- opens_from_the_main_navigation_at_1120_by_760_with_the_empty_library_and_the_applied_immediately_status stdout ----
+
+thread 'opens_from_the_main_navigation_at_1120_by_760_with_the_empty_library_and_the_applied_immediately_status' (4117308) panicked at apps/desktop/tests/e2e/custom_uploader.rs:244:9:
+assertion `left == right` failed
+  left: (Some(1080.0), Some(760.0))
+ right: (Some(1120.0), Some(760.0))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    opens_from_the_main_navigation_at_1120_by_760_with_the_empty_library_and_the_applied_immediately_status
+
+test result: FAILED. 16 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.91s
+
+    Finished `e2e` profile [optimized] target(s) in 0.35s
+     Running tests/e2e/custom_uploader.rs (target/e2e/build/sharex-desktop/ecf2cc6a7c52494a/out/custom_uploader-ecf2cc6a7c52494a)
+error: test failed, to rerun pass `-p sharex-desktop --test custom_uploader`
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test history_windows -- --test-threads=1
+
+running 7 tests
+test a_history_window_opens_at_its_saved_size_and_place ... FAILED
+test a_resized_history_window_stores_its_size_and_opens_at_it_again ... ok
+test nothing_is_stored_while_a_history_window_does_not_remember ... ok
+test the_history_window_opens_with_its_search_box ... ok
+test the_image_history_window_opens_with_its_search_box ... ok
+test the_open_history_job_opens_the_window ... ok
+test the_open_image_history_job_opens_the_window ... ok
+
+failures:
+
+---- a_history_window_opens_at_its_saved_size_and_place stdout ----
+
+thread 'a_history_window_opens_at_its_saved_size_and_place' (4117608) panicked at apps/desktop/tests/e2e/history_windows.rs:180:5:
+wanted the default 1300x700: {"height":700.0,"occluded":null,"title":"ShareX - History (0 items)","width":1080.0,"x":0.0,"y":303.0}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_history_window_opens_at_its_saved_size_and_place
+
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.07s
+
+    Finished `e2e` profile [optimized] target(s) in 0.31s
+     Running tests/e2e/history_windows.rs (target/e2e/build/sharex-desktop/65a664f85afb6f82/out/history_windows-65a664f85afb6f82)
+error: test failed, to rerun pass `-p sharex-desktop --test history_windows`
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_capture -- --test-threads=1
+
+running 1 test
+test s_cap_01_region_capture_overlay ... FAILED
+
+failures:
+
+---- s_cap_01_region_capture_overlay stdout ----
+
+thread 's_cap_01_region_capture_overlay' (4118761) panicked at apps/desktop/tests/e2e/visual_capture.rs:157:6:
+called `Result::unwrap()` on an `Err` value: "s-cap-01 (light) differs from its baseline in 6.78% of pixels; s-cap-01 (dark) differs from its baseline in 6.78% of pixels"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    s_cap_01_region_capture_overlay
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.65s
+
+    Finished `e2e` profile [optimized] target(s) in 0.32s
+     Running tests/e2e/visual_capture.rs (target/e2e/build/sharex-desktop/df120e0d4efc2587/out/visual_capture-df120e0d4efc2587)
+error: test failed, to rerun pass `-p sharex-desktop --test visual_capture`
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_editor -- --test-threads=1
+
+running 8 tests
+test s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation ... FAILED
+test s_ed_02_start_screen_and_s_ed_03_new_image ... FAILED
+test s_ed_05_insert_image_s_ed_06_emoji_picker ... ok
+test s_ed_07_effect_parameter_dialog ... FAILED
+test s_ed_08_toolbar_customization ... FAILED
+test s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation ... FAILED
+test s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options ... FAILED
+test s_view_01_the_image_viewer_on_a_grey_picture ... FAILED
+
+failures:
+
+---- s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation stdout ----
+
+thread 's_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation' (4119986) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-04 (dark) differs from its baseline in 0.22% of pixels
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- s_ed_02_start_screen_and_s_ed_03_new_image stdout ----
+
+thread 's_ed_02_start_screen_and_s_ed_03_new_image' (4121569) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-03 (dark) differs from its baseline in 0.25% of pixels
+
+---- s_ed_07_effect_parameter_dialog stdout ----
+
+thread 's_ed_07_effect_parameter_dialog' (4122690) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-07a (dark) differs from its baseline in 0.36% of pixels
+
+---- s_ed_08_toolbar_customization stdout ----
+
+thread 's_ed_08_toolbar_customization' (4123101) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-08 (dark) differs from its baseline in 0.81% of pixels
+
+---- s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation stdout ----
+
+thread 's_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation' (4123365) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-fx-01 (dark) differs from its baseline in 100.00% of pixels
+
+---- s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options stdout ----
+
+thread 's_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options' (4124439) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-pin-02 (dark) differs from its baseline in 100.00% of pixels
+
+---- s_view_01_the_image_viewer_on_a_grey_picture stdout ----
+
+thread 's_view_01_the_image_viewer_on_a_grey_picture' (4127633) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-view-01 (dark) differs from its baseline in 100.00% of pixels
+
+
+failures:
+    s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation
+    s_ed_02_start_screen_and_s_ed_03_new_image
+    s_ed_07_effect_parameter_dialog
+    s_ed_08_toolbar_customization
+    s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation
+    s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options
+    s_view_01_the_image_viewer_on_a_grey_picture
+
+test result: FAILED. 1 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 66.02s
+
+    Finished `e2e` profile [optimized] target(s) in 0.40s
+     Running tests/e2e/visual_editor.rs (target/e2e/build/sharex-desktop/c681573fe74dabf8/out/visual_editor-c681573fe74dabf8)
+error: test failed, to rerun pass `-p sharex-desktop --test visual_editor`
+xtask e2e: 5 suite(s), 85 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask e2e: failing suite(s): app_lifecycle, custom_uploader, history_windows, visual_capture, visual_editor
+exit=1

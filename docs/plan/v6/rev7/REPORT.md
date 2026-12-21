@@ -137,3 +137,51 @@ All six `load` blocks say `quiet=False tries=1` (the A/B used `--quiet-wait 0`, 
 **For the owner (not a task of mine, no code can do it):** before a measuring session close the three Finder windows (or switch "Calculate all sizes" off in View ▸ Show View Options for the `Data` window); then the D-03 check can find the machine quiet and the runs stop being `loaded`.
 
 **NOT VERIFIED:** that closing the Finder windows makes Finder quiet (not done, the windows are the owner's). Command for the owner: close the windows, then `top -l 2 -s 30 -pid $(pgrep -x Finder) -stats pid,command,cpu | tail -1`.
+
+---
+
+## P7-06 · Green CI baseline (2026-12-21/22) — BLOCKED: the 2560×1440 display is not connected
+
+**Result: `cargo xtask ci` did not exit 0 (2 attempts, both red). Not DONE.** The card's own block, `layout_parity` (56 × `not found: window "task-settings"`), did **not** return; the red is a different, environment-caused set.
+
+### What happened
+
+| attempt | command | result |
+|---|---|---|
+| 1 | `caffeinate -d -i sh -c 'cargo xtask ci …'` (`logs/P7-06-ci-1.txt`, 22:50 → 00:09, 80 min) | `xtask e2e: 143 suite(s), 1079 result(s)`; `xtask ci: failing suite(s): app_lifecycle, custom_uploader, history_windows, visual_capture, visual_editor`; `exit=1` |
+| 2 | `cargo xtask e2e --suite app_lifecycle --suite custom_uploader --suite history_windows --suite visual_capture --suite visual_editor` (`logs/P7-06-attempt2-five-suites.txt`) | the same 10 tests FAILED again; `xtask e2e: 5 suite(s), 85 result(s)`; `exit=1` |
+
+Green parts of the same `ci` run (verbatim from `P7-06-ci-1.txt`): `cargo fmt --check` and `clippy --workspace -D warnings` (no output), `orig-check`, `layers`, `boundaries`, `contracts`, `duplicates`, `comments: ok (2096 files, 0 baseline exceptions)`, `ui-rule`, `settings-readers`, `resource-rules`, `i18n`, `trace (enforce, unit): 788 ids checked, 0 with gaps`, `status: up to date`, `fixtures: ok (357 files, 25 rows)`, `fixtures --check-oracle: ok (320 files, 39 rows)`, the e2e clippy and `--lib --test control --test startup`. **`layout_parity: test result: ok. 155 passed; 0 failed … finished in 992.19s`** (in rev6 the same suite had 56 failures; this run did not reproduce them, cause of the old block not established, see below).
+
+`ci` stops at the first failing step, so its last two steps never ran in attempt 1. They were run on their own (`logs/P7-06-ci-tail-steps.txt`): invariant I14 `grep -c '^sx-control '` → `0`; `cargo test --workspace` → **662 test binaries, 5432 passed, 0 failed, exit=0**.
+
+### The cause of the 10 failures (evidence)
+
+`TOOLS/preflight` at the start of this session said two displays (2560×1440 main + 1080×1920). Now:
+
+```
+display 1: 1080x1920 scale=1.0 main=true
+displays=1
+```
+and `system_profiler SPDisplaysDataType` lists only `DELL P2319H: Resolution: 1080 x 1920 … Main Display: Yes`. The failures are all about a window that is wider than that one display, which the product clamps:
+
+| suite / test | assertion text (verbatim) |
+|---|---|
+| `app_lifecycle` · `main_window_opens_at_the_saved_size_and_position` | `saved position: the window is at (80, 140), expected (120, 140)` (saved 1000 × 800 at x = 120 → 120 + 1000 > 1080) |
+| `custom_uploader` · `opens_from_the_main_navigation_at_1120_by_760…` | `left: (Some(1080.0), Some(760.0))  right: (Some(1120.0), Some(760.0))` |
+| `history_windows` · `a_history_window_opens_at_its_saved_size_and_place` | `wanted the default 1300x700: {"height":700.0,…,"width":1080.0,"x":0.0,"y":303.0}` |
+| `visual_capture` · `s_cap_01_region_capture_overlay` | `s-cap-01 (light) differs from its baseline in 6.78% of pixels` (dark: the same) |
+| `visual_editor` · 7 tests | `s-ed-04 (dark) differs … 0.22 %`, `s-ed-07a … 0.36 %`, `s-fx-01 (dark) differs … 100.00 %` and four more |
+
+Power and lock were ruled out (card step 2): `pmset -g log` shows `Display is turned on` at 16:18 with no `off` since, and a `caffeinate` assertion held for the whole run. How the window lookup handles a lost display (step 2) is not the issue here: no window was lost, they opened and were clamped.
+
+**Why this is not a defect to fix in code:** the expected values (1120, 1300, x = 120, the baselines) are those of a wide display; changing them would be the forbidden "change the test to pass", and the product clamping a window to the display is the right behaviour. Before this change of the machine the same suites were green: `rev6/logs/CI-final.txt` ends `failing suite(s): layout_parity` alone (143 suites).
+
+**Not established:** why `layout_parity` failed with 56 × `not found: window "task-settings"` in rev6 and passed now. Attempt 1 ran with `caffeinate -d -i` (card step 1) and on a one-display machine; the rev6 run had neither a recorded caffeinate nor the same display set. I cannot say which factor mattered; it stays an open observation, not a "flake" verdict (R10 asks 10 × alone for that; the card's fallback is for a block that returns, and it did not).
+
+### Status of the card and what follows
+
+- Card: **BLOCKED: `cargo xtask ci` is red on a one-display machine (10 tests of 5 suites that need a width over 1080); two attempts**. Done-when ("two exit 0") not met. The card's fallback principle is applied for the cards after it: **each later card judges `ci` per suite** (the 5 suites above are the known red; everything else must stay as in `P7-06-ci-1.txt`).
+- `apps/desktop/tests/e2e/E2E-REPORT.md` was rewritten by the two runs (rule 10): the seven `visual_editor` cases moved from `pass` to `fail` and the four other rows carry the new failure text. It is committed as the latest result on this machine (display set: one 1080×1920).
+- **For the owner:** reconnect the 2560×1440 display (make it the main display), then run `cargo xtask ci; echo $?` twice. If the first run is green, P7-06 turns DONE with that output; if `layout_parity` shows the old block again, step 3 of the card applies.
+- NOT VERIFIED: the two green `ci` runs; that the 10 tests pass again with the wide display back (they did before, per `CI-final.txt`, but not re-run now).
