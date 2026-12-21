@@ -1,0 +1,17 @@
+started 2026-12-22 03:57:44
+clipboard before: «class utf8», 83390, «class ut16», 166590, string, 34577, Unicode text, 166588
+change counter before: 38
+soak exit code 0
+xtask: quiet check: try 1 of 1: load: 3:57  up 20:10, 2 users, load averages: 11.49 10.07 11.57; busiest: Finder (pid 513) 41.6 %, WindowServer (pid 200) 40.9 %, rustc (pid 41440) 39.8 %, kernel_task 
+[soak-real] run 1: S0 41.7 MB, S0' 83.1 MB (+41.38 MB), 35 file(s) saved, 5 wake/close cycle(s)
+docs/plan/v6/rev7/evidence/P7-05-clipboard-run.sh: line 28: 42227 Terminated: 15          ( last=""; while :; do
+    now=$(cc); if [ "$now" != "$last" ]; then
+        echo "$(date '+%H:%M:%S') counter=$now" >> "$OUT/counter.log"; last=$now;
+    fi; sleep 1;
+done )
+clipboard after:  «class utf8», 83390, «class ut16», 166590, string, 34577, Unicode text, 166588
+CLIPBOARD LISTING: identical before and after
+change counter after: 38
+counter log (a line per change, with the time):
+03:57:44 counter=38
+done 04:03:09; processes left: []

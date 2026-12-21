@@ -1,0 +1,3 @@
+{"label":"","metrics":{"T1c":54.18756866455078,"cycles_done":5.0,"files_saved":35.0,"footprint_s0_after_bytes":94929904.0,"footprint_s0_bytes":38110120.0,"growth_mb":54.18756866455078,"s0_after_mb":90.53221130371094,"s0_mb":36.344642639160156}}
+{"label":"","metrics":{"T1c":55.73444366455078,"cycles_done":5.0,"files_saved":35.0,"footprint_s0_after_bytes":103515144.0,"footprint_s0_bytes":45073344.0,"growth_mb":55.73444366455078,"s0_after_mb":98.71973419189453,"s0_mb":42.98529052734375}}
+{"label":"","metrics":{"T1c":50.39069366455078,"cycles_done":5.0,"files_saved":35.0,"footprint_s0_after_bytes":92931080.0,"footprint_s0_bytes":40092608.0,"growth_mb":50.39069366455078,"s0_after_mb":88.62598419189453,"s0_mb":38.23529052734375}}

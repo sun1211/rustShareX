@@ -1,0 +1,30 @@
+preflight: screen_recording_granted=true accessibility_trusted=true display 1: 1080x1920 scale=1.0 main=true displays=1 
+started 2026-12-22 02:49:11
+clipboard before: «class HTML», 594, «class utf8», 21, «class ut16», 44, string, 21, Unicode text, 42
+=== soak-real (02:49:11)
+exit code 0
+xtask: quiet check: try 1 of 3: load: 2:49  up 19:02, 2 users, load averages: 4.10 3.75 3.42; busiest: Finder (pid 513) 53.5 %, Code Helper (Ren (pid 669) 15.8 %, Code Helper (Ren (pid 668) 15.6 %, WindowServer (pid 200) 15.1 %, k
+xtask: quiet check: try 2 of 3: load: 3:00  up 19:12, 2 users, load averages: 2.18 3.34 3.47; busiest: Finder (pid 513) 54.1 %, Code Helper (Ren (pid 669) 16.0 %, WindowServer (pid 200) 13.0 %, Code Helper (Ren (pid 668) 10.9 %, k
+xtask: quiet check: try 3 of 3: load: 3:10  up 19:23, 2 users, load averages: 2.97 3.86 3.78; busiest: Finder (pid 513) 52.3 %, WindowServer (pid 200) 30.5 %, Code Helper (Ren (pid 669) 14.5 %, kernel_task (pid 0) 13.0 %, Code Hel
+xtask resource: soak-real on /Users/tam/sharex-v7-runs/P7-05/sharex-desktop-p705 (3 run(s))
+[soak-real] run 1: S0 36.3 MB, S0' 90.5 MB (+54.19 MB), 35 file(s) saved, 5 wake/close cycle(s)
+[soak-real] run 2: S0 43.0 MB, S0' 98.7 MB (+55.73 MB), 35 file(s) saved, 5 wake/close cycle(s)
+[soak-real] run 3: S0 38.2 MB, S0' 88.6 MB (+50.39 MB), 35 file(s) saved, 5 wake/close cycle(s)
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-05/soak-real/soak-real.json
+load: quiet=False tries=3
+  note: release build, real full-screen captures of the displays that are on, save-only seed; 35 captures and 5 wake/close cycles (RR-12). The 4K and 5760x2160 pictures of plan section 1.1 cannot be made on these displays
+=== peak-real (03:26:41)
+exit code 0
+xtask: quiet check: try 1 of 3: load: 3:27  up 19:39, 2 users, load averages: 29.65 16.49 9.23; busiest: Finder (pid 513) 42.0 %, mds_stores (pid 315) 37.0 %, WindowServer (pid 200) 31.1 %, Code Helper (pid 1010) 28.2 %, kernel_ta
+xtask: quiet check: try 2 of 3: load: 3:37  up 19:50, 2 users, load averages: 36.30 23.76 16.83; busiest: WindowServer (pid 200) 27.8 %, kernel_task (pid 0) 24.0 %, Code Helper (pid 1010) 18.6 %, Code Helper (Ren (pid 669) 15.4 %,
+xtask: quiet check: try 3 of 3: load: 3:48  up 20 hrs, 2 users, load averages: 5.05 10.15 14.24; busiest: Finder (pid 513) 50.9 %, WindowServer (pid 200) 25.7 %, kernel_task (pid 0) 17.2 %, Code Helper (Ren (pid 669) 16.9 %, Code 
+xtask resource: peak-real on /Users/tam/sharex-v7-runs/P7-05/sharex-desktop-p705 (3 run(s))
+[peak-real] run 1: before the press 42.2 MB, peak 94.0 MB, +51.8 MB
+[peak-real] run 2: before the press 40.0 MB, peak 88.2 MB, +48.2 MB
+[peak-real] run 3: before the press 40.7 MB, peak 88.0 MB, +47.4 MB
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-05/peak-real/peak-real.json
+load: quiet=False tries=3
+  note: release build, one real full-screen capture per run, the footprint read about four times a second for 6 s (RR-13, observational: a peak between two reads is missed)
+clipboard after:  «class HTML», 398, «class utf8», 97, «class ut16», 192, string, 71, Unicode text, 190
+CLIPBOARD: DIFFERENT
+done 03:49:11; processes left: []

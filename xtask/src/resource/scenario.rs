@@ -9,7 +9,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use super::hotkey::{ESCAPE_KEY, HotkeyOptions, Press, REGION_KEY, split_marks, t3e_metric_name};
+use super::hotkey::{
+    CAPTURE_KEY, ESCAPE_KEY, HotkeyOptions, Press, REGION_KEY, SOAK_CYCLES, split_marks, t3e_metric_name,
+};
 use super::report::{Metrics, Outcome, Run, append_run};
 use super::sample::{Footprint, ProcessSample, Sampler, wakeups_in_window};
 use super::size as size_report;
@@ -39,13 +41,17 @@ pub(crate) enum Scenario {
     Soak35,
     /// Real hotkey presses (Ctrl+Option+1) on the release build, one run per press (card P7-04).
     HotkeyReal,
+    /// The release soak with real key presses and real wake/close cycles (card P7-05, RR-12).
+    SoakReal,
+    /// The peak footprint around one real capture (card P7-05, RR-13).
+    PeakReal,
     /// The binary on disk.
     Size,
 }
 
 impl Scenario {
     /// All scenarios, in the order `--help` lists them.
-    pub(crate) const ALL: [Scenario; 12] = [
+    pub(crate) const ALL: [Scenario; 14] = [
         Scenario::StartSilent,
         Scenario::StartWindow,
         Scenario::IdleReal,
@@ -57,6 +63,8 @@ impl Scenario {
         Scenario::WakeCapture,
         Scenario::Soak35,
         Scenario::HotkeyReal,
+        Scenario::SoakReal,
+        Scenario::PeakReal,
         Scenario::Size,
     ];
 
@@ -74,6 +82,8 @@ impl Scenario {
             Scenario::WakeCapture => "wake-capture",
             Scenario::Soak35 => "soak-35",
             Scenario::HotkeyReal => "hotkey-real",
+            Scenario::SoakReal => "soak-real",
+            Scenario::PeakReal => "peak-real",
             Scenario::Size => "size",
         }
     }
@@ -107,6 +117,8 @@ impl Scenario {
             | Scenario::IdleTray
             | Scenario::IdleMatrix
             | Scenario::IdleWindow
+            | Scenario::SoakReal
+            | Scenario::PeakReal
             | Scenario::Soak35 => 3,
             Scenario::Size => 1,
         }
@@ -150,6 +162,8 @@ pub(crate) fn launch_args(scenario: Scenario) -> Vec<String> {
         | Scenario::WakeMain
         | Scenario::WakeCapture
         | Scenario::HotkeyReal
+        | Scenario::SoakReal
+        | Scenario::PeakReal
         | Scenario::Soak35 => silent_args(false, false),
         // The mode plan §2 measured
         Scenario::IdleTray => silent_args(true, true),
@@ -319,6 +333,11 @@ impl App {
     /// The process id of the app.
     fn pid(&self) -> u32 {
         self.child.id()
+    }
+
+    /// Sleeps `secs` seconds from now.
+    fn wait_for(&self, secs: u64) {
+        std::thread::sleep(Duration::from_secs(secs));
     }
 
     /// Sleeps until `secs` seconds after the launch (a moment already past returns at once).
@@ -640,6 +659,8 @@ pub(crate) fn gate_metrics(scenario: Scenario, offsets: &[u64], metrics: &mut Me
         | Scenario::WakeCapture
         | Scenario::Soak35
         | Scenario::HotkeyReal
+        | Scenario::SoakReal
+        | Scenario::PeakReal
         | Scenario::Size => {}
     }
 }
@@ -799,15 +820,7 @@ fn hotkey_real(ctx: &Ctx) -> Result<Outcome, String> {
     let options = ctx.hotkey;
     let timing = options.timing;
     let mut outcome = Outcome::default();
-    // STOP-0 (plan R13): another ShareX would answer the hotkey instead of the app under test, so nothing is started and no key
-    // is typed while one runs
-    let others = ctx.sampler.other_instances()?;
-    // Any other instance stops the scenario here
-    if !others.is_empty() {
-        return Err(format!(
-            "STOP-0: another sharex-desktop is running (pid {others:?}); its hotkey would answer instead of the app under test, so nothing was started and no key was typed"
-        ));
-    }
+    require_no_other_instance(ctx)?;
     let displays = ctx.sampler.display_count()?;
     // D-02: the plain gate name only for the tray state with both displays on
     let t3e = t3e_metric_name(displays, options.window_open);
@@ -823,7 +836,7 @@ fn hotkey_real(ctx: &Ctx) -> Result<Outcome, String> {
     } else {
         "tray_ready"
     };
-    let mut app = hotkey_start(ctx, &args, ready)?;
+    let mut app = hotkey_start(ctx, Scenario::HotkeyReal, &args, ready, timing.settle_secs)?;
     let (mut restarts, mut incomplete, mut unsplit) = (0, 0, 0);
     // One run per press
     for n in 1..=ctx.runs {
@@ -882,7 +895,7 @@ fn hotkey_real(ctx: &Ctx) -> Result<Outcome, String> {
         } else {
             restarts += 1;
             app.stop();
-            app = hotkey_start(ctx, &args, ready)?;
+            app = hotkey_start(ctx, Scenario::HotkeyReal, &args, ready, timing.settle_secs)?;
         }
         ctx.finish(
             &mut outcome,
@@ -924,14 +937,193 @@ fn hotkey_real(ctx: &Ctx) -> Result<Outcome, String> {
     Ok(outcome)
 }
 
+/// STOP-0 (plan R13): another ShareX would answer the hotkey instead of the app under test, so nothing is started and no key
+/// is typed while one runs.
+fn require_no_other_instance(ctx: &Ctx) -> Result<(), String> {
+    let others = ctx.sampler.other_instances()?;
+    // Any other instance stops the scenario here
+    if !others.is_empty() {
+        return Err(format!(
+            "STOP-0: another sharex-desktop is running (pid {others:?}); its hotkey would answer instead of the app under test, so nothing was started and no key was typed"
+        ));
+    }
+    Ok(())
+}
+
+/// The files under `dir` and its sub-folders (a folder that is not there has none).
+fn count_files(dir: &Path) -> usize {
+    // A folder that cannot be read has no files
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    // Folders are walked, everything else is one file
+    entries
+        .filter_map(Result::ok)
+        .map(|entry| {
+            let path = entry.path();
+            // A folder is walked, a file counts one
+            if path.is_dir() { count_files(&path) } else { 1 }
+        })
+        .sum()
+}
+
+/// `soak-real` (card P7-05, recipe RR-12): the tray state, S0 at +60 s, 35 real full-screen captures 4 s apart, 5 cycles of a
+/// real wake (the second launch) and a real close (`axclose`), 90 s, S0′. The captures only save (seed), so the clipboard of the
+/// person running it stays as it was. The run holds the files the app saved and `T1c`, the growth S0′ − S0 in MiB.
+fn soak_real(ctx: &Ctx) -> Result<Outcome, String> {
+    let soak = ctx.hotkey.soak;
+    let mut outcome = Outcome::default();
+    require_no_other_instance(ctx)?;
+    let args = launch_args(Scenario::SoakReal);
+    // One launch and one whole soak per run
+    for n in 1..=ctx.runs {
+        // No warm-up wait here: S0 is read at its own time after the launch
+        let mut app = hotkey_start(ctx, Scenario::SoakReal, &args, "tray_ready", 0)?;
+        app.wait_until(soak.s0_secs);
+        app.require_alive("S0")?;
+        let mut metrics = Metrics::new();
+        let (s0, _) = ctx.sampler.physical_footprint_bytes(app.pid())?;
+        record_bytes(&mut metrics, "s0", s0);
+        // The 35 captures
+        for _ in 0..SOAK_CAPTURES {
+            app.require_alive("a capture")?;
+            ctx.sampler.press_key(CAPTURE_KEY.0, CAPTURE_KEY.1)?;
+            std::thread::sleep(soak.capture_gap);
+        }
+        // The cycles: a second launch wakes the app (RR-6), `axclose` closes its windows (RR-7); a window that stays open ends
+        // the cycles (the card's fallback: the scenario is then reduced to the captures, and says so)
+        let mut cycles = 0;
+        let mut reduced = None;
+        // Up to five cycles of a wake and a close
+        for cycle in 1..=SOAK_CYCLES {
+            app.require_alive("a wake")?;
+            let (mut second, _) = spawn(&ctx.bin, &[], &app.ws)?;
+            let status = second.wait().map_err(|e| format!("second launch: {e}"))?;
+            // A second launch that did not forward ends the cycles
+            if !status.success() {
+                reduced = Some(format!("cycle {cycle}: the second launch exited with {status}"));
+                break;
+            }
+            std::thread::sleep(soak.cycle_pause);
+            ctx.sampler.close_windows(app.pid())?;
+            std::thread::sleep(soak.cycle_pause);
+            // A window still on screen after the close ends the cycles
+            if ctx.sampler.onscreen_windows(app.pid())? != 0 {
+                reduced = Some(format!(
+                    "cycle {cycle}: a window was still on screen after the close"
+                ));
+                break;
+            }
+            cycles += 1;
+        }
+        app.wait_for(soak.final_secs);
+        app.require_alive("S0'")?;
+        let (s1, _) = ctx.sampler.physical_footprint_bytes(app.pid())?;
+        record_bytes(&mut metrics, "s0_after", s1);
+        let files = count_files(&app.ws.personal().join("Screenshots"));
+        let growth = (s1 as f64 - s0 as f64) / MIB;
+        metrics.insert("s0_mb".to_owned(), Some(mib(s0)));
+        metrics.insert("s0_after_mb".to_owned(), Some(mib(s1)));
+        metrics.insert("growth_mb".to_owned(), Some(growth));
+        metrics.insert("T1c".to_owned(), Some(growth));
+        metrics.insert("files_saved".to_owned(), Some(files as f64));
+        metrics.insert("cycles_done".to_owned(), Some(cycles as f64));
+        println!(
+            "[soak-real] run {n}: S0 {:.1} MB, S0' {:.1} MB ({growth:+.2} MB), {files} file(s) saved, {cycles} wake/close cycle(s)",
+            mib(s0),
+            mib(s1)
+        );
+        // A reduced scenario is said, so the reader does not take it for the whole soak
+        if let Some(why) = reduced {
+            outcome.notes.push(format!(
+                "run {n}: reduced scenario, {why}; the 35 captures and S0' stand"
+            ));
+        }
+        app.stop();
+        ctx.finish(
+            &mut outcome,
+            Run {
+                label: String::new(),
+                metrics,
+            },
+        )?;
+        // RR-12 "the 35 files exist": fewer means the soak was not the soak (a failed capture), so the run fails after it is kept
+        if files != SOAK_CAPTURES {
+            return Err(format!(
+                "soak-real run {n}: {files} of {SOAK_CAPTURES} captures saved a file"
+            ));
+        }
+    }
+    outcome.notes.push(format!(
+        "release build, real full-screen captures of the displays that are on, save-only seed; {SOAK_CAPTURES} captures and {SOAK_CYCLES} wake/close cycles (RR-12). The 4K and 5760x2160 pictures of plan section 1.1 cannot be made on these displays"
+    ));
+    Ok(outcome)
+}
+
+/// `peak-real` (card P7-05, recipe RR-13): the footprint of the tray-state app read about four times a second for 6 s around one
+/// real full-screen capture; the run holds the value just before the press, the highest value, and their difference in MiB.
+/// Observational: a peak between two reads is missed.
+fn peak_real(ctx: &Ctx) -> Result<Outcome, String> {
+    let soak = ctx.hotkey.soak;
+    let mut outcome = Outcome::default();
+    require_no_other_instance(ctx)?;
+    let args = launch_args(Scenario::PeakReal);
+    // One launch and one capture per run
+    for n in 1..=ctx.runs {
+        let app = hotkey_start(
+            ctx,
+            Scenario::PeakReal,
+            &args,
+            "tray_ready",
+            ctx.hotkey.timing.settle_secs,
+        )?;
+        // The value just before the key
+        let (pre, _) = ctx.sampler.physical_footprint_bytes(app.pid())?;
+        ctx.sampler.press_key(CAPTURE_KEY.0, CAPTURE_KEY.1)?;
+        let from = Instant::now();
+        let mut peak = pre;
+        // The reads until the window ends
+        while from.elapsed() < soak.peak_window {
+            std::thread::sleep(soak.peak_interval);
+            peak = peak.max(ctx.sampler.physical_footprint_bytes(app.pid())?.0);
+        }
+        let over = (peak - pre) as f64 / MIB;
+        let mut metrics = Metrics::new();
+        metrics.insert("pre_press_bytes".to_owned(), Some(pre as f64));
+        metrics.insert("peak_bytes".to_owned(), Some(peak as f64));
+        metrics.insert("peak_over_pre_mb".to_owned(), Some(over));
+        println!(
+            "[peak-real] run {n}: before the press {:.1} MB, peak {:.1} MB, +{over:.1} MB",
+            mib(pre),
+            mib(peak)
+        );
+        ctx.finish(
+            &mut outcome,
+            Run {
+                label: String::new(),
+                metrics,
+            },
+        )?;
+    }
+    outcome.notes.push("release build, one real full-screen capture per run, the footprint read about four times a second for 6 s (RR-13, observational: a peak between two reads is missed)".to_owned());
+    Ok(outcome)
+}
+
 /// Starts the app for `hotkey-real` and waits until it is up (`ready` mark) and its start-up has settled.
-fn hotkey_start(ctx: &Ctx, args: &[String], ready: &str) -> Result<App, String> {
-    let app = App::launch(&ctx.bin, args, Scenario::HotkeyReal)?;
+fn hotkey_start(
+    ctx: &Ctx,
+    scenario: Scenario,
+    args: &[String],
+    ready: &str,
+    settle_secs: u64,
+) -> Result<App, String> {
+    // The scenario decides the seed, so a soak is seeded as a soak
+    let app = App::launch(&ctx.bin, args, scenario)?;
     // The mark says the tray (or the window) exists; without it no key may be typed
     app.wait_mark(ready, app.started, Duration::from_secs(10))
         .ok_or(format!("the app wrote no `{ready}` mark within 10 s"))?;
     // The warm-up of the start has finished (P-05 waited 12 s) before the first press
-    app.wait_until(ctx.hotkey.timing.settle_secs);
+    app.wait_until(settle_secs);
     Ok(app)
 }
 
@@ -1288,7 +1480,7 @@ fn save_soak_samples(ctx: &Ctx, run: usize, point: &str, pid: u32) -> Result<(),
 }
 
 /// Captures in one soak and editor cycles in it (plan §1.1 S0′).
-const SOAK_CAPTURES: usize = 35;
+pub(crate) const SOAK_CAPTURES: usize = 35;
 /// Editor open/close cycles of the soak.
 const SOAK_EDITOR_CYCLES: usize = 5;
 
@@ -1385,6 +1577,8 @@ pub(crate) fn run(ctx: &Ctx, scenario: Scenario) -> Result<Outcome, String> {
         Scenario::WakeCapture => wake_capture(ctx),
         Scenario::Soak35 => soak(ctx),
         Scenario::HotkeyReal => hotkey_real(ctx),
+        Scenario::SoakReal => soak_real(ctx),
+        Scenario::PeakReal => peak_real(ctx),
         Scenario::Size => size(ctx),
     }
 }

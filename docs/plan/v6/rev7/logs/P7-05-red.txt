@@ -1,0 +1,27 @@
+# P7-05 red: the release soak and peak cases against stubs (2026-12-22)
+test resource_cases::p7_04_resource::soak_real_counts_the_saved_files ... FAILED
+test resource_cases::p7_04_resource::soak_real_seeds_save_only_so_the_clipboard_is_untouched ... FAILED
+test resource_cases::p7_04_resource::soak_real_fails_when_a_capture_saved_no_file ... FAILED
+test resource_cases::p7_04_resource::peak_real_reports_the_peak_over_the_value_before_the_press ... FAILED
+test resource_cases::p7_04_resource::the_winlist_summary_line_gives_the_windows_on_screen ... FAILED
+test resource_cases::p7_04_resource::soak_real_stops_the_cycles_when_a_window_stays_open ... FAILED
+thread 'resource_cases::p7_04_resource::soak_real_counts_the_saved_files' (5156176) panicked at xtask/tests/resource.rs:1954:81:
+called `Result::unwrap()` on an `Err` value: "soak-real is not built"
+thread 'resource_cases::p7_04_resource::soak_real_seeds_save_only_so_the_clipboard_is_untouched' (5156178) panicked at xtask/tests/resource.rs:1937:67:
+called `Result::unwrap()` on an `Err` value: "soak-real is not built"
+thread 'resource_cases::p7_04_resource::soak_real_fails_when_a_capture_saved_no_file' (5156177) panicked at xtask/tests/resource.rs:1980:13:
+soak-real is not built
+thread 'resource_cases::p7_04_resource::peak_real_reports_the_peak_over_the_value_before_the_press' (5156175) panicked at xtask/tests/resource.rs:2020:81:
+called `Result::unwrap()` on an `Err` value: "peak-real is not built"
+thread 'resource_cases::p7_04_resource::the_winlist_summary_line_gives_the_windows_on_screen' (5156185) panicked at xtask/tests/resource.rs:1925:13:
+assertion `left == right` failed
+  left: None
+thread 'resource_cases::p7_04_resource::soak_real_stops_the_cycles_when_a_window_stays_open' (5156179) panicked at xtask/tests/resource.rs:1992:81:
+called `Result::unwrap()` on an `Err` value: "soak-real is not built"
+test result: FAILED. 11 passed; 6 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.13s
+error: test failed, to rerun pass `-p xtask --test resource`
+test result: FAILED. 11 passed; 6 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.12s
+test resource_cases::p7_04_resource::winlist_counts_the_normal_windows_on_screen ... FAILED
+thread 'resource_cases::p7_04_resource::winlist_counts_the_normal_windows_on_screen' (5206739) panicked at xtask/tests/resource.rs:1931:13:
+  left: Some(3)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 57 filtered out; finished in 0.00s

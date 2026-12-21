@@ -1440,10 +1440,11 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
 
         use super::*;
         use crate::resource::hotkey::{
-            ESCAPE_KEY, HotkeyOptions, REGION_KEY, Timing, parse_frontmost, split_marks, t3e_metric_name,
+            CAPTURE_KEY, ESCAPE_KEY, HotkeyOptions, REGION_KEY, SOAK_CYCLES, SoakTiming, Timing,
+            parse_frontmost, parse_winlist, split_marks, t3e_metric_name,
         };
         use crate::resource::sample::TopRow;
-        use crate::resource::scenario::{Ctx, SoakPhase, run};
+        use crate::resource::scenario::{Ctx, SOAK_CAPTURES, SoakPhase, run};
 
         /// The perf file of the real P-05 run (10 presses, 2 displays, build 4adcb05f) and the table `P-05-parse.py` printed
         /// from it: two programs, one input. The Rust parser must give the table's numbers.
@@ -1615,6 +1616,16 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
             presses: Cell<u32>,
             /// Whether the app writes all six marks of a capture (a build from before card P-05 writes two).
             six_marks: bool,
+            /// The footprints `physical_footprint_bytes` answers, first call first; 41,000,000 B when the list is empty.
+            footprints: RefCell<VecDeque<u64>>,
+            /// How many times the windows were closed.
+            closed: Cell<u32>,
+            /// What each `onscreen_windows` call answers; 0 when the list is empty.
+            windows_left: RefCell<VecDeque<usize>>,
+            /// The full-screen capture (counted from 1) that saves no file.
+            drop_capture: Option<u32>,
+            /// The full-screen captures typed so far.
+            captures: Cell<u32>,
         }
 
         impl Keys {
@@ -1627,6 +1638,11 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
                     front: RefCell::new(VecDeque::new()),
                     presses: Cell::new(0),
                     six_marks: true,
+                    footprints: RefCell::new(VecDeque::new()),
+                    closed: Cell::new(0),
+                    windows_left: RefCell::new(VecDeque::new()),
+                    drop_capture: None,
+                    captures: Cell::new(0),
                 }
             }
         }
@@ -1636,7 +1652,10 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
                 Err("not used by hotkey-real".to_owned())
             }
             fn physical_footprint_bytes(&self, _pid: u32) -> Result<(u64, &'static str), String> {
-                Err("not used by hotkey-real".to_owned())
+                Ok((
+                    self.footprints.borrow_mut().pop_front().unwrap_or(41_000_000),
+                    "fake",
+                ))
             }
             fn process(&self, _pid: u32) -> Result<ProcessSample, String> {
                 Err("not used by hotkey-real".to_owned())
@@ -1658,6 +1677,21 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
             }
             fn press_key(&self, code: u16, modifiers: &str) -> Result<(), String> {
                 self.typed.borrow_mut().push((code, modifiers.to_owned()));
+                // The full-screen hotkey reaches the app, which saves a picture under the personal folder (unless this one is lost)
+                if code == 19 {
+                    let n = self.captures.get() + 1;
+                    self.captures.set(n);
+                    // The picture of this capture is saved, unless it is the lost one
+                    if self.drop_capture != Some(n) {
+                        let personal =
+                            std::fs::read_to_string(format!("{}.personal", self.trigger.display()))
+                                .map_err(|e| format!("no app yet: {e}"))?;
+                        let folder = Path::new(personal.trim()).join("Screenshots").join("2026-12");
+                        std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+                        std::fs::write(folder.join(format!("capture-{n}.png")), b"png")
+                            .map_err(|e| e.to_string())?;
+                    }
+                }
                 // The region hotkey reaches the app, which writes the six marks of a capture: 390 ms from press to first frame on
                 // the first press and one more with every press, so that a harness that read another press's marks is seen
                 if code == 18 {
@@ -1698,6 +1732,13 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
             fn display_count(&self) -> Result<usize, String> {
                 Ok(self.displays)
             }
+            fn close_windows(&self, _pid: u32) -> Result<(), String> {
+                self.closed.set(self.closed.get() + 1);
+                Ok(())
+            }
+            fn onscreen_windows(&self, _pid: u32) -> Result<usize, String> {
+                Ok(self.windows_left.borrow_mut().pop_front().unwrap_or(0))
+            }
         }
 
         /// A stand-in for the app: it writes the first marks, records where its perf file is and what it was started with (its
@@ -1707,12 +1748,15 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
             let script = dir.join("app.sh");
             let text = format!(
                 "#!/bin/sh\n\
-                 echo \"[perf] +0.0ms main_entered\" > \"$SHAREX_PERF_FILE\"\n\
-                 echo \"[perf] +1.0ms tray_ready\" >> \"$SHAREX_PERF_FILE\"\n\
-                 echo \"[perf] +2.0ms main_window_first_frame\" >> \"$SHAREX_PERF_FILE\"\n\
+                 if [ -f '{t}.pid' ] && kill -0 \"$(cat '{t}.pid')\" 2>/dev/null; then echo wake >> '{t}.wakes'; exit 0; fi\n\
+                 echo $$ > '{t}.pid'\n\
+                 echo \"$SHAREX_PERSONAL_FOLDER\" > '{t}.personal'\n\
                  echo \"$SHAREX_PERF_FILE\" > '{t}'\n\
                  echo \"$*\" >> '{t}.args'\n\
                  cat \"$SHAREX_PERSONAL_FOLDER/ApplicationConfig.json\" >> '{t}.seed'\n\
+                 echo \"[perf] +0.0ms main_entered\" > \"$SHAREX_PERF_FILE\"\n\
+                 echo \"[perf] +1.0ms tray_ready\" >> \"$SHAREX_PERF_FILE\"\n\
+                 echo \"[perf] +2.0ms main_window_first_frame\" >> \"$SHAREX_PERF_FILE\"\n\
                  exec sleep 300\n",
                 t = trigger.display()
             );
@@ -1731,6 +1775,14 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
                     overlay_wait: Duration::from_secs(2),
                     after_overlay: Duration::ZERO,
                     after_escape: Duration::ZERO,
+                },
+                soak: SoakTiming {
+                    s0_secs: 0,
+                    capture_gap: Duration::ZERO,
+                    cycle_pause: Duration::ZERO,
+                    final_secs: 0,
+                    peak_window: Duration::from_millis(300),
+                    peak_interval: Duration::from_millis(20),
                 },
             }
         }
@@ -1862,6 +1914,133 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
                 "{:?}",
                 outcome.notes
             );
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        // ---- card P7-05: the release soak and the peak, with real key presses ----
+
+        /// Covers: [P7-05] RR-7: the windows of the app that count are the normal ones (layer 0) that are on screen. A real
+        /// `winlist` after a close (2026-12-22) still listed `onscreen layer=3 size=400x68 name="toast"`: the toast is not the
+        /// window that was closed, and neither is a desktop-level window of another layer
+        #[test]
+        fn winlist_counts_the_normal_windows_on_screen() {
+            let text = "onscreen layer=0 size=900x752 name=\"ShareX\"\nonscreen layer=3 size=400x68 name=\"toast\"\n\
+                onscreen layer=-2147483603 size=1080x1920 name=\"\"\noffscreen layer=0 size=10x10 name=\"hidden\"\n\
+                total=8 onscreen=3\n";
+            // 1. One normal window on screen: the toast, the desktop-level window and the off-screen one do not count
+            assert_eq!(parse_winlist(text), Some(1));
+            // 2. After the close only the toast is left: no window
+            assert_eq!(
+                parse_winlist("onscreen layer=3 size=400x68 name=\"toast\"\ntotal=8 onscreen=1\n"),
+                Some(0)
+            );
+            assert_eq!(parse_winlist("total=0 onscreen=0\n"), Some(0));
+            // 3. A tool that printed its usage has no summary line, so no answer
+            assert_eq!(parse_winlist("usage: winlist <pid>\n"), None);
+        }
+
+        /// Covers: [P7-05] `soak_real_seeds_save_only_so_the_clipboard_is_untouched`: the soak starts the app with `-silent` on the
+        /// seed whose after-capture job only saves the picture, so 35 real captures never overwrite the clipboard of the person
+        /// running the measurement, and the keys are the full-screen capture, not the region one
+        #[test]
+        fn soak_real_seeds_save_only_so_the_clipboard_is_untouched() {
+            // The seed the app was started on, as the stand-in app copied it
+            let (dir, trigger, app) = arena("soakseed");
+            let keys = Keys::new(trigger.clone());
+            run(&ctx(&keys, &app, 1, fast()), Scenario::SoakReal).unwrap();
+            let seed = std::fs::read_to_string(format!("{}.seed", trigger.display())).unwrap();
+            assert!(seed.contains(r#""UseDefaultAfterCaptureJob": true"#), "{seed}");
+            assert!(seed.contains(r#""AfterCaptureJob": "SaveImageToFile""#), "{seed}");
+            assert!(!seed.contains("Clipboard"), "{seed}");
+            assert_eq!(CAPTURE_KEY, (19, "ca"));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// Covers: [P7-05] `soak_real_counts_the_saved_files`: 35 captures, 5 wake and close cycles, S0 and S0' read in bytes; the
+        /// run holds the number of files the app saved and T1c, the growth in MiB
+        #[test]
+        fn soak_real_counts_the_saved_files() {
+            let (dir, trigger, app) = arena("soakcount");
+            let keys = Keys::new(trigger.clone());
+            // S0 is the first read, S0' the second: 2 MiB more
+            keys.footprints.borrow_mut().extend([41_000_000, 43_097_152]);
+            let outcome = run(&ctx(&keys, &app, 1, fast()), Scenario::SoakReal).unwrap();
+            // 1. The keys: 35 full-screen captures, nothing else
+            assert_eq!(SOAK_CAPTURES, 35);
+            assert_eq!(*keys.typed.borrow(), vec![(19, "ca".to_owned()); 35]);
+            // 2. Five wakes (the second launch of the app) and five closes
+            assert_eq!(SOAK_CYCLES, 5);
+            let wakes = std::fs::read_to_string(format!("{}.wakes", trigger.display())).unwrap();
+            assert_eq!(wakes.lines().count(), 5);
+            assert_eq!(keys.closed.get(), 5);
+            // 3. The run: files, bytes and the growth
+            let m = |name: &str| outcome.runs[0].metrics.get(name).copied().flatten();
+            assert_eq!(m("files_saved"), Some(35.0), "{:?}", outcome.runs[0].metrics);
+            assert_eq!(m("footprint_s0_bytes"), Some(41_000_000.0));
+            assert_eq!(m("footprint_s0_after_bytes"), Some(43_097_152.0));
+            assert_eq!(m("T1c"), Some(2.0));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// Covers: [P7-05] RR-12 "the 35 files exist": a capture that saved no file fails the run, with the count, and the app is
+        /// stopped
+        #[test]
+        fn soak_real_fails_when_a_capture_saved_no_file() {
+            // A capture that saved no file ends the run with the count
+            let (dir, trigger, app) = arena("soaklost");
+            let mut keys = Keys::new(trigger);
+            keys.drop_capture = Some(7);
+            let err = run(&ctx(&keys, &app, 1, fast()), Scenario::SoakReal).unwrap_err();
+            assert!(err.contains("34 of 35"), "{err}");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// Covers: [P7-05] the card's fallback: when a close leaves a window on screen the cycles stop, the 35 captures and the
+        /// final read still count, and the notes say the scenario was reduced
+        #[test]
+        fn soak_real_stops_the_cycles_when_a_window_stays_open() {
+            let (dir, trigger, app) = arena("soakreduced");
+            let keys = Keys::new(trigger);
+            // The first close leaves one window on screen
+            keys.windows_left.borrow_mut().push_back(1);
+            let outcome = run(&ctx(&keys, &app, 1, fast()), Scenario::SoakReal).unwrap();
+            assert_eq!(
+                keys.closed.get(),
+                1,
+                "the cycles stop at the first close that fails"
+            );
+            assert_eq!(
+                outcome.runs[0].metrics.get("files_saved").copied().flatten(),
+                Some(35.0)
+            );
+            assert!(
+                outcome.notes.iter().any(|n| n.contains("reduced")),
+                "{:?}",
+                outcome.notes
+            );
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// Covers: [P7-05] RR-13: one capture, the footprint read about four times a second around it; the run holds the value
+        /// just before the press, the highest value and their difference in MiB
+        #[test]
+        fn peak_real_reports_the_peak_over_the_value_before_the_press() {
+            let (dir, trigger, app) = arena("peak");
+            let keys = Keys::new(trigger);
+            // Before the press 40 MB; then the capture climbs to 90 MB and falls back
+            keys.footprints.borrow_mut().extend([
+                40_000_000, 40_000_000, 41_000_000, 75_000_000, 90_000_000, 60_000_000,
+            ]);
+            let outcome = run(&ctx(&keys, &app, 1, fast()), Scenario::PeakReal).unwrap();
+            assert_eq!(
+                *keys.typed.borrow(),
+                vec![(19, "ca".to_owned())],
+                "one press, no Escape"
+            );
+            let m = |name: &str| outcome.runs[0].metrics.get(name).copied().flatten();
+            assert_eq!(m("pre_press_bytes"), Some(40_000_000.0));
+            assert_eq!(m("peak_bytes"), Some(90_000_000.0));
+            assert_eq!(m("peak_over_pre_mb"), Some(50_000_000.0 / 1_048_576.0));
             let _ = std::fs::remove_dir_all(&dir);
         }
 

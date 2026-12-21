@@ -1,0 +1,4 @@
+xtask: quiet check: try 1 of 1: load: 3:57  up 20:10, 2 users, load averages: 11.49 10.07 11.57; busiest: Finder (pid 513) 41.6 %, WindowServer (pid 200) 40.9 %, rustc (pid 41440) 39.8 %, kernel_task (pid 0) 21.2 %, Code Helper (Ren (pid 669) 17.8 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: soak-real on /Users/tam/sharex-v7-runs/P7-05c/sharex-desktop-p705c (1 run(s))
+[soak-real] run 1: S0 41.7 MB, S0' 83.1 MB (+41.38 MB), 35 file(s) saved, 5 wake/close cycle(s)
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-05c/soak/soak-real.json

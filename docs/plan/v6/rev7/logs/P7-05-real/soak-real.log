@@ -1,0 +1,8 @@
+xtask: quiet check: try 1 of 3: load: 2:49  up 19:02, 2 users, load averages: 4.10 3.75 3.42; busiest: Finder (pid 513) 53.5 %, Code Helper (Ren (pid 669) 15.8 %, Code Helper (Ren (pid 668) 15.6 %, WindowServer (pid 200) 15.1 %, kernel_task (pid 0) 11.4 %; not quiet, waiting 600 s
+xtask: quiet check: try 2 of 3: load: 3:00  up 19:12, 2 users, load averages: 2.18 3.34 3.47; busiest: Finder (pid 513) 54.1 %, Code Helper (Ren (pid 669) 16.0 %, WindowServer (pid 200) 13.0 %, Code Helper (Ren (pid 668) 10.9 %, kernel_task (pid 0) 10.2 %; not quiet, waiting 600 s
+xtask: quiet check: try 3 of 3: load: 3:10  up 19:23, 2 users, load averages: 2.97 3.86 3.78; busiest: Finder (pid 513) 52.3 %, WindowServer (pid 200) 30.5 %, Code Helper (Ren (pid 669) 14.5 %, kernel_task (pid 0) 13.0 %, Code Helper (Ren (pid 668) 7.5 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: soak-real on /Users/tam/sharex-v7-runs/P7-05/sharex-desktop-p705 (3 run(s))
+[soak-real] run 1: S0 36.3 MB, S0' 90.5 MB (+54.19 MB), 35 file(s) saved, 5 wake/close cycle(s)
+[soak-real] run 2: S0 43.0 MB, S0' 98.7 MB (+55.73 MB), 35 file(s) saved, 5 wake/close cycle(s)
+[soak-real] run 3: S0 38.2 MB, S0' 88.6 MB (+50.39 MB), 35 file(s) saved, 5 wake/close cycle(s)
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-05/soak-real/soak-real.json

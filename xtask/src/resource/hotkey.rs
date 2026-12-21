@@ -8,6 +8,10 @@ use std::time::Duration;
 /// The key of the region capture: Ctrl+Option+1, the macOS default of `RectangleRegion`
 /// (`libs/hotkeys-model/src/defaults.rs`). Its overlay is what T3e ends at.
 pub(crate) const REGION_KEY: (u16, &str) = (18, "ca");
+/// The full-screen capture: Ctrl+Option+2 (the macOS default of `PrintScreen`); it saves a file and draws no overlay.
+pub(crate) const CAPTURE_KEY: (u16, &str) = (19, "ca");
+/// Wake and close cycles of the release soak.
+pub(crate) const SOAK_CYCLES: usize = 5;
 /// Escape closes the overlay again.
 pub(crate) const ESCAPE_KEY: (u16, &str) = (53, "");
 /// The waits of the scenario in real time (P-05 used the same: 12 s of warm-up, 0.4 s after the overlay, 1.5 s after Escape);
@@ -37,6 +41,35 @@ impl Timing {
     };
 }
 
+/// The waits of the release soak (RR-12 in real time; the test of the loop shortens them).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SoakTiming {
+    /// Seconds after the launch at which S0 is read.
+    pub(crate) s0_secs: u64,
+    /// Time after each capture.
+    pub(crate) capture_gap: Duration,
+    /// Time after a wake, and after a close.
+    pub(crate) cycle_pause: Duration,
+    /// Seconds between the last step and S0′.
+    pub(crate) final_secs: u64,
+    /// How long the footprint is read around the press of `peak-real` (RR-13: 6 s).
+    pub(crate) peak_window: Duration,
+    /// The time between two reads (about four a second).
+    pub(crate) peak_interval: Duration,
+}
+
+impl SoakTiming {
+    /// The times of RR-12.
+    pub(crate) const REAL: SoakTiming = SoakTiming {
+        s0_secs: 60,
+        capture_gap: Duration::from_secs(4),
+        cycle_pause: Duration::from_secs(2),
+        final_secs: 90,
+        peak_window: Duration::from_secs(6),
+        peak_interval: Duration::from_millis(250),
+    };
+}
+
 /// What `hotkey-real` takes from the command line.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct HotkeyOptions {
@@ -44,6 +77,8 @@ pub(crate) struct HotkeyOptions {
     pub(crate) window_open: bool,
     /// The waits.
     pub(crate) timing: Timing,
+    /// The waits of the release soak.
+    pub(crate) soak: SoakTiming,
 }
 
 impl Default for HotkeyOptions {
@@ -51,6 +86,7 @@ impl Default for HotkeyOptions {
         HotkeyOptions {
             window_open: false,
             timing: Timing::REAL,
+            soak: SoakTiming::REAL,
         }
     }
 }
@@ -178,6 +214,19 @@ pub(crate) fn parse_frontmost(text: &str) -> Option<u32> {
         }
     }
     None
+}
+
+/// The number of normal windows (layer 0) on screen in the output of `winlist <pid>`. The toast and the overlays of the app live
+/// on other layers and are not the windows a close is meant to remove; a window that is off screen does not count either. The
+/// output ends with a `total=N onscreen=M` line, which tells a real answer from the usage text of a tool that did not run.
+pub(crate) fn parse_winlist(text: &str) -> Option<usize> {
+    // No summary line, no answer
+    text.lines().find(|l| l.starts_with("total="))?;
+    Some(
+        text.lines()
+            .filter(|l| l.starts_with("onscreen layer=0 "))
+            .count(),
+    )
 }
 
 /// The name of the metric that carries T3e (decision D-02): `T3e` only for the tray state with both displays on; one display or

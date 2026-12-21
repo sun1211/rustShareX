@@ -1,0 +1,134 @@
+{
+  "commit": "08937456",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "Finder",
+        "cpu_percent": 52.3,
+        "pid": 513
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 30.5,
+        "pid": 200
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 14.5,
+        "pid": 669
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 13.0,
+        "pid": 0
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 7.5,
+        "pid": 668
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 3,
+    "uptime": "3:10  up 19:23, 2 users, load averages: 2.97 3.86 3.78"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "T1c": 55.73444366455078,
+    "cycles_done": 5.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 103515144.0,
+    "footprint_s0_bytes": 45073344.0,
+    "growth_mb": 55.73444366455078,
+    "s0_after_mb": 98.71973419189452,
+    "s0_mb": 42.98529052734375
+  },
+  "median": {
+    "T1c": 54.18756866455078,
+    "cycles_done": 5.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 94929904.0,
+    "footprint_s0_bytes": 40092608.0,
+    "growth_mb": 54.18756866455078,
+    "s0_after_mb": 90.53221130371094,
+    "s0_mb": 38.23529052734375
+  },
+  "min": {
+    "T1c": 50.39069366455078,
+    "cycles_done": 5.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 92931080.0,
+    "footprint_s0_bytes": 38110120.0,
+    "growth_mb": 50.39069366455078,
+    "s0_after_mb": 88.62598419189453,
+    "s0_mb": 36.34464263916016
+  },
+  "notes": [
+    "release build, real full-screen captures of the displays that are on, save-only seed; 35 captures and 5 wake/close cycles (RR-12). The 4K and 5760x2160 pictures of plan section 1.1 cannot be made on these displays"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T1c": 54.18756866455078,
+    "cycles_done": 5.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 94929904.0,
+    "footprint_s0_bytes": 40092608.0,
+    "growth_mb": 54.18756866455078,
+    "s0_after_mb": 90.53221130371094,
+    "s0_mb": 38.23529052734375
+  },
+  "p95": {
+    "T1c": 55.73444366455078,
+    "cycles_done": 5.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 103515144.0,
+    "footprint_s0_bytes": 45073344.0,
+    "growth_mb": 55.73444366455078,
+    "s0_after_mb": 98.71973419189452,
+    "s0_mb": 42.98529052734375
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T1c": 54.18756866455078,
+        "cycles_done": 5.0,
+        "files_saved": 35.0,
+        "footprint_s0_after_bytes": 94929904.0,
+        "footprint_s0_bytes": 38110120.0,
+        "growth_mb": 54.18756866455078,
+        "s0_after_mb": 90.53221130371094,
+        "s0_mb": 36.34464263916016
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T1c": 55.73444366455078,
+        "cycles_done": 5.0,
+        "files_saved": 35.0,
+        "footprint_s0_after_bytes": 103515144.0,
+        "footprint_s0_bytes": 45073344.0,
+        "growth_mb": 55.73444366455078,
+        "s0_after_mb": 98.71973419189452,
+        "s0_mb": 42.98529052734375
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T1c": 50.39069366455078,
+        "cycles_done": 5.0,
+        "files_saved": 35.0,
+        "footprint_s0_after_bytes": 92931080.0,
+        "footprint_s0_bytes": 40092608.0,
+        "growth_mb": 50.39069366455078,
+        "s0_after_mb": 88.62598419189453,
+        "s0_mb": 38.23529052734375
+      }
+    }
+  ],
+  "scenario": "soak-real"
+}

@@ -1,0 +1,8 @@
+xtask: quiet check: try 1 of 3: load: 3:27  up 19:39, 2 users, load averages: 29.65 16.49 9.23; busiest: Finder (pid 513) 42.0 %, mds_stores (pid 315) 37.0 %, WindowServer (pid 200) 31.1 %, Code Helper (pid 1010) 28.2 %, kernel_task (pid 0) 19.8 %; not quiet, waiting 600 s
+xtask: quiet check: try 2 of 3: load: 3:37  up 19:50, 2 users, load averages: 36.30 23.76 16.83; busiest: WindowServer (pid 200) 27.8 %, kernel_task (pid 0) 24.0 %, Code Helper (pid 1010) 18.6 %, Code Helper (Ren (pid 669) 15.4 %, Finder (pid 513) 13.4 %; not quiet, waiting 600 s
+xtask: quiet check: try 3 of 3: load: 3:48  up 20 hrs, 2 users, load averages: 5.05 10.15 14.24; busiest: Finder (pid 513) 50.9 %, WindowServer (pid 200) 25.7 %, kernel_task (pid 0) 17.2 %, Code Helper (Ren (pid 669) 16.9 %, Code Helper (Ren (pid 668) 14.5 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: peak-real on /Users/tam/sharex-v7-runs/P7-05/sharex-desktop-p705 (3 run(s))
+[peak-real] run 1: before the press 42.2 MB, peak 94.0 MB, +51.8 MB
+[peak-real] run 2: before the press 40.0 MB, peak 88.2 MB, +48.2 MB
+[peak-real] run 3: before the press 40.7 MB, peak 88.0 MB, +47.4 MB
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-05/peak-real/peak-real.json

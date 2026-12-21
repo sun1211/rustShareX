@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::Command;
 
-use super::hotkey::parse_frontmost;
+use super::hotkey::{parse_frontmost, parse_winlist};
 
 /// What `footprint -p <pid>` printed: the headline total and the dirty bytes of each category.
 ///
@@ -266,6 +266,14 @@ pub(crate) trait Sampler {
     fn other_instances(&self) -> Result<Vec<u32>, String> {
         Err("this sampler cannot list processes".to_owned())
     }
+    /// Presses the close button of every window of `pid` (`TOOLS/axclose`, RR-7).
+    fn close_windows(&self, _pid: u32) -> Result<(), String> {
+        Err("this sampler cannot close windows".to_owned())
+    }
+    /// How many normal windows of `pid` are on screen (`TOOLS/winlist`, layer 0: not the toast).
+    fn onscreen_windows(&self, _pid: u32) -> Result<usize, String> {
+        Err("this sampler cannot list windows".to_owned())
+    }
     /// How many displays are on (`system_profiler SPDisplaysDataType`).
     fn display_count(&self) -> Result<usize, String> {
         Err("this sampler cannot count displays".to_owned())
@@ -274,6 +282,11 @@ pub(crate) trait Sampler {
 
 /// The macOS tools.
 pub(crate) struct MacSampler;
+
+/// A tool of the real-run set (Appendix D of plan v6): in `$RR_TOOLS`, else on the search path.
+fn rr_tool(name: &str) -> PathBuf {
+    std::env::var_os("RR_TOOLS").map_or_else(|| PathBuf::from(name), |dir| PathBuf::from(dir).join(name))
+}
 
 /// Runs `program args…` and returns its standard output as text; an unstartable tool is an error, a non-zero exit is not
 /// (`lsof` and `footprint` exit non-zero for harmless warnings), an empty answer is.
@@ -384,10 +397,7 @@ impl Sampler for MacSampler {
 
     fn press_key(&self, code: u16, modifiers: &str) -> Result<(), String> {
         // `inject <keycode> <c|a|s|m…>` posts the key down and up at the HID level; it lives with the other real-run tools
-        let tool = std::env::var_os("RR_TOOLS").map_or_else(
-            || PathBuf::from("inject"),
-            |dir| PathBuf::from(dir).join("inject"),
-        );
+        let tool = rr_tool("inject");
         let out = Command::new(&tool)
             .arg(code.to_string())
             .arg(modifiers)
@@ -401,6 +411,33 @@ impl Sampler for MacSampler {
             ));
         }
         Ok(())
+    }
+
+    fn close_windows(&self, pid: u32) -> Result<(), String> {
+        // `axclose <pid>` presses the close button of every window of the process through the Accessibility API (RR-7)
+        let tool = rr_tool("axclose");
+        let out = Command::new(&tool)
+            .arg(pid.to_string())
+            .output()
+            .map_err(|e| format!("cannot start {}: {e}", tool.display()))?;
+        // A tool that failed closed nothing
+        if !out.status.success() {
+            return Err(format!(
+                "axclose {pid} failed: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ));
+        }
+        Ok(())
+    }
+
+    fn onscreen_windows(&self, pid: u32) -> Result<usize, String> {
+        // `winlist <pid>` lists the windows of the process and ends with `total=N onscreen=M`
+        let tool = rr_tool("winlist");
+        let out = Command::new(&tool)
+            .arg(pid.to_string())
+            .output()
+            .map_err(|e| format!("cannot start {}: {e}", tool.display()))?;
+        parse_winlist(&String::from_utf8_lossy(&out.stdout)).ok_or(format!("winlist {pid}: no summary line"))
     }
 
     fn is_frontmost(&self, pid: u32) -> Result<bool, String> {

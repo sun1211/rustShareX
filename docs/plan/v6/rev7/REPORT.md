@@ -250,3 +250,58 @@ So **the build explains 127 of 161 ms (79 %)**, and 32.6 ms stay open: P-05 had 
 **Observation for F7-01 (not investigated here):** `pressed→received` is a constant **101.4 ms** (σ < 1 ms) in HEAD and in `4adcb05f`; the build that gave 238 ms in total cannot have had it. 71 commits lie between `482e40c0` and `4adcb05f`/HEAD; finding the one that added a 100 ms step is the profile F7-01 does.
 
 **NOT VERIFIED:** (a) T3e with both displays on, and so whether the second display explains the last 32.6 ms: re-run `docs/plan/v6/rev7/evidence/P7-04-run-script.sh <xtask> <HEAD app> 08937456 <482e40c0 app> <out>` with the 2560×1440 display connected (the cells then write `T3e` and `T3e_window_open`); (b) why the overlay's app is not frontmost after a press in the window-open HEAD cell.
+
+## P7-05 · Release soak and peak scenarios (T1c on release) (2026-12-22) — DONE
+
+**Built:** `cargo xtask resource --scenario soak-real [--runs 3]` (RR-12) and `--scenario peak-real [--runs 3]` (RR-13), in `xtask/src/resource/scenario.rs` (`soak_real`, `peak_real`, `count_files`, `require_no_other_instance`), `hotkey.rs` (`CAPTURE_KEY`, `SOAK_CYCLES`, `SoakTiming`, `parse_winlist`) and `sample.rs` (`Sampler::close_windows` = `axclose`, `onscreen_windows` = `winlist`, `rr_tool`). `soak-real`: the tray seed (save-only), S0 at +60 s in bytes, 35 × (`inject 19 ca`, 4 s), 5 × (a second launch = the wake, 2 s, `axclose`, 2 s), 90 s, S0′; it counts the files under `<personal>/Screenshots/` recursively and **fails the run with "N of 35"** when a capture saved nothing (the run is kept first, N-33). Metrics: `footprint_s0_bytes`, `footprint_s0_after_bytes`, `T1c` (= `growth_mb`, the budget row, hard 3 / goal 1 MB), `files_saved`, `cycles_done`. `peak-real`: the footprint read about 4 times a second for 6 s after one real press of key 19; `pre_press_bytes`, `peak_bytes`, `peak_over_pre_mb` (observational, no gate; a peak between two reads is missed). STOP-0 (no other `sharex-desktop`) applies to both, as in P7-04. `SOAK_CAPTURES` (35) is the constant `soak-35` already had, now `pub(crate)`.
+
+**Where I differ from the card text (stated):**
+1. **Key 19 is right here** (the card says `inject 19 ca`): it is the full-screen capture, which saves a file and opens no overlay (P7-04 explains 18 vs 19). A break-it with key 18 turns 5 tests red.
+2. **"5 × (wake, close)" stops at a window that stays open** (the card's fallback), and the notes then say "reduced scenario". Real finding with the real tools (2026-12-22): after `axclose` a window of layer 3, `size=400x68 name="toast"`, stays on screen, so `winlist` is read as "normal windows (layer 0) on screen" (`parse_winlist`), not the `onscreen=N` number: with the raw number the fallback would fire on every cycle (red test first: `left: Some(3)`, expected 1). Cycles done in the real runs: 5 of 5.
+3. **The 4K and 5760×2160 captures of plan §1.1 cannot be made**: the soak captures the displays that are on (one 1080×1920 display now); written in the result notes.
+4. The first listing check (below) failed for a reason outside the app; attempt 2 of the card's "2 tries" met it.
+
+### Tests (red first `logs/P7-05-red.txt`; break-its `logs/P7-05-breakit.txt`; sweep `logs/P7-05-sweep.txt`)
+
+| test (`xtask/tests/resource.rs`, module `p7_04_resource`) | what it proves | red output (verbatim) |
+|---|---|---|
+| `soak_real_seeds_save_only_so_the_clipboard_is_untouched` (the card's) | the app is started with `-silent` on the seed `UseDefaultAfterCaptureJob: true` + `AfterCaptureJob: "SaveImageToFile"`, no `Clipboard`; the key is (19, `ca`) | `called \`Result::unwrap()\` on an \`Err\` value: "soak-real is not built"` |
+| `soak_real_counts_the_saved_files` (the card's) | 35 presses of key 19 and nothing else; 5 wakes (a real second launch of a real child process that exits 0 while the first lives) and 5 closes; `files_saved` 35, S0/S0′ bytes, `T1c` 2.0 for a scripted +2 MiB | same |
+| `soak_real_fails_when_a_capture_saved_no_file` | capture 7 saves nothing → the run fails with `34 of 35` | `soak-real is not built` |
+| `soak_real_stops_the_cycles_when_a_window_stays_open` | the card's fallback: one close, the cycles stop, 35 files and S0′ stand, a note says "reduced" | same |
+| `peak_real_reports_the_peak_over_the_value_before_the_press` | one press, no Escape; pre-press 40 MB, peak 90 MB, +50 MB in MiB | same |
+| `winlist_counts_the_normal_windows_on_screen` | only layer-0 windows on screen count (the toast, a desktop-level window and an off-screen one do not); a tool without its summary line gives no answer | `left: Some(3)` (the first version of this test, `the_winlist_summary_line_gives_the_windows_on_screen`, was red with `left: None`) |
+
+Green: `cargo test -p xtask` → 106 + **58** + 4 + 7 + 4 passed, 0 failed (resource: 52 before the card, +6); `cargo fmt --check`, `cargo clippy -p xtask --all-targets -- -D warnings`, `cargo xtask comments: ok (2097 files, 0 baseline exceptions)`, `cargo xtask status: up to date`. The stand-in app of the P7-04 tests got a pid file so that a second start is a wake; that exposed a race in my fixture (the trigger file was written after the marks, a test saw "no app yet" in 2 of 3 runs) → the file is written first; 5 green runs in a row afterwards. No existing test was changed in its assertions.
+
+**Break-its (7, files restored with `cmp`):** (1) the card's, the soak without the save-only seed → **survived the first time**: `hotkey_start` launched every real-key scenario as `HotkeyReal`, so the soak rule was never consulted; it now takes the scenario, and the break is red (`soak_real_seeds_save_only_so_the_clipboard_is_untouched` FAILED); (2) files not counted → `soak_real_fails_when_a_capture_saved_no_file` FAILED; (3) no wake → `soak_real_counts_the_saved_files` FAILED; (4) no close → 2 FAILED; (5) peak not taken from the later reads → `peak_real_reports_…` FAILED; (6) a window left open not noticed → `soak_real_stops_the_cycles_…` FAILED; (7) key 18 → 5 FAILED. Every one red after the fix.
+
+### Real runs (HEAD app `08937456`, release build; `evidence/P7-05-run-script.sh`, `evidence/P7-05-clipboard-run.sh`; output in `logs/P7-05-real/`, `logs/P7-05-real-clipboard/`)
+
+Machine: **1 display** (DELL 1080×1920, `preflight: displays=1`, Screen Recording and Accessibility granted), no other ShareX, apps copied to names of their own. D-03: 3 looks 10 min apart, **`loaded` in both scenarios** (Finder 42–54 %, `logs/P7-05-real/run-script.log`); the pictures the soak saved lived under the harness's temporary personal folder, which the harness removes (`find … -name '*.jpg'` under the run folders: 0).
+
+`soak-real --runs 3` (`soak-real.json`, bytes in the file; MiB here):
+
+| run | S0 | S0′ | `T1c` growth | files saved | cycles |
+|---|---|---|---|---|---|
+| 1 | 36.34 | 90.53 | **+54.19** | 35 | 5 |
+| 2 | 42.99 | 98.72 | **+55.73** | 35 | 5 |
+| 3 | 38.24 | 88.63 | **+50.39** | 35 | 5 |
+
+`--check` (`logs/P7-05-check.txt`): `warn  T1c: 54.19 MB is above the hard gate 3 MB (scenario soak-real; min 50.39 / median 54.19 / max 55.73; loaded; scope ci: only a warning in this job)`. A fourth soak (attempt 2, below, quiet check skipped): S0 41.72, S0′ 83.09, **+41.38**, 35 files, 5 cycles.
+
+`peak-real --runs 3`:
+
+| run | before the press | peak | peak − before |
+|---|---|---|---|
+| 1 | 44,237,760 B (42.2 MiB) | 98,599,944 B (94.0 MiB) | **+51.84 MiB** |
+| 2 | 41,960,360 B (40.0 MiB) | 92,505,096 B (88.2 MiB) | **+48.20 MiB** |
+| 3 | 42,648,512 B (40.7 MiB) | 92,324,848 B (88.0 MiB) | **+47.38 MiB** |
+
+**These are the "before" of K7-01 and K7-02 on one display:** T1c 50–56 MiB against the 3 MB gate (a FAIL, expected before K7-01/K7-02), and a one-capture peak of +47 to +52 MiB. Observation, not tested here: the 35-capture growth is about the size of a single capture's peak. That is what a heap that keeps its high-water mark would show; it is not shown to be that, and it says nothing about a leak per capture. K7-01/K7-02 have to find the cause.
+
+**The clipboard check of the card (identical listing before/after):**
+- **Attempt 1** (the three-plus-three run above, about an hour): `CLIPBOARD: DIFFERENT` (`before: «class HTML», 594, «class utf8», 21 … Unicode text, 42`; `after: «class HTML», 398, «class utf8», 97 …`). The listing cannot tell the app from the person at the machine, so I measured the app alone: the pasteboard change counter (it rises on every write by any program) stood at 35, 35, 35 while idle, rose to 36 during a first 3-capture try, then **38, 38, 38** and **stayed at 38 across 3 further real captures** (`files 3, 4, 5`; the first try's "0 files" was my `find` looking for `*.png`: the app saves `.jpg`). Between my own checks, with no app of mine running, the counter went 36 → 38. So something else on this machine writes the pasteboard, and the app did not. This is an inference from the counter, not a proof of who wrote it.
+- **Attempt 2** (one real soak, 35 captures, 5 cycles, 5.5 min, `logs/P7-05-real-clipboard/run-script.log`): `clipboard before: «class utf8», 83390, «class ut16», 166590, string, 34577, Unicode text, 166588`, `clipboard after:` the same string, **`CLIPBOARD LISTING: identical before and after`**, change counter `38` before and `38` after, and the once-a-second watcher logged only its first line (`03:57:44 counter=38`). (The `Terminated: 15` line in that log is the watcher being stopped by the script.) This meets the card's check literally on a real soak.
+
+**NOT VERIFIED:** (a) 2 displays: the soak captures every display that is on, so with the 2560×1440 display back the numbers will be larger and must be re-taken (`evidence/P7-05-run-script.sh <xtask> <app> <commit> <out>`); (b) a quiet machine: both batches are `loaded` (D-03 not reached, Finder); (c) the 4K/5760×2160 pictures of plan §1.1 (not makeable on these displays); (d) the clipboard check on an idle machine for the full three-run script (it prints the change counter now).

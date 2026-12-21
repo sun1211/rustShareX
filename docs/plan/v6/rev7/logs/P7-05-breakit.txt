@@ -1,0 +1,37 @@
+## break 1: no save-only seed for soak-real (the card)
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.46s
+## break 2: saved files not counted
+test resource_cases::p7_04_resource::soak_real_fails_when_a_capture_saved_no_file ... FAILED
+test result: FAILED. 16 passed; 1 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.44s
+error: test failed, to rerun pass `-p xtask --test resource`
+## break 3: no wake (no second launch)
+test resource_cases::p7_04_resource::soak_real_counts_the_saved_files ... FAILED
+test result: FAILED. 16 passed; 1 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.45s
+error: test failed, to rerun pass `-p xtask --test resource`
+## break 4: no close
+test resource_cases::p7_04_resource::soak_real_stops_the_cycles_when_a_window_stays_open ... FAILED
+test resource_cases::p7_04_resource::soak_real_counts_the_saved_files ... FAILED
+test result: FAILED. 15 passed; 2 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.48s
+error: test failed, to rerun pass `-p xtask --test resource`
+## break 5: peak not taken from the later reads
+test resource_cases::p7_04_resource::peak_real_reports_the_peak_over_the_value_before_the_press ... FAILED
+test result: FAILED. 16 passed; 1 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.44s
+error: test failed, to rerun pass `-p xtask --test resource`
+## break 6: a window left open is not noticed
+test resource_cases::p7_04_resource::soak_real_stops_the_cycles_when_a_window_stays_open ... FAILED
+test result: FAILED. 16 passed; 1 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.35s
+error: test failed, to rerun pass `-p xtask --test resource`
+## break 7: region key 18 instead of full-screen key 19
+test resource_cases::p7_04_resource::soak_real_stops_the_cycles_when_a_window_stays_open ... FAILED
+test resource_cases::p7_04_resource::soak_real_counts_the_saved_files ... FAILED
+test resource_cases::p7_04_resource::soak_real_seeds_save_only_so_the_clipboard_is_untouched ... FAILED
+test resource_cases::p7_04_resource::soak_real_fails_when_a_capture_saved_no_file ... FAILED
+test resource_cases::p7_04_resource::peak_real_reports_the_peak_over_the_value_before_the_press ... FAILED
+test result: FAILED. 12 passed; 5 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.46s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: identical
+
+## break 1 again: it SURVIVED the first time (hotkey_start launched every real-key scenario as HotkeyReal, so the SoakReal seed rule was never consulted); hotkey_start now takes the scenario
+test resource_cases::p7_04_resource::soak_real_seeds_save_only_so_the_clipboard_is_untouched ... FAILED
+test result: FAILED. 16 passed; 1 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.45s
+restored: identical
