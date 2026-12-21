@@ -1,0 +1,6 @@
+# P7-03 red: home_roots_live_under_an_unindexed_parent against today's Workspace::new (2026-12-21)
+test resource_cases::home_roots_live_under_an_unindexed_parent ... FAILED
+thread 'resource_cases::home_roots_live_under_an_unindexed_parent' (3199834) panicked at xtask/tests/resource.rs:519:9:
+"/var/folders/x4/ngbm_xys5t92wmtd148t7g7c0000gn/T" must end in .noindex
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`

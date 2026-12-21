@@ -94,3 +94,46 @@ The two finished runs of this release build (`08937456`, loaded machine): T1a **
 
 **R9 regression sweep:** not applicable, the product binary is unchanged by this card (xtask only). **R12:** the run lasted 38 minutes (20 of them the D-03 wait), started with no key injection, no window, empty `HOME`.
 **NOT VERIFIED:** `cargo xtask ci` was not run for this card (it is red for a known reason before P7-06: 56 × `layout_parity`); the checks of the files changed are the rows above. Command for the owner: `cargo xtask ci`.
+
+---
+
+## P7-03 · Quiet measuring machine (Finder load) (2026-12-21) — DONE, "no change"
+
+**Question.** Does the new empty `HOME` that the harness makes for every start (`<temp>/sx-resource-<pid>-<n>/h`, D25) cause the Finder load of 55–80 % that the measuring runs of rev6 saw (hypothesis H1 of RQ-23)?
+
+**Answer: no.** Finder is as busy with no app and no harness running as during the runs, and moving the folders under a Spotlight-skipped parent did not lower it. The code is therefore unchanged by this card (the experiment is kept as a diff, `logs/P7-03-reverted-variant-B.diff`).
+
+**What was done, in the order of the card.**
+1. Red test `home_roots_live_under_an_unindexed_parent` written first (`logs/P7-03-red.txt`: `"/var/folders/x4/…/T" must end in .noindex`, FAILED). The folders then went under `<temp>/sharex-homes.noindex/` with a `.metadata_never_index` file (variant B); the test went green; 106 + 42 + 4 + 7 + 4 tests passed.
+2. Break-it (`logs/P7-03-breakit.txt`): without the suffix → FAILED (`…/sharex-homes" must end in .noindex`). Without the marker → **first survived** (`ok`): a marker written by an earlier green run was still on disk. The test was changed to delete a left-over marker first; then red (`… must hold .metadata_never_index`).
+3. A/B, `docs/plan/v6/rev7/evidence/P7-03-ab-script.sh`: today's root (A: the `xtask` of commit `c33f55e1`) against variant B, interleaved A B A B A B, each one `idle-real --runs 1` of the same release binary `08937456`; Finder's CPU time read with `ps -o time= -p <Finder pid>` before and after (CPU seconds ÷ wall seconds). Before them, 120 s with nothing of ours running.
+
+### Evidence (`logs/P7-03-real.txt`, verbatim)
+
+```
+BASELINE (no app, no harness): Finder CPU 55.7 % over 120 s
+RUN A1: exit 0, Finder CPU 34.3 % over 422 s; T1a 40.267 MiB
+RUN B1: exit 0, Finder CPU 21.6 % over 422 s; T1a 39.657 MiB
+RUN A2: exit 0, Finder CPU 21.0 % over 422 s; T1a 39.048 MiB
+RUN B2: exit 0, Finder CPU 37.2 % over 422 s; T1a 40.188 MiB
+RUN A3: exit 0, Finder CPU 29.6 % over 423 s; T1a 40.173 MiB
+RUN B3: exit 0, Finder CPU 51.0 % over 422 s; T1a 40.235 MiB
+```
+
+| variant | Finder CPU of the 3 runs | mean | `load` block of each run (busiest at the pre-check) |
+|---|---|---|---|
+| none (no app, no harness) | 55.7 % (120 s) | 55.7 % | – |
+| A, today's root | 34.3 / 21.0 / 29.6 % | 28.3 % | A1 Finder 64.3 %; A2 WindowServer 26.1 %; A3 duetexpertd 21.8 % |
+| B, `.noindex` parent + marker | 21.6 / 37.2 / 51.0 % | 36.6 % | B1 Finder 50.5 %; B2 Finder 62.5 %; B3 Finder 35.3 % |
+
+All six `load` blocks say `quiet=False tries=1` (the A/B used `--quiet-wait 0`, one look: the point here is Finder, not a quiet run).
+
+**Why this supports "no change":** (1) B is not lower than A (36.6 % against 28.3 %), and the ranges (21.0–34.3 against 21.6–51.0) overlap; the spread inside one variant is larger than the gap between the two. (2) The run with **no harness at all** has the highest Finder load (55.7 %), so the harness is not what keeps Finder busy. (3) Variant B was real: the string `sharex-homes.noindex` is in the B binary and not in A (`strings … | grep -c`: A 0, B 1), and after the runs the parent held `.metadata_never_index`. The card's own rule for this outcome: "DONE 'no change' if Finder load is not caused by the harness (evidence: equal load in both variants)". The loads are not equal run for run; they are not different in the direction of H1 either, which is the criterion that matters.
+
+**What Finder is doing (read only, `sample 513 3`, 2026-12-21 21:51, no harness running).** Its main thread is idle (`mach_msg`, 2127 of 2127 samples). The work is on `DispatchQueue_69: Slow TFolderSizingThread::GetFolderSizingQueue: vRefNum = -100 '/'`: `TFSInfoSizer::SizeFolder → TOperationSizer::ResumeSizing → TDeepCFURLIterator::Next → … getattrlistbulk` (1657 of 2127 samples inside that syscall). That is Finder computing the **size of the whole root volume**, which a Finder window in list view with "Calculate all sizes", or a Get Info window on the disk, does. `winlist 513` shows three Finder windows open on the desktop: `Data`, `Downloads`, `tam`. I did not close them (they are the owner's windows).
+
+**Fallback of the card applied:** "the load is outside the code: record it; the D-03 retry rule handles every later run; continue". The retry rule is the one built in P7-02: every later measuring run waits up to 2 × 10 min for a quiet machine and is marked `loaded` if it never comes.
+
+**For the owner (not a task of mine, no code can do it):** before a measuring session close the three Finder windows (or switch "Calculate all sizes" off in View ▸ Show View Options for the `Data` window); then the D-03 check can find the machine quiet and the runs stop being `loaded`.
+
+**NOT VERIFIED:** that closing the Finder windows makes Finder quiet (not done, the windows are the owner's). Command for the owner: close the windows, then `top -l 2 -s 30 -pid $(pgrep -x Finder) -stats pid,command,cpu | tail -1`.

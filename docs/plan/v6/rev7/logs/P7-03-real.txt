@@ -1,0 +1,28 @@
+$ P7-03-ab-script.sh  (the log of the script)
+Finder pid 513; started 21:53:58
+BASELINE (no app, no harness): Finder CPU 55.7 % over 120 s
+RUN A1: exit 0, Finder CPU 34.3 % over 422 s; T1a 40.267 MiB; load 
+RUN B1: exit 0, Finder CPU 21.6 % over 422 s; T1a 39.657 MiB; load 
+RUN A2: exit 0, Finder CPU 21.0 % over 422 s; T1a 39.048 MiB; load 
+RUN B2: exit 0, Finder CPU 37.2 % over 422 s; T1a 40.188 MiB; load 
+RUN A3: exit 0, Finder CPU 29.6 % over 423 s; T1a 40.173 MiB; load 
+RUN B3: exit 0, Finder CPU 51.0 % over 422 s; T1a 40.235 MiB; load 
+done 22:38:12
+
+$ the load block of each run (from <variant>/idle-real.json)
+A1 quiet=False tries=1 | busiest: [('Finder', 64.3), ('Code Helper (Ren', 15.1), ('Code Helper (Ren', 14.4), ('WindowServer', 12.6)]
+B1 quiet=False tries=1 | busiest: [('Finder', 50.5), ('Code Helper (Ren', 14.8), ('kernel_task', 11.5), ('WindowServer', 11.1)]
+A2 quiet=False tries=1 | busiest: [('WindowServer', 26.1), ('Code Helper (Ren', 13.9), ('Code Helper (Ren', 12.7), ('kernel_task', 9.4)]
+B2 quiet=False tries=1 | busiest: [('Finder', 62.5), ('WindowServer', 14.9), ('Code Helper (Ren', 14.0), ('kernel_task', 10.4)]
+A3 quiet=False tries=1 | busiest: [('duetexpertd', 21.8), ('Code Helper (Ren', 16.5), ('WindowServer', 11.4), ('Code Helper (Ren', 10.5)]
+B3 quiet=False tries=1 | busiest: [('Finder', 35.3), ('Code Helper (Ren', 15.3), ('Code Helper (Ren', 12.7), ('WindowServer', 11.3)]
+
+$ ls -la <temp>/sharex-homes.noindex   (the parent of variant B: the marker stays, the per-start folders are gone)
+total 0
+drwxr-xr-x     4 tam  staff    128 Dec 21 22:38 .
+drwx------@ 1695 tam  staff  54240 Dec 21 22:40 ..
+-rw-r--r--     1 tam  staff      0 Dec 21 21:53 .keep_me
+-rw-r--r--     1 tam  staff      0 Dec 21 22:31 .metadata_never_index
+
+$ strings on the two xtask binaries, count of "sharex-homes.noindex"
+A: 0   B: 1

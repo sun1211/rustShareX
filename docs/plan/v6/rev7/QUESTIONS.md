@@ -30,3 +30,4 @@ they are for a later look, never a wait. The owner may override a decision only 
 
 | card | still failing (quoted) | attempts | causes ruled out | best hypothesis | what the fallback did |
 |---|---|---|---|---|---|
+| P7-03 (not STUCK; review note) | every measuring run is `loaded` (Finder 35–65 % at the D-03 pre-check) | 1 | H1 (harness `HOME` folders): refuted by the A/B, no-app baseline 55.7 % | Finder sizes the root volume for its own windows `Data`, `Downloads`, `tam` (`TFSInfoSizer::SizeFolder`, vRefNum -100 '/') | none needed (code unchanged); owner can close those windows before a session |

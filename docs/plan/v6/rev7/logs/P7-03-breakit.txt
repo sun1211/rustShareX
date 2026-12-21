@@ -1,0 +1,16 @@
+## break 1: the .noindex suffix removed
+test resource_cases::home_roots_live_under_an_unindexed_parent ... FAILED
+thread 'resource_cases::home_roots_live_under_an_unindexed_parent' (3208852) panicked at xtask/tests/resource.rs:519:9:
+"/var/folders/x4/ngbm_xys5t92wmtd148t7g7c0000gn/T/sharex-homes" must end in .noindex
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.00s
+## break 2: the .metadata_never_index marker not written
+test resource_cases::home_roots_live_under_an_unindexed_parent ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.00s
+restored: identical
+
+## break 2 again, after the test removes a left-over marker first (break 2 SURVIVED the first time: the marker of an earlier run was still on disk)
+test resource_cases::home_roots_live_under_an_unindexed_parent ... FAILED
+thread 'resource_cases::home_roots_live_under_an_unindexed_parent' (3211611) panicked at xtask/tests/resource.rs:530:9:
+"/var/folders/x4/ngbm_xys5t92wmtd148t7g7c0000gn/T/sharex-homes.noindex" must hold .metadata_never_index
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.00s
+restored: identical

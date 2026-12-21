@@ -1,0 +1,85 @@
+diff --git a/xtask/src/resource/scenario.rs b/xtask/src/resource/scenario.rs
+index 2a3d94d9..d0519260 100644
+--- a/xtask/src/resource/scenario.rs
++++ b/xtask/src/resource/scenario.rs
+@@ -228,11 +228,18 @@ pub(crate) struct Workspace {
+ }
+ 
+ impl Workspace {
+-    /// Creates `<temp>/sx-resource-<pid>-<n>/{p,d,h}`.
++    /// Creates `<temp>/sharex-homes.noindex/sx-resource-<pid>-<n>/{p,d,h}`. The parent is one Spotlight skips (card P7-03):
++    /// its name ends in `.noindex` and it holds a `.metadata_never_index` file, so the new empty `HOME` of every start is not
++    /// indexed (hypothesis H1 of RQ-23).
+     pub(crate) fn new() -> Result<Workspace, String> {
+         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+-        let root = std::env::temp_dir().join(format!("sx-resource-{}-{n}", std::process::id()));
++        let parent = std::env::temp_dir().join("sharex-homes.noindex");
++        // The parent and its marker are made once and stay; each workspace removes only its own folder
++        std::fs::create_dir_all(&parent).map_err(|e| format!("{}: {e}", parent.display()))?;
++        std::fs::write(parent.join(".metadata_never_index"), b"")
++            .map_err(|e| format!("{}: {e}", parent.display()))?;
++        let root = parent.join(format!("sx-resource-{}-{n}", std::process::id()));
+         // A folder left by an earlier run of the same pid would seed the wrong state
+         let _ = std::fs::remove_dir_all(&root);
+         // The folders the app is given must exist before the launch; `h` is its empty HOME (owner decision D25)
+diff --git a/xtask/tests/resource.rs b/xtask/tests/resource.rs
+index 7c47bc3f..ccf07639 100644
+--- a/xtask/tests/resource.rs
++++ b/xtask/tests/resource.rs
+@@ -498,6 +498,55 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
+         );
+     }
+ 
++    /// Covers: card P7-03 (plan v7, hypothesis H1 of RQ-23): the per-start folders (and so each empty `HOME`) live under ONE parent
++    /// that Spotlight is told to skip: its name ends in `.noindex` and it holds a `.metadata_never_index` file. Dropping a
++    /// workspace removes its own folder only; the parent and its marker stay for the next start.
++    #[test]
++    fn home_roots_live_under_an_unindexed_parent() {
++        // 0. A marker left by an earlier run must not make this case pass: remove it, `Workspace::new` has to write it again
++        let _ = std::fs::remove_file(
++            std::env::temp_dir()
++                .join("sharex-homes.noindex")
++                .join(".metadata_never_index"),
++        );
++        let first = Workspace::new().unwrap();
++        let second = Workspace::new().unwrap();
++        // 1. Both workspaces share one parent, and its name ends in `.noindex` (Spotlight skips such a folder)
++        let parent = first
++            .root
++            .parent()
++            .expect("a workspace root has a parent")
++            .to_path_buf();
++        assert_eq!(
++            second.root.parent(),
++            Some(parent.as_path()),
++            "one parent for every start"
++        );
++        assert!(
++            parent.to_string_lossy().ends_with(".noindex"),
++            "{parent:?} must end in .noindex"
++        );
++        // 2. The parent holds the marker file `mdutil` honours as well
++        assert!(
++            parent.join(".metadata_never_index").is_file(),
++            "{parent:?} must hold .metadata_never_index"
++        );
++        // 3. The empty HOME of D25 is still inside the workspace, so inside the unindexed parent too
++        let home = std::path::PathBuf::from(
++            launch_env(&first)
++                .into_iter()
++                .find(|(k, _)| *k == "HOME")
++                .map(|(_, v)| v)
++                .expect("HOME is set"),
++        );
++        assert!(home.starts_with(&parent) && home.is_dir(), "{home:?}");
++        // 4. Dropping a workspace removes its folder and nothing else: the parent, the marker and the other workspace stay
++        let gone = first.root.clone();
++        drop(first);
++        assert!(!gone.exists(), "{gone:?} must be removed on drop");
++        assert!(parent.join(".metadata_never_index").is_file() && second.root.is_dir());
++    }
++
+     /// Covers: [PROC2] owner decision D25 (2026-12-19): every timed launch gets an EMPTY `HOME`, so a new release binary never
+     /// waits on a Keychain dialog (N-21); the seeded personal and documents folders stay as RR-2 says
+     #[test]
