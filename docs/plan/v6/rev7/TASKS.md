@@ -8,16 +8,16 @@
 - **"G-17":** the old plan (`docs/plan/v7/plan_v6_rev5_remain.md:154`, row U-25) and `rev6/QUESTIONS.md` row 3 cite "G-17"; no file defines it. **Undefined, dropped by D-09.** No other TASKS row cites it.
 - **Counting rule (used by T-P1a and T-P1b):** a data row is a line matching `^\| [A-Z]7?-[0-9]+[a-z]? \|`; a new row matches `^\| [PFKUIC]7-`.
 
-## Checkpoint (P7-01, 2026-12-21)
+## Checkpoint (after P7-07, 2026-12-21)
 
 Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by the builder script.
 
 | state | Part A | Part B | Part C | Part D (v7) |
 |---|---|---|---|---|
-| BLOCKED | 19 | 3 | 0 | 0 |
-| DONE | 12 | 22 | 8 | 1 |
+| BLOCKED | 0 | 3 | 0 | 0 |
+| DONE | 12 | 22 | 8 | 2 |
 | DROPPED | 0 | 1 | 2 | 0 |
-| NOT STARTED | 6 | 24 | 22 | 31 |
+| NOT STARTED | 25 | 24 | 22 | 30 |
 | NOT VERIFIED | 2 | 1 | 0 | 0 |
 | PARKED | 0 | 1 | 0 | 0 |
 | PARTIAL | 24 | 8 | 1 | 0 |
@@ -70,25 +70,25 @@ Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by 
 | E-36 | wave-3 gate | PARTIAL | "replaced by the final verdict sessions" on `482e40c0` (one display, empty `HOME`; raw per-run files no longer exist); the wave-3 gate on the wave's last commit is I-01 | `target-verdict/README.md` §2, §6; `handoffs/E-33-E-36.md` | I-01 |
 | E-37 | G0 decision | NOT STARTED | needs I-01 and the owner (STOP-6) | — | I-02 |
 | E-38 | apply the verdicts | NOT STARTED | needs I-02 | — | I-03 |
-| E-39 | B3 AppCore / AppUi | BLOCKED-BY I-02 | wave 4 | — | U-13 |
-| E-40 | B4a own loop, one window | BLOCKED-BY I-02 | wave 4 | — | U-14 |
-| E-41 | B4b several viewports | BLOCKED-BY I-02 | wave 4 | — | U-15 |
-| E-42 | B4c input details | BLOCKED-BY I-02 | wave 4 | — | U-16 |
-| E-43 | B4d platform behaviour | BLOCKED-BY I-02 | wave 4 | — | U-17 |
-| E-44 | B5 control bridge | BLOCKED-BY I-02 | wave 4 | — | U-18 |
-| E-45 | B6 lifecycle | BLOCKED-BY I-02 | wave 4 | — | U-19 |
-| E-46 | B7 window contents per Up | BLOCKED-BY I-02 | wave 4 | — | U-20 |
-| E-47 | B8 toast/dialog, overlay from Down | BLOCKED-BY I-02 | wave 4 | — | U-21 |
-| E-48 | B9 lifecycle soak | BLOCKED-BY I-02 | wave 4 | — | U-22 |
-| E-49 | B4e `host-own` default | BLOCKED-BY I-02 | wave 4 | — | U-23 |
-| E-50 | X3-b | BLOCKED-BY I-02 | wave 4 | — | U-24 |
-| E-51 | B10 ADR and docs | BLOCKED-BY I-02 | wave 4 | — | U-25 |
-| E-52 | Z5 remove eframe | BLOCKED-BY I-02 | wave 4 | — | U-26 |
-| E-53 | X4-2 docs upkeep | BLOCKED-BY I-02 | wave 4 | — | U-27 |
-| E-54 | S3 tray first, no GPU | BLOCKED-BY I-02 | wave 4′ | — | U-28 |
-| E-55 | C3 deferred viewports | BLOCKED-BY I-02 | wave 4′ | — | U-29 |
-| E-56 | G2 toast/dialog only while shown | BLOCKED-BY I-02 | wave 4′ | — | U-30 |
-| E-57 | X4-2 docs upkeep (4′) | BLOCKED-BY I-02 | wave 4′ | — | U-31 |
+| E-39 | B3 AppCore / AppUi | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-13 |
+| E-40 | B4a own loop, one window | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-14 |
+| E-41 | B4b several viewports | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-15 |
+| E-42 | B4c input details | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-16 |
+| E-43 | B4d platform behaviour | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-17 |
+| E-44 | B5 control bridge | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-18 |
+| E-45 | B6 lifecycle | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-19 |
+| E-46 | B7 window contents per Up | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-20 |
+| E-47 | B8 toast/dialog, overlay from Down | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-21 |
+| E-48 | B9 lifecycle soak | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-22 |
+| E-49 | B4e `host-own` default | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-23 |
+| E-50 | X3-b | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-24 |
+| E-51 | B10 ADR and docs | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-25 |
+| E-52 | Z5 remove eframe | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-26 |
+| E-53 | X4-2 docs upkeep | NOT STARTED | wave 4; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-27 |
+| E-54 | S3 tray first, no GPU | NOT STARTED | wave 4′; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-28 |
+| E-55 | C3 deferred viewports | NOT STARTED | wave 4′; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-29 |
+| E-56 | G2 toast/dialog only while shown | NOT STARTED | wave 4′; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-30 |
+| E-57 | X4-2 docs upkeep (4′) | NOT STARTED | wave 4′; was BLOCKED-BY I-02, freed by D-06 (P7-07, v7) | — | U-31 |
 | E-58 | P6 final measurement | NOT STARTED | `target-verdict/README.md` is an earlier measurement, not P6 | — | C-01 |
 | E-59 | G5 Windows pack | NOT VERIFIED | pack written (C-02); Windows measurement is the owner's | docs/plan/v6/handoffs/G5.md | C-02 |
 | E-60 | Z6 `.app` pack | NOT VERIFIED | pack written (C-03); needs R9-11 | docs/plan/v6/handoffs/Z6.md | C-03 |
@@ -219,7 +219,7 @@ Columns as in Part B. `req` names the `RQ-*` ids of plan section 2. The order of
 | id | title | req | depends on | state | attempts | last failure | reason | evidence | next |
 |---|---|---|---|---|---|---|---|---|---|
 | P7-01 | Pin spec, reconcile ledger | all | – | DONE | 1/3 | – | 32 rows = 32 cards; 188 total; mapping corrected against real titles (U-12 .. U-31) | `logs/P7-01-red.txt`, `logs/P7-01-real.txt`, `logs/P7-01-breakit.txt`; REPORT.md section P7-01 | P7-07 |
-| P7-07 | Record fixed decisions | all | P7-01 | NOT STARTED | 0/1 | – | – | – | – |
+| P7-07 | Record fixed decisions | all | P7-01 | DONE | 1/1 | – | QUESTIONS.md section A holds D-01 … D-17 (17 rows); 19 rows that were BLOCKED-BY I-02 (E-39 … E-57) freed; no `*7-` row is BLOCKED-BY a decision | `logs/P7-07-red.txt`, `logs/P7-07-real.txt`; REPORT.md section P7-07 | P7-02 |
 | P7-02 | Byte footprint, robust harness (cont. N-33) | RQ-01, RQ-23 | P7-01 | NOT STARTED | 0/3 | – | – | – | – |
 | P7-03 | Quiet machine | RQ-23 | P7-02 | NOT STARTED | 0/3 | – | – | – | – |
 | P7-06 | Green CI baseline | RQ-22 | P7-03 | NOT STARTED | 0/3 | – | – | – | – |

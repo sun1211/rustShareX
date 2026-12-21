@@ -1,0 +1,29 @@
+# P7-07 red run (before QUESTIONS.md exists), 2026-12-21
+$ grep -cE "^\| D-[0-9]{2} \|" docs/plan/v6/rev7/QUESTIONS.md   (expected 17 decisions)
+ugrep: warning: docs/plan/v6/rev7/QUESTIONS.md: No such file or directory
+exit=2
+$ grep -E "^\| [PFKUIC]7-" docs/plan/v6/rev7/TASKS.md | grep -c "BLOCKED-BY D"   (expected 0)
+0
+$ all rows with BLOCKED-BY (any target), for information
+ E-39 | — | wave 4 
+ E-40 | — | wave 4 
+ E-41 | — | wave 4 
+ E-42 | — | wave 4 
+ E-43 | — | wave 4 
+ E-44 | — | wave 4 
+ E-45 | — | wave 4 
+ E-46 | — | wave 4 
+ E-47 | — | wave 4 
+ E-48 | — | wave 4 
+ E-49 | — | wave 4 
+ E-50 | — | wave 4 
+ E-51 | — | wave 4 
+ E-52 | — | wave 4 
+ E-53 | — | wave 4 
+ E-54 | — | wave 4′ 
+ E-55 | — | wave 4′ 
+ E-56 | — | wave 4′ 
+ E-57 | — | wave 4′ 
+ U-28 | BLOCKED-BY U-12 (design B) | I-02 
+ U-29 | BLOCKED-BY U-16 (B4) | I-02, U-28 
+ U-30 | BLOCKED-BY U-21 (design B, B8) | I-02, U-29 

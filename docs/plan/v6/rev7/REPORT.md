@@ -31,3 +31,24 @@ Plan: `PLAN.md` (this folder). Ledger: `TASKS.md`. Logs: `logs/`. Mode: one agen
 **Counts after P7-01** (computed from the rows by the builder, see the Checkpoint table of `TASKS.md`): DONE 43 · PARTIAL 33 · NOT STARTED 83 · BLOCKED 22 · PARKED 1 · NOT VERIFIED 3 · DROPPED 3 = 188. The rev6 part alone is 42 DONE, 33 PARTIAL, 52 NOT STARTED, 22 BLOCKED, 1 PARKED, 3 NOT VERIFIED, 3 DROPPED = 156, exactly the figures the plan quotes; Part D adds 1 DONE and 31 NOT STARTED.
 
 **NOT VERIFIED:** none. The real run of a docs card is the count on the real repo plus the break (plan card text).
+
+---
+
+## P7-07 · Record the fixed decisions (2026-12-21)
+
+**What was done.** `QUESTIONS.md` section A holds the 17 rows of plan section 3 (D-01 … D-17), copied by script from `PLAN.md`. K7-06 and K7-07 were already NOT STARTED in the new ledger with reasons "D-04 fixed" / "D-06 fixed" (P7-01 wrote them that way). 19 older rows (E-39 … E-57) had the state `BLOCKED-BY I-02`; I-02 is the decision "enter design B?", which D-06 fixes, so they are NOT STARTED now (only the state and reason cells changed; the reason keeps "was BLOCKED-BY I-02"). Reason for touching them: the card's expected result is "no row is BLOCKED-BY a decision" (plan section 5, P7-07). `U-28`, `U-29`, `U-30` stay BLOCKED-BY a card (U-12, U-16, U-21), not a decision; the mapping says K7-08/K7-09 free them.
+
+**New file:** `ledger.py` (this folder): prints the state counts, `--write` rewrites the Checkpoint table of `TASKS.md`, `--check` fails when the table differs from the rows or the total is not 188 (rule R8: prints the number of rows checked, 188). Kept in the repo because the scratchpad helper of the earlier rounds was lost (memory note rev6).
+
+| card | criterion | command | output | verdict |
+|---|---|---|---|---|
+| P7-07 | red first: no decisions file | `grep -cE "^\| D-[0-9]{2} \|" docs/plan/v6/rev7/QUESTIONS.md` | `ugrep: warning: docs/plan/v6/rev7/QUESTIONS.md: No such file or directory`, `exit=2` (`logs/P7-07-red.txt`) | red as required |
+| P7-07 | red first: rows waiting for a decision | `git show HEAD:docs/plan/v6/rev7/TASKS.md \| grep -cE "\| BLOCKED-BY I-02 \|"` | `19` (`logs/P7-07-blocked-check.txt`) | red as required |
+| P7-07 | 17 decisions recorded, verbatim | `grep -cE …QUESTIONS.md`; `diff` against plan section 3 | `17`; `diff: empty` | PASS |
+| P7-07 | no new row is BLOCKED-BY a decision | `grep -E "^\| [PFKUIC]7-" TASKS.md \| grep -c "BLOCKED-BY D"` | `0` | PASS |
+| P7-07 | no row has the state BLOCKED-BY I-02 | `grep -cE "\| BLOCKED-BY I-02 \|" TASKS.md` | `0` (was 19) | PASS |
+| P7-07 | ledger table equals the rows | `python3 -I docs/plan/v6/rev7/ledger.py --check` | `rows checked: 188`, `PASS: table matches the rows`; before `--write` the same command printed `FAIL: the Checkpoint table does not match the rows (run with --write)`, exit 1 | PASS (gate can fail) |
+
+**Break-it:** n/a, no code (plan card text). **Real run:** n/a, no code. **NOT VERIFIED:** none.
+
+**Counts after P7-07** (`ledger.py`): DONE 44 · PARTIAL 33 · NOT STARTED 101 (25 + 24 + 22 + 30) · BLOCKED 3 · NOT VERIFIED 3 · PARKED 1 · DROPPED 3 = 188; the exact table is the Checkpoint of `TASKS.md`.

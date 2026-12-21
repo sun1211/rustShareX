@@ -1,0 +1,9 @@
+# P7-07 red/green on the state cell (rows whose state cell is BLOCKED-BY I-02), 2026-12-21
+$ git show HEAD:docs/plan/v6/rev7/TASKS.md | grep -cE "\| BLOCKED-BY I-02 \|"   (committed P7-01 version: red, 19 rows wait for a decision)
+19
+$ grep -cE "\| BLOCKED-BY I-02 \|" docs/plan/v6/rev7/TASKS.md   (now)
+0
+$ rows still BLOCKED (state cell), with their blocker
+| U-28 -> BLOCKED-BY U-12 (design B)
+| U-29 -> BLOCKED-BY U-16 (B4)
+| U-30 -> BLOCKED-BY U-21 (design B, B8)
