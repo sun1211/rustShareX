@@ -1,0 +1,27 @@
+xtask: quiet check: try 1 of 3: load: 21:10  up 13:22, 2 users, load averages: 2.60 10.31 12.05; busiest: WindowServer (pid 200) 25.2 %, Code Helper (Ren (pid 669) 14.7 %, Code Helper (Ren (pid 668) 11.9 %, kernel_task (pid 0) 8.8 %, Code Helper (pid 574) 7.2 %; not quiet, waiting 600 s
+xtask: quiet check: try 2 of 3: load: 21:10  up 13:22, 2 users, load averages: 2.60 10.31 12.05; busiest: Finder (pid 513) 58.3 %, WindowServer (pid 200) 22.2 %, Code Helper (Ren (pid 669) 20.2 %, kernel_task (pid 0) 15.5 %, Code Helper (Ren (pid 668) 11.9 %; not quiet, waiting 600 s
+xtask: quiet check: try 3 of 3: load: 21:10  up 13:22, 2 users, load averages: 2.60 10.31 12.05; busiest: Code Helper (Ren (pid 669) 15.4 %, Code Helper (Ren (pid 668) 14.3 %, WindowServer (pid 200) 12.2 %, Code Helper (pid 574) 7.4 %, kernel_task (pid 0) 5.4 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: idle-real on /Users/tam/sharex-v7-runs/P7-02/sharex-desktop-p702 (3 run(s))
+[idle-real run 1] pid 9358, arguments ["-silent"]
+[idle-real run 1] +5s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.1 MB, cpu 320 ms, threads 14, fds 44
+[idle-real run 1] +15s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 108.9 MB, cpu 320 ms, threads 9, fds 44
+[idle-real run 1] +30s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 108.9 MB, cpu 320 ms, threads 9, fds 44
+[idle-real run 1] +60s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 108.9 MB, cpu 320 ms, threads 8, fds 44
+[idle-real run 1] +90s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 108.9 MB, cpu 340 ms, threads 8, fds 44
+[idle-real run 1] window 301.1 s: cpu 20 ms (0.0066 %), top cpu 0 %, wake-ups 9 in 300 s (0.03/s, 13 since the start), power 0
+[idle-real run 1] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 91.1 MB, cpu 360 ms, threads 8, fds 44
+[idle-real run 2] pid 17180, arguments ["-silent"]
+[idle-real run 2] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 109.2 MB, cpu 300 ms, threads 14, fds 44
+[idle-real run 2] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.0 MB, cpu 300 ms, threads 9, fds 44
+[idle-real run 2] +30s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.0 MB, cpu 310 ms, threads 8, fds 44
+[idle-real run 2] +60s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 109.0 MB, cpu 310 ms, threads 7, fds 44
+[idle-real run 2] +90s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.1 MB, cpu 320 ms, threads 9, fds 44
+[idle-real run 2] window 301.0 s: cpu 70 ms (0.0233 %), top cpu 0 %, wake-ups 8 in 300 s (0.03/s, 9 since the start), power 0
+[idle-real run 2] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 107.3 MB, cpu 390 ms, threads 8, fds 44
+[idle-real run 3] pid 29230, arguments ["-silent"]
+[idle-real run 3] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 109.3 MB, cpu 360 ms, threads 14, fds 44
+[idle-real run 3] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.1 MB, cpu 370 ms, threads 10, fds 44
+[idle-real run 3] +30s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.1 MB, cpu 370 ms, threads 10, fds 44
+[idle-real run 3] +60s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.1 MB, cpu 370 ms, threads 9, fds 44
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-02/results/idle-real.json
+xtask resource: the app exited (signal: 9 (SIGKILL)) before +90 s

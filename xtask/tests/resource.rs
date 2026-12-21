@@ -925,4 +925,504 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
         assert!(line.contains("Finder (pid 801) 15.0 %"), "{line}");
         assert!(line.contains("WindowServer (pid 200) 20.5 %"), "{line}");
     }
+
+    /// The cases of card P7-02 (plan v7): the footprint in bytes, a harness that keeps the runs that finished, a `top` that
+    /// fails without ending the run, and the quiet check of D-03. The name of the module keeps `resource` in the test path.
+    mod p7_02_resource {
+        use std::cell::{Cell, RefCell};
+        use std::collections::VecDeque;
+        use std::os::unix::fs::PermissionsExt;
+        use std::path::PathBuf;
+        use std::time::Duration;
+
+        use super::*;
+        use crate::resource::quiet::{QuietPolicy, await_quiet};
+        use crate::resource::sample::{TopRow, parse_physfoot};
+        use crate::resource::scenario::{Ctx, idle_run, record_bytes};
+
+        /// The OS tools of a case answering from a script. They are the boundary the harness reads, so a case can make `top` fail
+        /// on cue; everything the harness does with the answers (retry, record, judge) is the real code.
+        struct Fake {
+            /// What each call of `top_window` answers, first call first.
+            top: RefCell<VecDeque<Result<Vec<TopRow>, String>>>,
+            /// How many times `top_window` was called.
+            top_calls: Cell<u32>,
+            /// Seconds `top_window` blocks before it answers (a real window blocks for its whole length).
+            top_blocks_ms: u64,
+            /// What each call of `busiest` answers.
+            busiest: RefCell<VecDeque<Result<String, String>>>,
+            /// The window length each `busiest` call asked for.
+            busiest_windows: RefCell<Vec<u64>>,
+            /// The CPU time `cpu_ms` reports next.
+            cpu: Cell<u64>,
+        }
+
+        impl Fake {
+            fn new() -> Fake {
+                Fake {
+                    top: RefCell::new(VecDeque::new()),
+                    top_calls: Cell::new(0),
+                    top_blocks_ms: 0,
+                    busiest: RefCell::new(VecDeque::new()),
+                    busiest_windows: RefCell::new(Vec::new()),
+                    cpu: Cell::new(100),
+                }
+            }
+        }
+
+        impl Sampler for Fake {
+            fn footprint(&self, _pid: u32) -> Result<Footprint, String> {
+                Ok(Footprint {
+                    total_bytes: 40 * MIB,
+                    categories: Default::default(),
+                })
+            }
+            fn physical_footprint_bytes(&self, _pid: u32) -> Result<(u64, &'static str), String> {
+                Ok((41_000_000, "fake"))
+            }
+            fn process(&self, _pid: u32) -> Result<ProcessSample, String> {
+                Ok(ProcessSample {
+                    rss_kb: 1000,
+                    cpu_ms: self.cpu.get(),
+                    threads: 9,
+                    fds: 30,
+                })
+            }
+            fn cpu_ms(&self, _pid: u32) -> Result<u64, String> {
+                // Each read is 10 ms later than the one before: a window of 10 ms of CPU
+                self.cpu.set(self.cpu.get() + 10);
+                Ok(self.cpu.get())
+            }
+            fn top_window(&self, _pid: u32, _seconds: u64) -> Result<Vec<TopRow>, String> {
+                self.top_calls.set(self.top_calls.get() + 1);
+                std::thread::sleep(Duration::from_millis(self.top_blocks_ms));
+                self.top
+                    .borrow_mut()
+                    .pop_front()
+                    .unwrap_or_else(|| Err("no more scripted answers".to_owned()))
+            }
+            fn footprint_text(&self, _pid: u32) -> Result<String, String> {
+                Err("not scripted".to_owned())
+            }
+            fn vmmap_summary(&self, _pid: u32) -> Result<String, String> {
+                Err("not scripted".to_owned())
+            }
+            fn busiest(&self, seconds: u64) -> Result<String, String> {
+                self.busiest_windows.borrow_mut().push(seconds);
+                self.busiest
+                    .borrow_mut()
+                    .pop_front()
+                    .unwrap_or_else(|| Err("no more scripted answers".to_owned()))
+            }
+        }
+
+        /// The two samples of a `top -l 2 -s 2` window: the counter grows from 5 to 11 wake-ups, so 3 a second.
+        fn window() -> Vec<TopRow> {
+            let row = |wakeups| TopRow {
+                pid: 1,
+                cpu_percent: 0.0,
+                idle_wakeups: wakeups,
+                power: 0.0,
+                threads: 9,
+                ports: 100,
+            };
+            vec![row(5), row(11)]
+        }
+
+        /// The error `top` gave on 2026-12-21 when the app was gone (row N-33).
+        const NO_ROW: &str = "top: a header has no row under it";
+
+        /// A context for `idle_run` that starts `/bin/sleep`: a real process the harness starts, samples through the fake tools
+        /// and stops by its pid.
+        fn ctx(fake: &Fake) -> Ctx<'_> {
+            Ctx {
+                bin: PathBuf::from("/bin/sleep"),
+                sampler: fake,
+                runs: 1,
+                window_secs: Some(2),
+                app_bundle: None,
+                by_crate: false,
+                phase: SoakPhase::Both,
+                samples_dir: None,
+                runs_file: None,
+            }
+        }
+
+        /// One idle run with a 1 s footprint sample and a 2 s window; `/bin/sleep 30` is the app.
+        fn run_once(fake: &Fake) -> Result<Run, String> {
+            idle_run(
+                &ctx(fake),
+                Scenario::IdleReal,
+                "run 1",
+                &["30".to_owned()],
+                &[1],
+                2,
+            )
+        }
+
+        /// Covers: [P7-02][T1a] D-01: the footprint is read in bytes. The tool's line is parsed to the byte, a garbled line is an
+        /// error, the exact value is stored next to the whole-MB value, and a live process (this one) is read by the real sampler
+        /// to within a mebibyte of what `footprint -f bytes` prints for the same pid, and not as a whole number of mebibytes
+        #[test]
+        fn reads_the_footprint_in_bytes() {
+            // 1. The line of `physfoot` (plan 12.1): 103.39 MiB, which `footprint` rounds to 103 MB
+            assert_eq!(
+                parse_physfoot("phys_footprint_bytes=108413696\n"),
+                Ok(108_413_696)
+            );
+            // A line without the key, an empty answer and a value that is not a number are errors, never 0
+            for bad in [
+                "",
+                "108413696\n",
+                "phys_footprint_bytes=\n",
+                "phys_footprint_bytes=abc\n",
+            ] {
+                assert!(
+                    parse_physfoot(bad).is_err(),
+                    "{bad:?} was read as {:?}",
+                    parse_physfoot(bad)
+                );
+            }
+            // 2. The exact value goes into the metrics next to the whole-MB value of `record`
+            let footprint = Footprint {
+                total_bytes: 40 * MIB,
+                categories: Default::default(),
+            };
+            let process = ProcessSample {
+                rss_kb: 1,
+                cpu_ms: 1,
+                threads: 1,
+                fds: 1,
+            };
+            let mut metrics = Metrics::new();
+            record(&mut metrics, "test", "30s", &footprint, &process);
+            record_bytes(&mut metrics, "30s", 41_943_041);
+            assert_eq!(metrics["footprint_30s_mb"], Some(40.0));
+            assert_eq!(metrics["footprint_30s_bytes"], Some(41_943_041.0));
+            // 3. The real sampler on a live process
+            let pid = std::process::id();
+            let (bytes, method) = MacSampler.physical_footprint_bytes(pid).unwrap();
+            let reference = std::process::Command::new("footprint")
+                .args(["-p", &pid.to_string(), "-f", "bytes"])
+                .output()
+                .unwrap();
+            let reference = parse_footprint(&String::from_utf8_lossy(&reference.stdout))
+                .unwrap()
+                .total_bytes;
+            assert!(
+                bytes.abs_diff(reference) <= MIB,
+                "{method}: {bytes} B against footprint -f bytes: {reference} B"
+            );
+            // A reading in whole megabytes would be a multiple of 1,048,576 (the chance of a byte reading being one is 1 in a million)
+            assert_ne!(bytes % MIB, 0, "{method}: {bytes} B is a whole number of MiB");
+        }
+
+        /// The metrics of an `idle-real` run whose +30 s sample is `bytes` (the whole-MB value of the same sample reads 40, as
+        /// `footprint` would print it for a value between 39.5 and 40.5 MiB)
+        fn run_with_30s_sample(bytes: u64) -> Vec<String> {
+            let mut metrics = Metrics::new();
+            // Every sample of the run in both units: the whole MB reads 40 at +30 s whatever the bytes are
+            for (name, value) in [
+                ("footprint_5s_mb", 55.0),
+                ("footprint_15s_mb", 45.0),
+                ("footprint_30s_mb", 40.0),
+                ("footprint_60s_mb", 39.0),
+                ("footprint_90s_mb", 39.0),
+                ("footprint_end_mb", 39.0),
+                ("footprint_5s_bytes", 55.0 * MIB as f64),
+                ("footprint_15s_bytes", 45.0 * MIB as f64),
+                ("footprint_30s_bytes", bytes as f64),
+                ("footprint_60s_bytes", 39.0 * MIB as f64),
+                ("footprint_90s_bytes", 39.0 * MIB as f64),
+                ("footprint_end_bytes", 39.0 * MIB as f64),
+            ] {
+                metrics.insert(name.to_owned(), Some(value));
+            }
+            gate_metrics(Scenario::IdleReal, &[5, 15, 30, 60, 90], &mut metrics);
+            let outcome = Outcome {
+                runs: vec![Run {
+                    label: String::new(),
+                    metrics,
+                }],
+                notes: Vec::new(),
+            };
+            vec![results_json("idle-real", "x", "x", "x", &outcome).to_string()]
+        }
+
+        /// Covers: [P7-02][T1a] D-01: T1a passes when the highest sample is at most 40 x 2^20 = 41,943,040 B; one byte more fails,
+        /// although both read "40 MB" in whole megabytes
+        #[test]
+        fn t1a_is_judged_in_bytes() {
+            let over = check_in_scope(&budget(40), &run_with_30s_sample(41_943_041), None).unwrap();
+            // One byte over the limit: exit 1, the line names T1a and shows the value to the digit that decides
+            assert_eq!(over.exit_code, 1, "{:?}", over.lines);
+            assert!(
+                over.lines
+                    .iter()
+                    .any(|l| l.contains("T1a") && l.contains("FAIL") && l.contains("40.000001")),
+                "{:?}",
+                over.lines
+            );
+            // Exactly the limit passes (the goal of 30 only warns)
+            let at = check_in_scope(&budget(40), &run_with_30s_sample(41_943_040), None).unwrap();
+            assert_eq!(at.exit_code, 0, "{:?}", at.lines);
+            assert!(
+                at.lines.iter().any(|l| l.contains("T1a") && l.contains("warn")),
+                "{:?}",
+                at.lines
+            );
+        }
+
+        /// Covers: [P7-02] row N-33 (plan 5, P7-02): when `top` gives no row twice in a row (the app is alive), the run is not
+        /// aborted: `top` was asked twice, the run carries `failed_sample` = 1, the window metrics that came from `top` are not
+        /// measured (never 0), and every other reading of the run is there, with the footprint in bytes
+        #[test]
+        fn top_without_a_row_is_a_failed_sample_not_an_abort() {
+            let fake = Fake::new();
+            fake.top
+                .borrow_mut()
+                .extend([Err(NO_ROW.to_owned()), Err(NO_ROW.to_owned())]);
+            let run = run_once(&fake).unwrap();
+            // One call and one retry, no more
+            assert_eq!(fake.top_calls.get(), 2);
+            assert_eq!(run.metrics["failed_sample"], Some(1.0));
+            // What only `top` knows is absent, not zero
+            assert_eq!(run.metrics.get("wakeups_per_s").copied().flatten(), None);
+            assert_eq!(run.metrics.get("T2b").copied().flatten(), None);
+            // What the other tools knew is kept: the CPU of the window from `ps`, the footprint in bytes at the end
+            assert!(run.metrics["cpu_window_ms"].is_some());
+            assert_eq!(run.metrics["footprint_end_bytes"], Some(41_000_000.0));
+        }
+
+        /// Covers: [P7-02] a `top` that fails once and answers on the retry is no failed sample: the window is read as usual
+        #[test]
+        fn a_top_that_answers_on_the_retry_is_not_a_failed_sample() {
+            let fake = Fake::new();
+            fake.top
+                .borrow_mut()
+                .extend([Err(NO_ROW.to_owned()), Ok(window())]);
+            let run = run_once(&fake).unwrap();
+            assert_eq!(fake.top_calls.get(), 2);
+            assert_eq!(run.metrics["failed_sample"], Some(0.0));
+            // Six wake-ups in a window of two seconds
+            assert_eq!(run.metrics["wakeups_per_s"], Some(3.0));
+        }
+
+        /// Covers: [P7-02] a `top` that fails because the app is gone is not retried (a sample of a dead process says nothing):
+        /// the run fails with the old message, so the runs that finished before it are the ones the harness keeps
+        #[test]
+        fn a_top_failure_with_the_app_gone_fails_the_run_without_a_retry() {
+            let mut fake = Fake::new();
+            // The window blocks 1.5 s; the "app" (`sh -c "sleep 2"`) is gone after 2 s, 1 s after the footprint sample
+            fake.top_blocks_ms = 1500;
+            fake.top
+                .borrow_mut()
+                .extend([Err(NO_ROW.to_owned()), Err(NO_ROW.to_owned())]);
+            let ctx = Ctx {
+                bin: PathBuf::from("/bin/sh"),
+                ..ctx(&fake)
+            };
+            let failed = idle_run(
+                &ctx,
+                Scenario::IdleReal,
+                "run 1",
+                &["-c".to_owned(), "sleep 2".to_owned()],
+                &[1],
+                2,
+            );
+            let message = failed.unwrap_err();
+            assert!(message.contains("the app exited"), "{message}");
+            assert_eq!(fake.top_calls.get(), 1);
+        }
+
+        /// A `top -l 2 -s 30 -stats pid,command,cpu` answer: one process of the given share, in both samples.
+        fn top_text(command: &str, share: &str) -> String {
+            let sample = format!("PID    COMMAND          %CPU\n801    {command}           {share}\n");
+            format!("{sample}{sample}")
+        }
+
+        /// Covers: [P7-02] D-03: a machine with a process above 10 % is looked at for 30 s, three times, with 10 minutes between
+        /// the tries; after the third the run is taken anyway and the load says `quiet: false` after 3 tries
+        #[test]
+        fn a_busy_machine_is_tried_three_times_with_ten_minutes_between_then_flagged_loaded() {
+            let fake = Fake::new();
+            // `top` names the same busy process at all three looks
+            for _ in 0..3 {
+                fake.busiest
+                    .borrow_mut()
+                    .push_back(Ok(top_text("Finder", "68.0")));
+            }
+            let mut pauses = Vec::new();
+            // The `uptime` line is read at every look (its clock and load averages are those of the look, not of the start)
+            let mut reads = 0;
+            let load = await_quiet(
+                &fake,
+                &QuietPolicy::D03,
+                &mut || {
+                    reads += 1;
+                    format!("up {reads}")
+                },
+                &mut |d| pauses.push(d),
+            );
+            assert_eq!(load.uptime, "up 3");
+            assert!(!load.quiet);
+            assert_eq!(load.tries, 3);
+            // 30 s windows, and a pause of 10 minutes after the first and the second busy try (none after the last)
+            assert_eq!(*fake.busiest_windows.borrow(), vec![30, 30, 30]);
+            assert_eq!(pauses, vec![Duration::from_secs(600), Duration::from_secs(600)]);
+            assert_eq!(load.busiest[0].command, "Finder");
+            // The results file says it
+            let json = load_json(&load);
+            assert_eq!(json["quiet"], false);
+            assert_eq!(json["tries"], 3);
+        }
+
+        /// Covers: [P7-02] D-03: a machine that is quiet at the second look is quiet: two tries, one pause
+        #[test]
+        fn a_machine_that_quiets_down_is_measured_as_quiet() {
+            let fake = Fake::new();
+            // Busy at the first look, calm at the second
+            fake.busiest
+                .borrow_mut()
+                .extend([Ok(top_text("Finder", "68.0")), Ok(top_text("Finder", "0.4"))]);
+            let mut pauses = Vec::new();
+            let load = await_quiet(&fake, &QuietPolicy::D03, &mut || "up".to_owned(), &mut |d| {
+                pauses.push(d)
+            });
+            assert!(load.quiet);
+            assert_eq!(load.tries, 2);
+            assert_eq!(pauses, vec![Duration::from_secs(600)]);
+            assert_eq!(load_json(&load)["quiet"], true);
+        }
+
+        /// Covers: [P7-02] D-03: "above 10 %" means exactly 10.0 is quiet and 10.1 is not (boundary), and a `top` that cannot be
+        /// read is never called quiet
+        #[test]
+        fn ten_percent_is_the_limit_and_an_unreadable_top_is_not_quiet() {
+            let once = QuietPolicy {
+                tries: 1,
+                ..QuietPolicy::D03
+            };
+            let at = Fake::new();
+            at.busiest.borrow_mut().push_back(Ok(top_text("Finder", "10.0")));
+            assert!(await_quiet(&at, &once, &mut || "up".to_owned(), &mut |_| {}).quiet);
+            let above = Fake::new();
+            above
+                .busiest
+                .borrow_mut()
+                .push_back(Ok(top_text("Finder", "10.1")));
+            assert!(!await_quiet(&above, &once, &mut || "up".to_owned(), &mut |_| {}).quiet);
+            // A check that cannot read the machine must not call it quiet; it says why
+            let blind = Fake::new();
+            blind
+                .busiest
+                .borrow_mut()
+                .push_back(Err("cannot start top".to_owned()));
+            let load = await_quiet(&blind, &once, &mut || "up".to_owned(), &mut |_| {});
+            assert!(!load.quiet);
+            assert!(
+                load.unreadable.as_deref().unwrap().contains("cannot start top"),
+                "{load:?}"
+            );
+        }
+
+        /// A results file of `idle-real` with the median T1a 47 and the given `load` block.
+        fn results_with_load(load: &str) -> String {
+            format!(
+                r#"{{"scenario":"idle-real","commit":"x","os":"x","machine":"x","runs":[],"median":{{"T1a":47.0}},"p50":{{}},"p95":{{}},"load":{load}}}"#
+            )
+        }
+
+        /// Covers: [P7-02] D-03: `--check` marks the verdict of a run taken on a loaded machine `loaded`, and a quiet run, a run
+        /// without a load block and a `null` load carry no mark; the mark never changes the exit code
+        #[test]
+        fn a_loaded_run_is_marked_loaded_in_the_verdict() {
+            let loaded = check_in_scope(
+                &budget(40),
+                &[results_with_load(r#"{"quiet":false,"tries":3}"#)],
+                None,
+            )
+            .unwrap();
+            assert_eq!(loaded.exit_code, 1, "{:?}", loaded.lines);
+            let line = loaded.lines.iter().find(|l| l.contains("T1a")).unwrap();
+            assert!(line.contains("FAIL") && line.contains("loaded"), "{line}");
+            // A quiet run, an older file without a load block, and a `size` file with a null load are not marked
+            for load in [r#"{"quiet":true,"tries":1}"#, "null"] {
+                let plain = check_in_scope(&budget(40), &[results_with_load(load)], None).unwrap();
+                assert!(
+                    plain.lines.iter().all(|l| !l.contains("loaded")),
+                    "{:?}",
+                    plain.lines
+                );
+            }
+            let old = check_in_scope(&budget(40), &[RESULTS_47.to_owned()], None).unwrap();
+            assert!(old.lines.iter().all(|l| !l.contains("loaded")), "{:?}", old.lines);
+        }
+
+        /// An executable script in a folder of its own, and the folder; `text` gets the folder so the script can keep a counter in it.
+        fn write_script(case: &str, text: impl Fn(&std::path::Path) -> String) -> (PathBuf, PathBuf) {
+            // The process id keeps two test runs apart; an old folder of the same name is removed first
+            let dir = std::env::temp_dir().join(format!("sx-p702-{case}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let script = dir.join("app.sh");
+            std::fs::write(&script, text(&dir)).unwrap();
+            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+            (dir, script)
+        }
+
+        /// Covers: [P7-02] row N-33: a run that fails after others finished keeps them. The "app" is a script that lives for its
+        /// first four launches (the discarded start and runs 1 and 2) and exits at once on the fifth, run 3 of 3: the file of
+        /// finished runs holds runs 1 and 2, the summary is built from it and says it is incomplete, and the error still comes out
+        #[test]
+        fn a_failed_run_keeps_the_finished_runs() {
+            let (dir, script) = write_script("keep", |dir| {
+                // Counts its own launches in `count`: the fourth and later ones exit at once, the others live until stopped
+                format!(
+                    "#!/bin/sh\nc='{}/count'\nn=$(cat \"$c\" 2>/dev/null || echo 0)\nn=$((n+1))\necho $n > \"$c\"\n[ \"$n\" -ge 4 ] && exit 1\nexec sleep 30\n",
+                    dir.display()
+                )
+            });
+            let out = dir.join("out");
+            let args = argv(&[
+                "--scenario",
+                "start-silent",
+                "--runs",
+                "3",
+                "--bin",
+                &script.to_string_lossy(),
+                "--out",
+                &out.to_string_lossy(),
+                "--quiet-wait",
+                "0",
+                "--quiet-window",
+                "1",
+            ]);
+            let error = crate::resource::run(&args).unwrap_err();
+            assert!(error.contains("the app exited"), "{error}");
+            // The finished runs are in the file, one line each, in order
+            let lines: Vec<serde_json::Value> = std::fs::read_to_string(out.join("start-silent.jsonl"))
+                .unwrap()
+                .lines()
+                .map(|l| serde_json::from_str(l).unwrap())
+                .collect();
+            assert_eq!(lines.len(), 2, "{lines:?}");
+            assert!(
+                lines.iter().all(|l| l["metrics"]["cpu_5s_ms"].is_number()),
+                "{lines:?}"
+            );
+            // The summary is built from that file and tells the reader it is not complete
+            let summary: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(out.join("start-silent.json")).unwrap())
+                    .unwrap();
+            assert_eq!(summary["runs"].as_array().unwrap().len(), 2);
+            assert_eq!(summary["runs"][0]["metrics"], lines[0]["metrics"]);
+            let notes = summary["notes"].to_string();
+            assert!(
+                notes.contains("incomplete") && notes.contains("the app exited"),
+                "{notes}"
+            );
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
 }

@@ -92,6 +92,12 @@ fn a_measuring_scenario_on_a_busy_machine_starts_and_prints_the_load() {
             "/usr/bin/true",
             "--out",
             &out.to_string_lossy(),
+            // D-03 (plan v7) makes the harness look for 30 s and wait 10 minutes between tries; this case is about what is
+            // printed and not refused, so it asks for one short look (the assertions below are those of rule N1, unchanged)
+            "--quiet-wait",
+            "0",
+            "--quiet-window",
+            "3",
         ],
         None,
     );
@@ -153,4 +159,68 @@ fn the_quiet_check_flag_names_the_busy_process_and_exits_with_0() {
     assert!(!stderr.contains("NOT VERIFIED"), "{stderr}");
     // The busy process is named with its command
     assert!(stdout.contains("yes"), "{stdout}");
+}
+
+/// Covers: [P7-02] D-03 on the real binary: with a process that keeps a core busy the harness looks three times, waits between
+/// the tries, then measures anyway; the results file says `quiet: false` after 3 tries, the finished run is in the `.jsonl` as
+/// well as in the summary, and `--check` marks the verdict of that run `loaded`
+#[test]
+fn a_busy_machine_is_waited_for_then_measured_and_the_check_says_loaded() {
+    use std::os::unix::fs::PermissionsExt;
+    let out = out_dir("loaded");
+    let script = out.with_extension("app.sh");
+    // An "app" that stays alive until the harness stops it
+    std::fs::create_dir_all(script.parent().unwrap()).unwrap();
+    std::fs::write(&script, "#!/bin/sh\nexec sleep 30\n").unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let busy = busy_process();
+    let result = run_xtask(
+        &[
+            "resource",
+            "--scenario",
+            "start-silent",
+            "--runs",
+            "1",
+            "--bin",
+            &script.to_string_lossy(),
+            "--out",
+            &out.to_string_lossy(),
+            "--quiet-wait",
+            "1",
+            "--quiet-window",
+            "1",
+        ],
+        None,
+    );
+    let stdout = String::from_utf8_lossy(&result.stdout);
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert_eq!(result.status.code(), Some(0), "{stdout}{stderr}");
+    // The three tries are on the console, the last one says the run is taken anyway
+    assert!(stdout.contains("try 3 of 3"), "{stdout}");
+    // The results file: loaded, three tries, and the run in the `.jsonl` too
+    let summary: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(out.join("start-silent.json")).unwrap()).unwrap();
+    assert_eq!(summary["load"]["quiet"], false, "{summary}");
+    assert_eq!(summary["load"]["tries"], 3, "{summary}");
+    let kept = std::fs::read_to_string(out.join("start-silent.jsonl")).unwrap();
+    assert_eq!(kept.lines().count(), 1, "{kept}");
+    // `--check` on that folder: the T3f row (start CPU, measured) carries the mark
+    let budget = format!("{}/budgets/resource.toml", env!("CARGO_MANIFEST_DIR"));
+    let check = run_xtask(
+        &[
+            "resource",
+            "--check",
+            "--budget",
+            &budget,
+            "--out",
+            &out.to_string_lossy(),
+        ],
+        None,
+    );
+    drop(busy);
+    let lines = String::from_utf8_lossy(&check.stdout);
+    let t3f = lines.lines().find(|l| l.contains("T3f")).unwrap_or_default();
+    assert!(t3f.contains("loaded"), "{lines}");
+    let _ = std::fs::remove_dir_all(&out);
+    let _ = std::fs::remove_file(&script);
 }

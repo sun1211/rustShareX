@@ -1,0 +1,7 @@
+# P7-02 uptime-per-look: red (the line is still read once), 2026-12-21
+test resource_cases::p7_02_resource::a_busy_machine_is_tried_three_times_with_ten_minutes_between_then_flagged_loaded ... FAILED
+thread 'resource_cases::p7_02_resource::a_busy_machine_is_tried_three_times_with_ten_minutes_between_then_flagged_loaded' (3182978) panicked at xtask/tests/resource.rs:1267:13:
+assertion `left == right` failed
+  left: "up 1"
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 40 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`

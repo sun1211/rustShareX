@@ -8,16 +8,16 @@
 - **"G-17":** the old plan (`docs/plan/v7/plan_v6_rev5_remain.md:154`, row U-25) and `rev6/QUESTIONS.md` row 3 cite "G-17"; no file defines it. **Undefined, dropped by D-09.** No other TASKS row cites it.
 - **Counting rule (used by T-P1a and T-P1b):** a data row is a line matching `^\| [A-Z]7?-[0-9]+[a-z]? \|`; a new row matches `^\| [PFKUIC]7-`.
 
-## Checkpoint (after P7-07, 2026-12-21)
+## Checkpoint (after P7-02, 2026-12-21)
 
 Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by the builder script.
 
 | state | Part A | Part B | Part C | Part D (v7) |
 |---|---|---|---|---|
 | BLOCKED | 0 | 3 | 0 | 0 |
-| DONE | 12 | 22 | 8 | 2 |
+| DONE | 12 | 22 | 9 | 3 |
 | DROPPED | 0 | 1 | 2 | 0 |
-| NOT STARTED | 25 | 24 | 22 | 30 |
+| NOT STARTED | 25 | 24 | 21 | 29 |
 | NOT VERIFIED | 2 | 1 | 0 | 0 |
 | PARKED | 0 | 1 | 0 | 0 |
 | PARTIAL | 24 | 8 | 1 | 0 |
@@ -206,7 +206,7 @@ Every row must be `DONE` or `NOT VERIFIED (+ command)` before I-01 (plan RK-1). 
 | N-30 | U-12 | `ShowOverlay{displays}` and `HideOverlay` of the card's `UiRequest` list are not in the enum, and "settings follow" stays in `Shell` (the theme needs egui) | add `ShowOverlay` and `HideOverlay` with the card that creates overlays on them (U-13 / B3), with a test that the overlay windows exist only during a capture; the theme follow stays in the UI half unless the owner wants it split; command: `cargo test -p sx-shell-core` | NOT STARTED (belongs to U-13) | `rev5/REPORT.md` section U-12 |
 | N-31 | owner instruction of 2026-12-20, rule N1 of revision 6 ("not need to test in quiet env also") | rows N-27 and N-28 (owner answer S5) made every measuring scenario and five e2e cases refuse to run unless no other process used more than 5 % CPU; N1 replaces that: the load is recorded as information beside the numbers and nothing is refused | `cargo xtask resource` (every scenario except `size`) and `cargo xtask e2e --quiet` print `load: <uptime>; busiest: <top five>` and put a `load` object in the results file; `--quiet-check` names the busy processes and exits 0; `needs_quiet`, `require_quiet`, `not_verified_message` and the exit code 3 are gone; the frame-count e2e cases (start idle, covered window, idle tool windows) are no longer quiet-only, the toast case stays quiet-only because it judges the spacing of frames in ms (QUESTIONS §B) | DONE (code and 3 + 3 tests: `cargo test -p xtask` 106 + 30 + 3 + 7 + 4 passed, clippy and fmt clean; 2 break-its red then restored identical: `logs/N-31-breakit.txt`) | `rev6/REPORT.md` section N-31 |
 | N-32 | found at R-03, 2026-12-20: `cargo xtask resource --check` printed "T1a: not measured" for a results file with three measured runs | `idle` stored `run n` as the run label, the report made one group per label and left the median empty (the idle-matrix variant rule) | only `idle-matrix` keeps its label (`stored_label`); the other scenarios store the empty label, so their runs are one group with a median | DONE (test red `left: None / right: Some(41.0)`, green 31 passed in `xtask/tests/resource.rs`; clippy, fmt, comments clean; commit `6850a566`) | `rev6/REPORT.md` section N-32 |
-| N-33 | found at I-01, 2026-12-21: `idle-real --runs 10` died in run 10 with `top: a header has no row under it` (the app process was gone at the end of the 5-minute window) | the harness writes its results only after the last run, so nine finished runs (66 minutes) left no JSON | when a run fails after others finished, write the finished runs with a note naming the failed run, and say it on stderr; test with a failing second run | NOT STARTED (needs a seam to fail one run without a real app; the nine runs are read by hand from `evidence/I-01/idle-real.txt`) | `rev6/QUESTIONS.md` §B finding 2; continued by P7-02 (v7) |
+| N-33 | found at I-01, 2026-12-21: `idle-real --runs 10` died in run 10 with `top: a header has no row under it` (the app process was gone at the end of the 5-minute window) | the harness writes its results only after the last run, so nine finished runs (66 minutes) left no JSON | when a run fails after others finished, write the finished runs with a note naming the failed run, and say it on stderr; test with a failing second run | DONE (v7, P7-02, 2026-12-21; was: NOT STARTED (needs a seam to fail one run without a real app; the nine runs are read by hand from `evidence/I-01/idle-real.txt`)) | `rev6/QUESTIONS.md` §B finding 2; continued by P7-02 (v7), DONE: `logs/P7-02-real-script.txt` (kill -9 in run 3 kept 2 runs) |
 
 ---
 
@@ -220,7 +220,7 @@ Columns as in Part B. `req` names the `RQ-*` ids of plan section 2. The order of
 |---|---|---|---|---|---|---|---|---|---|
 | P7-01 | Pin spec, reconcile ledger | all | – | DONE | 1/3 | – | 32 rows = 32 cards; 188 total; mapping corrected against real titles (U-12 .. U-31) | `logs/P7-01-red.txt`, `logs/P7-01-real.txt`, `logs/P7-01-breakit.txt`; REPORT.md section P7-01 | P7-07 |
 | P7-07 | Record fixed decisions | all | P7-01 | DONE | 1/1 | – | QUESTIONS.md section A holds D-01 … D-17 (17 rows); 19 rows that were BLOCKED-BY I-02 (E-39 … E-57) freed; no `*7-` row is BLOCKED-BY a decision | `logs/P7-07-red.txt`, `logs/P7-07-real.txt`; REPORT.md section P7-07 | P7-02 |
-| P7-02 | Byte footprint, robust harness (cont. N-33) | RQ-01, RQ-23 | P7-01 | NOT STARTED | 0/3 | – | – | – | – |
+| P7-02 | Byte footprint, robust harness (cont. N-33) | RQ-01, RQ-23 | P7-01 | DONE | 1/3 | – | 162 xtask tests green (11 new, red first, 7 break-its); real run: physfoot = footprint -f bytes to the byte, kill -9 in run 3 kept 2 runs, D-03 flagged `loaded`; adds flags --quiet-window/--quiet-wait and one flag pair on the N1 case (REPORT.md) | `logs/P7-02-*`, `evidence/P7-02-run-script.sh`; REPORT.md section P7-02 | P7-03 |
 | P7-03 | Quiet machine | RQ-23 | P7-02 | NOT STARTED | 0/3 | – | – | – | – |
 | P7-06 | Green CI baseline | RQ-22 | P7-03 | NOT STARTED | 0/3 | – | – | – | – |
 | P7-04 | One T3e instrument | RQ-14 | P7-02, P7-03 | NOT STARTED | 0/3 | – | – | – | – |

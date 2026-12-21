@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use super::report::{Metrics, Outcome, Run};
+use super::report::{Metrics, Outcome, Run, append_run};
 use super::sample::{Footprint, ProcessSample, Sampler, wakeups_in_window};
 use super::size as size_report;
 
@@ -205,6 +205,20 @@ pub(crate) struct Ctx<'a> {
     pub phase: SoakPhase,
     /// `soak-35` only: where the raw `footprint` and `vmmap` text of each sample point goes; none keeps the numbers only.
     pub samples_dir: Option<PathBuf>,
+    /// The `.jsonl` file every finished run is appended to at once (row N-33); none keeps the runs in memory only.
+    pub runs_file: Option<PathBuf>,
+}
+
+impl Ctx<'_> {
+    /// A run has ended: it is written to the file of finished runs before anything else can go wrong, then added to the outcome.
+    pub(crate) fn finish(&self, outcome: &mut Outcome, run: Run) -> Result<(), String> {
+        // The file first: a later run that fails must not take this one with it
+        if let Some(file) = &self.runs_file {
+            append_run(file, &run)?;
+        }
+        outcome.runs.push(run);
+        Ok(())
+    }
 }
 
 /// A fresh personal and documents folder under the OS temp folder, removed again when dropped.
@@ -388,6 +402,13 @@ pub(crate) fn record(
     );
 }
 
+/// Stores the exact footprint of the sample taken `at` (`30s`, `end`) next to the whole-MB value `record` wrote (plan v7 D-01:
+/// T1a is judged on these bytes, so that rounding never decides it).
+pub(crate) fn record_bytes(metrics: &mut Metrics, at: &str, bytes: u64) {
+    // A byte count below 2^53 is exact as an f64 (a footprint is a few tens of millions)
+    metrics.insert(format!("footprint_{at}_bytes"), Some(bytes as f64));
+}
+
 /// The largest of the metrics named `names` that were measured.
 fn max_of(metrics: &Metrics, names: &[String]) -> Option<f64> {
     names
@@ -396,9 +417,25 @@ fn max_of(metrics: &Metrics, names: &[String]) -> Option<f64> {
         .max_by(f64::total_cmp)
 }
 
+/// Reads the footprint of `pid` in bytes (plan v7 D-01) and stores it as the sample `at`; `from_physfoot` turns false when the
+/// reading came from the fallback instead of `physfoot`.
+fn record_exact(
+    ctx: &Ctx,
+    pid: u32,
+    metrics: &mut Metrics,
+    at: &str,
+    from_physfoot: &mut bool,
+) -> Result<(), String> {
+    let (bytes, method) = ctx.sampler.physical_footprint_bytes(pid)?;
+    record_bytes(metrics, at, bytes);
+    // Only `physfoot` is the method of the plan; the fallback is exact too but is said out loud
+    *from_physfoot &= method == "physfoot";
+    Ok(())
+}
+
 /// One run of an idle scenario: footprint and process facts at each of `offsets`, then one CPU / wake-up window of
 /// `window` seconds, then a last footprint.
-fn idle_run(
+pub(crate) fn idle_run(
     ctx: &Ctx,
     scenario: Scenario,
     label: &str,
@@ -411,22 +448,30 @@ fn idle_run(
     let tag = format!("{} {label}", scenario.name());
     println!("[{tag}] pid {pid}, arguments {args:?}");
     let mut metrics = Metrics::new();
+    let mut from_physfoot = true;
     // 1. The footprint samples at the fixed moments; no sample is taken inside the window that follows
     for &at in offsets {
         app.wait_until(at);
         app.require_alive(&format!("+{at} s"))?;
         let (footprint, process) = (ctx.sampler.footprint(pid)?, ctx.sampler.process(pid)?);
         record(&mut metrics, &tag, &format!("{at}s"), &footprint, &process);
+        record_exact(ctx, pid, &mut metrics, &format!("{at}s"), &mut from_physfoot)?;
     }
     // 2. The CPU window: `ps` CPU time before and after (10 ms steps) and the wake-ups `top` counts in between
     app.require_alive("the CPU window")?;
     let cpu_before = ctx.sampler.cpu_ms(pid)?;
     let window_start = Instant::now();
-    let samples = ctx.sampler.top_window(pid, window)?;
-    // The second sample is the end of the window; the wake-ups are how far the counter grew from the first
-    let top = samples.last().ok_or("top printed no sample")?;
-    let wakeups = wakeups_in_window(&samples)?;
-    let wakeups_per_s = wakeups as f64 / window as f64;
+    // `top` can print no row for the app (row N-33). It is asked once more while the app is still there; a second failure is a
+    // failed sample (recorded, and the readings that only `top` gives are left unmeasured) and the run goes on
+    let top = match ctx.sampler.top_window(pid, window) {
+        Ok(samples) => Ok(samples),
+        Err(first) => {
+            // An app that is gone has nothing to retry: this fails the run as it always did, and the finished runs are in the file
+            app.require_alive("the second try of top")?;
+            println!("[{tag}] top failed ({first}); asking once more");
+            ctx.sampler.top_window(pid, window)
+        }
+    };
     // `top -l 2` also spends about a second on its first sample, so the window is what the clock says it was
     let window_s = window_start.elapsed().as_secs_f64();
     let cpu_after = ctx.sampler.cpu_ms(pid)?;
@@ -437,23 +482,47 @@ fn idle_run(
     put("window_s", window_s);
     put("cpu_window_ms", cpu_ms);
     put("cpu_window_pct", cpu_ms / (window_s * 1000.0) * 100.0);
-    put("top_cpu_pct", top.cpu_percent);
-    put("wakeups_window", wakeups as f64);
-    put("wakeups_per_s", wakeups_per_s);
-    put("wakeups_total", top.idle_wakeups as f64);
-    put("power", top.power);
-    put("top_threads", f64::from(top.threads));
-    println!(
-        "[{tag}] window {window_s:.1} s: cpu {cpu_ms} ms ({:.4} %), top cpu {} %, wake-ups {wakeups} in {window} s ({wakeups_per_s:.2}/s, {} since the start), power {}",
-        cpu_ms / (window_s * 1000.0) * 100.0,
-        top.cpu_percent,
-        top.idle_wakeups,
-        top.power
-    );
+    // 0 when `top` answered (first or second try), 1 when it did not
+    put("failed_sample", if top.is_ok() { 0.0 } else { 1.0 });
+    // The second sample is the end of the window; the wake-ups are how far the counter grew from the first
+    match top.and_then(|samples| {
+        let last = samples.last().cloned().ok_or("top printed no sample")?;
+        let wakeups = wakeups_in_window(&samples)?;
+        Ok((last, wakeups))
+    }) {
+        Ok((top, wakeups)) => {
+            let wakeups_per_s = wakeups as f64 / window as f64;
+            put("top_cpu_pct", top.cpu_percent);
+            put("wakeups_window", wakeups as f64);
+            put("wakeups_per_s", wakeups_per_s);
+            put("wakeups_total", top.idle_wakeups as f64);
+            put("power", top.power);
+            put("top_threads", f64::from(top.threads));
+            println!(
+                "[{tag}] window {window_s:.1} s: cpu {cpu_ms} ms ({:.4} %), top cpu {} %, wake-ups {wakeups} in {window} s ({wakeups_per_s:.2}/s, {} since the start), power {}",
+                cpu_ms / (window_s * 1000.0) * 100.0,
+                top.cpu_percent,
+                top.idle_wakeups,
+                top.power
+            );
+        }
+        // Not measured is not zero: the metrics stay out of the run, and so out of T2b
+        Err(why) => println!(
+            "[{tag}] window {window_s:.1} s: cpu {cpu_ms} ms ({:.4} %); top failed twice ({why}): failed sample, the run goes on",
+            cpu_ms / (window_s * 1000.0) * 100.0
+        ),
+    }
     // 3. The last footprint, taken after the window (+5 minutes for the gate run)
     app.require_alive("the last sample")?;
     let (footprint, process) = (ctx.sampler.footprint(pid)?, ctx.sampler.process(pid)?);
     record(&mut metrics, &tag, "end", &footprint, &process);
+    record_exact(ctx, pid, &mut metrics, "end", &mut from_physfoot)?;
+    // 1 when every exact reading of the run came from `physfoot`, 0 when one came from the fallback (the notes say which)
+    metrics.insert(
+        "footprint_bytes_from_physfoot".to_owned(),
+        // A flag the report reads as a number
+        Some(if from_physfoot { 1.0 } else { 0.0 }),
+    );
     app.stop();
     // 4. The gate ids this scenario owns
     gate_metrics(scenario, offsets, &mut metrics);
@@ -477,13 +546,23 @@ pub(crate) fn stored_label(scenario: Scenario, label: &str) -> String {
 
 /// Adds the gate ids (`T1a` …) of the scenarios that are gate runs; the diagnostic scenarios keep their raw names only.
 pub(crate) fn gate_metrics(scenario: Scenario, offsets: &[u64], metrics: &mut Metrics) {
-    // Footprint and thread names at +30 s or later, plus the last sample: the state after the allocator settled
+    // The sample moments at +30 s or later, plus the last sample: the state after the allocator settled
     let settled: Vec<String> = offsets
         .iter()
         .filter(|at| **at >= 30)
-        .map(|at| format!("footprint_{at}s_mb"))
-        .chain(["footprint_end_mb".to_owned()])
+        .map(|at| format!("{at}s"))
+        .chain(["end".to_owned()])
         .collect();
+    // A footprint in MiB: the exact bytes when the run has them (plan v7 D-01), else the whole MB `footprint` printed. A byte
+    // count over 2^20 is exact in an f64, so a limit of 40 MiB is crossed by 41,943,041 B and not by 41,943,040 B
+    let footprint_mib = |metrics: &Metrics, at: &str| -> Option<f64> {
+        metrics
+            .get(&format!("footprint_{at}_bytes"))
+            .copied()
+            .flatten()
+            .map(|bytes| bytes / MIB)
+            .or_else(|| metrics.get(&format!("footprint_{at}_mb")).copied().flatten())
+    };
     let settled_threads: Vec<String> = offsets
         .iter()
         .filter(|at| **at >= 30)
@@ -494,11 +573,15 @@ pub(crate) fn gate_metrics(scenario: Scenario, offsets: &[u64], metrics: &mut Me
     match scenario {
         // S0: the gate scenario
         Scenario::IdleReal => {
-            let t1a = max_of(metrics, &settled);
+            // D16: the highest sample of the settled part of the window
+            let t1a = settled
+                .iter()
+                .filter_map(|at| footprint_mib(metrics, at))
+                .max_by(f64::total_cmp);
             let t2d = max_of(metrics, &settled_threads);
             let pick = |name: &str| metrics.get(name).copied().flatten();
             let (t1b, t2a, t2b) = (
-                pick("footprint_5s_mb"),
+                footprint_mib(metrics, "5s"),
                 pick("cpu_window_pct"),
                 pick("wakeups_per_s"),
             );
@@ -510,7 +593,7 @@ pub(crate) fn gate_metrics(scenario: Scenario, offsets: &[u64], metrics: &mut Me
         }
         // S1: the window state, 90 s after the start
         Scenario::IdleWindow => {
-            let t1d = metrics.get("footprint_90s_mb").copied().flatten();
+            let t1d = footprint_mib(metrics, "90s");
             metrics.insert("T1d".to_owned(), t1d);
         }
         // The other scenarios own no gate id of this shape
@@ -526,21 +609,50 @@ pub(crate) fn gate_metrics(scenario: Scenario, offsets: &[u64], metrics: &mut Me
     }
 }
 
+/// The note that says which tool read the exact footprints: `physfoot` is the method of plan v7 §12.1; the fallback
+/// (`footprint -f bytes`) prints the same number but is a different tool, so a run that used it says so.
+fn footprint_method_note(outcome: &Outcome) -> Option<String> {
+    let total = outcome.runs.len();
+    // Runs whose exact readings did not all come from `physfoot`
+    let fallback = outcome
+        .runs
+        .iter()
+        .filter(|run| {
+            run.metrics
+                .get("footprint_bytes_from_physfoot")
+                .copied()
+                .flatten()
+                == Some(0.0)
+        })
+        .count();
+    // No run, no note; no fallback, the plain statement
+    match (total, fallback) {
+        (0, _) => None,
+        (_, 0) => Some("the footprints in bytes were read by `physfoot` (proc_pid_rusage)".to_owned()),
+        _ => Some(format!(
+            "the footprints in bytes of {fallback} of {total} run(s) were read by `footprint -f bytes` because `physfoot` was not found (set RR_TOOLS) or refused the pid; it prints the same number"
+        )),
+    }
+}
+
 /// `idle-real`, `idle-first-run`, `idle-tray`, `idle-window`: the same schedule with different arguments and seed.
 fn idle(ctx: &Ctx, scenario: Scenario) -> Result<Outcome, String> {
     let window = ctx.window_secs.unwrap_or(DEFAULT_WINDOW_SECS);
     let mut outcome = Outcome::default();
     // The runs are independent launches, one after the other
     for n in 1..=ctx.runs {
-        outcome.runs.push(idle_run(
+        let run = idle_run(
             ctx,
             scenario,
             &format!("run {n}"),
             &launch_args(scenario),
             &IDLE_OFFSETS,
             window,
-        )?);
+        )?;
+        // Written to the file of finished runs before the next run starts
+        ctx.finish(&mut outcome, run)?;
     }
+    outcome.notes.extend(footprint_method_note(&outcome));
     // Say it when the window is not the 5 minutes of the gate
     if window != DEFAULT_WINDOW_SECS {
         outcome.notes.push(format!(
@@ -561,16 +673,18 @@ fn matrix(ctx: &Ctx) -> Result<Outcome, String> {
         for n in 1..=ctx.runs {
             let run_label = label.clone();
             println!("[idle-matrix] set `{label}`, run {n} of {}", ctx.runs);
-            outcome.runs.push(idle_run(
+            let run = idle_run(
                 ctx,
                 Scenario::IdleMatrix,
                 &run_label,
                 &args,
                 &[MATRIX_OFFSET],
                 window,
-            )?);
+            )?;
+            ctx.finish(&mut outcome, run)?;
         }
     }
+    outcome.notes.extend(footprint_method_note(&outcome));
     Ok(outcome)
 }
 
@@ -624,10 +738,13 @@ fn start(ctx: &Ctx, scenario: Scenario) -> Result<Outcome, String> {
             missing += 1;
         }
         app.stop();
-        outcome.runs.push(Run {
-            label: String::new(),
-            metrics,
-        });
+        ctx.finish(
+            &mut outcome,
+            Run {
+                label: String::new(),
+                metrics,
+            },
+        )?;
     }
     // A build without the mark leaves the latency unmeasured, which the reader must not take for zero
     if missing > 0 {
@@ -677,10 +794,13 @@ fn wake_main(ctx: &Ctx) -> Result<Outcome, String> {
             missing += 1;
         }
         app.stop();
-        outcome.runs.push(Run {
-            label: String::new(),
-            metrics,
-        });
+        ctx.finish(
+            &mut outcome,
+            Run {
+                label: String::new(),
+                metrics,
+            },
+        )?;
     }
     outcome.notes.push(
         "state measured: tray only, the main window never opened (the app today has no Down or linger state; the linger variant arrives with design B)".to_owned(),
@@ -814,10 +934,13 @@ fn size(ctx: &Ctx) -> Result<Outcome, String> {
         "[size] {bin}: {bytes} B ({:.2} MB), gzip -9 {gzip} B, xz -9e {xz} B",
         bytes as f64 / 1e6
     );
-    outcome.runs.push(Run {
-        label: String::new(),
-        metrics,
-    });
+    ctx.finish(
+        &mut outcome,
+        Run {
+            label: String::new(),
+            metrics,
+        },
+    )?;
     Ok(outcome)
 }
 
@@ -893,10 +1016,13 @@ fn wake_capture(ctx: &Ctx) -> Result<Outcome, String> {
             if round > 0 {
                 let mut metrics = Metrics::new();
                 metrics.insert("overlay_ms_e2e".to_owned(), Some(took.as_secs_f64() * 1000.0));
-                outcome.runs.push(Run {
-                    label: String::new(),
-                    metrics,
-                });
+                ctx.finish(
+                    &mut outcome,
+                    Run {
+                        label: String::new(),
+                        metrics,
+                    },
+                )?;
             }
         }
         Ok(())
@@ -1063,7 +1189,7 @@ fn soak(ctx: &Ctx) -> Result<Outcome, String> {
             Ok(Run { label, metrics })
         })();
         session.close();
-        outcome.runs.push(result?);
+        ctx.finish(&mut outcome, result?)?;
     }
     outcome.notes.push("e2e build, fake display 320x200: the pictures are small, so this is the count of captures and editor cycles, not the 1080p / 4K / 5760x2160 mix of plan §1.1 (the release build's real soak is recipe RR-12); the gate T1c is read on the release build".to_owned());
     Ok(outcome)

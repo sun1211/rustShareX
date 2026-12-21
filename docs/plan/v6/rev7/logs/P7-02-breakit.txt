@@ -1,0 +1,61 @@
+BREAK 1 results written only at the end (finish no longer appends)
+  xtask/src/resource/scenario.rs
+  test resource_cases::p7_02_resource::a_failed_run_keeps_the_finished_runs ... FAILED
+  test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 40 filtered out; finished in 20.21s
+  error: test failed, to rerun pass `-p xtask --test resource`
+
+BREAK 2 T1a compared in whole MB (bytes ignored)
+  xtask/src/resource/scenario.rs
+  test resource_cases::p7_02_resource::t1a_is_judged_in_bytes ... FAILED
+  test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 40 filtered out; finished in 0.00s
+  error: test failed, to rerun pass `-p xtask --test resource`
+
+BREAK 3 footprint parsed in whole MB (bytes rounded down to a MiB)
+  xtask/src/resource/sample.rs
+  test resource_cases::p7_02_resource::reads_the_footprint_in_bytes ... ok
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 40 filtered out; finished in 0.04s
+
+BREAK 4 no retry of top (one call)
+  xtask/src/resource/scenario.rs
+  test resource_cases::p7_02_resource::a_top_that_answers_on_the_retry_is_not_a_failed_sample ... FAILED
+  test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 40 filtered out; finished in 1.13s
+  error: test failed, to rerun pass `-p xtask --test resource`
+
+BREAK 6 the loaded mark is not printed
+  xtask/src/resource/report.rs
+  test resource_cases::p7_02_resource::a_loaded_run_is_marked_loaded_in_the_verdict ... FAILED
+  test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 40 filtered out; finished in 0.00s
+  error: test failed, to rerun pass `-p xtask --test resource`
+
+BREAK 7 no waiting between looks
+  xtask/src/resource/quiet.rs
+  test resource_cases::p7_02_resource::a_busy_machine_is_tried_three_times_with_ten_minutes_between_then_flagged_loaded ... FAILED
+  test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 40 filtered out; finished in 0.00s
+  error: test failed, to rerun pass `-p xtask --test resource`
+
+BREAK 3a physfoot branch rounds to a MiB, RR_TOOLS set (physfoot is the method)
+  test resource_cases::p7_02_resource::reads_the_footprint_in_bytes ... FAILED
+  thread 'resource_cases::p7_02_resource::reads_the_footprint_in_bytes' (2882337) panicked at xtask/tests/resource.rs:1098:13:
+  assertion `left != right` failed: physfoot: 1048576 B is a whole number of MiB
+  test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 40 filtered out; finished in 0.02s
+  error: test failed, to rerun pass `-p xtask --test resource`
+
+BREAK 3b fallback rounds to a MiB, RR_TOOLS unset (the fallback is the method)
+  test resource_cases::p7_02_resource::reads_the_footprint_in_bytes ... FAILED
+  thread 'resource_cases::p7_02_resource::reads_the_footprint_in_bytes' (2883115) panicked at xtask/tests/resource.rs:1098:13:
+  assertion `left != right` failed: footprint -f bytes: 1048576 B is a whole number of MiB
+  test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 40 filtered out; finished in 0.04s
+  error: test failed, to rerun pass `-p xtask --test resource`
+
+BREAK 5 a second top failure aborts the run again (the retry branch returns the error)
+  error[E0282]: type annotations needed for `Result<Vec<TopRow>, _>`
+  error[E0282]: type annotations needed for `Result<Vec<TopRow>, _>`
+  error: could not compile `xtask` (test "resource") due to 1 previous error
+  error: could not compile `xtask` (bin "xtask") due to 1 previous error
+
+BREAK 5 a second top failure aborts the run again (retry branch returns the error)
+  test resource_cases::p7_02_resource::top_without_a_row_is_a_failed_sample_not_an_abort ... FAILED
+  called `Result::unwrap()` on an `Err` value: "top: a header has no row under it"
+  test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 40 filtered out; finished in 1.12s
+  error: test failed, to rerun pass `-p xtask --test resource`
+

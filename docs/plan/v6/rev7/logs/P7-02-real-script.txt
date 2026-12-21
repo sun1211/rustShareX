@@ -1,0 +1,50 @@
+=== Part A: physfoot against footprint -p at one second (21:09:14)
+--- sample 1
+$ physfoot 80788
+phys_footprint_bytes=42664896
+$ footprint -p 80788 | head -3
+sharex-desktop-p702 [80788]: 64-bit    Footprint: 41 MB (16384 bytes per page)
+$ footprint -p 80788 -f bytes | head -3
+sharex-desktop-p702 [80788]: 64-bit    Footprint: 42664896 B (16384 bytes per page)
+--- sample 2
+$ physfoot 80788
+phys_footprint_bytes=42648512
+$ footprint -p 80788 | head -3
+sharex-desktop-p702 [80788]: 64-bit    Footprint: 41 MB (16384 bytes per page)
+$ footprint -p 80788 -f bytes | head -3
+sharex-desktop-p702 [80788]: 64-bit    Footprint: 42648512 B (16384 bytes per page)
+--- sample 3
+$ physfoot 80788
+phys_footprint_bytes=42648512
+$ footprint -p 80788 | head -3
+sharex-desktop-p702 [80788]: 64-bit    Footprint: 41 MB (16384 bytes per page)
+$ footprint -p 80788 -f bytes | head -3
+sharex-desktop-p702 [80788]: 64-bit    Footprint: 42648512 B (16384 bytes per page)
+docs/plan/v6/rev7/evidence/P7-02-run-script.sh: line 42: 80788 Terminated: 15          HOME="$RR/h" SHAREX_PERSONAL_FOLDER="$RR/p" SHAREX_DOCUMENTS_FOLDER="$RR/d" "$BIN" -silent > "$RR/app.log" 2>&1
+$ ps -o pid= -p 80788   (empty = stopped)
+=== Part B: idle-real --runs 3 with kill -9 during run 3 (21:10:03)
+run 3 is up (pid 29230) with 2 finished runs in the file; waiting 60 s, then kill -9
+$ kill -9 29230 (21:45:39)
+harness exit code: 1
+--- harness.log (tail)
+[idle-real run 2] +30s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.0 MB, cpu 310 ms, threads 8, fds 44
+[idle-real run 2] +60s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 109.0 MB, cpu 310 ms, threads 7, fds 44
+[idle-real run 2] +90s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.1 MB, cpu 320 ms, threads 9, fds 44
+[idle-real run 2] window 301.0 s: cpu 70 ms (0.0233 %), top cpu 0 %, wake-ups 8 in 300 s (0.03/s, 9 since the start), power 0
+[idle-real run 2] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 107.3 MB, cpu 390 ms, threads 8, fds 44
+[idle-real run 3] pid 29230, arguments ["-silent"]
+[idle-real run 3] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 109.3 MB, cpu 360 ms, threads 14, fds 44
+[idle-real run 3] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.1 MB, cpu 370 ms, threads 10, fds 44
+[idle-real run 3] +30s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.1 MB, cpu 370 ms, threads 10, fds 44
+[idle-real run 3] +60s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.1 MB, cpu 370 ms, threads 9, fds 44
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-02/results/idle-real.json
+xtask resource: the app exited (signal: 9 (SIGKILL)) before +90 s
+--- idle-real.jsonl: lines (finished runs)
+       2
+--- summary: runs and notes
+runs in the summary: 2
+T1a median (MiB): 39.06339263916016
+load: {'quiet': False, 'tries': 3}
+notes:
+  - incomplete: 2 run(s) finished, then the scenario stopped: the app exited (signal: 9 (SIGKILL)) before +90 s
+footprint_end_bytes per run: [40960936.0, 40895424.0]

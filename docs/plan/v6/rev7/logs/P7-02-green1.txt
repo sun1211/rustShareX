@@ -1,0 +1,65 @@
+$ cargo test -p xtask --test resource --test resource_quiet --test resource_rules --test resource_size
+running 41 tests
+test resource_cases::a_half_soak_has_its_own_results_file ... ok
+test resource_cases::a_sample_file_name_holds_the_phase_the_run_the_point_and_the_tool ... ok
+test resource_cases::a_commit_flag_labels_the_run_with_the_commit_of_the_binary ... ok
+test resource_cases::a_commit_label_that_is_not_a_plain_id_is_refused ... ok
+test resource_cases::a_top_answer_without_a_sample_is_an_error_and_not_a_quiet_machine ... ok
+test resource_cases::an_unknown_phase_or_a_phase_on_another_scenario_is_refused ... ok
+test resource_cases::a_top_that_cannot_be_read_is_a_note_and_not_an_error ... ok
+test resource_cases::a_row_without_a_scope_is_local ... ok
+test resource_cases::check_names_the_metric_that_breaks_a_hard_gate ... ok
+test resource_cases::check_prints_min_median_and_max_of_the_runs ... ok
+test resource_cases::exactly_the_limit_is_still_quiet_and_a_tenth_above_is_not ... ok
+test resource_cases::a_ci_scope_row_fails_the_job_and_a_local_scope_row_only_warns ... ok
+test resource_cases::every_gate_row_has_the_scope_of_plan_x1 ... ok
+test resource_cases::idle_matrix_runs_each_flag_combination_exactly_once ... ok
+test resource_cases::idle_matrix_reports_threads_for_every_variant ... ok
+test resource_cases::p7_02_resource::a_busy_machine_is_tried_three_times_with_ten_minutes_between_then_flagged_loaded ... ok
+test resource_cases::p7_02_resource::a_loaded_run_is_marked_loaded_in_the_verdict ... ok
+test resource_cases::p7_02_resource::a_machine_that_quiets_down_is_measured_as_quiet ... ok
+test resource_cases::a_timed_launch_runs_with_an_empty_home_of_its_own ... ok
+test resource_cases::a_sample_is_saved_into_a_new_folder_as_it_is ... ok
+test resource_cases::p7_02_resource::ten_percent_is_the_limit_and_an_unreadable_top_is_not_quiet ... ok
+test resource_cases::p7_02_resource::t1a_is_judged_in_bytes ... ok
+test resource_cases::reads_the_footprint_and_malloc_large_from_footprint_output ... ok
+test resource_cases::reads_cpu_wakeups_and_power_from_a_top_window ... ok
+test resource_cases::the_budgets_file_matches_the_plan_gates ... ok
+test resource_cases::t1a_is_reduced_by_the_rule_of_d16 ... ok
+test resource_cases::the_harness_and_top_do_not_make_the_machine_busy ... ok
+test resource_cases::the_load_keeps_the_uptime_line_and_the_five_busiest_processes ... ok
+test resource_cases::the_quiet_check_reads_the_last_sample_of_a_real_top_output ... ok
+test resource_cases::the_results_file_gets_the_busiest_processes_with_pid_command_and_share ... ok
+test resource_cases::the_soak_phase_selects_the_captures_the_editor_cycles_or_both ... ok
+test resource_cases::only_idle_first_run_leaves_the_start_screen_on ... ok
+test resource_cases::three_idle_real_runs_have_one_median_and_a_matrix_keeps_its_variants ... ok
+test resource_cases::wakeups_of_a_window_are_the_growth_of_the_counter_between_the_two_samples ... ok
+test resource_cases::without_the_commit_flag_the_label_is_the_head_of_the_checkout ... ok
+test resource_cases::p7_02_resource::reads_the_footprint_in_bytes ... ok
+test resource_cases::p7_02_resource::a_top_that_answers_on_the_retry_is_not_a_failed_sample ... ok
+test resource_cases::p7_02_resource::top_without_a_row_is_a_failed_sample_not_an_abort ... ok
+test resource_cases::the_mac_sampler_returns_the_raw_text_of_footprint_and_vmmap_for_a_live_process ... ok
+test resource_cases::p7_02_resource::a_top_failure_with_the_app_gone_fails_the_run_without_a_retry ... ok
+test resource_cases::p7_02_resource::a_failed_run_keeps_the_finished_runs ... ok
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.33s
+running 4 tests
+test the_size_scenario_runs_on_a_busy_machine ... ok
+test the_quiet_check_flag_names_the_busy_process_and_exits_with_0 ... ok
+test a_measuring_scenario_on_a_busy_machine_starts_and_prints_the_load ... ok
+test a_busy_machine_is_waited_for_then_measured_and_the_check_says_loaded ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.37s
+running 7 tests
+test resource_rules_cases::no_large_vec_clone_finds_a_pixel_copy_in_capture_and_tasks_only ... ok
+test resource_rules_cases::no_stored_context_finds_a_field_and_a_clone_and_passes_a_borrow ... ok
+test resource_rules_cases::no_bare_repaint_finds_the_bare_call_and_passes_the_delayed_one ... ok
+test resource_rules_cases::idle_audit_finds_a_short_constant_wait_and_passes_the_rest ... ok
+test resource_rules_cases::no_file_uri_finds_a_file_picture_and_passes_a_thumbnail ... ok
+test resource_rules_cases::a_warn_mode_check_prints_and_exits_zero_and_an_enforcing_one_exits_one ... ok
+test resource_rules_cases::an_allow_entry_needs_a_reason_and_must_match_something ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 4 tests
+test resource_size_cases::a_symbol_names_its_defining_crate ... ok
+test resource_size_cases::update_ratchet_lowers_sets_and_never_raises ... ok
+test resource_size_cases::the_ratchet_rejects_growth_and_accepts_shrinking ... ok
+test resource_size_cases::sections_and_crate_attribution_from_a_fixture ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s

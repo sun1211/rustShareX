@@ -52,3 +52,45 @@ Plan: `PLAN.md` (this folder). Ledger: `TASKS.md`. Logs: `logs/`. Mode: one agen
 **Break-it:** n/a, no code (plan card text). **Real run:** n/a, no code. **NOT VERIFIED:** none.
 
 **Counts after P7-07** (`ledger.py`): DONE 44 · PARTIAL 33 · NOT STARTED 101 (25 + 24 + 22 + 30) · BLOCKED 3 · NOT VERIFIED 3 · PARKED 1 · DROPPED 3 = 188; the exact table is the Checkpoint of `TASKS.md`.
+
+---
+
+## P7-02 · Byte-precise footprint; the harness keeps finished runs (continues N-33) (2026-12-21)
+
+**What was built** (`xtask/src/resource/`, tests in `xtask/tests/resource.rs`, `resource_quiet.rs`):
+1. **Footprint in bytes (D-01).** `physfoot` (plan §12.1, built to `~/sharex-rev5/tools/physfoot`, source `tools/src/physfoot.c`, outside the repo) is called by argv through `RR_TOOLS` or `PATH`; each idle sample stores `footprint_<at>_bytes` next to the whole-MB value. T1a, T1b and T1d are computed from the bytes (`bytes / 2^20`, exact in an f64), so 41,943,041 B fails a hard gate of 40 and 41,943,040 B passes. When `physfoot` is missing or refuses the pid the card's fallback `footprint -p <pid> -f bytes` is used (same number, checked below); the results note says which tool read them.
+2. **Finished runs are kept (N-33).** Every run is appended to `<out>/<scenario>.jsonl` the moment it ends (`sync_data`); the summary `<scenario>.json` is built from that file, also after a failure, with the note `incomplete: …`.
+3. **`top` without a row is a failed sample, not an abort.** One retry while the app is alive; a second failure sets `failed_sample = 1`, leaves the readings that only `top` gives unmeasured (never 0) and the run goes on. An app that is gone is not retried: the run fails as before and the finished runs are in the file.
+4. **Quiet check (D-03).** Before a scenario that starts the app: a 30 s `top`, quiet = no other process above 10 %; busy → wait 10 min, look again, three looks in all, then the run is taken anyway with `load.quiet = false`, `load.tries`; `--check` appends `; loaded` to the verdict lines of such a run.
+
+**Additions the card text does not list, and why** (plan rule R3 asks for it to be said):
+- Two flags, `--quiet-window SECS` (default 30) and `--quiet-wait SECS` (default 600; 0 = one look, no waiting). Without them D-03 cannot be tested (a test would wait 20 minutes) and no short try is possible. Defaults are the numbers of D-03.
+- `QUIET_LIMIT_PERCENT` 5 → 10, because D-03 defines quiet as "above 10 %" (it also changes what `--quiet-check` prints).
+- The existing case `a_measuring_scenario_on_a_busy_machine_starts_and_prints_the_load` (rule N1) now passes `--quiet-wait 0 --quiet-window 3`. **Its assertions are unchanged**; without the flags D-03 would make it wait, and the test ran against a 60 s limit. This is a spec change (D-03 over N1's "look once"), not a weakened test; flagged here so the owner can object.
+- The `uptime` line is read at every look (found in the real run: the second look printed the first look's clock); covered by `assert_eq!(load.uptime, "up 3")`, red first (`logs/P7-02-uptime-red.txt`).
+
+### Evidence
+
+| card | criterion | command | output (verbatim, trimmed) | verdict |
+|---|---|---|---|---|
+| P7-02 | red first: 10 unit/in-process cases + 1 CLI case fail on a stub | `cargo test -p xtask --test resource p7_02` (`logs/P7-02-red.txt`) | `test result: FAILED. 0 passed; 10 failed`; reasons: `left: Err("stub")  right: Ok(108413696)`, `["warn  T1a: 40.00 MB is above the goal 30 MB …"] left: 0 right: 1`, `called Result::unwrap() on an Err value: "top: a header has no row under it"`, `No such file or directory` (the `.jsonl`); CLI case: stdout lacks `try 3 of 3` | red as required |
+| P7-02 | green: harness test files | `cargo test -p xtask` | `106 passed`, `41 passed` (`resource`), `4 passed` (`resource_quiet`), `7 passed`, `4 passed` = 162, 0 failed | PASS |
+| P7-02 | `reads_the_footprint_in_bytes` | in the 41 above | passes; the real sampler on this test process agrees with `footprint -f bytes` to a MiB and is not a whole number of MiB | PASS |
+| P7-02 | `t1a_is_judged_in_bytes` | same | 41,943,041 B → `FAIL … 40.000001`; 41,943,040 B → exit 0 | PASS |
+| P7-02 | `a_failed_run_keeps_the_finished_runs` | same | 2 lines in `start-silent.jsonl`, summary has 2 runs, notes `incomplete … the app exited` | PASS |
+| P7-02 | `top_without_a_row_is_a_failed_sample_not_an_abort` + 2 neighbours | same | `top` called twice, `failed_sample = 1`, `T2b` not measured, `footprint_end_bytes = 41,000,000`; retry that answers → `failed_sample = 0`, `wakeups_per_s = 3.0`; app gone → `the app exited`, 1 call | PASS |
+| P7-02 | D-03: 3 looks, 600 s pauses, 10 % boundary, unreadable top is not quiet, `loaded` mark | 5 cases | `pauses == [600 s, 600 s]`, windows `[30, 30, 30]`, `quiet=false tries=3`; 10.0 quiet, 10.1 not; verdict line has `loaded` | PASS |
+| P7-02 | break-it (7 breaks) | `logs/P7-02-breakit.txt` | each break → the named test `FAILED`; file restored (`cmp` equal). **Break 3 first survived** (`reads_the_footprint_in_bytes ... ok`): the test used the fallback because `RR_TOOLS` was unset, so the broken `physfoot` branch never ran. Re-run as 3a (`RR_TOOLS` set, `physfoot: 1048576 B is a whole number of MiB` → FAILED) and 3b (unset, `footprint -f bytes: …` → FAILED) | PASS (survivor found and closed by running both paths) |
+| P7-02 | **real run, `physfoot` vs `footprint -p` at one second** | `logs/P7-02-real-script.txt` Part A | `physfoot 80788` → `phys_footprint_bytes=42648512`; `footprint -p 80788 -f bytes` → `Footprint: 42648512 B`; `footprint -p` → `Footprint: 41 MB`. Samples 1 and 2 of the first attempt: `42271680` and `42255296` against `Footprint: 42271680 B` / `42255296 B` (identical to the byte; the card allowed 0.2 MB) | PASS |
+| P7-02 | **real run, `idle-real --runs 3`, `kill -9` in run 3** | `docs/plan/v6/rev7/evidence/P7-02-run-script.sh`; `logs/P7-02-real-*` | `$ kill -9 29230 (21:45:39)`; `xtask resource: the app exited (signal: 9 (SIGKILL)) before +90 s`; `harness exit code: 1`; `idle-real.jsonl: 2` lines; summary `runs in the summary: 2`; note `incomplete: 2 run(s) finished, then the scenario stopped: the app exited (signal: 9 (SIGKILL)) before +90 s` | PASS |
+| P7-02 | D-03 on the real machine | same run | `try 1 of 3 … not quiet, waiting 600 s` (WindowServer 25.2 %, Code Helper 14.7 %), `try 2 of 3 … Finder 58.3 %`, third look busy → runs taken; summary `load: {'quiet': False, 'tries': 3}` | PASS, **loaded** |
+| P7-02 | `--check` on the real results | `cargo xtask resource --check --out …/results` (`logs/P7-02-check.txt`) | `warn  T1a: 39.06 MB is above the goal 30 MB (scenario idle-real; min 39.06 / median 39.06 / max 40.36; loaded)`; `ok    T2b: 0.03 /s (… loaded)`; exit 0 | PASS |
+| P7-02 | app log scanned | 20 s tray-only launch of the release binary, stderr to a file | `app.log (0 bytes)` | none |
+| P7-02 | gates of the repo for what changed | `cargo fmt --all -- --check`; `cargo clippy -p xtask --all-targets -- -D warnings`; `cargo xtask comments` | exit 0; no warning; `xtask comments: ok (2096 files, 0 baseline exceptions)` (it first listed 12 missing step comments in my code; fixed) | PASS |
+
+### What the real run shows about the product (information, not the verdict of T1a)
+
+The two finished runs of this release build (`08937456`, loaded machine): T1a **39.06 MiB** (run 1) and **40.36 MiB** (run 2, `footprint_30s_bytes = 42,320,832`). Whole-MB `footprint` printed `40 MB` for both. In bytes the second run is **over the 41,943,040 B gate**. T1a "at the limit" in the rev6 report (40/41/40 MB) was therefore a coin toss; the byte rule makes it a measurable FAIL in some runs. This is the input for K7-02/K7-03.
+
+**R9 regression sweep:** not applicable, the product binary is unchanged by this card (xtask only). **R12:** the run lasted 38 minutes (20 of them the D-03 wait), started with no key injection, no window, empty `HOME`.
+**NOT VERIFIED:** `cargo xtask ci` was not run for this card (it is red for a known reason before P7-06: 56 × `layout_parity`); the checks of the files changed are the rows above. Command for the owner: `cargo xtask ci`.

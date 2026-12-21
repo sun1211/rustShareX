@@ -1,0 +1,11 @@
+$ cargo xtask resource --check --out $HOME/sharex-v7-runs/P7-02/results   (the results of the kill -9 run; 2 finished runs)
+warn  T1a: 39.06 MB is above the goal 30 MB (scenario idle-real; min 39.06 / median 39.06 / max 40.36; loaded)
+warn  T1b: 40.42 MB is above the goal 40 MB (scenario idle-real; min 40.42 / median 40.42 / max 40.52; loaded)
+ok    T2a: 0.01 % (scenario idle-real; min 0.01 / median 0.01 / max 0.02; loaded)
+ok    T2b: 0.03 /s (scenario idle-real; min 0.03 / median 0.03 / max 0.03; loaded)
+ok    T2d: 9.00 threads (scenario idle-real; min 9.00 / median 9.00 / max 9.00; loaded)
+exit=0
+
+$ per run, the T1a of each finished run (MiB) and whether the byte rule fails it against 40 MiB
+run 1: T1a = 39.063393 MiB (40960936 B)  -> ok (<= 41943040 B)
+run 2: T1a = 40.360291 MiB (42320832 B)  -> FAIL (> 41943040 B)

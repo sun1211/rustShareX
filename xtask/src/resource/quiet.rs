@@ -2,6 +2,12 @@
 //! machine where no other process uses more than 5 % of a CPU; the owner's instruction of 2026-12-20 (revision 6, rule N1: "not
 //! need to test in quiet env also") replaced that: the load is recorded next to the numbers as information, a busy machine never
 //! stops a run, and a verdict on a gate is read with the load beside it (plan §4).
+//!
+//! Plan v7 decision D-03 keeps "never stops a run" and adds a pre-run check: a 30 s `top`, quiet meaning no other process above
+//! 10 % CPU; when it is not quiet the harness waits 10 minutes and looks again, three looks in all, and then takes the run anyway,
+//! flagged `loaded` (`quiet: false` in the results file, `loaded` on the verdict line of `--check`). Work never waits longer.
+
+use std::time::Duration;
 
 use super::sample::Sampler;
 
@@ -16,8 +22,32 @@ pub(crate) struct Busy {
     pub cpu_percent: f64,
 }
 
-/// The CPU share above which another process makes the machine not quiet (plan P-02 step 2).
-pub(crate) const QUIET_LIMIT_PERCENT: f64 = 5.0;
+/// The CPU share above which another process makes the machine not quiet (plan v7 D-03; it was 5 % under rule N-27).
+pub(crate) const QUIET_LIMIT_PERCENT: f64 = 10.0;
+
+/// How the pre-run quiet check is made. `D03` holds the numbers of plan v7 D-03; the flags `--quiet-window` and `--quiet-wait`
+/// of `cargo xtask resource` change the first two so a test (or a person in a hurry) need not wait for them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct QuietPolicy {
+    /// Length of one `top` window, in seconds.
+    pub window_secs: u64,
+    /// The pause after a busy look before the next one.
+    pub wait: Duration,
+    /// How many looks are made before the run is taken anyway.
+    pub tries: u32,
+    /// The share above which a process makes the machine busy.
+    pub limit_percent: f64,
+}
+
+impl QuietPolicy {
+    /// D-03: a 30 s `top`, quiet means nobody above 10 %, three looks with 10 minutes between them.
+    pub(crate) const D03: QuietPolicy = QuietPolicy {
+        window_secs: 30,
+        wait: Duration::from_secs(600),
+        tries: 3,
+        limit_percent: QUIET_LIMIT_PERCENT,
+    };
+}
 
 /// The length of the `top` window the check reads, in seconds: short enough to be quick, long enough to hold a real share.
 pub(crate) const QUIET_WINDOW_SECS: u64 = 3;
@@ -105,6 +135,10 @@ pub(crate) struct Load {
     pub busiest: Vec<Busy>,
     /// Why `busiest` is empty when `top` could not be read.
     pub unreadable: Option<String>,
+    /// Whether the machine was quiet at the last look: read, and nobody above the limit. A `top` that could not be read is not quiet.
+    pub quiet: bool,
+    /// How many looks were made before the run (1 when nothing waited).
+    pub tries: u32,
 }
 
 /// How many of the busiest processes a run keeps.
@@ -118,17 +152,24 @@ pub(crate) fn load_from(uptime: &str, top_text: Result<String, String>, own_pid:
     // One arm per answer of the reading
     match read {
         Ok(mut busy) => {
+            // Quiet when nobody is above the limit of D-03; judged on the whole list, before it is cut to the first few
+            let quiet = busy.iter().all(|b| b.cpu_percent <= QUIET_LIMIT_PERCENT);
             busy.truncate(KEPT);
             Load {
                 uptime: uptime.to_owned(),
                 busiest: busy,
                 unreadable: None,
+                quiet,
+                tries: 1,
             }
         }
         Err(why) => Load {
             uptime: uptime.to_owned(),
             busiest: Vec::new(),
             unreadable: Some(why),
+            // A check that cannot read the machine must not call it quiet
+            quiet: false,
+            tries: 1,
         },
     }
 }
@@ -152,6 +193,9 @@ pub(crate) fn load_json(load: &Load) -> serde_json::Value {
             "pid": b.pid, "command": b.command, "cpu_percent": b.cpu_percent
         })).collect::<Vec<_>>(),
         "busiest_unreadable": load.unreadable,
+        // D-03: `--check` marks the verdicts of a run with `quiet: false` as loaded
+        "quiet": load.quiet,
+        "tries": load.tries,
     })
 }
 
@@ -187,4 +231,55 @@ pub(crate) fn status(sampler: &dyn Sampler) -> Result<(), String> {
 fn busy_now(sampler: &dyn Sampler) -> Result<Vec<Busy>, String> {
     let text = sampler.busiest(QUIET_WINDOW_SECS)?;
     busy_processes(&text, QUIET_LIMIT_PERCENT, std::process::id())
+}
+
+/// The pre-run check of D-03: looks at the machine for `policy.window_secs`, and when a process is above the limit waits
+/// `policy.wait` (through `sleep`, which a test replaces) and looks again, up to `policy.tries` looks in all. It always returns:
+/// the last look, `quiet: true` when the machine was quiet and `quiet: false` after the last busy look, so the run is taken
+/// anyway and carries the flag. Each look is printed.
+pub(crate) fn await_quiet(
+    sampler: &dyn Sampler,
+    policy: &QuietPolicy,
+    uptime: &mut dyn FnMut() -> String,
+    sleep: &mut dyn FnMut(Duration),
+) -> Load {
+    let own = std::process::id();
+    let mut tries = 0;
+    // One look per turn; the loop ends by returning the load of the last look
+    loop {
+        tries += 1;
+        let answer = sampler.busiest(policy.window_secs);
+        // The `uptime` line of this look: its clock and load averages are read now, not at the start of a wait of 20 minutes
+        let uptime = uptime();
+        // Quiet only when the answer was read and nobody in it is above the limit (a blind check is not a quiet one)
+        let quiet = answer
+            .as_ref()
+            .ok()
+            .and_then(|text| busy_processes(text, policy.limit_percent, own).ok())
+            .is_some_and(|busy| busy.is_empty());
+        let mut load = load_from(&uptime, answer, own);
+        load.quiet = quiet;
+        load.tries = tries;
+        // The last look, or a quiet one, ends the check
+        let last = tries >= policy.tries;
+        // What this look decided, for the console line
+        let ending = if quiet {
+            "quiet".to_owned()
+        } else if last {
+            "not quiet, the run is taken anyway and flagged loaded".to_owned()
+        } else {
+            format!("not quiet, waiting {} s", policy.wait.as_secs())
+        };
+        println!(
+            "xtask: quiet check: try {tries} of {}: {}; {ending}",
+            policy.tries,
+            describe_load(&load)
+        );
+        // A quiet machine or the last allowed look ends the check; only a busy look with tries left pauses and looks again
+        if quiet || last {
+            // The run goes on with this load, flagged when it was not quiet
+            return load;
+        }
+        sleep(policy.wait);
+    }
 }

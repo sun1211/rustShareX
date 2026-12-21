@@ -4,6 +4,7 @@
 //!
 //! ```text
 //! cargo xtask resource --scenario <name> [--runs N] [--bin PATH] [--window SECS] [--app PATH] [--out DIR]
+//!                       [--quiet-window SECS] [--quiet-wait SECS]
 //! cargo xtask resource --check [--budget FILE] [--out DIR]
 //! ```
 //!
@@ -17,6 +18,19 @@
 //! Every launch uses a fresh personal and documents folder, `SHAREX_PERF=1` and `SHAREX_PERF_FILE`, and is stopped by its
 //! own pid. Every scenario except `idle-first-run` seeds the tray state of RR-2 (`ShowStartScreen` false, after-capture job
 //! save-only). Samples go through the OS tools only (`footprint`, `ps`, `lsof`, `top`, argv, never a shell).
+//!
+//! # Quiet check (plan v7 D-03)
+//!
+//! Before a scenario that starts the app the harness looks at the machine: a 30 s `top`, quiet meaning no other process above
+//! 10 % CPU. When it is not quiet it waits 10 minutes and looks again, three looks in all, then takes the run anyway and flags it
+//! `loaded` (`load.quiet` is false in the results file and `--check` puts `loaded` on its verdict lines). `--quiet-window` sets
+//! the length of the look and `--quiet-wait` the pause between looks (0 means one look and no wait).
+//!
+//! # Finished runs (row N-33)
+//!
+//! Each run is appended to `<out>/<scenario>.jsonl`, one JSON line, the moment it ends. The summary `<scenario>.json` below is
+//! built from that file, also when a later run fails: it then holds the runs that finished and a note that says it is
+//! incomplete. A new invocation of the same scenario starts the file again.
 //!
 //! # Results
 //!
@@ -61,8 +75,9 @@
 //! are the counts at the sample. The harness takes its CPU gate (T2a) from `ps -o time` before and after the window,
 //! because `ps` counts 10 ms steps over the whole window and `top` prints one decimal of a percent.
 //!
-//! `footprint` prints whole megabytes from 10 MB up (`50 MB` is 49.5 to 50.5), so a footprint reading is exact to
-//! about 0.5 MB.
+//! `footprint` prints whole megabytes from 10 MB up (`50 MB` is 49.5 to 50.5), so that reading is exact to about 0.5 MB. The
+//! idle scenarios therefore also store `footprint_<at>_bytes` (the exact value, from `physfoot`, else `footprint -f bytes`),
+//! and the gates T1a, T1b and T1d are computed from the bytes (plan v7 D-01): 41,943,041 B fails a hard gate of 40 MB.
 //!
 //! # Gates not filled by a run here
 //!
@@ -79,8 +94,9 @@ pub(crate) mod size;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
-use report::{Verdict, check_in_scope, read_results, render_report, results_json};
+use report::{Outcome, Verdict, check_in_scope, read_results, read_runs, render_report, results_json};
 use sample::MacSampler;
 use scenario::{Ctx, Scenario};
 
@@ -139,6 +155,29 @@ pub(crate) fn commit_label(args: &[String], head: impl FnOnce() -> String) -> Re
     Ok(label.to_owned())
 }
 
+/// The quiet check of this invocation: the numbers of D-03, with the two flags that shorten them.
+pub(crate) fn quiet_policy(args: &[String]) -> Result<quiet::QuietPolicy, String> {
+    let mut policy = quiet::QuietPolicy::D03;
+    // `--quiet-window SECS`: how long one look at the machine lasts; a look of 0 s reads nothing
+    if let Some(text) = flag_value(args, "--quiet-window")? {
+        policy.window_secs = text.parse::<u64>().ok().filter(|secs| *secs > 0).ok_or(format!(
+            "--quiet-window: `{text}` is not a number of seconds above 0"
+        ))?;
+    }
+    // `--quiet-wait SECS`: the pause between looks; 0 means a single look (looking again at once would see the same machine)
+    if let Some(text) = flag_value(args, "--quiet-wait")? {
+        let secs = text
+            .parse::<u64>()
+            .map_err(|e| format!("--quiet-wait: `{text}`: {e}"))?;
+        policy.wait = Duration::from_secs(secs);
+        // No pause means no point in looking again
+        if secs == 0 {
+            policy.tries = 1;
+        }
+    }
+    Ok(policy)
+}
+
 /// `cargo xtask resource …`
 pub(crate) fn run(args: &[String]) -> Result<(), String> {
     let out_dir = flag_value(args, "--out")?.map_or_else(|| target_dir().join("resource"), PathBuf::from);
@@ -195,13 +234,24 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
             bin.display()
         ));
     }
-    // The load of the machine is recorded as information next to the numbers; a busy machine never stops a run (revision 6
-    // rule N1, owner instruction of 2026-12-20). `size` reads a file, so no load changes it and it records none
-    let load = scenario
-        .launches_app()
-        .then(|| quiet::record_load(&MacSampler, scenario.name(), &first_line("uptime", &[])));
+    // The load of the machine is looked at before the run (plan v7 D-03): up to three looks of 30 s with 10 minutes between them,
+    // then the run is taken anyway and flagged. A busy machine never refuses a run (rule N1). `size` reads a file, so no load
+    // changes it and it makes no check
+    let policy = quiet_policy(args)?;
+    let load = scenario.launches_app().then(|| {
+        quiet::await_quiet(
+            &MacSampler,
+            &policy,
+            &mut || first_line("uptime", &[]),
+            &mut std::thread::sleep,
+        )
+    });
     // Which half of the soak to make (only `soak-35` accepts the flag)
     let phase = soak_phase(args, scenario)?;
+    // Every finished run is appended to this file at once (row N-33); a new invocation starts it again
+    let runs_file = out_dir.join(results_file_name(scenario, phase).replace(".json", ".jsonl"));
+    std::fs::create_dir_all(&out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
+    std::fs::write(&runs_file, "").map_err(|e| format!("{}: {e}", runs_file.display()))?;
     let ctx = Ctx {
         bin: bin.clone(),
         sampler: &MacSampler,
@@ -212,15 +262,30 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         phase,
         // The raw `footprint` and `vmmap` text of the soak goes next to its results
         samples_dir: (scenario == Scenario::Soak35).then(|| out_dir.join("soak-samples")),
+        runs_file: Some(runs_file.clone()),
     };
     println!(
         "xtask resource: {} on {} ({runs} run(s))",
         scenario.name(),
         bin.display()
     );
-    let outcome = scenario::run(&ctx, scenario)?;
+    let result = scenario::run(&ctx, scenario);
+    // What finished is what the file holds: the summary is built from it, so a run that failed takes none of the others with it
+    let mut outcome = result.as_ref().map_or_else(|_| Outcome::default(), Clone::clone);
+    outcome.runs = read_runs(&runs_file)?;
+    // A scenario that stopped has nothing to summarise when no run finished; the error is the answer
+    if let Err(why) = &result {
+        // No finished run, no summary
+        if outcome.runs.is_empty() {
+            return Err(why.clone());
+        }
+        outcome.notes.push(format!(
+            "incomplete: {} run(s) finished, then the scenario stopped: {why}",
+            outcome.runs.len()
+        ));
+    }
     // `--update-ratchet` (a human accepts a smaller binary): store this build's size as the ratchet, if it is lower
-    if args.iter().any(|a| a == "--update-ratchet") {
+    if result.is_ok() && args.iter().any(|a| a == "--update-ratchet") {
         update_size_ratchet(scenario, &outcome)?;
     }
     // The document that goes next to the others
@@ -237,7 +302,8 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     // `report.md` is rebuilt from every results file in the folder, with the gate lines when the budget file is there
     write_report(&out_dir)?;
     println!("xtask resource: wrote {}", file.display());
-    Ok(())
+    // The summary of an incomplete scenario is written; the scenario still failed
+    result.map(|_| ())
 }
 
 /// The `--phase` of a `soak-35` run (row N-26): `both` (the default), `captures` or `editor`.

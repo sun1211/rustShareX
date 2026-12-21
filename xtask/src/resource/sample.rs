@@ -1,9 +1,11 @@
 //! What the OS tools say about one process: parsers of their text, and the sampler that runs them by argv.
 //!
 //! Original: none. Spec: plan v6 card P1 and recipes RR-3 / RR-4 (§13.4). Only the OS tools are used, never a shell
-//! (convention §11.1): `footprint -p`, `ps -o rss=,time=`, `ps -M`, `lsof -p`, `top -l 2`.
+//! (convention §11.1): `footprint -p`, `ps -o rss=,time=`, `ps -M`, `lsof -p`, `top -l 2`, and `physfoot` (plan v7 §12.1, a
+//! twelve-line C tool outside the repository that prints the footprint in bytes; found in `$RR_TOOLS`, else on `PATH`).
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::process::Command;
 
 /// What `footprint -p <pid>` printed: the headline total and the dirty bytes of each category.
@@ -66,6 +68,20 @@ fn parse_size(number: &str, unit: &str) -> Option<u64> {
     };
     // Whole bytes: `footprint` prints at most three significant digits, so rounding loses nothing real
     Some((value * factor).round() as u64)
+}
+
+/// Reads the one line `physfoot <pid>` prints (`phys_footprint_bytes=<n>`) as bytes.
+pub(crate) fn parse_physfoot(text: &str) -> Result<u64, String> {
+    // The tool prints exactly one line, `phys_footprint_bytes=<n>`; anything else is not its answer
+    let value = text
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("phys_footprint_bytes="))
+        .ok_or_else(|| format!("physfoot: no `phys_footprint_bytes=` line in {text:?}"))?;
+    // A value that is not a whole number is an error, never 0
+    value
+        .trim()
+        .parse::<u64>()
+        .map_err(|e| format!("physfoot: {value:?}: {e}"))
 }
 
 /// Parses the text of `footprint -p <pid>` (research report A.1).
@@ -222,6 +238,8 @@ pub(crate) fn rows_under_header(text: &str) -> u32 {
 pub(crate) trait Sampler {
     /// `footprint -p <pid>`.
     fn footprint(&self, pid: u32) -> Result<Footprint, String>;
+    /// The physical footprint in bytes and the name of the method that read it.
+    fn physical_footprint_bytes(&self, pid: u32) -> Result<(u64, &'static str), String>;
     /// `ps` and `lsof` facts of the process.
     fn process(&self, pid: u32) -> Result<ProcessSample, String>;
     /// The CPU time alone, for the two reads that fence a CPU window (one `ps` call, no `lsof`).
@@ -290,6 +308,27 @@ impl Sampler for MacSampler {
 
     fn footprint(&self, pid: u32) -> Result<Footprint, String> {
         parse_footprint(&output_of("footprint", &["-p", &pid.to_string()])?)
+    }
+
+    fn physical_footprint_bytes(&self, pid: u32) -> Result<(u64, &'static str), String> {
+        // 1. The tool of plan v7 §12.1 (`proc_pid_rusage`): the dir of the real-run tools (Appendix D), else the search path
+        let tool = std::env::var_os("RR_TOOLS").map_or_else(
+            || PathBuf::from("physfoot"),
+            |dir| PathBuf::from(dir).join("physfoot"),
+        );
+        // A tool that is missing, refused the pid or printed something else is not an error yet: the fallback reads the same number
+        if let Ok(out) = Command::new(&tool).arg(pid.to_string()).output() {
+            // Only a clean exit and a line that parses count
+            if out.status.success()
+                && let Ok(bytes) = parse_physfoot(&String::from_utf8_lossy(&out.stdout))
+            {
+                // The method of the plan answered: its number is the one the gate reads
+                return Ok((bytes, "physfoot"));
+            }
+        }
+        // 2. Fallback of card P7-02: `footprint -f bytes` prints the headline in bytes (`Footprint: 108479232 B`)
+        let text = output_of("footprint", &["-p", &pid.to_string(), "-f", "bytes"])?;
+        Ok((parse_footprint(&text)?.total_bytes, "footprint -f bytes"))
     }
 
     fn process(&self, pid: u32) -> Result<ProcessSample, String> {

@@ -1,0 +1,95 @@
+# P7-02 red run: tests written, production code is a stub (parse_physfoot / physical_footprint_bytes / record_bytes / await_quiet / Ctx::finish do nothing), 2026-12-21
+$ cargo test -p xtask --test resource p7_02
+...
+...
+     Running tests/resource.rs (target/debug/build/xtask/08da731f59043554/out/resource-08da731f59043554)
+running 10 tests
+test resource_cases::p7_02_resource::a_busy_machine_is_tried_three_times_with_ten_minutes_between_then_flagged_loaded ... FAILED
+test resource_cases::p7_02_resource::a_loaded_run_is_marked_loaded_in_the_verdict ... FAILED
+test resource_cases::p7_02_resource::reads_the_footprint_in_bytes ... FAILED
+test resource_cases::p7_02_resource::a_machine_that_quiets_down_is_measured_as_quiet ... FAILED
+test resource_cases::p7_02_resource::ten_percent_is_the_limit_and_an_unreadable_top_is_not_quiet ... FAILED
+test resource_cases::p7_02_resource::t1a_is_judged_in_bytes ... FAILED
+test resource_cases::p7_02_resource::top_without_a_row_is_a_failed_sample_not_an_abort ... FAILED
+test resource_cases::p7_02_resource::a_top_that_answers_on_the_retry_is_not_a_failed_sample ... FAILED
+test resource_cases::p7_02_resource::a_top_failure_with_the_app_gone_fails_the_run_without_a_retry ... FAILED
+test resource_cases::p7_02_resource::a_failed_run_keeps_the_finished_runs ... FAILED
+failures:
+---- resource_cases::p7_02_resource::a_busy_machine_is_tried_three_times_with_ten_minutes_between_then_flagged_loaded stdout ----
+thread 'resource_cases::p7_02_resource::a_busy_machine_is_tried_three_times_with_ten_minutes_between_then_flagged_loaded' (2844695) panicked at xtask/tests/resource.rs:1215:13:
+assertion failed: !load.quiet
+---- resource_cases::p7_02_resource::a_loaded_run_is_marked_loaded_in_the_verdict stdout ----
+thread 'resource_cases::p7_02_resource::a_loaded_run_is_marked_loaded_in_the_verdict' (2844697) panicked at xtask/tests/resource.rs:1273:13:
+FAIL  T1a: 47.00 MB is above the hard gate 40 MB (scenario idle-real)
+---- resource_cases::p7_02_resource::reads_the_footprint_in_bytes stdout ----
+thread 'resource_cases::p7_02_resource::reads_the_footprint_in_bytes' (2844701) panicked at xtask/tests/resource.rs:1062:13:
+assertion `left == right` failed
+  left: Err("stub")
+ right: Ok(108413696)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+---- resource_cases::p7_02_resource::a_machine_that_quiets_down_is_measured_as_quiet stdout ----
+thread 'resource_cases::p7_02_resource::a_machine_that_quiets_down_is_measured_as_quiet' (2844698) panicked at xtask/tests/resource.rs:1235:13:
+assertion `left == right` failed
+  left: 1
+ right: 2
+---- resource_cases::p7_02_resource::ten_percent_is_the_limit_and_an_unreadable_top_is_not_quiet stdout ----
+thread 'resource_cases::p7_02_resource::ten_percent_is_the_limit_and_an_unreadable_top_is_not_quiet' (2844703) panicked at xtask/tests/resource.rs:1250:13:
+assertion failed: !await_quiet(&above, &once, "up", &mut |_| {}).quiet
+---- resource_cases::p7_02_resource::t1a_is_judged_in_bytes stdout ----
+thread 'resource_cases::p7_02_resource::t1a_is_judged_in_bytes' (2844702) panicked at xtask/tests/resource.rs:1138:13:
+assertion `left == right` failed: ["warn  T1a: 40.00 MB is above the goal 30 MB (scenario idle-real; min 40.00 / median 40.00 / max 40.00)"]
+  left: 0
+ right: 1
+---- resource_cases::p7_02_resource::top_without_a_row_is_a_failed_sample_not_an_abort stdout ----
+[idle-real run 1] pid 94991, arguments ["30"]
+[idle-real run 1] +1s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 1.0 MB, cpu 100 ms, threads 9, fds 30
+thread 'resource_cases::p7_02_resource::top_without_a_row_is_a_failed_sample_not_an_abort' (2844704) panicked at xtask/tests/resource.rs:1157:39:
+called `Result::unwrap()` on an `Err` value: "top: a header has no row under it"
+---- resource_cases::p7_02_resource::a_top_that_answers_on_the_retry_is_not_a_failed_sample stdout ----
+[idle-real run 1] pid 94987, arguments ["30"]
+[idle-real run 1] +1s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 1.0 MB, cpu 100 ms, threads 9, fds 30
+thread 'resource_cases::p7_02_resource::a_top_that_answers_on_the_retry_is_not_a_failed_sample' (2844700) panicked at xtask/tests/resource.rs:1174:39:
+called `Result::unwrap()` on an `Err` value: "top: a header has no row under it"
+---- resource_cases::p7_02_resource::a_top_failure_with_the_app_gone_fails_the_run_without_a_retry stdout ----
+[idle-real run 1] pid 94986, arguments ["-c", "sleep 2"]
+[idle-real run 1] +1s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 1.0 MB, cpu 100 ms, threads 9, fds 30
+thread 'resource_cases::p7_02_resource::a_top_failure_with_the_app_gone_fails_the_run_without_a_retry' (2844699) panicked at xtask/tests/resource.rs:1195:13:
+top: a header has no row under it
+---- resource_cases::p7_02_resource::a_failed_run_keeps_the_finished_runs stdout ----
+xtask: start-silent: load: 20:51  up 13:04, 2 users, load averages: 2.80 3.14 3.92; busiest: Finder (pid 513) 55.9 %, WindowServer (pid 200) 18.6 %, Code Helper (Ren (pid 668) 11.9 %, kernel_task (pid 0) 10.4 %, clippy-driver (pid 94713) 10.3 %
+xtask resource: start-silent on /var/folders/x4/ngbm_xys5t92wmtd148t7g7c0000gn/T/sx-p702-keep-94983/app.sh (3 run(s))
+[start-silent] run 1: mark `tray_ready` not written, cpu to +5 s 10 ms
+[start-silent] run 2: mark `tray_ready` not written, cpu to +5 s 10 ms
+thread 'resource_cases::p7_02_resource::a_failed_run_keeps_the_finished_runs' (2844696) panicked at xtask/tests/resource.rs:1325:18:
+called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+failures:
+    resource_cases::p7_02_resource::a_busy_machine_is_tried_three_times_with_ten_minutes_between_then_flagged_loaded
+    resource_cases::p7_02_resource::a_failed_run_keeps_the_finished_runs
+    resource_cases::p7_02_resource::a_loaded_run_is_marked_loaded_in_the_verdict
+    resource_cases::p7_02_resource::a_machine_that_quiets_down_is_measured_as_quiet
+    resource_cases::p7_02_resource::a_top_failure_with_the_app_gone_fails_the_run_without_a_retry
+    resource_cases::p7_02_resource::a_top_that_answers_on_the_retry_is_not_a_failed_sample
+    resource_cases::p7_02_resource::reads_the_footprint_in_bytes
+    resource_cases::p7_02_resource::t1a_is_judged_in_bytes
+    resource_cases::p7_02_resource::ten_percent_is_the_limit_and_an_unreadable_top_is_not_quiet
+    resource_cases::p7_02_resource::top_without_a_row_is_a_failed_sample_not_an_abort
+test result: FAILED. 0 passed; 10 failed; 0 ignored; 0 measured; 31 filtered out; finished in 22.17s
+error: test failed, to rerun pass `-p xtask --test resource`
+$ cargo test -p xtask --test resource_quiet a_busy_machine_is_waited_for_then_measured_and_the_check_says_loaded
+...
+...
+     Running tests/resource_quiet.rs (target/debug/build/xtask/e0d5ffaa56173e83/out/resource_quiet-e0d5ffaa56173e83)
+running 1 test
+test a_busy_machine_is_waited_for_then_measured_and_the_check_says_loaded ... FAILED
+failures:
+---- a_busy_machine_is_waited_for_then_measured_and_the_check_says_loaded stdout ----
+thread 'a_busy_machine_is_waited_for_then_measured_and_the_check_says_loaded' (2846374) panicked at xtask/tests/resource_quiet.rs:199:5:
+xtask: start-silent: load: 20:52  up 13:05, 2 users, load averages: 2.57 3.04 3.86; busiest: yes (pid 95606) 75.7 %, Finder (pid 513) 32.0 %, WindowServer (pid 200) 13.1 %, Code Helper (Ren (pid 668) 9.3 %, clippy-driver (pid 95535) 8.7 %
+xtask resource: start-silent on /var/folders/x4/ngbm_xys5t92wmtd148t7g7c0000gn/T/sx-n27-loaded-95589.app.sh (1 run(s))
+[start-silent] run 1: mark `tray_ready` not written, cpu to +5 s 0 ms
+xtask resource: wrote /var/folders/x4/ngbm_xys5t92wmtd148t7g7c0000gn/T/sx-n27-loaded-95589/start-silent.json
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+failures:
+    a_busy_machine_is_waited_for_then_measured_and_the_check_says_loaded
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 12.15s
+error: test failed, to rerun pass `-p xtask --test resource_quiet`

@@ -79,11 +79,7 @@ pub(crate) fn results_json(
     outcome: &Outcome,
 ) -> Value {
     let all: Vec<&Run> = outcome.runs.iter().collect();
-    let runs: Vec<Value> = outcome
-        .runs
-        .iter()
-        .map(|run| json!({ "label": run.label, "metrics": run.metrics }))
-        .collect();
+    let runs: Vec<Value> = outcome.runs.iter().map(run_json).collect();
     // Variants with their own statistics (`idle-matrix`): one group per label, only when there is more than one
     let mut labels: Vec<&str> = outcome.runs.iter().map(|r| r.label.as_str()).collect();
     labels.sort_unstable();
@@ -121,6 +117,49 @@ pub(crate) fn results_json(
     })
 }
 
+/// The JSON of one run, as it is stored in `results_json` and, one per line, in the `.jsonl` file of finished runs.
+fn run_json(run: &Run) -> Value {
+    json!({ "label": run.label, "metrics": run.metrics })
+}
+
+/// Appends a finished run to the `.jsonl` file as one line, and makes the OS write it before returning, so that a crash of the
+/// harness or of the machine a minute later cannot take it away (row N-33: nine finished runs were lost when run 10 died).
+pub(crate) fn append_run(file: &Path, run: &Run) -> Result<(), String> {
+    use std::io::Write;
+    let mut out = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)
+        .map_err(|e| format!("{}: {e}", file.display()))?;
+    // One line per run, so a half-written last line (a crash while writing) can be told from the whole ones
+    writeln!(out, "{}", run_json(run)).map_err(|e| format!("{}: {e}", file.display()))?;
+    // The data, not only the page cache
+    out.sync_data().map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// Reads the runs of a `.jsonl` file in the order they finished; a file that is not there holds no run.
+pub(crate) fn read_runs(file: &Path) -> Result<Vec<Run>, String> {
+    // A scenario that stopped before its first run left no file
+    let Ok(text) = std::fs::read_to_string(file) else {
+        return Ok(Vec::new());
+    };
+    let mut runs = Vec::new();
+    // One line per run; an empty line is skipped
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
+        let value: Value = serde_json::from_str(line).map_err(|e| format!("{}: {e}", file.display()))?;
+        let mut metrics = Metrics::new();
+        // `null` is a metric that was not measured, and stays one
+        for (name, number) in value["metrics"].as_object().into_iter().flatten() {
+            metrics.insert(name.clone(), number.as_f64());
+        }
+        runs.push(Run {
+            label: value["label"].as_str().unwrap_or("").to_owned(),
+            metrics,
+        });
+    }
+    Ok(runs)
+}
+
 /// What `--check` decided.
 #[derive(Debug)]
 pub(crate) struct Verdict {
@@ -130,9 +169,25 @@ pub(crate) struct Verdict {
     pub lines: Vec<String>,
 }
 
-/// What `check` knows of one gate id: the median, the scenario it came from, and the minimum and maximum of the runs when the
-/// results file has them (older files have neither).
-type Measured = (f64, String, Option<(f64, f64)>);
+/// What `check` knows of one gate id: the median, the scenario it came from, the minimum and maximum of the runs when the
+/// results file has them (older files have neither), and whether the machine was loaded when the runs were taken (D-03).
+type Measured = (f64, String, Option<(f64, f64)>, bool);
+
+/// A value for a verdict line: two decimals, but when that would print the limit itself (`40.00` for 40.000001, the one byte
+/// that fails T1a in bytes) as many as it takes to see the difference.
+fn shown(value: f64, limit: f64) -> String {
+    let short = format!("{value:.2}");
+    // Equal after rounding but not equal: show the digits that decide
+    if short
+        .parse::<f64>()
+        .is_ok_and(|v| (v - limit).abs() < f64::EPSILON)
+        && (value - limit).abs() > f64::EPSILON
+    {
+        format!("{value:.6}")
+    } else {
+        short
+    }
+}
 
 /// A number of a TOML row, integer or float.
 fn number(row: &toml::Value, key: &str) -> Option<f64> {
@@ -161,6 +216,8 @@ pub(crate) fn check_in_scope(
     for text in results {
         let file: Value = serde_json::from_str(text).map_err(|e| format!("results file: {e}"))?;
         let scenario = file["scenario"].as_str().unwrap_or("?").to_owned();
+        // D-03: a run taken after the quiet check gave up says `quiet: false`; a file without the block (older, or `size`) is not marked
+        let loaded = file["load"]["quiet"].as_bool() == Some(false);
         // Only numbers count; a `null` median is a metric nobody measured
         if let Some(median) = file["median"].as_object() {
             // Every median entry is a candidate gate value
@@ -173,7 +230,7 @@ pub(crate) fn check_in_scope(
                         .zip(file["max"][id.as_str()].as_f64());
                     measured
                         .entry(id.clone())
-                        .or_insert((value, scenario.clone(), spread));
+                        .or_insert((value, scenario.clone(), spread, loaded));
                 }
             }
         }
@@ -195,7 +252,7 @@ pub(crate) fn check_in_scope(
         let unit = row.get("unit").and_then(toml::Value::as_str).unwrap_or("");
         let metric = row.get("metric").and_then(toml::Value::as_str).unwrap_or(id);
         // A gate nobody measured is reported, never passed silently
-        let Some((value, scenario, spread)) = measured.get(metric) else {
+        let Some((value, scenario, spread, loaded)) = measured.get(metric) else {
             lines.push(format!("skip  {id}: not measured"));
             continue;
         };
@@ -203,9 +260,13 @@ pub(crate) fn check_in_scope(
         // A ratchet may carry a tolerance in the row's unit (the size ratchet allows 0.1 MB = 100 KB)
         let tolerance = number(row, "tolerance").unwrap_or(0.0);
         // What follows the scenario name in every line: a borderline verdict (V6 §1.2) is read from the three numbers
-        let spread = spread.map_or(String::new(), |(min, max)| {
+        let mut spread = spread.map_or(String::new(), |(min, max)| {
             format!("; min {min:.2} / median {value:.2} / max {max:.2}")
         });
+        // A verdict from a machine that never became quiet is still a verdict, with the mark that says so (D-03)
+        if *loaded {
+            spread.push_str("; loaded");
+        }
         // A row without a scope is a local one: a gate nobody classified never turns another machine's job red
         let row_scope = row.get("scope").and_then(toml::Value::as_str).unwrap_or("local");
         // In a scoped run only the rows of that scope can fail it; the others say what they would have failed as a warning
@@ -223,7 +284,8 @@ pub(crate) fn check_in_scope(
         if let Some(limit) = hard.filter(|limit| value > limit) {
             failed |= enforced;
             lines.push(format!(
-                "{verdict} {id}: {value:.2} {unit} is above the hard gate {limit} {unit} (scenario {scenario}{spread}{note})"
+                "{verdict} {id}: {} {unit} is above the hard gate {limit} {unit} (scenario {scenario}{spread}{note})",
+                shown(*value, limit)
             ));
         } else if let Some(limit) = ratchet.filter(|limit| *value > limit + tolerance) {
             failed |= enforced;
