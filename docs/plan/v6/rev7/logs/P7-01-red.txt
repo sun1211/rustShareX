@@ -1,0 +1,6 @@
+# P7-01 red run (before TASKS.md exists in rev7), 2026-12-21
+$ grep -c "^| [PFKUIC]7-" docs/plan/v6/rev7/TASKS.md
+ugrep: warning: docs/plan/v6/rev7/TASKS.md: No such file or directory
+exit=2
+$ grep -cE "^\| [A-Z]7?-[0-9]+[a-z]? \|" docs/plan/v6/rev6/TASKS.md   (rev6 total, expected to become 188 in rev7)
+156

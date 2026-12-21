@@ -1,0 +1,19 @@
+# P7-01 real run on the real repo (final build of the files), 2026-12-21
+$ grep -c "^| [PFKUIC]7-" docs/plan/v6/rev7/TASKS.md
+32
+$ grep -cE "^\| [A-Z]7?-[0-9]+[a-z]? \|" docs/plan/v6/rev7/TASKS.md
+188
+$ grep -cE "^\| [A-Z]-[0-9]+[a-z]? \|" docs/plan/v6/rev7/TASKS.md   (rev6 rows kept)
+156
+$ cards in PLAN.md
+32
+$ diff of new row ids vs card ids in PLAN.md
+diff: empty
+$ rev6 ids vs rev7 ids (same order)
+ids equal, same order
+$ rev6 rows whose text differs in rev7 (only the 37 named rows may differ)
+37
+$ requirement rows pinned in PLAN.md section 2
+24
+$ rows by state (rev7 whole ledger, first state word of each row)
+     188

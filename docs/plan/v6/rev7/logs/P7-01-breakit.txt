@@ -1,0 +1,11 @@
+# P7-01 break-it, 2026-12-21
+$ sed -i "" "/^| K7-06 /d" docs/plan/v6/rev7/TASKS.md   (delete one new row)
+$ grep -c "^| [PFKUIC]7-" docs/plan/v6/rev7/TASKS.md   (T-P1a, expected 32)
+31
+$ grep -cE "^\| [A-Z]7?-[0-9]+[a-z]? \|" docs/plan/v6/rev7/TASKS.md   (T-P1b, expected 188)
+187
+--- restore
+T-P1a:
+32
+T-P1b:
+188
