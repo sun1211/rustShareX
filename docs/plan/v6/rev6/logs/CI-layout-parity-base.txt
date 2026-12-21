@@ -1,0 +1,155 @@
+   Compiling serde_core v1.0.229
+   Compiling winnow v1.0.5
+   Compiling kittest v0.5.0
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling bitflags v2.13.2
+   Compiling serde_json v1.0.154
+   Compiling serde v1.0.229
+   Compiling serde_bytes v0.11.19
+   Compiling serde_spanned v1.1.3
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling dispatch2 v0.3.1
+   Compiling png v0.18.1
+   Compiling security-framework v3.7.0
+   Compiling keyboard-types v0.8.3
+   Compiling objc2-core-audio-types v0.3.2
+   Compiling nix v0.31.4
+   Compiling objc2-core-foundation v0.3.2
+   Compiling rustix v1.1.6
+   Compiling notify-types v2.3.1
+   Compiling russh-cryptovec v0.62.0
+   Compiling russh-sftp v4.0.0
+   Compiling russh v0.65.4
+   Compiling sx-contracts v0.0.0 (/Users/tam/sharex-rev5/wt/crates/contracts)
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling fs4 v1.1.0
+   Compiling keyring v3.6.3
+   Compiling ureq v3.5.2
+   Compiling lettre v0.11.24
+   Compiling rusqlite v0.43.0
+   Compiling harfrust v0.12.0
+   Compiling objc2-foundation v0.3.2
+   Compiling objc2-core-text v0.3.2
+   Compiling objc2-core-video v0.3.2
+   Compiling objc2-core-services v0.3.2
+   Compiling objc2-core-media v0.3.2
+   Compiling notify v9.0.0
+   Compiling image v0.25.10
+   Compiling sx-sharex-json v0.0.0 (/Users/tam/sharex-rev5/wt/libs/sharex-json)
+   Compiling naga v30.0.2
+   Compiling epaint v0.37.0
+   Compiling objc2-foundation v0.2.2
+   Compiling wgpu-types v30.0.2
+   Compiling egui v0.37.0
+   Compiling objc2-app-kit v0.2.2
+   Compiling sx-color v0.0.0 (/Users/tam/sharex-rev5/wt/libs/color)
+   Compiling wgpu-naga-bridge v30.0.2
+   Compiling skia-safe v0.158.0
+   Compiling sx-http-codec v0.0.0 (/Users/tam/sharex-rev5/wt/libs/http-codec)
+   Compiling objc2-metal v0.3.2
+   Compiling objc2-uniform-type-identifiers v0.3.2
+   Compiling objc2-cloud-kit v0.3.2
+   Compiling objc2-core-data v0.3.2
+   Compiling objc2-core-image v0.3.2
+   Compiling objc2-vision v0.3.2
+   Compiling objc2-screen-capture-kit v0.3.2
+   Compiling winit v0.30.13
+   Compiling accesskit_macos v0.27.2
+   Compiling egui_extras v0.37.0
+   Compiling objc2-core-graphics v0.3.2
+   Compiling accesskit_winit v0.34.2
+   Compiling sx-raster v0.0.0 (/Users/tam/sharex-rev5/wt/libs/raster)
+   Compiling objc2-quartz-core v0.3.2
+   Compiling sx-codecs v0.0.0 (/Users/tam/sharex-rev5/wt/libs/codecs)
+   Compiling nix v0.32.0
+   Compiling objc2-app-kit v0.3.2
+   Compiling raw-window-metal v1.1.0
+   Compiling wgpu-hal v30.0.2
+   Compiling zip v9.8.2
+   Compiling wgpu-core-deps-apple v30.0.2
+   Compiling wgpu-core v30.0.2
+   Compiling sx-zip-safe v0.0.0 (/Users/tam/sharex-rev5/wt/libs/zip-safe)
+   Compiling sx-ffmpeg v0.0.0 (/Users/tam/sharex-rev5/wt/libs/ffmpeg)
+   Compiling sx-config v0.0.0 (/Users/tam/sharex-rev5/wt/libs/config)
+   Compiling sx-effects v0.0.0 (/Users/tam/sharex-rev5/wt/libs/effects)
+   Compiling sx-tools-data v0.0.0 (/Users/tam/sharex-rev5/wt/libs/tools-data)
+   Compiling sx-annotations v0.0.0 (/Users/tam/sharex-rev5/wt/libs/annotations)
+   Compiling sx-menu-model v0.0.0 (/Users/tam/sharex-rev5/wt/libs/menu-model)
+   Compiling sx-pipeline-plan v0.0.0 (/Users/tam/sharex-rev5/wt/libs/pipeline-plan)
+   Compiling wgpu v30.0.2
+   Compiling sx-editor-core v0.0.0 (/Users/tam/sharex-rev5/wt/libs/editor-core)
+   Compiling sx-beautify v0.0.0 (/Users/tam/sharex-rev5/wt/libs/beautify)
+   Compiling sx-uploaders v0.0.0 (/Users/tam/sharex-rev5/wt/libs/uploaders)
+   Compiling egui-wgpu v0.37.0
+   Compiling sx-tools-image v0.0.0 (/Users/tam/sharex-rev5/wt/libs/tools-image)
+   Compiling sx-settings-model v0.0.0 (/Users/tam/sharex-rev5/wt/libs/settings-model)
+   Compiling sx-capture-math v0.0.0 (/Users/tam/sharex-rev5/wt/libs/capture-math)
+   Compiling sx-native-message v0.0.0 (/Users/tam/sharex-rev5/wt/libs/native-message)
+   Compiling sx-recording-model v0.0.0 (/Users/tam/sharex-rev5/wt/libs/recording-model)
+   Compiling sx-stitching v0.0.0 (/Users/tam/sharex-rev5/wt/libs/stitching)
+   Compiling sx-sxcu v0.0.0 (/Users/tam/sharex-rev5/wt/libs/sxcu)
+   Compiling sx-history-format v0.0.0 (/Users/tam/sharex-rev5/wt/libs/history-format)
+   Compiling sx-cli-args v0.0.0 (/Users/tam/sharex-rev5/wt/libs/cli-args)
+   Compiling sx-test-support v0.0.0 (/Users/tam/sharex-rev5/wt/crates/test-support)
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling egui_kittest v0.37.0
+   Compiling sx-e2e-client v0.0.0 (/Users/tam/sharex-rev5/wt/crates/e2e-client)
+   Compiling muda v0.22.0
+   Compiling global-hotkey v0.10.0
+   Compiling rfd v0.18.0
+   Compiling egui-winit v0.37.0
+   Compiling tray-icon v0.27.0
+   Compiling eframe v0.37.0
+   Compiling sx-platform v0.0.0 (/Users/tam/sharex-rev5/wt/crates/platform)
+   Compiling sx-kernel v0.0.0 (/Users/tam/sharex-rev5/wt/crates/kernel)
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/sharex-rev5/wt/crates/ui-kit)
+   Compiling sx-feature-tray v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/tray)
+   Compiling sx-shell-core v0.0.0 (/Users/tam/sharex-rev5/wt/crates/shell-core)
+   Compiling sx-feature-actions v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/actions)
+   Compiling sx-feature-integration v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/integration)
+   Compiling sx-shell v0.0.0 (/Users/tam/sharex-rev5/wt/crates/shell)
+   Compiling sx-feature-capture v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/capture)
+   Compiling sx-feature-hotkeys v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/hotkeys)
+   Compiling sx-feature-recent v0.0.0 (/Users/tam/sharex-rev5/wt/features/core/recent)
+   Compiling sx-feature-scrolling v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/scrolling)
+   Compiling sx-feature-history v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/history)
+   Compiling sx-feature-print v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/print)
+   Compiling sx-feature-tools-video v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/tools-video)
+   Compiling sx-feature-upload v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/upload)
+   Compiling sx-feature-auto-capture v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/auto-capture)
+   Compiling sx-feature-logs v0.0.0 (/Users/tam/sharex-rev5/wt/features/core/logs)
+   Compiling sx-feature-remote-storage v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/remote-storage)
+   Compiling sx-feature-workflows v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/workflows)
+   Compiling sx-feature-permissions v0.0.0 (/Users/tam/sharex-rev5/wt/features/core/permissions)
+   Compiling sx-feature-tools-image v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/tools-image)
+   Compiling sx-feature-update v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/update)
+   Compiling sx-feature-editor v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/editor)
+   Compiling sx-feature-actions-toolbar v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/actions-toolbar)
+   Compiling sx-feature-recording v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/recording)
+   Compiling sx-feature-viewer v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/viewer)
+   Compiling sx-feature-main-window v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/main-window)
+   Compiling sx-feature-pin v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/pin)
+   Compiling sx-feature-tools-screen v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/tools-screen)
+   Compiling sx-feature-settings v0.0.0 (/Users/tam/sharex-rev5/wt/features/core/settings)
+   Compiling sx-feature-effects v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/effects)
+   Compiling sx-feature-tasks v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/tasks)
+   Compiling sx-feature-notifications v0.0.0 (/Users/tam/sharex-rev5/wt/features/core/notifications)
+   Compiling sx-feature-tools-data v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/tools-data)
+   Compiling sx-feature-appearance v0.0.0 (/Users/tam/sharex-rev5/wt/features/core/appearance)
+   Compiling sx-feature-jobs v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/jobs)
+   Compiling sx-feature-recovery v0.0.0 (/Users/tam/sharex-rev5/wt/features/core/recovery)
+   Compiling sx-feature-watch-folders v0.0.0 (/Users/tam/sharex-rev5/wt/features/domain/watch-folders)
+   Compiling sx-catalog v0.0.0 (/Users/tam/sharex-rev5/wt/features/catalog)
+   Compiling sx-control v0.0.0 (/Users/tam/sharex-rev5/wt/crates/control)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/sharex-rev5/wt/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 7m 17s
+     Running tests/e2e/layout_parity.rs (/Users/tam/sharex-rev5/target-before/e2e/build/sharex-desktop/c6fe98dc32127f12/out/layout_parity-c6fe98dc32127f12)
+
+running 2 tests
+test s_set_02_upload_filters ... ok
+test s_set_02_watch_folders ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 153 filtered out; finished in 11.39s
+
+cargo test --profile e2e -p sharex-desktop --features e2e --test layout_parit  926.59s user 40.73s system 215% cpu 7:28.85 total
+exit 0

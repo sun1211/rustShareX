@@ -162,7 +162,7 @@ So the growth is the **editor cycles**, not the captures. `footprint -p` of the 
 
 Other batches of the same build (not alternating, other times): editor-only +65/+66/+65 MB (`logs/F-03-soak-after-x3.txt`), both +74/+74/+64, captures only +10/+8/+11 MB (`logs/F-03-captures-after-x3.txt`). Captures only is the card U-02's accept line (+10 MB, T1c ≤ +3 hard) and is still above the T1c hard gate; its cause was not traced (the P-07 trace covers the editor half only).
 
-**Regression:** the release binary at `6850a566` is 49,933,728 B, the same size as `3755b37f` (+0 B, limit +100 KB). **Not verified:** the release soak (RR-12) and the T1c gate on a release build; command for the owner: `cargo xtask resource --scenario soak-35 --runs 3 --bin <release binary>` with the machine left alone.
+**Regression:** the release binary at `6850a566` is 49,933,728 B, the same size as `3755b37f` (+0 B, limit +100 KB). **Not verified:** the release soak (RR-12) and the T1c gate on a release build; no command exists yet: `soak-35` drives the captures through the control channel and so needs the e2e build (the P-06 driver script uses the e2e binary for it), and a release run needs real captures by injected hotkeys, for which there is no script (the P-05 hotkey script makes region presses only). It stays NOT VERIFIED until such a script is written.
 
 ---
 
@@ -252,3 +252,11 @@ Other batches of the same build (not alternating, other times): editor-only +65/
 **Decision.** The Phase 3 rule (enter unless T1a < 30 MB and T1d, T2c, T3c, T3d, T3e are all met) says **enter design B**: T1a is 40 MB, T3d names a state only design B has, T3e was 397.6 ms. Written in `handoffs/B0.md` §8 and QUESTIONS §A row 4; the owner may veto.
 
 **Not verified / found.** T3e on HEAD, T3d, T4c, T1c and T1a on a release soak (RR-12): the real-hotkey runs show full-screen overlays on both displays and need the owner away (command in the final report). Finding N-33: the harness lost nine finished idle-real runs when the tenth died (QUESTIONS §B 2). G-17 is not defined anywhere (§B 3).
+
+---
+
+## Final run of `cargo xtask ci` on HEAD `75e88410` (2026-12-21)
+
+**Result: exit 1, one suite red, and that red is the environment, not the code.** `logs/CI-final.txt` (≈ 80 minutes): every gate before the e2e stage passed (fmt, clippy, comments, layers, trace, fixtures, `cargo test` of the workspace, lib/control/startup); the e2e stage ran 143 suites, 1079 results, and ended `xtask ci: failing suite(s): layout_parity`. The sums of the `test result:` lines: 1057 passed, 56 failed, 14 ignored; all 56 failures are in `layout_parity` and are one unbroken block (cases 1 to 57 of a row of 155, with a few passes in it) with the same message: `not found: window "task-settings" at [805.0, 178.0, 950.0, 752.0]` (the screenshot step did not find the window it had opened). The control.rs settle flake did not appear.
+
+**Why it is not the code (evidence, not assumption).** (1) The same two failing cases, run alone, pass on the commit before my first change `8b1ea35a` (`logs/CI-layout-parity-base.txt`: `2 passed; 0 failed`) and on HEAD (`logs/CI-layout-parity-head.txt`: `2 passed; 0 failed`). (2) The whole suite re-run on HEAD with `cargo xtask e2e --suite layout_parity` (`logs/CI-layout-parity-full.txt`): `test result: ok. 155 passed; 0 failed`, exit 0. (3) The failures came in one block in the middle of the run, which is what a screen or window-server interruption looks like (the machine had two displays and a person working on it, N1); the cause itself was not identified and nothing in the app was changed for it. **What this does and does not show:** `layout_parity` passes on HEAD when the machine is left alone; a full `cargo xtask ci` on this machine is not guaranteed green in one pass; no run of `cargo xtask ci` on HEAD was fully green, so the plan's "CI green" line is **NOT VERIFIED as one command** (run it again on a quiet screen: `cargo xtask ci`). `E2E-REPORT.md` holds the result of the second, passing, run of that suite (155 pass, 2026-12-21), the new cases and the other 142 suites of the CI run.
