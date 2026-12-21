@@ -1,0 +1,85 @@
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.46
+   Compiling rustls-webpki v0.103.17
+   Compiling russh v0.65.4
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling suppaftp v13.0.0
+   Compiling ureq v3.5.2
+   Compiling lettre v0.11.24
+   Compiling sx-platform v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/platform)
+   Compiling sx-kernel v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/kernel)
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+   Compiling sx-feature-tray v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tray)
+   Compiling sx-shell-core v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell-core)
+   Compiling sx-feature-actions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions)
+   Compiling sx-feature-recent v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recent)
+   Compiling sx-feature-jobs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/jobs)
+   Compiling sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+   Compiling sx-feature-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/capture)
+   Compiling sx-feature-recovery v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recovery)
+warning: method `render_idle` is never used
+   --> features/domain/capture/src/ui/overlay.rs:124:8
+    |
+ 88 | impl OverlayWindows {
+    | ------------------- method in this implementation
+...
+124 |     fn render_idle(&mut self) {
+    |        ^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling sx-feature-tools-data v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-data)
+   Compiling sx-feature-tools-video v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-video)
+   Compiling sx-feature-recording v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/recording)
+   Compiling sx-feature-main-window v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/main-window)
+   Compiling sx-feature-auto-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/auto-capture)
+warning: `sx-feature-capture` (lib) generated 1 warning
+   Compiling sx-feature-upload v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/upload)
+   Compiling sx-feature-pin v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/pin)
+   Compiling sx-feature-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/effects)
+   Compiling sx-feature-workflows v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/workflows)
+   Compiling sx-feature-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-image)
+   Compiling sx-feature-settings v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/settings)
+   Compiling sx-feature-actions-toolbar v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions-toolbar)
+   Compiling sx-feature-tasks v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tasks)
+   Compiling sx-feature-update v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/update)
+   Compiling sx-feature-notifications v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/notifications)
+   Compiling sx-feature-history v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/history)
+   Compiling sx-feature-viewer v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/viewer)
+   Compiling sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+   Compiling sx-feature-print v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/print)
+   Compiling sx-feature-tools-screen v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-screen)
+   Compiling sx-feature-logs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/logs)
+   Compiling sx-feature-remote-storage v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/remote-storage)
+   Compiling sx-feature-permissions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/permissions)
+   Compiling sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+   Compiling sx-feature-integration v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/integration)
+   Compiling sx-feature-appearance v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/appearance)
+   Compiling sx-feature-hotkeys v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/hotkeys)
+   Compiling sx-feature-watch-folders v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/watch-folders)
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5m 08s
+     Running tests/e2e/capture_overlay.rs (/Users/tam/sharex-rev5/target-xt/e2e/build/sharex-desktop/138d999f2b8dc3c2/out/capture_overlay-138d999f2b8dc3c2)
+
+running 1 test
+test an_overlay_made_for_a_capture_is_gone_after_it ... FAILED
+
+failures:
+
+---- an_overlay_made_for_a_capture_is_gone_after_it stdout ----
+
+thread 'an_overlay_made_for_a_capture_is_gone_after_it' (1584091) panicked at apps/desktop/tests/e2e/capture_overlay.rs:175:6:
+called `Result::unwrap()` on an `Err` value: "display 1 after Esc: Timed out waiting for the overlay to go"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    an_overlay_made_for_a_capture_is_gone_after_it
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 32 filtered out; finished in 6.61s
+
+error: test failed, to rerun pass `-p sharex-desktop --test capture_overlay`
+exit 101
+restored identical

@@ -1,0 +1,27 @@
+xtask: idle-real: load: 16:21  up  8:34, 1 user, load averages: 1.44 1.80 1.67; busiest: Code Helper (Ren (pid 669) 18.1 %, Code Helper (Ren (pid 668) 17.5 %, WindowServer (pid 200) 14.0 %, Finder (pid 513) 6.6 %, kernel_task (pid 0) 5.9 %
+xtask resource: idle-real on /Users/tam/sharex-rev5/bin/sharex-desktop-6850a566 (3 run(s))
+[idle-real run 1] pid 73436, arguments ["-silent"]
+[idle-real run 1] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 108.7 MB, cpu 410 ms, threads 14, fds 44
+[idle-real run 1] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 108.5 MB, cpu 410 ms, threads 9, fds 44
+[idle-real run 1] +30s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 91.8 MB, cpu 410 ms, threads 9, fds 44
+[idle-real run 1] +60s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 91.8 MB, cpu 410 ms, threads 8, fds 44
+[idle-real run 1] +90s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 81.6 MB, cpu 420 ms, threads 8, fds 44
+[idle-real run 1] window 300.8 s: cpu 40 ms (0.0133 %), top cpu 0 %, wake-ups 0 in 300 s (0.00/s, 0 since the start), power 0
+[idle-real run 1] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 81.1 MB, cpu 460 ms, threads 7, fds 44
+[idle-real run 2] pid 79847, arguments ["-silent"]
+[idle-real run 2] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 109.5 MB, cpu 330 ms, threads 14, fds 44
+[idle-real run 2] +15s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 109.2 MB, cpu 330 ms, threads 9, fds 44
+[idle-real run 2] +30s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 109.2 MB, cpu 470 ms, threads 8, fds 44
+[idle-real run 2] +60s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 109.3 MB, cpu 570 ms, threads 8, fds 44
+[idle-real run 2] +90s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 108.2 MB, cpu 590 ms, threads 9, fds 44
+[idle-real run 2] window 300.9 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 3 in 300 s (0.01/s, 12 since the start), power 0
+[idle-real run 2] +end: footprint 40.0 MB, Malloc Large 0.0 MB, rss 82.0 MB, cpu 600 ms, threads 8, fds 44
+[idle-real run 3] pid 89015, arguments ["-silent"]
+[idle-real run 3] +5s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.1 MB, cpu 310 ms, threads 14, fds 44
+[idle-real run 3] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 108.9 MB, cpu 320 ms, threads 9, fds 44
+[idle-real run 3] +30s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 108.9 MB, cpu 320 ms, threads 9, fds 44
+[idle-real run 3] +60s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 98.0 MB, cpu 320 ms, threads 7, fds 44
+[idle-real run 3] +90s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 99.0 MB, cpu 330 ms, threads 9, fds 44
+[idle-real run 3] window 300.8 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 2 in 300 s (0.01/s, 3 since the start), power 0
+[idle-real run 3] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 85.8 MB, cpu 340 ms, threads 8, fds 44
+xtask resource: wrote docs/plan/v6/rev6/evidence/I-01-idle-real-5min/idle-real.json

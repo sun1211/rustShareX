@@ -1,0 +1,66 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+xtask: e2e --quiet: load: 17:01  up  9:14, 2 users, load averages: 3.96 5.09 4.62; busiest: Finder (pid 513) 78.1 %, WindowServer (pid 200) 29.7 %, Code Helper (Ren (pid 668) 11.5 %, kernel_task (pid 0) 11.3 %, Code Helper (Ren (pid 669) 8.4 %
+$ cargo build --profile e2e -p sharex-desktop --features e2e
+    Finished `e2e` profile [optimized] target(s) in 0.39s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test idle_release -- --ignored --exact thirty_five_captures_grow_the_footprint_by_at_most_20_mb five_editor_sessions_grow_the_footprint_by_at_most_5_mb an_idle_app_returns_to_its_start_footprint_and_draws_no_frame --test-threads=1
+
+running 3 tests
+test an_idle_app_returns_to_its_start_footprint_and_draws_no_frame ... FAILED
+test five_editor_sessions_grow_the_footprint_by_at_most_5_mb ... FAILED
+test thirty_five_captures_grow_the_footprint_by_at_most_20_mb ... ok
+
+failures:
+
+---- an_idle_app_returns_to_its_start_footprint_and_draws_no_frame stdout ----
+idle return: S0 133.0 MB, after 139.0 MB, growth +6.0 MB, frames Some(495) to Some(495)
+
+thread 'an_idle_app_returns_to_its_start_footprint_and_draws_no_frame' (1467819) panicked at apps/desktop/tests/e2e/idle_release.rs:330:29:
+after 7 captures and 90 s the footprint is 6.0 MB over its start (S0 133.0); the limit is 3 MB
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- five_editor_sessions_grow_the_footprint_by_at_most_5_mb stdout ----
+S0 categories:
+22 MB        0 B      1152 KB         19    Malloc Small
+5216 KB        0 B          0 B         12    IOSurface
+3888 KB        0 B          0 B         41    Untagged
+2272 KB        0 B          0 B         15    Owned physical footprint (unmapped) (graphics)
+1851 KB        0 B          0 B       1005    __DATA_DIRTY
+1693 KB        0 B          0 B       1026    __DATA
+1280 KB        0 B          0 B       1072    __DATA_CONST
+1200 KB        0 B      3184 KB         66    IOAccelerator (graphics)
+1104 KB        0 B          0 B          5    CG Image
+976 KB        0 B          0 B         12    Malloc Metadata
+editor cycle 0: open 268.0 MB
+editor cycle 1: open 276.0 MB
+editor cycle 2: open 276.0 MB
+editor cycle 3: open 281.0 MB
+editor cycle 4: open 309.0 MB
+S0' categories:
+63 MB        0 B          0 B          2    Malloc Large
+44 MB        0 B          0 B         26    Owned physical footprint (unmapped) (graphics)
+31 MB        0 B      1152 KB         20    Malloc Small
+5216 KB        0 B          0 B         12    IOSurface
+3888 KB        0 B        64 KB         41    Untagged
+1851 KB        0 B          0 B       1005    __DATA_DIRTY
+1693 KB        0 B          0 B       1026    __DATA
+1552 KB        0 B      5536 KB         99    IOAccelerator (graphics)
+1280 KB        0 B          0 B       1072    __DATA_CONST
+1104 KB        0 B          0 B          5    CG Image
+editor cycles: S0 45.0 MB, S0' 159.0 MB, growth +114.0 MB
+
+thread 'five_editor_sessions_grow_the_footprint_by_at_most_5_mb' (1498810) panicked at apps/desktop/tests/e2e/idle_release.rs:258:29:
+5 editor sessions grew the footprint by 114.0 MB (S0 45.0, after 159.0); the limit is 5 MB
+
+
+failures:
+    an_idle_app_returns_to_its_start_footprint_and_draws_no_frame
+    five_editor_sessions_grow_the_footprint_by_at_most_5_mb
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 400.21s
+
+    Finished `e2e` profile [optimized] target(s) in 0.31s
+     Running tests/e2e/idle_release.rs (/Users/tam/sharex-rev5/target-xt/e2e/build/sharex-desktop/1b081404e5f4a536/out/idle_release-1b081404e5f4a536)
+error: test failed, to rerun pass `-p sharex-desktop --test idle_release`
+xtask e2e: 1 suite(s), 3 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask e2e: failing suite(s): idle_release
+exit 1

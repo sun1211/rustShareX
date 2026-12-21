@@ -1,0 +1,27 @@
+xtask: idle-window: load: 14:55  up 4 days, 21:14, 1 user, load averages: 2.16 2.36 2.88; busiest: Finder (pid 801) 77.4 %, WindowServer (pid 200) 44.7 %, kernel_task (pid 0) 19.8 %, Code Helper (Ren (pid 84592) 14.2 %, FindMy (pid 94028) 11.8 %
+xtask resource: idle-window on /Users/tam/sharex-rev5/bin/sharex-desktop-6850a566 (3 run(s))
+[idle-window run 1] pid 94423, arguments []
+[idle-window run 1] +5s: footprint 53.0 MB, Malloc Large 0.0 MB, rss 121.4 MB, cpu 550 ms, threads 14, fds 45
+[idle-window run 1] +15s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 121.2 MB, cpu 560 ms, threads 9, fds 45
+[idle-window run 1] +30s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 121.2 MB, cpu 560 ms, threads 9, fds 45
+[idle-window run 1] +60s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 121.2 MB, cpu 560 ms, threads 8, fds 45
+[idle-window run 1] +90s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 121.2 MB, cpu 570 ms, threads 9, fds 45
+[idle-window run 1] window 301.0 s: cpu 570 ms (0.1893 %), top cpu 0.1 %, wake-ups 1 in 300 s (0.00/s, 4 since the start), power 0.1
+[idle-window run 1] +end: footprint 47.0 MB, Malloc Large 0.0 MB, rss 90.3 MB, cpu 1140 ms, threads 7, fds 44
+[idle-window run 2] pid 4452, arguments []
+[idle-window run 2] +5s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 121.1 MB, cpu 340 ms, threads 14, fds 45
+[idle-window run 2] +15s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 108.1 MB, cpu 340 ms, threads 10, fds 44
+[idle-window run 2] +30s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 103.1 MB, cpu 340 ms, threads 10, fds 44
+[idle-window run 2] +60s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 103.2 MB, cpu 430 ms, threads 9, fds 44
+[idle-window run 2] +90s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 103.9 MB, cpu 540 ms, threads 8, fds 44
+[idle-window run 2] window 301.0 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 1 in 300 s (0.00/s, 1 since the start), power 0
+[idle-window run 2] +end: footprint 47.0 MB, Malloc Large 0.0 MB, rss 79.8 MB, cpu 550 ms, threads 7, fds 44
+[idle-window run 3] pid 10891, arguments []
+[idle-window run 3] +5s: footprint 53.0 MB, Malloc Large 0.0 MB, rss 121.6 MB, cpu 410 ms, threads 14, fds 45
+[idle-window run 3] +15s: footprint 54.0 MB, Malloc Large 0.0 MB, rss 121.4 MB, cpu 480 ms, threads 11, fds 45
+[idle-window run 3] +30s: footprint 181.0 MB, Malloc Large 0.0 MB, rss 170.8 MB, cpu 3920 ms, threads 12, fds 45
+[idle-window run 3] +60s: footprint 62.0 MB, Malloc Large 0.0 MB, rss 114.5 MB, cpu 11180 ms, threads 11, fds 45
+[idle-window run 3] +90s: footprint 54.0 MB, Malloc Large 0.0 MB, rss 110.2 MB, cpu 13330 ms, threads 9, fds 45
+[idle-window run 3] window 301.1 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 4 in 300 s (0.01/s, 9 since the start), power 0
+[idle-window run 3] +end: footprint 54.0 MB, Malloc Large 0.0 MB, rss 109.8 MB, cpu 13330 ms, threads 8, fds 45
+xtask resource: wrote docs/plan/v6/rev6/evidence/I-01/idle-window.json

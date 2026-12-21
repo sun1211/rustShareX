@@ -189,3 +189,66 @@ Other batches of the same build (not alternating, other times): editor-only +65/
 ## P-08 · L8 step 1 (small allocations at start-up)
 
 **State: DONE (by the owner's answer D22 and the existing report).** Criteria (card L8 accept): the report exists with named owners; each follow-up lists its measured saving; no change without a number. `docs/plan/v6/small-allocations-start-up.md` (row E-25) lists the top 10 owners of each residue (small allocations, ColorSync, dirty data pages) and its §5 says no owner outside the window system and the Fluent resources is above 1 MB, so no new fix card; the Fluent saving is row E-27d (`awaiting-verdict`, 1.4 MB live, no sample above 1 ms). **Deviation, already approved:** the 64 KiB tracer was replaced by `malloc_history` (Q-D22, "Retro-approve", owner dialog 2026-12-19). **Not verified:** repeatability of the study's figures (ColorSync 4.4 MB, 37,000 allocations); the report says so itself. Nothing was re-run in this session.
+
+---
+
+## R-02 · e2e counter of live UI objects equals 0 in Down (written red)
+
+**State: PARTIAL (red written; the green belongs to U-19, as the card says).** Criteria (plan row 23, RC4): an e2e counter of live UI objects exists and equals 0 in the state Down; "written red first on the current host, green after U-19".
+
+**Done.** The gauge `live_ui_objects` of `app.counters` (`apps/desktop/src/counters.rs`, set once per frame in `DesktopApp::logic`, e2e build only) is the number of native windows the shell has created and not released, the root window included (each holds a GPU surface). `docs/control-protocol.md` names it; `app_counters_answers_after_a_silent_start` lists it (`logs/R-02-counters-green.txt`: 1 passed). The case `a_tray_only_app_holds_no_ui_object` (`apps/desktop/tests/e2e/ui_lifecycle.rs`, a new suite): silent start with the tray, 5 s of rest, the gauge must be 0.
+
+**Red, verbatim** (`logs/R-02-red.txt`): `called `Result::unwrap()` on an `Err` value: "1 UI objects are alive in a tray-only app; the state Down holds none"`. **Why it supports the verdict:** the one object is the root window `Main`, which eframe creates at start and never drops, so the case names a state this host cannot reach. A first version of the gauge counted the root twice (it read 2); the definition above came from reading `Viewports::default()`, which opens `Main` at start.
+
+**Not done, and why.** There is no green and no break-it: the case is red by construction until U-19 lets the host go down. It is `#[ignore]`d with that reason so `cargo xtask ci` stays green; run it with `cargo test --profile e2e -p sharex-desktop --features e2e --test ui_lifecycle -- --ignored --exact a_tray_only_app_holds_no_ui_object`. **It does not measure a leak** (QUESTIONS §B finding 4). The red check of the counters list itself (the name missing before it was registered) was not run separately.
+
+---
+
+## U-11 · Soak cases that can pass before design B (X3-a)
+
+**State: PARTIAL.** Criteria (card X3, "Suites"): the five `idle_release` cases get `Covers:` ids and Rust equivalents; the ones that need B8 wait for X3-b; a nightly job.
+
+| Case | Result (2026-12-21, e2e build, load recorded: Finder 78 %) | Evidence |
+|---|---|---|
+| `thirty_five_captures_grow_the_footprint_by_at_most_20_mb` (ids F-PIPE-06, PERF-SOAK) | pass | `logs/U-11-idle-release.txt` |
+| `five_editor_sessions_grow_the_footprint_by_at_most_5_mb` (PERF-SOAK) | **fail**: S0 45.0, S0′ 159.0, +114.0 MB (before the editor fixes of F-03: +139; the rest is the system font cache, P-07) | same |
+| `an_idle_app_returns_to_its_start_footprint_and_draws_no_frame` (new; PERF-SOAK T1c T2c) | **fail on the footprint half**: S0 133.0, after 139.0, **+6.0 MB** against 3; the frame half passes: `frames Some(495) to Some(495)` | same |
+| `an_overlay_made_for_a_capture_is_gone_after_it` (new, capture_overlay; F-RGN-01 PERF-SOAK) | pass; `capture_overlay`: 31 passed, 0 failed, 2 ignored | `logs/R-02-e2e-green.txt` |
+| `a_toast_window_is_gone_after_it_expires` | NOT STARTED: needs B8 (X3-b, U-24) | — |
+
+**Break-it of the guard** (`logs/U-11-overlay-breakit.txt`): `OverlayWindows::show` kept drawing the windows of a finished request → `an_overlay_made_for_a_capture_is_gone_after_it ... FAILED`, `display 1 after Esc: Timed out waiting for the overlay to go`; the file was restored and `diff -q` was empty. **Not done:** the nightly job in `.github/workflows/e2e.yml` (it runs only on GitHub: NOT VERIFIED here, and the quiet-only cases would fail it today); a break-it of the idle-return case (its footprint half already fails on the real build, which shows it can see growth; its frame half has the same counter as `idle_frames`, whose break-it was done in R-01). `cargo xtask trace`: 788 ids checked, 32 with gaps, before and after the new `Covers:` ids. `cargo test -p xtask`: 106 + 31 + 3 + 7 passed (the first four result lines); clippy `-D warnings` on `sharex-desktop --features e2e --all-targets` clean; `cargo xtask comments` ok. Commit `de1bd012`. `E2E-REPORT.md`: three rows (two cases and the new suite `ui-lifecycle`) with ids, expectation and result.
+
+---
+
+## I-01 · Ladder check: the absolute table of T1 … T4 on HEAD, and the entry decision for design B
+
+**State: PARTIAL (the table and the decision are written; four cells are NOT VERIFIED).** Criteria (plan row 21): an absolute table of T1 … T4 on HEAD with the load recorded and an A/B for the latency; it feeds the automatic Phase 3 rule.
+
+**Method.** Release build of HEAD `6850a566` (`logs/I-01-release-build.txt`, 49,933,728 B), `evidence/I-01-run-script.sh` (`size`, `start-silent` ×10, `start-window` ×10, `wake-main` ×10, `idle-window` ×3, `idle-real`), an empty `HOME` per launch (harness), the load of the machine in every results JSON (`load.busiest`: Finder at 68 to 80 % CPU all the time; rule N1, nothing was refused). Gate verdicts by `cargo xtask resource --check` and, where the harness could not write a file, by hand from its console lines (said below).
+
+| Gate | Hard / goal | Measured | Verdict | Evidence |
+|---|---|---|---|---|
+| T1a | ≤ 40 / < 30 MB | 40 / 40 / 41 MB (3 runs × 5 min, tool); 9 further 5-minute runs read by hand: median 40, 40 to 41 | hard at the limit (whole-MB reading), goal not met | `evidence/I-01-idle-real-5min/`, `evidence/I-01/idle-real.txt` |
+| T1b | ≤ 60 / ≤ 40 MB | 41 MB | hard met, goal missed by 1 | same |
+| T1c | ≤ S0 + 3 MB | e2e: +6.0 MB (7 captures), +8 / +10 / +11 MB (35 captures); release NOT VERIFIED | not met (e2e) | R-03/U-11/F-03 |
+| T1d | ≤ 55 / ≤ 45 MB | 47 / 48 / 54 MB | hard met, goal missed | `evidence/I-01/idle-window.json` |
+| T2a | ≤ 0.05 / ≤ 0.01 % | 0.0133 / 0.0033 / 0.0033 % (5 min), wake-ups 0 / 3 / 2 | met | `logs/I-01-idle-real-5min.txt` |
+| T2b | ≤ 1 / ≤ 0.2 per s | 0.00 / 0.01 / 0.01 | met | same |
+| T2c | 0 frames | `idle_frames` 9 passed (R-01), a covered window still draws (U-05 PARKED); idle-return case: 495 → 495 | met except the covered window | R-01, U-11 |
+| T2d | ≤ 12 / ≤ 9 | 9 / 9 / 9 | met | `idle-real.json` |
+| T3a | ≤ 200 (p95 250) / ≤ 120 ms | p50 227.7 (10 starts, p95 268.5); A/B pooled below | not met | `evidence/I-01/start-silent.json` |
+| T3b | ≤ 300 / ≤ 200 ms | p50 275.4, p95 327.5 | hard met, goal missed | `start-window.json` |
+| T3c | ≤ 200 / ≤ 150 ms | p50 143.6, p95 167.5 | met | `wake-main.json` |
+| T3d | ≤ 100 / ≤ 50 ms | not measurable: no linger state in design A | NOT VERIFIED | — |
+| T3e | ≤ 150 / ≤ 100 ms | not measured on HEAD; last real measurement (rev5 P-05): 397.6 ms tray state, 113.0 ms window open | not met at the last measurement | `rev5/evidence/P-05-*` |
+| T3f | ≤ 0.30 / ≤ 0.15 s | 0.32 / 0.33 / 0.35 s | not met | `start-silent.json` |
+| T4a | ≤ 38 / ≤ 30 MB | 49.93 MB | not met (owner D13b: reported FAIL) | `evidence/I-01/size.json` |
+| T4b | ≤ 17 / ≤ 11 MB | 21.82 / 14.58 MB | not met | same |
+| T4c | ≤ binary + 2 MB | not measured (no `.app`) | NOT VERIFIED | — |
+| T4d | ratchet | ok | met | `--check` |
+
+**A/B for the start latency (T3a), same session, alternating, 3 rounds of 10 starts** (`evidence/I-01-ab-start.sh`, `logs/I-01-ab-start.txt`): before the rev6 code changes (`4adcb05f`) round medians 221.1 / 241.2 / 200.4 ms, pooled median **218.0 ms** (30 starts); HEAD (`6850a566`) 213.2 / 215.9 / 224.5, pooled **217.6 ms** (30 starts). **Verdict: no change (−0.4 ms against a run-to-run drift of ±20 ms between rounds).** The start CPU to +5 s is 0.31 to 0.32 s on both (one HEAD round read 0.39 s with one 718 ms start in it). The T3a figure moves between 218 and 228 ms with the machine; either way it is over 200.
+
+**Decision.** The Phase 3 rule (enter unless T1a < 30 MB and T1d, T2c, T3c, T3d, T3e are all met) says **enter design B**: T1a is 40 MB, T3d names a state only design B has, T3e was 397.6 ms. Written in `handoffs/B0.md` §8 and QUESTIONS §A row 4; the owner may veto.
+
+**Not verified / found.** T3e on HEAD, T3d, T4c, T1c and T1a on a release soak (RR-12): the real-hotkey runs show full-screen overlays on both displays and need the owner away (command in the final report). Finding N-33: the harness lost nine finished idle-real runs when the tenth died (QUESTIONS §B 2). G-17 is not defined anywhere (§B 3).

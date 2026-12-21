@@ -1,0 +1,22 @@
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4m 33s
+     Running tests/e2e/ui_lifecycle.rs (/Users/tam/sharex-rev5/target-dev/e2e/build/sharex-desktop/f1aca4adba7dd5e3/out/ui_lifecycle-f1aca4adba7dd5e3)
+
+running 1 test
+test a_tray_only_app_holds_no_ui_object ... FAILED
+
+failures:
+
+---- a_tray_only_app_holds_no_ui_object stdout ----
+
+thread 'a_tray_only_app_holds_no_ui_object' (1366007) panicked at apps/desktop/tests/e2e/ui_lifecycle.rs:55:6:
+called `Result::unwrap()` on an `Err` value: "1 UI objects are alive in a tray-only app; the state Down holds none"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_tray_only_app_holds_no_ui_object
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.87s
+
+error: test failed, to rerun pass `-p sharex-desktop --test ui_lifecycle`

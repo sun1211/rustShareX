@@ -1,0 +1,14 @@
+# I-01 on 6850a566: bin=/Users/tam/sharex-rev5/bin/sharex-desktop-6850a566 (49933728 bytes); started Sun Dec 20 14:51:05 +07 2026
+=== size runs=1 start 14:51:05
+=== size exit=0 end 14:51:25
+=== start-silent runs=10 start 14:51:25
+=== start-silent exit=0 end 14:52:24
+=== start-window runs=10 start 14:52:24
+=== start-window exit=0 end 14:53:22
+=== wake-main runs=10 start 14:53:22
+=== wake-main exit=0 end 14:55:09
+=== idle-window runs=3 start 14:55:09
+=== idle-window exit=0 end 15:14:47
+=== idle-real runs=10 start 15:14:47
+=== idle-real exit=1 end 16:20:05
+# pass finished Sun Dec 20 16:20:05 +07 2026

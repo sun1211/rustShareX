@@ -1,0 +1,81 @@
+xtask: idle-real: load: 15:14  up 4 days, 21:34, 2 users, load averages: 1.72 2.34 2.79; busiest: Finder (pid 801) 67.5 %, mediaanalysisd (pid 38369) 16.0 %, kernel_task (pid 0) 13.1 %, WindowServer (pid 200) 9.5 %, Google Chrome (pid 50753) 2.9 %
+xtask resource: idle-real on /Users/tam/sharex-rev5/bin/sharex-desktop-6850a566 (10 run(s))
+[idle-real run 1] pid 16176, arguments ["-silent"]
+[idle-real run 1] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 117.8 MB, cpu 320 ms, threads 14, fds 44
+[idle-real run 1] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.6 MB, cpu 320 ms, threads 9, fds 44
+[idle-real run 1] +30s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 117.6 MB, cpu 320 ms, threads 9, fds 44
+[idle-real run 1] +60s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 117.7 MB, cpu 320 ms, threads 8, fds 44
+[idle-real run 1] +90s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.7 MB, cpu 350 ms, threads 8, fds 44
+[idle-real run 1] window 301.1 s: cpu 110 ms (0.0365 %), top cpu 0 %, wake-ups 6 in 300 s (0.02/s, 7 since the start), power 0
+[idle-real run 1] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 79.3 MB, cpu 460 ms, threads 8, fds 44
+[idle-real run 2] pid 21331, arguments ["-silent"]
+[idle-real run 2] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 108.3 MB, cpu 420 ms, threads 14, fds 44
+[idle-real run 2] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 108.0 MB, cpu 420 ms, threads 9, fds 44
+[idle-real run 2] +30s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 108.0 MB, cpu 420 ms, threads 9, fds 44
+[idle-real run 2] +60s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 103.5 MB, cpu 420 ms, threads 8, fds 44
+[idle-real run 2] +90s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 103.5 MB, cpu 440 ms, threads 8, fds 44
+[idle-real run 2] window 301.3 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 2 in 300 s (0.01/s, 3 since the start), power 0
+[idle-real run 2] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 103.5 MB, cpu 450 ms, threads 7, fds 44
+[idle-real run 3] pid 26477, arguments ["-silent"]
+[idle-real run 3] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.1 MB, cpu 340 ms, threads 14, fds 44
+[idle-real run 3] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.9 MB, cpu 340 ms, threads 9, fds 44
+[idle-real run 3] +30s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.9 MB, cpu 340 ms, threads 9, fds 44
+[idle-real run 3] +60s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.8 MB, cpu 340 ms, threads 8, fds 44
+[idle-real run 3] +90s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 108.5 MB, cpu 360 ms, threads 9, fds 44
+[idle-real run 3] window 301.0 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 3 in 300 s (0.01/s, 7 since the start), power 0
+[idle-real run 3] +end: footprint 40.0 MB, Malloc Large 0.0 MB, rss 100.7 MB, cpu 370 ms, threads 8, fds 44
+[idle-real run 4] pid 31601, arguments ["-silent"]
+[idle-real run 4] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.1 MB, cpu 340 ms, threads 14, fds 44
+[idle-real run 4] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 118.0 MB, cpu 340 ms, threads 9, fds 44
+[idle-real run 4] +30s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 106.0 MB, cpu 340 ms, threads 9, fds 44
+[idle-real run 4] +60s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 106.1 MB, cpu 340 ms, threads 8, fds 44
+[idle-real run 4] +90s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 105.8 MB, cpu 360 ms, threads 8, fds 44
+[idle-real run 4] window 301.0 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 2 in 300 s (0.01/s, 2 since the start), power 0
+[idle-real run 4] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 100.3 MB, cpu 370 ms, threads 7, fds 44
+[idle-real run 5] pid 36704, arguments ["-silent"]
+[idle-real run 5] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.0 MB, cpu 340 ms, threads 15, fds 44
+[idle-real run 5] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.9 MB, cpu 340 ms, threads 9, fds 44
+[idle-real run 5] +30s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.9 MB, cpu 340 ms, threads 9, fds 44
+[idle-real run 5] +60s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.8 MB, cpu 340 ms, threads 8, fds 44
+[idle-real run 5] +90s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 117.8 MB, cpu 360 ms, threads 8, fds 44
+[idle-real run 5] window 301.1 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 2 in 300 s (0.01/s, 3 since the start), power 0
+[idle-real run 5] +end: footprint 40.0 MB, Malloc Large 0.0 MB, rss 99.9 MB, cpu 360 ms, threads 7, fds 44
+[idle-real run 6] pid 41868, arguments ["-silent"]
+[idle-real run 6] +5s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 118.0 MB, cpu 330 ms, threads 14, fds 44
+[idle-real run 6] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.8 MB, cpu 330 ms, threads 10, fds 44
+[idle-real run 6] +30s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.8 MB, cpu 330 ms, threads 10, fds 44
+[idle-real run 6] +60s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.8 MB, cpu 330 ms, threads 9, fds 44
+[idle-real run 6] +90s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 117.8 MB, cpu 350 ms, threads 9, fds 44
+[idle-real run 6] window 301.0 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 2 in 300 s (0.01/s, 5 since the start), power 0
+[idle-real run 6] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 99.1 MB, cpu 360 ms, threads 8, fds 44
+[idle-real run 7] pid 46964, arguments ["-silent"]
+[idle-real run 7] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.1 MB, cpu 320 ms, threads 14, fds 44
+[idle-real run 7] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.9 MB, cpu 320 ms, threads 9, fds 44
+[idle-real run 7] +30s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.9 MB, cpu 320 ms, threads 9, fds 44
+[idle-real run 7] +60s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.9 MB, cpu 320 ms, threads 8, fds 44
+[idle-real run 7] +90s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 117.9 MB, cpu 330 ms, threads 8, fds 44
+[idle-real run 7] window 301.0 s: cpu 110 ms (0.0365 %), top cpu 0 %, wake-ups 4 in 300 s (0.01/s, 7 since the start), power 0
+[idle-real run 7] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 95.2 MB, cpu 440 ms, threads 7, fds 44
+[idle-real run 8] pid 52135, arguments ["-silent"]
+[idle-real run 8] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.4 MB, cpu 350 ms, threads 14, fds 44
+[idle-real run 8] +15s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.1 MB, cpu 360 ms, threads 8, fds 44
+[idle-real run 8] +30s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.1 MB, cpu 360 ms, threads 8, fds 44
+[idle-real run 8] +60s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.1 MB, cpu 360 ms, threads 7, fds 44
+[idle-real run 8] +90s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 118.1 MB, cpu 380 ms, threads 9, fds 44
+[idle-real run 8] window 301.0 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 5 in 300 s (0.02/s, 5 since the start), power 0
+[idle-real run 8] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 92.3 MB, cpu 390 ms, threads 8, fds 44
+[idle-real run 9] pid 57312, arguments ["-silent"]
+[idle-real run 9] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.2 MB, cpu 340 ms, threads 14, fds 44
+[idle-real run 9] +15s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.0 MB, cpu 340 ms, threads 9, fds 44
+[idle-real run 9] +30s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.0 MB, cpu 340 ms, threads 9, fds 44
+[idle-real run 9] +60s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.0 MB, cpu 340 ms, threads 8, fds 44
+[idle-real run 9] +90s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 118.1 MB, cpu 360 ms, threads 8, fds 44
+[idle-real run 9] window 301.0 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 8 in 300 s (0.03/s, 8 since the start), power 0
+[idle-real run 9] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 97.5 MB, cpu 370 ms, threads 7, fds 44
+[idle-real run 10] pid 62454, arguments ["-silent"]
+[idle-real run 10] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.3 MB, cpu 350 ms, threads 14, fds 44
+[idle-real run 10] +15s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.1 MB, cpu 350 ms, threads 9, fds 44
+[idle-real run 10] +30s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.1 MB, cpu 350 ms, threads 9, fds 44
+[idle-real run 10] +60s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 118.1 MB, cpu 350 ms, threads 8, fds 44
+[idle-real run 10] +90s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 118.0 MB, cpu 370 ms, threads 9, fds 44
+xtask resource: top: a header has no row under it

@@ -1,0 +1,11 @@
+   Compiling sx-feature-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/capture)
+   Compiling sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4m 23s
+     Running tests/e2e/app_lifecycle.rs (/Users/tam/sharex-rev5/target-xt/e2e/build/sharex-desktop/0ead90a2292878a3/out/app_lifecycle-0ead90a2292878a3)
+
+running 1 test
+test app_counters_answers_after_a_silent_start ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 51 filtered out; finished in 0.82s
+
