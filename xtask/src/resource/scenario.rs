@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
+use super::hotkey::{ESCAPE_KEY, HotkeyOptions, Press, REGION_KEY, split_marks, t3e_metric_name};
 use super::report::{Metrics, Outcome, Run, append_run};
 use super::sample::{Footprint, ProcessSample, Sampler, wakeups_in_window};
 use super::size as size_report;
@@ -36,13 +37,15 @@ pub(crate) enum Scenario {
     WakeCapture,
     /// e2e build: 35 captures and 5 editor open/close cycles, footprint before and after.
     Soak35,
+    /// Real hotkey presses (Ctrl+Option+1) on the release build, one run per press (card P7-04).
+    HotkeyReal,
     /// The binary on disk.
     Size,
 }
 
 impl Scenario {
     /// All scenarios, in the order `--help` lists them.
-    pub(crate) const ALL: [Scenario; 11] = [
+    pub(crate) const ALL: [Scenario; 12] = [
         Scenario::StartSilent,
         Scenario::StartWindow,
         Scenario::IdleReal,
@@ -53,6 +56,7 @@ impl Scenario {
         Scenario::WakeMain,
         Scenario::WakeCapture,
         Scenario::Soak35,
+        Scenario::HotkeyReal,
         Scenario::Size,
     ];
 
@@ -69,6 +73,7 @@ impl Scenario {
             Scenario::WakeMain => "wake-main",
             Scenario::WakeCapture => "wake-capture",
             Scenario::Soak35 => "soak-35",
+            Scenario::HotkeyReal => "hotkey-real",
             Scenario::Size => "size",
         }
     }
@@ -92,7 +97,11 @@ impl Scenario {
     /// latency), 1 for the size.
     pub(crate) fn default_runs(self) -> usize {
         match self {
-            Scenario::StartSilent | Scenario::StartWindow | Scenario::WakeMain | Scenario::WakeCapture => 10,
+            Scenario::StartSilent
+            | Scenario::StartWindow
+            | Scenario::WakeMain
+            | Scenario::WakeCapture
+            | Scenario::HotkeyReal => 10,
             Scenario::IdleReal
             | Scenario::IdleFirstRun
             | Scenario::IdleTray
@@ -140,6 +149,7 @@ pub(crate) fn launch_args(scenario: Scenario) -> Vec<String> {
         | Scenario::IdleMatrix
         | Scenario::WakeMain
         | Scenario::WakeCapture
+        | Scenario::HotkeyReal
         | Scenario::Soak35 => silent_args(false, false),
         // The mode plan §2 measured
         Scenario::IdleTray => silent_args(true, true),
@@ -207,6 +217,8 @@ pub(crate) struct Ctx<'a> {
     pub samples_dir: Option<PathBuf>,
     /// The `.jsonl` file every finished run is appended to at once (row N-33); none keeps the runs in memory only.
     pub runs_file: Option<PathBuf>,
+    /// `hotkey-real` only: the state to press in and the waits.
+    pub hotkey: HotkeyOptions,
 }
 
 impl Ctx<'_> {
@@ -339,6 +351,28 @@ impl App {
             // The build does not write the mark, or too late
             if from.elapsed() > within {
                 return None;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    /// The text of the perf file now (empty while it is not there).
+    fn perf_text(&self) -> String {
+        std::fs::read_to_string(self.ws.perf_file()).unwrap_or_default()
+    }
+
+    /// Waits for a line naming `mark` among the lines after the first `after`; whether it came within `within`.
+    fn wait_mark_after(&self, after: usize, mark: &str, within: Duration) -> bool {
+        let from = Instant::now();
+        // Poll every 2 ms, which is finer than the gates
+        loop {
+            // The mark came after the press
+            if self.perf_text().lines().skip(after).any(|l| l.contains(mark)) {
+                return true;
+            }
+            // The build does not write it, or too late
+            if from.elapsed() > within {
+                return false;
             }
             std::thread::sleep(Duration::from_millis(2));
         }
@@ -605,6 +639,7 @@ pub(crate) fn gate_metrics(scenario: Scenario, offsets: &[u64], metrics: &mut Me
         | Scenario::WakeMain
         | Scenario::WakeCapture
         | Scenario::Soak35
+        | Scenario::HotkeyReal
         | Scenario::Size => {}
     }
 }
@@ -755,6 +790,149 @@ fn start(ctx: &Ctx, scenario: Scenario) -> Result<Outcome, String> {
         ));
     }
     Ok(outcome)
+}
+
+/// `hotkey-real` (card P7-04, recipes RR-2 and RR-5): one app in the tray state, then `--runs` presses of the region hotkey
+/// typed at the HID level, one run per press. Each run holds the gaps between the six marks of the capture (plan v6 §1.2: T3e is
+/// `hotkey_pressed` → `overlay_first_frame`); Escape closes the overlay, and only while the overlay's own app is frontmost.
+fn hotkey_real(ctx: &Ctx) -> Result<Outcome, String> {
+    let options = ctx.hotkey;
+    let timing = options.timing;
+    let mut outcome = Outcome::default();
+    // STOP-0 (plan R13): another ShareX would answer the hotkey instead of the app under test, so nothing is started and no key
+    // is typed while one runs
+    let others = ctx.sampler.other_instances()?;
+    // Any other instance stops the scenario here
+    if !others.is_empty() {
+        return Err(format!(
+            "STOP-0: another sharex-desktop is running (pid {others:?}); its hotkey would answer instead of the app under test, so nothing was started and no key was typed"
+        ));
+    }
+    let displays = ctx.sampler.display_count()?;
+    // D-02: the plain gate name only for the tray state with both displays on
+    let t3e = t3e_metric_name(displays, options.window_open);
+    // The tray state is `-silent`; the window-open state is a start without it
+    let args = if options.window_open {
+        Vec::new()
+    } else {
+        launch_args(Scenario::HotkeyReal)
+    };
+    // The mark that says the app is up: the tray, or the first frame of the main window
+    let ready = if options.window_open {
+        "main_window_first_frame"
+    } else {
+        "tray_ready"
+    };
+    let mut app = hotkey_start(ctx, &args, ready)?;
+    let (mut restarts, mut incomplete, mut unsplit) = (0, 0, 0);
+    // One run per press
+    for n in 1..=ctx.runs {
+        let pressed_at = Instant::now();
+        app.require_alive("a press")?;
+        // The marks of this press are the lines that come after the ones the file has now
+        let before = app.perf_text().lines().count();
+        ctx.sampler.press_key(REGION_KEY.0, REGION_KEY.1)?;
+        let seen = app.wait_mark_after(before, "overlay_first_frame", timing.overlay_wait);
+        std::thread::sleep(timing.after_overlay);
+        // The first press in the lines after `before`; a press that did not finish has no hops
+        let text = app.perf_text();
+        let fresh = text.lines().skip(before).collect::<Vec<_>>().join("\n");
+        let press = split_marks(&fresh).into_iter().next();
+        // T3e needs two marks; the gaps need all six (a build from before card P-05 writes two)
+        let total = press.as_ref().and_then(Press::total);
+        let hops = press.as_ref().and_then(Press::hops);
+        let mut metrics = Metrics::new();
+        metrics.insert(t3e.to_owned(), total);
+        // The five gaps and the last display's window, each unmeasured when the press did not finish
+        for (name, value) in [
+            ("pressed_to_received_ms", hops.as_ref().map(|h| h.gaps[0])),
+            ("received_to_grab_started_ms", hops.as_ref().map(|h| h.gaps[1])),
+            ("grab_ms", hops.as_ref().map(|h| h.gaps[2])),
+            ("done_to_window_created_ms", hops.as_ref().map(|h| h.gaps[3])),
+            ("created_to_first_frame_ms", hops.as_ref().map(|h| h.gaps[4])),
+            ("last_window_created_ms", hops.as_ref().map(|h| h.last_window)),
+        ] {
+            metrics.insert(name.to_owned(), value);
+        }
+        println!(
+            "[hotkey-real] press {n}: {}",
+            hops.as_ref().map_or_else(
+                || match total {
+                    // Two marks only: T3e without the split
+                    Some(total) => format!("{t3e} {total:.1} ms (no split marks in this build)"),
+                    None => format!("no `hotkey_pressed` and `overlay_first_frame` pair (overlay mark {})", if seen { "seen" } else { "not seen" }),
+                },
+                |h| format!(
+                    "pressed→received {:.1}, received→grab {:.1}, grab {:.1}, done→window {:.1}, window→frame {:.1}: {t3e} {:.1} ms",
+                    h.gaps[0], h.gaps[1], h.gaps[2], h.gaps[3], h.gaps[4], h.total
+                )
+            )
+        );
+        // Presses without T3e or without the split are counted so the notes can say so
+        if total.is_none() {
+            incomplete += 1;
+        } else if hops.is_none() {
+            unsplit += 1;
+        }
+        // Close the overlay: Escape only when the overlay's own app has the keyboard, else nothing is typed into another app
+        // and the app is started again
+        if ctx.sampler.is_frontmost(app.pid())? {
+            ctx.sampler.press_key(ESCAPE_KEY.0, ESCAPE_KEY.1)?;
+            std::thread::sleep(timing.after_escape);
+        } else {
+            restarts += 1;
+            app.stop();
+            app = hotkey_start(ctx, &args, ready)?;
+        }
+        ctx.finish(
+            &mut outcome,
+            Run {
+                label: String::new(),
+                metrics,
+            },
+        )?;
+        // Presses are `gap` apart, measured from one press to the next
+        if let Some(left) = timing.gap.checked_sub(pressed_at.elapsed()) {
+            std::thread::sleep(left);
+        }
+    }
+    outcome.notes.push(format!(
+        "displays: {displays}; state: {}; key: Ctrl+Option+1 (region capture, key 18); {} press(es), the metric is `{t3e}` (decision D-02: the gate `T3e` is the tray state with both displays on)",
+        if options.window_open { "main window open" } else { "tray" },
+        ctx.runs
+    ));
+    // Restarts and presses without marks change what the numbers mean, so they are said
+    if restarts > 0 {
+        outcome.notes.push(format!(
+            "the app was restarted {restarts} time(s) because another app was frontmost after a press (Escape was not typed)"
+        ));
+    }
+    // Presses that have no T3e at all are reported
+    if incomplete > 0 {
+        outcome.notes.push(format!(
+            "{incomplete} of {} press(es) had no `hotkey_pressed` → `overlay_first_frame` pair: their latency is not measured",
+            ctx.runs
+        ));
+    }
+    // Presses that have T3e without the split are reported
+    if unsplit > 0 {
+        outcome.notes.push(format!(
+            "{unsplit} of {} press(es) have T3e but not the five gaps: the build writes no `grab_started`, `grab_done`, `overlay_window_created` marks (it predates card P-05), so the split marks are missing",
+            ctx.runs
+        ));
+    }
+    Ok(outcome)
+}
+
+/// Starts the app for `hotkey-real` and waits until it is up (`ready` mark) and its start-up has settled.
+fn hotkey_start(ctx: &Ctx, args: &[String], ready: &str) -> Result<App, String> {
+    let app = App::launch(&ctx.bin, args, Scenario::HotkeyReal)?;
+    // The mark says the tray (or the window) exists; without it no key may be typed
+    app.wait_mark(ready, app.started, Duration::from_secs(10))
+        .ok_or(format!("the app wrote no `{ready}` mark within 10 s"))?;
+    // The warm-up of the start has finished (P-05 waited 12 s) before the first press
+    app.wait_until(ctx.hotkey.timing.settle_secs);
+    Ok(app)
 }
 
 /// `wake-main`: a tray-only app, then a second launch without arguments; the second launch's exit and the time until the
@@ -1206,6 +1384,7 @@ pub(crate) fn run(ctx: &Ctx, scenario: Scenario) -> Result<Outcome, String> {
         Scenario::WakeMain => wake_main(ctx),
         Scenario::WakeCapture => wake_capture(ctx),
         Scenario::Soak35 => soak(ctx),
+        Scenario::HotkeyReal => hotkey_real(ctx),
         Scenario::Size => size(ctx),
     }
 }

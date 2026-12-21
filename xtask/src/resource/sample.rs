@@ -8,6 +8,8 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::Command;
 
+use super::hotkey::parse_frontmost;
+
 /// What `footprint -p <pid>` printed: the headline total and the dirty bytes of each category.
 ///
 /// `footprint` prints sizes in powers of 1024 (`105 MB` is 105 × 1,048,576 bytes), so every gate in MB that reads this
@@ -252,6 +254,22 @@ pub(crate) trait Sampler {
     fn vmmap_summary(&self, pid: u32) -> Result<String, String>;
     /// `top -l 2 -s <seconds>` for the busiest processes of the machine, as the tool printed it (row N-27).
     fn busiest(&self, seconds: u64) -> Result<String, String>;
+    /// Types the key `code` with the modifiers `modifiers` (any of `c a s m`) at the HID level (`TOOLS/inject`, RR-5).
+    fn press_key(&self, _code: u16, _modifiers: &str) -> Result<(), String> {
+        Err("this sampler cannot type keys".to_owned())
+    }
+    /// Whether the frontmost application is the process `pid` (`lsappinfo`).
+    fn is_frontmost(&self, _pid: u32) -> Result<bool, String> {
+        Err("this sampler cannot ask for the frontmost application".to_owned())
+    }
+    /// The pids of every running `sharex-desktop*` process (the owner's ShareX would answer a hotkey instead of the app).
+    fn other_instances(&self) -> Result<Vec<u32>, String> {
+        Err("this sampler cannot list processes".to_owned())
+    }
+    /// How many displays are on (`system_profiler SPDisplaysDataType`).
+    fn display_count(&self) -> Result<usize, String> {
+        Err("this sampler cannot count displays".to_owned())
+    }
 }
 
 /// The macOS tools.
@@ -362,5 +380,50 @@ impl Sampler for MacSampler {
             ],
         )?;
         parse_top_samples(&text)
+    }
+
+    fn press_key(&self, code: u16, modifiers: &str) -> Result<(), String> {
+        // `inject <keycode> <c|a|s|m…>` posts the key down and up at the HID level; it lives with the other real-run tools
+        let tool = std::env::var_os("RR_TOOLS").map_or_else(
+            || PathBuf::from("inject"),
+            |dir| PathBuf::from(dir).join("inject"),
+        );
+        let out = Command::new(&tool)
+            .arg(code.to_string())
+            .arg(modifiers)
+            .output()
+            .map_err(|e| format!("cannot start {}: {e}", tool.display()))?;
+        // A tool that refused the key typed nothing
+        if !out.status.success() {
+            return Err(format!(
+                "inject {code} {modifiers:?} failed: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ));
+        }
+        Ok(())
+    }
+
+    fn is_frontmost(&self, pid: u32) -> Result<bool, String> {
+        let text = output_of("lsappinfo", &["list"])?;
+        Ok(parse_frontmost(&text) == Some(pid))
+    }
+
+    fn other_instances(&self) -> Result<Vec<u32>, String> {
+        // `pgrep -x` matches the whole process name against the pattern: `sharex-desktop` and the copies of it with a suffix.
+        // It exits 1 when nothing matches, which is the answer we want, so the exit code is not read.
+        let out = Command::new("pgrep")
+            .args(["-x", "sharex-desktop.*"])
+            .output()
+            .map_err(|e| format!("cannot start pgrep: {e}"))?;
+        Ok(String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .filter_map(|line| line.trim().parse().ok())
+            .collect())
+    }
+
+    fn display_count(&self) -> Result<usize, String> {
+        // One `Resolution:` line per display that is on
+        let text = output_of("system_profiler", &["SPDisplaysDataType"])?;
+        Ok(text.lines().filter(|l| l.contains("Resolution:")).count())
     }
 }

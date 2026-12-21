@@ -1,0 +1,28 @@
+preflight: screen_recording_granted=true accessibility_trusted=true display 1: 1080x1920 scale=1.0 main=true displays=1 
+=== cell p05-tray (02:15:43)
+exit code 0
+xtask: quiet check: try 1 of 3: load: 2:16  up 18:28, 2 users, load averages: 2.78 3.68 3.53; busiest: WindowServer (pid 200) 30.6 %, Code Helper (Ren (pid 668) 14.6 %, Code Helper (Ren (pid 669) 13.8 %, kernel_task (pid 0) 9.6 %,
+xtask: quiet check: try 2 of 3: load: 2:26  up 18:39, 2 users, load averages: 1.81 3.00 3.48; busiest: Finder (pid 513) 25.5 %, Code Helper (Ren (pid 669) 14.7 %, WindowServer (pid 200) 12.9 %, Code Helper (Ren (pid 668) 10.8 %, k
+xtask: quiet check: try 3 of 3: load: 2:37  up 18:49, 2 users, load averages: 2.47 2.64 3.06; busiest: Finder (pid 513) 48.5 %, Code Helper (Ren (pid 669) 14.4 %, WindowServer (pid 200) 12.6 %, kernel_task (pid 0) 9.4 %, Code Help
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/P7-04-p05/sharex-desktop-p704-p05 (10 run(s))
+[hotkey-real] press 1: pressed→received 101.5, received→grab 3.4, grab 51.0, done→window 90.3, window→frame 130.5: T3e_1display 376.7 ms
+[hotkey-real] press 2: pressed→received 100.7, received→grab 2.8, grab 49.3, done→window 92.3, window→frame 127.3: T3e_1display 372.4 ms
+[hotkey-real] press 3: pressed→received 101.0, received→grab 2.4, grab 42.0, done→window 91.5, window→frame 130.3: T3e_1display 367.2 ms
+[hotkey-real] press 4: pressed→received 101.4, received→grab 2.5, grab 41.9, done→window 87.7, window→frame 128.3: T3e_1display 361.8 ms
+[hotkey-real] press 5: pressed→received 101.1, received→grab 2.2, grab 41.1, done→window 93.7, window→frame 125.7: T3e_1display 363.8 ms
+[hotkey-real] press 6: pressed→received 101.4, received→grab 2.2, grab 42.6, done→window 88.7, window→frame 122.6: T3e_1display 357.5 ms
+[hotkey-real] press 7: pressed→received 100.6, received→grab 10.3, grab 53.2, done→window 65.6, window→frame 126.0: T3e_1display 355.7 ms
+[hotkey-real] press 8: pressed→received 101.3, received→grab 9.6, grab 42.2, done→window 87.0, window→frame 124.9: T3e_1display 365.0 ms
+[hotkey-real] press 9: pressed→received 101.4, received→grab 2.4, grab 47.0, done→window 88.3, window→frame 126.9: T3e_1display 366.0 ms
+[hotkey-real] press 10: pressed→received 100.9, received→grab 2.5, grab 41.4, done→window 92.8, window→frame 127.5: T3e_1display 365.1 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-04-p05/p05-tray/hotkey-real.json
+load: quiet=False tries=3
+  T3e_1display                 n=10 min   355.7  p50   365.0  max   376.7
+  pressed_to_received_ms       n=10 min   100.6  p50   101.2  max   101.5
+  received_to_grab_started_ms  n=10 min     2.2  p50     2.5  max    10.3
+  grab_ms                      n=10 min    41.1  p50    42.4  max    53.2
+  done_to_window_created_ms    n=10 min    65.6  p50    89.5  max    93.7
+  created_to_first_frame_ms    n=10 min   122.6  p50   127.1  max   130.5
+  last_window_created_ms       n=10 min   229.7  p50   237.8  max   246.2
+  note: displays: 1; state: tray; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)
+done 02:37:58; processes left: []

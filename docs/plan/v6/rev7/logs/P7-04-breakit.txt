@@ -1,0 +1,36 @@
+## break 1: a mark dropped from the parser (grab_done)
+test resource_cases::p7_04_resource::parses_the_split_marks_of_p05 ... FAILED
+test resource_cases::p7_04_resource::an_incomplete_press_has_no_hops_and_a_second_window_is_not_a_second_press ... FAILED
+test resource_cases::p7_04_resource::the_window_open_state_and_one_display_are_not_the_gate ... FAILED
+test resource_cases::p7_04_resource::hotkey_real_builds_ten_presses_with_the_tray_seed ... FAILED
+test result: FAILED. 5 passed; 4 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.13s
+error: test failed, to rerun pass `-p xtask --test resource`
+## break 2: Escape typed whoever is frontmost
+test resource_cases::p7_04_resource::escape_is_typed_only_when_the_app_is_frontmost ... FAILED
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.12s
+error: test failed, to rerun pass `-p xtask --test resource`
+## break 3: key 19 (full screen) instead of 18 (region)
+test resource_cases::p7_04_resource::the_hotkey_is_the_region_capture_and_escape_closes_it ... FAILED
+test resource_cases::p7_04_resource::the_window_open_state_and_one_display_are_not_the_gate ... FAILED
+test resource_cases::p7_04_resource::escape_is_typed_only_when_the_app_is_frontmost ... FAILED
+test resource_cases::p7_04_resource::hotkey_real_builds_ten_presses_with_the_tray_seed ... FAILED
+test result: FAILED. 5 passed; 4 failed; 0 ignored; 0 measured; 41 filtered out; finished in 20.14s
+error: test failed, to rerun pass `-p xtask --test resource`
+## break 4: STOP-0 check removed
+test resource_cases::p7_04_resource::another_sharex_desktop_stops_the_scenario_before_any_key_is_typed ... FAILED
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.13s
+error: test failed, to rerun pass `-p xtask --test resource`
+## break 5: marks read from the start of the file, not after this press
+test resource_cases::p7_04_resource::the_window_open_state_and_one_display_are_not_the_gate ... FAILED
+test resource_cases::p7_04_resource::hotkey_real_builds_ten_presses_with_the_tray_seed ... FAILED
+test result: FAILED. 7 passed; 2 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.13s
+error: test failed, to rerun pass `-p xtask --test resource`
+## break 6: one display named as the gate T3e
+test resource_cases::p7_04_resource::only_the_tray_state_with_two_displays_is_the_gate ... FAILED
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.13s
+error: test failed, to rerun pass `-p xtask --test resource`
+## break 7: no restart when another app is frontmost
+test resource_cases::p7_04_resource::escape_is_typed_only_when_the_app_is_frontmost ... FAILED
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.12s
+error: test failed, to rerun pass `-p xtask --test resource`
+restored: identical

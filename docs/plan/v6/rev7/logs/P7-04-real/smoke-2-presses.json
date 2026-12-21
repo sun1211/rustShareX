@@ -1,0 +1,115 @@
+{
+  "commit": "08937456",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "Finder",
+        "cpu_percent": 51.9,
+        "pid": 513
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 17.1,
+        "pid": 669
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 14.2,
+        "pid": 200
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 12.6,
+        "pid": 668
+      },
+      {
+        "command": "rustc",
+        "cpu_percent": 9.8,
+        "pid": 39874
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 1,
+    "uptime": "0:43  up 16:56, 2 users, load averages: 4.09 12.60 15.36"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "T3e_1display": 370.3000000000011,
+    "created_to_first_frame_ms": 131.60000000000036,
+    "done_to_window_created_ms": 98.5,
+    "grab_ms": 39.30000000000109,
+    "last_window_created_ms": 238.70000000000073,
+    "pressed_to_received_ms": 101.39999999999964,
+    "received_to_grab_started_ms": 2.599999999998545
+  },
+  "median": {
+    "T3e_1display": 361.3000000000011,
+    "created_to_first_frame_ms": 129.60000000000036,
+    "done_to_window_created_ms": 89.0,
+    "grab_ms": 36.60000000000037,
+    "last_window_created_ms": 231.70000000000073,
+    "pressed_to_received_ms": 100.80000000000108,
+    "received_to_grab_started_ms": 2.2000000000007276
+  },
+  "min": {
+    "T3e_1display": 361.3000000000011,
+    "created_to_first_frame_ms": 129.60000000000036,
+    "done_to_window_created_ms": 89.0,
+    "grab_ms": 36.60000000000037,
+    "last_window_created_ms": 231.70000000000073,
+    "pressed_to_received_ms": 100.80000000000108,
+    "received_to_grab_started_ms": 2.2000000000007276
+  },
+  "notes": [
+    "displays: 1; state: tray; key: Ctrl+Option+1 (region capture, key 18); 2 press(es), the metric is `T3e_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)",
+    "the app was restarted 1 time(s) because another app was frontmost after a press (Escape was not typed)"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T3e_1display": 361.3000000000011,
+    "created_to_first_frame_ms": 129.60000000000036,
+    "done_to_window_created_ms": 89.0,
+    "grab_ms": 36.60000000000037,
+    "last_window_created_ms": 231.70000000000073,
+    "pressed_to_received_ms": 100.80000000000108,
+    "received_to_grab_started_ms": 2.2000000000007276
+  },
+  "p95": {
+    "T3e_1display": 370.3000000000011,
+    "created_to_first_frame_ms": 131.60000000000036,
+    "done_to_window_created_ms": 98.5,
+    "grab_ms": 39.30000000000109,
+    "last_window_created_ms": 238.70000000000073,
+    "pressed_to_received_ms": 101.39999999999964,
+    "received_to_grab_started_ms": 2.599999999998545
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3e_1display": 361.3000000000011,
+        "created_to_first_frame_ms": 129.60000000000036,
+        "done_to_window_created_ms": 89.0,
+        "grab_ms": 39.30000000000109,
+        "last_window_created_ms": 231.70000000000073,
+        "pressed_to_received_ms": 100.80000000000108,
+        "received_to_grab_started_ms": 2.599999999998545
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e_1display": 370.3000000000011,
+        "created_to_first_frame_ms": 131.60000000000036,
+        "done_to_window_created_ms": 98.5,
+        "grab_ms": 36.60000000000037,
+        "last_window_created_ms": 238.70000000000073,
+        "pressed_to_received_ms": 101.39999999999964,
+        "received_to_grab_started_ms": 2.2000000000007276
+      }
+    }
+  ],
+  "scenario": "hotkey-real"
+}

@@ -1,0 +1,16 @@
+p50 of T3e per cell, 1 display (the 2560x1440 display is not connected), D-03 'loaded' in every cell, 10 presses each
+  482e40c0 tray                p50  238.1  min  233.6  max  242.5  n=10
+  4adcb05f tray                p50  365.0  min  355.7  max  376.7  n=10
+  HEAD 08937456 tray           p50  364.4  min  356.1  max  370.8  n=10
+  482e40c0 window open         p50   48.8  min   43.7  max   62.6  n=10
+  HEAD 08937456 window open    p50   69.7  min   59.7  max   72.8  n=10
+
+the two numbers the card wants reconciled: 397.6 ms (4adcb05f, 2 displays, P-05) and 236.8 ms (482e40c0, 1 display, README) -> gap 160.8 ms
+  build effect, same state, same 1 display:  HEAD - 482e40c0 = 126.4 ms ; 4adcb05f - 482e40c0 = 127.0 ms
+  4adcb05f vs HEAD at 1 display: 0.6 ms apart (no build effect between them)
+  left for 'displays and load' (P-05 397.6 - 4adcb05f at 1 display 365.0) = 32.6 ms
+  reproduction of the README number by this instrument: 482e40c0 tray 1 display 238.1 vs 235.6 / 236.8 -> 1.3 ms apart
+  state effect (window open vs tray): 482e40c0 189.3 ms, HEAD 294.8 ms
+
+HEAD tray hops, p50 (ms):  {'pressed_to_received_ms': 101.4, 'received_to_grab_started_ms': 2.4, 'grab_ms': 39.5, 'done_to_window_created_ms': 94.2, 'created_to_first_frame_ms': 127.8}
+P-05 (2 displays) p50 (ms):  pressed_to_received 101.4, received_to_grab 3.1, grab 87.4, done_to_window 65.5, created_to_first_frame 140.5

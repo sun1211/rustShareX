@@ -1,0 +1,15 @@
+xtask: quiet check: try 1 of 3: load: 0:45  up 16:57, 2 users, load averages: 3.97 10.98 14.55; busiest: Finder (pid 513) 52.5 %, Code Helper (Ren (pid 668) 14.8 %, WindowServer (pid 200) 14.3 %, Code Helper (Ren (pid 669) 14.2 %, kernel_task (pid 0) 10.1 %; not quiet, waiting 600 s
+xtask: quiet check: try 2 of 3: load: 0:55  up 17:08, 2 users, load averages: 3.26 4.14 8.57; busiest: Finder (pid 513) 58.9 %, WindowServer (pid 200) 16.8 %, Code Helper (Ren (pid 669) 15.2 %, Code Helper (Ren (pid 668) 15.0 %, kernel_task (pid 0) 7.9 %; not quiet, waiting 600 s
+xtask: quiet check: try 3 of 3: load: 1:06  up 17:18, 2 users, load averages: 3.65 3.55 5.84; busiest: Finder (pid 513) 53.1 %, Code Helper (Ren (pid 669) 15.7 %, WindowServer (pid 200) 15.6 %, Code Helper (Ren (pid 668) 12.0 %, kernel_task (pid 0) 10.4 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/P7-04/sharex-desktop-p704-head (10 run(s))
+[hotkey-real] press 1: pressed→received 101.2, received→grab 2.5, grab 39.1, done→window 87.9, window→frame 132.2: T3e_1display 362.9 ms
+[hotkey-real] press 2: pressed→received 101.4, received→grab 2.4, grab 39.6, done→window 91.4, window→frame 128.7: T3e_1display 363.5 ms
+[hotkey-real] press 3: pressed→received 101.4, received→grab 2.6, grab 41.9, done→window 93.8, window→frame 128.1: T3e_1display 367.8 ms
+[hotkey-real] press 4: pressed→received 101.4, received→grab 2.4, grab 42.9, done→window 90.6, window→frame 125.7: T3e_1display 363.0 ms
+[hotkey-real] press 5: pressed→received 100.5, received→grab 1.9, grab 28.1, done→window 100.6, window→frame 125.0: T3e_1display 356.1 ms
+[hotkey-real] press 6: pressed→received 101.5, received→grab 3.0, grab 41.3, done→window 95.2, window→frame 124.4: T3e_1display 365.4 ms
+[hotkey-real] press 7: pressed→received 101.4, received→grab 2.2, grab 39.2, done→window 92.1, window→frame 123.7: T3e_1display 358.6 ms
+[hotkey-real] press 8: pressed→received 101.4, received→grab 2.5, grab 39.9, done→window 97.7, window→frame 129.3: T3e_1display 370.8 ms
+[hotkey-real] press 9: pressed→received 100.5, received→grab 2.0, grab 39.4, done→window 95.1, window→frame 130.9: T3e_1display 367.9 ms
+[hotkey-real] press 10: pressed→received 101.4, received→grab 7.2, grab 39.0, done→window 94.5, window→frame 127.6: T3e_1display 369.7 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-04/head-tray/hotkey-real.json

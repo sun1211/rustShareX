@@ -86,6 +86,7 @@
 //! measures the state the app has today and says so in its notes. `T3e` is the real hotkey (card P4); `wake-capture` is
 //! the control-channel regression of it.
 
+pub(crate) mod hotkey;
 pub(crate) mod quiet;
 pub(crate) mod report;
 pub(crate) mod sample;
@@ -207,7 +208,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         return quiet::status(&MacSampler);
     }
     let name = flag_value(args, "--scenario")?.ok_or(format!(
-        "usage: cargo xtask resource --scenario <{}> [--commit <id>] [--phase both|captures|editor] | --check [--scope ci|local] | --quiet-check",
+        "usage: cargo xtask resource --scenario <{}> [--commit <id>] [--phase both|captures|editor] [--window-open] | --check [--scope ci|local] | --quiet-check",
         Scenario::ALL.map(Scenario::name).join("|")
     ))?;
     let scenario = Scenario::parse(name).ok_or(format!("unknown scenario `{name}`"))?;
@@ -263,6 +264,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         // The raw `footprint` and `vmmap` text of the soak goes next to its results
         samples_dir: (scenario == Scenario::Soak35).then(|| out_dir.join("soak-samples")),
         runs_file: Some(runs_file.clone()),
+        hotkey: hotkey_options(args, scenario)?,
     };
     println!(
         "xtask resource: {} on {} ({runs} run(s))",
@@ -323,6 +325,25 @@ pub(crate) fn soak_phase(args: &[String], scenario: Scenario) -> Result<scenario
     }
     // The value is one of the three names
     scenario::SoakPhase::parse(text).ok_or(format!("--phase: `{text}` is not one of both, captures, editor"))
+}
+
+/// The options of `hotkey-real`: `--window-open` presses with the main window open instead of the tray state (information
+/// only, decision D-02). On another scenario the flag is an error, not an ignored word.
+pub(crate) fn hotkey_options(args: &[String], scenario: Scenario) -> Result<hotkey::HotkeyOptions, String> {
+    let mut options = hotkey::HotkeyOptions::default();
+    // No flag: the tray state, which is the one that judges T3e
+    if !args.iter().any(|a| a == "--window-open") {
+        return Ok(options);
+    }
+    // Another scenario has no key presses to make with a window open
+    if scenario != Scenario::HotkeyReal {
+        return Err(format!(
+            "--window-open belongs to --scenario hotkey-real, not {}",
+            scenario.name()
+        ));
+    }
+    options.window_open = true;
+    Ok(options)
 }
 
 /// The name of the results file of a run: the scenario's own, with the phase added for a half soak so that it cannot

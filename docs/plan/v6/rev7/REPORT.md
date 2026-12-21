@@ -185,3 +185,68 @@ Power and lock were ruled out (card step 2): `pmset -g log` shows `Display is tu
 - `apps/desktop/tests/e2e/E2E-REPORT.md` was rewritten by the two runs (rule 10): the seven `visual_editor` cases moved from `pass` to `fail` and the four other rows carry the new failure text. It is committed as the latest result on this machine (display set: one 1080×1920).
 - **For the owner:** reconnect the 2560×1440 display (make it the main display), then run `cargo xtask ci; echo $?` twice. If the first run is green, P7-06 turns DONE with that output; if `layout_parity` shows the old block again, step 3 of the card applies.
 - NOT VERIFIED: the two green `ci` runs; that the 10 tests pass again with the wide display back (they did before, per `CI-final.txt`, but not re-run now).
+
+---
+
+## P7-04 · One T3e instrument; reconcile 236 vs 398 ms (2026-12-22) — PARTIAL
+
+**Built:** the scenario `cargo xtask resource --scenario hotkey-real [--runs 10] [--window-open]` (`xtask/src/resource/hotkey.rs`, `scenario.rs::hotkey_real`, four OS methods on `Sampler`). It starts the app (RR-2 tray seed, empty `HOME`), waits for `tray_ready` and 12 s of warm-up, then per press: types **Ctrl+Option+1** with `TOOLS/inject`, reads the six marks of that press from the perf file, types Escape **only while the overlay's own app is frontmost** (else it types nothing, stops the app and starts it again, and says so in the notes), and keeps one run per press. T3e is `hotkey_pressed → overlay_first_frame` (plan v6 §1.2); the five gaps are stored next to it.
+
+**Where I differ from the card text (stated, with the evidence):**
+1. **Key 18, not 19.** The card says `inject 19 ca`. In the app's own defaults `("RectangleRegion", "D1", "ca")` is the region capture and `("PrintScreen", "D2", "ca")` the full-screen one (`libs/hotkeys-model/src/defaults.rs:28-29`); only the region capture draws the overlay that T3e ends at, and the P-05 run used key 18. Key 19 saves a file and never writes `overlay_first_frame`. Covered by `the_hotkey_is_the_region_capture_and_escape_closes_it`.
+2. **Metric names follow D-02.** The plain gate id `T3e` is written only for the tray state with **both displays on**; one display gives `T3e_1display`, an open window `T3e_window_open[_1display]` (information). This machine has one display now, so no number below is the gate.
+3. **"`hotkey_pressed` (inject time from the harness)" is not built.** V6 §1.2 defines T3e from the app's own `hotkey_pressed` mark, which is how the 235.6 and 397.6 ms were measured, so the reconciliation needs no harness clock. Not building it keeps the two numbers comparable. NOT DONE on purpose; the OS-delivery time before the mark is therefore not in any number here.
+4. **A build from before card P-05 (`482e40c0`) writes only two marks.** T3e is computed from those two; the five gaps stay unmeasured (never 0) and the notes say why.
+5. One more cell than the card's four: the P-05 build `4adcb05f` in tray state, because the card's Done-when needs the reported 160 ms split between "build" and "displays".
+
+### Tests (red first, `logs/P7-04-red.txt`; green; break-its `logs/P7-04-breakit.txt`)
+
+| test | what it proves | red output (verbatim) |
+|---|---|---|
+| `parses_the_split_marks_of_p05` | the gaps of all 10 presses of the real P-05 perf file equal the table `P-05-parse.py` printed from it (two programs, one input), and the medians 101.4 / 87.4 / 65.5 / 140.5 / 397.6 | `ten hotkey_pressed marks in the file  left: 0` |
+| `an_incomplete_press_has_no_hops_and_a_second_window_is_not_a_second_press`, `a_build_with_two_marks_gives_t3e_and_no_gaps` | an unfinished press has no number; the second display's window is not a second press; a two-mark build still has T3e | `left: None` (first red run `left: 0`) |
+| `hotkey_real_builds_ten_presses_with_the_tray_seed` | the real loop against a real child process and a fake keyboard: one start with `-silent` and the save-only tray seed, 10 × (key 18 `ca`, key 53) in order, 10 runs, every gap and T3e of the scripted marks, press *n* read from its own marks | `called Result::unwrap() on an Err value: "hotkey-real is not built"` |
+| `escape_is_typed_only_when_the_app_is_frontmost` | R13: no Escape into another app; the app is started again | same |
+| `another_sharex_desktop_stops_the_scenario_before_any_key_is_typed` | STOP-0: nothing started, nothing typed | `hotkey-real is not built` (not the `STOP-0` text) |
+| `the_window_open_state_and_one_display_are_not_the_gate`, `only_the_tray_state_with_two_displays_is_the_gate`, `a_build_with_two_marks_runs_with_t3e_and_unmeasured_gaps`, `the_frontmost_app_is_the_entry_marked_in_front`, `the_hotkey_is_the_region_capture_and_escape_closes_it` | D-02 names, the unmeasured gaps, the `lsappinfo` entry marked `(in front)`, the key constants | `left: ""`, `left: None`, `left: (0, "")` |
+
+Green: `cargo test -p xtask` → 106 + **52** + 4 + 7 + 4 passed, 0 failed (resource: 41 before the card, +11). `cargo fmt --check`, `cargo clippy -p xtask --all-targets -- -D warnings`, `cargo xtask comments: ok (2097 files, 0 baseline exceptions)` (it first listed 14 missing step comments; fixed).
+
+**Break-its (7, all red, files restored with `cmp`):** (1) one mark dropped from the parser (the card's) → `parses_the_split_marks_of_p05` + 3 more FAILED; (2) Escape typed whoever is frontmost → `escape_is_typed_only_when_the_app_is_frontmost` FAILED; (3) key 19 → 4 FAILED incl. the key test; (4) STOP-0 removed → FAILED; (5) marks read from the start of the file → 2 FAILED, **only because the fake gives every press its own number** (390 + n ms): with equal numbers this break had survived, so the fake was changed before the break-its; (6) one display named `T3e` → FAILED; (7) no restart → FAILED.
+
+### Real runs (`docs/plan/v6/rev7/evidence/P7-04-run-script.sh`, `…-p05-build.sh`; output in `logs/P7-04-real/`)
+
+Machine: **1 display** (DELL P2319H 1080×1920; `preflight: displays=1`), D-03 default (3 looks, 10 min apart) and **`loaded` in every cell** (Finder 35–59 %, see P7-03), 10 real presses per cell, apps copied to names of their own, no ShareX of the owner running (`pgrep -x 'sharex-desktop.*'` empty before and after: `processes left: []`).
+
+| cell (state, build) | metric | min | **p50** | max | restarts* |
+|---|---|---|---|---|---|
+| tray, `482e40c0` (49.87 MB, 2 marks) | `T3e_1display` | 233.6 | **238.1** | 242.5 | 0 |
+| tray, `4adcb05f` (the P-05 build) | `T3e_1display` | 355.7 | **365.0** | 376.7 | 0 |
+| tray, HEAD (`08937456`) | `T3e_1display` | 356.1 | **364.4** | 370.8 | 2 |
+| window open, `482e40c0` | `T3e_window_open_1display` | 43.7 | **48.8** | 62.6 | 1 |
+| window open, HEAD | `T3e_window_open_1display` | 59.7 | **69.7** | 72.8 | 9 |
+
+\*restarts = the app was started again because another app, not the overlay's, was frontmost after the press (Escape not typed). In the `head-window` cell 9 of 10 presses were therefore the first press after a fresh start; the state (window open) is the same, a repeated press is not what was measured. Why the overlay's app is not frontmost there is not explained here.
+
+HEAD tray gaps, p50 (ms): `pressed→received` **101.4** (min 100.5, max 101.5), `received→grab_started` 2.4, `grab` 39.5, `done→window_created` 94.2, `created→first_frame` 127.8; last display's window 237.1. P-05 (2 displays): 101.4 / 3.1 / 87.4 / 65.5 / 140.5.
+
+### What explains 397.6 against 236.8 ms (`logs/P7-04-factors.txt`)
+
+| step | ms | evidence |
+|---|---|---|
+| gap to explain: P-05 (`4adcb05f`, 2 displays) 397.6 − README (`482e40c0`, 1 display) 236.8 | 160.8 | the two reports |
+| the instrument reproduces the old number: `482e40c0` tray, 1 display | 238.1 (1.3 ms from 236.8) | cell 1 |
+| **build** (same state, same 1 display): HEAD − `482e40c0` | **126.4** | 364.4 − 238.1 |
+| **build**, P-05 build − `482e40c0` | **127.0** | 365.0 − 238.1 |
+| `4adcb05f` against HEAD at 1 display | 0.6 | nothing changed in this latency since `4adcb05f` |
+| left for displays and load: 397.6 − 365.0 | **32.6** | NOT separable here |
+
+So **the build explains 127 of 161 ms (79 %)**, and 32.6 ms stay open: P-05 had 2 displays and a loaded machine (VS Code 84 %, WindowManager 56 %, WindowServer 55 % before it). The hop table points at the second display (its grab is 87.4 ms against 42.4 ms here, about twice, which is what grabbing a second screen costs), but the other hops move the opposite way (`done→window_created` 65.5 vs 89.5), so **that is an inference, not a measurement**. It is above the ±20 ms the card asks for → **not fully explained** → the card's fallback applies.
+
+**State** is the biggest factor of all: with the main window open the overlay's first frame comes **189 ms (`482e40c0`) / 295 ms (HEAD) sooner** (48.8 / 69.7 ms against 238.1 / 364.4 ms) because the UI stack is already up; with the window closed it has to be built, which is what design B (K7-07..K7-09) attacks. **Load** is the same `loaded` flag in every cell (Finder), so it cannot explain a difference between the cells.
+
+**Fallback of the card applied:** the matrix is recorded as it is; the **HEAD tray-state p50 on one display, 364.4 ms (min 356.1, max 370.8), is the T3e "before" for F7-01** and the later cards, with the caveat that it is the one-display number: T3e as the gate (D-02) is measured with both displays on and is NOT MEASURED on this machine now.
+
+**Observation for F7-01 (not investigated here):** `pressed→received` is a constant **101.4 ms** (σ < 1 ms) in HEAD and in `4adcb05f`; the build that gave 238 ms in total cannot have had it. 71 commits lie between `482e40c0` and `4adcb05f`/HEAD; finding the one that added a 100 ms step is the profile F7-01 does.
+
+**NOT VERIFIED:** (a) T3e with both displays on, and so whether the second display explains the last 32.6 ms: re-run `docs/plan/v6/rev7/evidence/P7-04-run-script.sh <xtask> <HEAD app> 08937456 <482e40c0 app> <out>` with the 2560×1440 display connected (the cells then write `T3e` and `T3e_window_open`); (b) why the overlay's app is not frontmost after a press in the window-open HEAD cell.

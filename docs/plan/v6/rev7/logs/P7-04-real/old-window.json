@@ -1,0 +1,212 @@
+{
+  "commit": "482e40c0",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "Finder",
+        "cpu_percent": 54.2,
+        "pid": 513
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 15.3,
+        "pid": 669
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 15.0,
+        "pid": 200
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 10.2,
+        "pid": 0
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 9.8,
+        "pid": 668
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 3,
+    "uptime": "1:50  up 18:03, 2 users, load averages: 3.05 3.00 3.12"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "T3e_window_open_1display": 62.60000000000037,
+    "created_to_first_frame_ms": null,
+    "done_to_window_created_ms": null,
+    "grab_ms": null,
+    "last_window_created_ms": null,
+    "pressed_to_received_ms": null,
+    "received_to_grab_started_ms": null
+  },
+  "median": {
+    "T3e_window_open_1display": 48.79999999999927,
+    "created_to_first_frame_ms": null,
+    "done_to_window_created_ms": null,
+    "grab_ms": null,
+    "last_window_created_ms": null,
+    "pressed_to_received_ms": null,
+    "received_to_grab_started_ms": null
+  },
+  "min": {
+    "T3e_window_open_1display": 43.70000000000073,
+    "created_to_first_frame_ms": null,
+    "done_to_window_created_ms": null,
+    "grab_ms": null,
+    "last_window_created_ms": null,
+    "pressed_to_received_ms": null,
+    "received_to_grab_started_ms": null
+  },
+  "notes": [
+    "displays: 1; state: main window open; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e_window_open_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)",
+    "the app was restarted 1 time(s) because another app was frontmost after a press (Escape was not typed)",
+    "10 of 10 press(es) have T3e but not the five gaps: the build writes no `grab_started`, `grab_done`, `overlay_window_created` marks (it predates card P-05), so the split marks are missing"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T3e_window_open_1display": 48.79999999999927,
+    "created_to_first_frame_ms": null,
+    "done_to_window_created_ms": null,
+    "grab_ms": null,
+    "last_window_created_ms": null,
+    "pressed_to_received_ms": null,
+    "received_to_grab_started_ms": null
+  },
+  "p95": {
+    "T3e_window_open_1display": 62.60000000000037,
+    "created_to_first_frame_ms": null,
+    "done_to_window_created_ms": null,
+    "grab_ms": null,
+    "last_window_created_ms": null,
+    "pressed_to_received_ms": null,
+    "received_to_grab_started_ms": null
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3e_window_open_1display": 62.60000000000037,
+        "created_to_first_frame_ms": null,
+        "done_to_window_created_ms": null,
+        "grab_ms": null,
+        "last_window_created_ms": null,
+        "pressed_to_received_ms": null,
+        "received_to_grab_started_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e_window_open_1display": 48.0,
+        "created_to_first_frame_ms": null,
+        "done_to_window_created_ms": null,
+        "grab_ms": null,
+        "last_window_created_ms": null,
+        "pressed_to_received_ms": null,
+        "received_to_grab_started_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e_window_open_1display": 49.0,
+        "created_to_first_frame_ms": null,
+        "done_to_window_created_ms": null,
+        "grab_ms": null,
+        "last_window_created_ms": null,
+        "pressed_to_received_ms": null,
+        "received_to_grab_started_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e_window_open_1display": 60.80000000000109,
+        "created_to_first_frame_ms": null,
+        "done_to_window_created_ms": null,
+        "grab_ms": null,
+        "last_window_created_ms": null,
+        "pressed_to_received_ms": null,
+        "received_to_grab_started_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e_window_open_1display": 46.89999999999963,
+        "created_to_first_frame_ms": null,
+        "done_to_window_created_ms": null,
+        "grab_ms": null,
+        "last_window_created_ms": null,
+        "pressed_to_received_ms": null,
+        "received_to_grab_started_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e_window_open_1display": 48.79999999999927,
+        "created_to_first_frame_ms": null,
+        "done_to_window_created_ms": null,
+        "grab_ms": null,
+        "last_window_created_ms": null,
+        "pressed_to_received_ms": null,
+        "received_to_grab_started_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e_window_open_1display": 46.60000000000218,
+        "created_to_first_frame_ms": null,
+        "done_to_window_created_ms": null,
+        "grab_ms": null,
+        "last_window_created_ms": null,
+        "pressed_to_received_ms": null,
+        "received_to_grab_started_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e_window_open_1display": 49.79999999999927,
+        "created_to_first_frame_ms": null,
+        "done_to_window_created_ms": null,
+        "grab_ms": null,
+        "last_window_created_ms": null,
+        "pressed_to_received_ms": null,
+        "received_to_grab_started_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e_window_open_1display": 48.89999999999782,
+        "created_to_first_frame_ms": null,
+        "done_to_window_created_ms": null,
+        "grab_ms": null,
+        "last_window_created_ms": null,
+        "pressed_to_received_ms": null,
+        "received_to_grab_started_ms": null
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e_window_open_1display": 43.70000000000073,
+        "created_to_first_frame_ms": null,
+        "done_to_window_created_ms": null,
+        "grab_ms": null,
+        "last_window_created_ms": null,
+        "pressed_to_received_ms": null,
+        "received_to_grab_started_ms": null
+      }
+    }
+  ],
+  "scenario": "hotkey-real"
+}

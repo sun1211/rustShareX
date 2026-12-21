@@ -1,0 +1,112 @@
+preflight: screen_recording_granted=true accessibility_trusted=true display 1: 1080x1920 scale=1.0 main=true displays=1 
+started 2026-12-22 00:44:29
+=== cell head-tray (00:44:29)
+exit code 0
+xtask: quiet check: try 1 of 3: load: 0:45  up 16:57, 2 users, load averages: 3.97 10.98 14.55; busiest: Finder (pid 513) 52.5 %, Code Helper (Ren (pid 668) 14.8 %, WindowServer (pid 200) 14.3 %, Code Helper (Ren (pid 669) 14.2 %,
+xtask: quiet check: try 2 of 3: load: 0:55  up 17:08, 2 users, load averages: 3.26 4.14 8.57; busiest: Finder (pid 513) 58.9 %, WindowServer (pid 200) 16.8 %, Code Helper (Ren (pid 669) 15.2 %, Code Helper (Ren (pid 668) 15.0 %, k
+xtask: quiet check: try 3 of 3: load: 1:06  up 17:18, 2 users, load averages: 3.65 3.55 5.84; busiest: Finder (pid 513) 53.1 %, Code Helper (Ren (pid 669) 15.7 %, WindowServer (pid 200) 15.6 %, Code Helper (Ren (pid 668) 12.0 %, k
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/P7-04/sharex-desktop-p704-head (10 run(s))
+[hotkey-real] press 1: pressed→received 101.2, received→grab 2.5, grab 39.1, done→window 87.9, window→frame 132.2: T3e_1display 362.9 ms
+[hotkey-real] press 2: pressed→received 101.4, received→grab 2.4, grab 39.6, done→window 91.4, window→frame 128.7: T3e_1display 363.5 ms
+[hotkey-real] press 3: pressed→received 101.4, received→grab 2.6, grab 41.9, done→window 93.8, window→frame 128.1: T3e_1display 367.8 ms
+[hotkey-real] press 4: pressed→received 101.4, received→grab 2.4, grab 42.9, done→window 90.6, window→frame 125.7: T3e_1display 363.0 ms
+[hotkey-real] press 5: pressed→received 100.5, received→grab 1.9, grab 28.1, done→window 100.6, window→frame 125.0: T3e_1display 356.1 ms
+[hotkey-real] press 6: pressed→received 101.5, received→grab 3.0, grab 41.3, done→window 95.2, window→frame 124.4: T3e_1display 365.4 ms
+[hotkey-real] press 7: pressed→received 101.4, received→grab 2.2, grab 39.2, done→window 92.1, window→frame 123.7: T3e_1display 358.6 ms
+[hotkey-real] press 8: pressed→received 101.4, received→grab 2.5, grab 39.9, done→window 97.7, window→frame 129.3: T3e_1display 370.8 ms
+[hotkey-real] press 9: pressed→received 100.5, received→grab 2.0, grab 39.4, done→window 95.1, window→frame 130.9: T3e_1display 367.9 ms
+[hotkey-real] press 10: pressed→received 101.4, received→grab 7.2, grab 39.0, done→window 94.5, window→frame 127.6: T3e_1display 369.7 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-04/head-tray/hotkey-real.json
+load: quiet=False tries=3
+  T3e_1display                 n=10 min   356.1  p50   364.4  max   370.8
+  pressed_to_received_ms       n=10 min   100.5  p50   101.4  max   101.5
+  received_to_grab_started_ms  n=10 min     1.9  p50     2.4  max     7.2
+  grab_ms                      n=10 min    28.1  p50    39.5  max    42.9
+  done_to_window_created_ms    n=10 min    87.9  p50    94.2  max   100.6
+  created_to_first_frame_ms    n=10 min   123.7  p50   127.8  max   132.2
+  last_window_created_ms       n=10 min   230.7  p50   237.1  max   242.1
+  note: displays: 1; state: tray; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)
+  note: the app was restarted 2 time(s) because another app was frontmost after a press (Escape was not typed)
+=== cell old-tray (01:07:04)
+exit code 0
+xtask: quiet check: try 1 of 3: load: 1:07  up 17:20, 2 users, load averages: 2.87 3.31 5.50; busiest: Finder (pid 513) 56.4 %, WindowServer (pid 200) 22.1 %, Code Helper (Ren (pid 669) 16.3 %, Code Helper (Ren (pid 668) 12.3 %, k
+xtask: quiet check: try 2 of 3: load: 1:18  up 17:30, 2 users, load averages: 5.15 5.10 5.37; busiest: xtask (pid 60997) 96.1 %, Finder (pid 513) 63.7 %, Code Helper (Ren (pid 669) 13.2 %, WindowServer (pid 200) 12.2 %, kernel_tas
+xtask: quiet check: try 3 of 3: load: 1:28  up 17:41, 2 users, load averages: 2.54 2.69 3.72; busiest: Finder (pid 513) 52.7 %, Code Helper (Ren (pid 669) 15.7 %, WindowServer (pid 200) 13.2 %, kernel_task (pid 0) 10.3 %, Code Hel
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/P7-04/sharex-desktop-p704-old (10 run(s))
+[hotkey-real] press 1: T3e_1display 242.5 ms (no split marks in this build)
+[hotkey-real] press 2: T3e_1display 237.1 ms (no split marks in this build)
+[hotkey-real] press 3: T3e_1display 238.1 ms (no split marks in this build)
+[hotkey-real] press 4: T3e_1display 238.1 ms (no split marks in this build)
+[hotkey-real] press 5: T3e_1display 238.9 ms (no split marks in this build)
+[hotkey-real] press 6: T3e_1display 240.3 ms (no split marks in this build)
+[hotkey-real] press 7: T3e_1display 233.6 ms (no split marks in this build)
+[hotkey-real] press 8: T3e_1display 238.7 ms (no split marks in this build)
+[hotkey-real] press 9: T3e_1display 235.1 ms (no split marks in this build)
+[hotkey-real] press 10: T3e_1display 236.3 ms (no split marks in this build)
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-04/old-tray/hotkey-real.json
+load: quiet=False tries=3
+  T3e_1display                 n=10 min   233.6  p50   238.1  max   242.5
+  pressed_to_received_ms       not measured
+  received_to_grab_started_ms  not measured
+  grab_ms                      not measured
+  done_to_window_created_ms    not measured
+  created_to_first_frame_ms    not measured
+  last_window_created_ms       not measured
+  note: displays: 1; state: tray; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)
+  note: 10 of 10 press(es) have T3e but not the five gaps: the build writes no `grab_started`, `grab_done`, `overlay_window_created` marks (it predates card P-05), so the split marks are missing
+=== cell old-window (01:29:18)
+exit code 0
+xtask: quiet check: try 1 of 3: load: 1:29  up 17:42, 2 users, load averages: 2.34 2.60 3.60; busiest: Finder (pid 513) 60.6 %, Code Helper (Ren (pid 668) 16.1 %, Code Helper (Ren (pid 669) 14.9 %, WindowServer (pid 200) 14.8 %, k
+xtask: quiet check: try 2 of 3: load: 1:40  up 17:52, 2 users, load averages: 3.38 2.91 3.20; busiest: Finder (pid 513) 35.3 %, Code Helper (Ren (pid 669) 13.8 %, WindowServer (pid 200) 10.7 %, kernel_task (pid 0) 7.8 %, Code Help
+xtask: quiet check: try 3 of 3: load: 1:50  up 18:03, 2 users, load averages: 3.05 3.00 3.12; busiest: Finder (pid 513) 54.2 %, Code Helper (Ren (pid 669) 15.3 %, WindowServer (pid 200) 15.0 %, kernel_task (pid 0) 10.2 %, Code Hel
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/P7-04/sharex-desktop-p704-old (10 run(s))
+[hotkey-real] press 1: T3e_window_open_1display 62.6 ms (no split marks in this build)
+[hotkey-real] press 2: T3e_window_open_1display 48.0 ms (no split marks in this build)
+[hotkey-real] press 3: T3e_window_open_1display 49.0 ms (no split marks in this build)
+[hotkey-real] press 4: T3e_window_open_1display 60.8 ms (no split marks in this build)
+[hotkey-real] press 5: T3e_window_open_1display 46.9 ms (no split marks in this build)
+[hotkey-real] press 6: T3e_window_open_1display 48.8 ms (no split marks in this build)
+[hotkey-real] press 7: T3e_window_open_1display 46.6 ms (no split marks in this build)
+[hotkey-real] press 8: T3e_window_open_1display 49.8 ms (no split marks in this build)
+[hotkey-real] press 9: T3e_window_open_1display 48.9 ms (no split marks in this build)
+[hotkey-real] press 10: T3e_window_open_1display 43.7 ms (no split marks in this build)
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-04/old-window/hotkey-real.json
+load: quiet=False tries=3
+  T3e_window_open_1display     n=10 min    43.7  p50    48.8  max    62.6
+  pressed_to_received_ms       not measured
+  received_to_grab_started_ms  not measured
+  grab_ms                      not measured
+  done_to_window_created_ms    not measured
+  created_to_first_frame_ms    not measured
+  last_window_created_ms       not measured
+  note: displays: 1; state: main window open; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e_window_open_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)
+  note: the app was restarted 1 time(s) because another app was frontmost after a press (Escape was not typed)
+  note: 10 of 10 press(es) have T3e but not the five gaps: the build writes no `grab_started`, `grab_done`, `overlay_window_created` marks (it predates card P-05), so the split marks are missing
+=== cell head-window (01:51:43)
+exit code 0
+xtask: quiet check: try 1 of 3: load: 1:52  up 18:04, 2 users, load averages: 2.62 2.91 3.07; busiest: Finder (pid 513) 54.0 %, WindowServer (pid 200) 16.5 %, Code Helper (Ren (pid 669) 15.6 %, Code Helper (Ren (pid 668) 14.7 %, k
+xtask: quiet check: try 2 of 3: load: 2:02  up 18:15, 2 users, load averages: 2.18 2.88 3.06; busiest: Finder (pid 513) 51.3 %, Code Helper (Ren (pid 669) 15.3 %, WindowServer (pid 200) 13.2 %, kernel_task (pid 0) 10.4 %, Code Hel
+xtask: quiet check: try 3 of 3: load: 2:13  up 18:25, 2 users, load averages: 5.04 4.32 3.67; busiest: WindowServer (pid 200) 30.6 %, Code Helper (Ren (pid 669) 14.7 %, Code Helper (Ren (pid 668) 11.4 %, kernel_task (pid 0) 9.5 %,
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/P7-04/sharex-desktop-p704-head (10 run(s))
+[hotkey-real] press 1: pressed→received 0.4, received→grab 1.7, grab 30.4, done→window 11.7, window→frame 24.9: T3e_window_open_1display 69.1 ms
+[hotkey-real] press 2: pressed→received 0.4, received→grab 1.4, grab 29.3, done→window 7.8, window→frame 24.3: T3e_window_open_1display 63.2 ms
+[hotkey-real] press 3: pressed→received 0.5, received→grab 1.5, grab 29.1, done→window 16.0, window→frame 24.1: T3e_window_open_1display 71.2 ms
+[hotkey-real] press 4: pressed→received 0.3, received→grab 1.8, grab 35.4, done→window 10.1, window→frame 25.2: T3e_window_open_1display 72.8 ms
+[hotkey-real] press 5: pressed→received 0.4, received→grab 1.6, grab 43.7, done→window 5.3, window→frame 21.3: T3e_window_open_1display 72.3 ms
+[hotkey-real] press 6: pressed→received 0.4, received→grab 1.4, grab 28.3, done→window 15.0, window→frame 25.2: T3e_window_open_1display 70.3 ms
+[hotkey-real] press 7: pressed→received 0.3, received→grab 1.5, grab 32.8, done→window 5.2, window→frame 19.9: T3e_window_open_1display 59.7 ms
+[hotkey-real] press 8: pressed→received 0.3, received→grab 1.5, grab 30.4, done→window 15.8, window→frame 23.7: T3e_window_open_1display 71.7 ms
+[hotkey-real] press 9: pressed→received 0.4, received→grab 1.4, grab 34.2, done→window 17.1, window→frame 13.6: T3e_window_open_1display 66.7 ms
+[hotkey-real] press 10: pressed→received 0.2, received→grab 5.7, grab 40.9, done→window 6.8, window→frame 13.7: T3e_window_open_1display 67.3 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-04/head-window/hotkey-real.json
+load: quiet=False tries=3
+  T3e_window_open_1display     n=10 min    59.7  p50    69.7  max    72.8
+  pressed_to_received_ms       n=10 min     0.2  p50     0.4  max     0.5
+  received_to_grab_started_ms  n=10 min     1.4  p50     1.5  max     5.7
+  grab_ms                      n=10 min    28.3  p50    31.6  max    43.7
+  done_to_window_created_ms    n=10 min     5.2  p50    10.9  max    17.1
+  created_to_first_frame_ms    n=10 min    13.6  p50    23.9  max    25.2
+  last_window_created_ms       n=10 min    38.9  p50    47.3  max    53.6
+  note: displays: 1; state: main window open; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e_window_open_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)
+  note: the app was restarted 9 time(s) because another app was frontmost after a press (Escape was not typed)
+done 02:15:25; processes left: []

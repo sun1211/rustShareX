@@ -1045,6 +1045,7 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
                 phase: SoakPhase::Both,
                 samples_dir: None,
                 runs_file: None,
+                hotkey: Default::default(),
             }
         }
 
@@ -1421,6 +1422,500 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
             assert!(
                 notes.contains("incomplete") && notes.contains("the app exited"),
                 "{notes}"
+            );
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    /// The cases of card P7-04 (plan v7): the real-hotkey scenario. The parts that read the app's marks and choose the key are
+    /// pure; the loop runs against a real child process (a shell script that stands in for the app) and a fake keyboard, the OS
+    /// boundary. The real app and the real keyboard are the card's real run.
+    mod p7_04_resource {
+        use std::cell::{Cell, RefCell};
+        use std::collections::VecDeque;
+        use std::io::Write;
+        use std::os::unix::fs::PermissionsExt;
+        use std::path::{Path, PathBuf};
+        use std::time::Duration;
+
+        use super::*;
+        use crate::resource::hotkey::{
+            ESCAPE_KEY, HotkeyOptions, REGION_KEY, Timing, parse_frontmost, split_marks, t3e_metric_name,
+        };
+        use crate::resource::sample::TopRow;
+        use crate::resource::scenario::{Ctx, SoakPhase, run};
+
+        /// The perf file of the real P-05 run (10 presses, 2 displays, build 4adcb05f) and the table `P-05-parse.py` printed
+        /// from it: two programs, one input. The Rust parser must give the table's numbers.
+        const P05_MARKS: &str = include_str!("../../docs/plan/v6/rev5/evidence/P-05-perf-marks.txt");
+        const P05_TABLE: &str = include_str!("../../docs/plan/v6/rev5/evidence/P-05-t3e-split.txt");
+
+        /// The numbers of the rows of the P-05 table: per press the five gaps, the total and the last window, in ms.
+        fn p05_rows() -> Vec<[f64; 7]> {
+            P05_TABLE
+                .lines()
+                // A row starts with the press number and has eight cells
+                .filter(|l| {
+                    l.trim_start().chars().next().is_some_and(|c| c.is_ascii_digit()) && l.contains('|')
+                })
+                .map(|l| {
+                    let cells: Vec<f64> = l
+                        .split('|')
+                        .map(|c| c.trim().trim_end_matches("(ms)").trim().parse::<f64>().unwrap())
+                        .collect();
+                    // [press, gap 1..5, total, last window]
+                    [
+                        cells[1], cells[2], cells[3], cells[4], cells[5], cells[6], cells[7],
+                    ]
+                })
+                .collect()
+        }
+
+        /// Covers: [P7-04] `parses_the_split_marks_of_p05`: the gaps of every press of the real P-05 perf file equal the table
+        /// that `P-05-parse.py` printed from the same file (the card's fixture), and so do the medians the report quotes
+        #[test]
+        fn parses_the_split_marks_of_p05() {
+            let presses = split_marks(P05_MARKS);
+            let rows = p05_rows();
+            // 1. Ten presses in the file, ten rows in the table
+            assert_eq!(rows.len(), 10, "the table has ten rows");
+            assert_eq!(presses.len(), 10, "ten hotkey_pressed marks in the file");
+            // 2. Every number of every row, to the 0.1 ms the table prints
+            for (i, (press, row)) in presses.iter().zip(&rows).enumerate() {
+                let hops = press
+                    .hops()
+                    .unwrap_or_else(|| panic!("press {} has all six marks", i + 1));
+                let got = [
+                    hops.gaps[0],
+                    hops.gaps[1],
+                    hops.gaps[2],
+                    hops.gaps[3],
+                    hops.gaps[4],
+                    hops.total,
+                    hops.last_window,
+                ];
+                // Every number of the row, the five gaps, the total and the last window
+                for (g, w) in got.iter().zip(row) {
+                    assert!((g - w).abs() < 0.06, "press {}: {got:?} against {row:?}", i + 1);
+                }
+            }
+            // 3. The medians the card quotes (101.4 / 87.4 / 65.5 / 140.5 ms and the total 397.6)
+            let median = |at: usize| {
+                let mut v: Vec<f64> = presses.iter().map(|p| p.hops().unwrap().gaps[at]).collect();
+                v.sort_by(f64::total_cmp);
+                (v[4] + v[5]) / 2.0
+            };
+            // The medians of four of the five gaps, as the card quotes them
+            for (at, want) in [(0, 101.4), (2, 87.4), (3, 65.5), (4, 140.5)] {
+                assert!(
+                    (median(at) - want).abs() < 0.06,
+                    "gap {at}: median {} against {want}",
+                    median(at)
+                );
+            }
+            let mut totals: Vec<f64> = presses.iter().map(|p| p.hops().unwrap().total).collect();
+            totals.sort_by(f64::total_cmp);
+            assert!(((totals[4] + totals[5]) / 2.0 - 397.6).abs() < 0.06, "{totals:?}");
+        }
+
+        /// Covers: [P7-04] a press whose capture did not finish has no hops (an unmeasured latency is never a number), a repeated
+        /// mark inside one press is the second display's, and marks before the first press belong to no press
+        #[test]
+        fn an_incomplete_press_has_no_hops_and_a_second_window_is_not_a_second_press() {
+            let text = "[perf] +1.0ms main_entered\n[perf] +50.0ms overlay_first_frame\n\
+                [perf] +100.0ms hotkey_pressed\n[perf] +200.0ms hotkey_received\n[perf] +203.0ms grab_started\n\
+                [perf] +290.0ms grab_done\n[perf] +350.0ms overlay_window_created\n\
+                [perf] +360.0ms overlay_window_created\n[perf] +490.0ms overlay_first_frame\n\
+                [perf] +5000.0ms hotkey_pressed\n[perf] +5100.0ms hotkey_received\nnot a mark line\n";
+            let presses = split_marks(text);
+            // 1. Two presses: the mark before the first press is ignored, the second window is no new press
+            assert_eq!(presses.len(), 2, "{presses:?}");
+            let first = presses[0].hops().expect("press 1 is complete");
+            assert_eq!(presses[0].windows_created.len(), 2, "one window per display");
+            assert!(
+                (first.total - 390.0).abs() < 1e-9 && (first.last_window - 260.0).abs() < 1e-9,
+                "{first:?}"
+            );
+            // 2. The press that stopped after hotkey_received is incomplete: no gaps and no total
+            assert!(presses[1].hops().is_none(), "{:?}", presses[1]);
+            assert_eq!(presses[1].total(), None);
+            assert_eq!(presses[0].total(), Some(390.0));
+        }
+
+        /// Covers: [P7-04] a build from before card P-05 (`482e40c0`) writes only `hotkey_pressed` and `overlay_first_frame`:
+        /// T3e (those two marks, plan v6 section 1.2) is there, the five gaps are not and stay unmeasured
+        #[test]
+        fn a_build_with_two_marks_gives_t3e_and_no_gaps() {
+            let presses =
+                split_marks("[perf] +100.0ms hotkey_pressed\n[perf] +330.5ms overlay_first_frame\n");
+            assert_eq!(presses.len(), 1);
+            assert_eq!(presses[0].total(), Some(230.5));
+            assert!(presses[0].hops().is_none());
+        }
+
+        /// A real `lsappinfo list` excerpt (2026-12-21): the entry marked `(in front)` is Code, pid 503; the pid line of the NEXT
+        /// entry (Notes, 505) must not be taken
+        const LSAPPINFO: &str = r#" 5) "Wallpaper" ASN:0x0-0x11011:
+    bundleID="com.apple.wallpaper.agent"
+    pid = 446 token=[sess=100002 pid=446 uid:501,501,501 g:20,20 pV:1034] type="UIElement" flavor=3 Version="313.2.6" fileType="APPL" Arch=ARM64
+ 7) "Code" ASN:0x0-0x15015: (in front)
+    bundleID="com.microsoft.VSCode"
+    bundle path="/Applications/Visual Studio Code.app"
+    pid = 503 token=[sess=100002 pid=503 uid:501,501,501 g:20,20 pV:1206] type="Foreground" flavor=3 Version="1.151.0" fileType="APPL"
+ 8) "Notes" ASN:0x0-0x16016:
+    bundleID="com.apple.Notes"
+    pid = 505 token=[sess=100002 pid=505 uid:501,501,501 g:20,20 pV:1210] type="Foreground" flavor=3 Version="3195.61.11" fileType="APPL"
+"#;
+
+        /// Covers: [P7-04] the frontmost application is the one marked `(in front)`; no mark, no answer
+        #[test]
+        fn the_frontmost_app_is_the_entry_marked_in_front() {
+            assert_eq!(parse_frontmost(LSAPPINFO), Some(503));
+            assert_eq!(parse_frontmost(&LSAPPINFO.replace("(in front)", "")), None);
+            assert_eq!(parse_frontmost(""), None);
+        }
+
+        /// Covers: [P7-04] decision D-02: only the tray state with both displays on is the gate T3e; one display or an open
+        /// window is information under a name of its own, so a number cannot be mistaken for the gate
+        #[test]
+        fn only_the_tray_state_with_two_displays_is_the_gate() {
+            assert_eq!(t3e_metric_name(2, false), "T3e");
+            assert_eq!(t3e_metric_name(1, false), "T3e_1display");
+            assert_eq!(t3e_metric_name(2, true), "T3e_window_open");
+            assert_eq!(t3e_metric_name(1, true), "T3e_window_open_1display");
+        }
+
+        /// Covers: [P7-04] the keys: the region capture (the only one that draws the overlay T3e ends at), not the full-screen
+        /// one, and Escape; the region key is the default of `RectangleRegion` in the app's own table
+        #[test]
+        fn the_hotkey_is_the_region_capture_and_escape_closes_it() {
+            let defaults = include_str!("../../libs/hotkeys-model/src/defaults.rs");
+            // 1. The macOS defaults: the region is Ctrl+Option+D1, the full screen Ctrl+Option+D2
+            assert!(defaults.contains(r#"("RectangleRegion", "D1", "ca")"#));
+            assert!(defaults.contains(r#"("PrintScreen", "D2", "ca")"#));
+            // 2. Virtual key codes: 18 is `1`, 19 is `2`, 53 is Escape
+            assert_eq!(REGION_KEY, (18, "ca"));
+            assert_eq!(ESCAPE_KEY, (53, ""));
+        }
+
+        /// The OS boundary of a loop case: a keyboard that records what is typed and, for the region hotkey, makes the app write
+        /// its six marks (the app is a script that told the keyboard where its perf file is), and the OS facts it answers.
+        struct Keys {
+            /// Every key typed, in order.
+            typed: RefCell<Vec<(u16, String)>>,
+            /// Where the stand-in app wrote its perf file path.
+            trigger: PathBuf,
+            /// The pids `other_instances` finds.
+            others: Vec<u32>,
+            /// The displays `display_count` finds.
+            displays: usize,
+            /// What each `is_frontmost` call answers; true when the list is empty.
+            front: RefCell<VecDeque<bool>>,
+            /// The hotkeys the app has answered so far.
+            presses: Cell<u32>,
+            /// Whether the app writes all six marks of a capture (a build from before card P-05 writes two).
+            six_marks: bool,
+        }
+
+        impl Keys {
+            fn new(trigger: PathBuf) -> Keys {
+                Keys {
+                    typed: RefCell::new(Vec::new()),
+                    trigger,
+                    others: Vec::new(),
+                    displays: 2,
+                    front: RefCell::new(VecDeque::new()),
+                    presses: Cell::new(0),
+                    six_marks: true,
+                }
+            }
+        }
+
+        impl Sampler for Keys {
+            fn footprint(&self, _pid: u32) -> Result<Footprint, String> {
+                Err("not used by hotkey-real".to_owned())
+            }
+            fn physical_footprint_bytes(&self, _pid: u32) -> Result<(u64, &'static str), String> {
+                Err("not used by hotkey-real".to_owned())
+            }
+            fn process(&self, _pid: u32) -> Result<ProcessSample, String> {
+                Err("not used by hotkey-real".to_owned())
+            }
+            fn cpu_ms(&self, _pid: u32) -> Result<u64, String> {
+                Err("not used by hotkey-real".to_owned())
+            }
+            fn top_window(&self, _pid: u32, _seconds: u64) -> Result<Vec<TopRow>, String> {
+                Err("not used by hotkey-real".to_owned())
+            }
+            fn footprint_text(&self, _pid: u32) -> Result<String, String> {
+                Err("not used by hotkey-real".to_owned())
+            }
+            fn vmmap_summary(&self, _pid: u32) -> Result<String, String> {
+                Err("not used by hotkey-real".to_owned())
+            }
+            fn busiest(&self, _seconds: u64) -> Result<String, String> {
+                Err("not used by hotkey-real".to_owned())
+            }
+            fn press_key(&self, code: u16, modifiers: &str) -> Result<(), String> {
+                self.typed.borrow_mut().push((code, modifiers.to_owned()));
+                // The region hotkey reaches the app, which writes the six marks of a capture: 390 ms from press to first frame on
+                // the first press and one more with every press, so that a harness that read another press's marks is seen
+                if code == 18 {
+                    let n = self.presses.get();
+                    self.presses.set(n + 1);
+                    let file =
+                        std::fs::read_to_string(&self.trigger).map_err(|e| format!("no app yet: {e}"))?;
+                    let base = 1000.0 + 100.0 * f64::from(n);
+                    let mut out = std::fs::OpenOptions::new()
+                        .append(true)
+                        .open(file.trim())
+                        .map_err(|e| e.to_string())?;
+                    // The marks of one capture, as gaps from the press
+                    for (gap, name) in [
+                        (0.0, "hotkey_pressed"),
+                        (100.0, "hotkey_received"),
+                        (103.0, "grab_started"),
+                        (190.0, "grab_done"),
+                        (250.0, "overlay_window_created"),
+                        (260.0, "overlay_window_created"),
+                        (390.0 + f64::from(n), "overlay_first_frame"),
+                    ] {
+                        // An old build knows only the two marks T3e is made of
+                        if !self.six_marks && !["hotkey_pressed", "overlay_first_frame"].contains(&name) {
+                            continue;
+                        }
+                        writeln!(out, "[perf] +{:.1}ms {name}", base + gap).map_err(|e| e.to_string())?;
+                    }
+                }
+                Ok(())
+            }
+            fn is_frontmost(&self, _pid: u32) -> Result<bool, String> {
+                Ok(self.front.borrow_mut().pop_front().unwrap_or(true))
+            }
+            fn other_instances(&self) -> Result<Vec<u32>, String> {
+                Ok(self.others.clone())
+            }
+            fn display_count(&self) -> Result<usize, String> {
+                Ok(self.displays)
+            }
+        }
+
+        /// A stand-in for the app: it writes the first marks, records where its perf file is and what it was started with (its
+        /// arguments and the seeded settings), and waits. `exec sleep` makes the pid the harness holds the one it stops.
+        fn write_app(dir: &Path, trigger: &Path) -> PathBuf {
+            // The script that stands in for the app, written to its own folder and made executable
+            let script = dir.join("app.sh");
+            let text = format!(
+                "#!/bin/sh\n\
+                 echo \"[perf] +0.0ms main_entered\" > \"$SHAREX_PERF_FILE\"\n\
+                 echo \"[perf] +1.0ms tray_ready\" >> \"$SHAREX_PERF_FILE\"\n\
+                 echo \"[perf] +2.0ms main_window_first_frame\" >> \"$SHAREX_PERF_FILE\"\n\
+                 echo \"$SHAREX_PERF_FILE\" > '{t}'\n\
+                 echo \"$*\" >> '{t}.args'\n\
+                 cat \"$SHAREX_PERSONAL_FOLDER/ApplicationConfig.json\" >> '{t}.seed'\n\
+                 exec sleep 300\n",
+                t = trigger.display()
+            );
+            std::fs::write(&script, text).unwrap();
+            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+            script
+        }
+
+        /// The waits of a loop case: none, so that ten presses take a second, not a minute.
+        fn fast() -> HotkeyOptions {
+            HotkeyOptions {
+                window_open: false,
+                timing: Timing {
+                    settle_secs: 0,
+                    gap: Duration::ZERO,
+                    overlay_wait: Duration::from_secs(2),
+                    after_overlay: Duration::ZERO,
+                    after_escape: Duration::ZERO,
+                },
+            }
+        }
+
+        /// A folder for one case, with the stand-in app and the keyboard's trigger file in it.
+        fn arena(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+            // One folder per case, emptied first so that nothing of an earlier run is in it
+            let dir = std::env::temp_dir().join(format!("sx-p704-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let trigger = dir.join("trigger");
+            let app = write_app(&dir, &trigger);
+            (dir, trigger, app)
+        }
+
+        fn ctx<'a>(keys: &'a Keys, app: &Path, runs: usize, hotkey: HotkeyOptions) -> Ctx<'a> {
+            Ctx {
+                bin: app.to_path_buf(),
+                sampler: keys,
+                runs,
+                window_secs: None,
+                app_bundle: None,
+                by_crate: false,
+                phase: SoakPhase::Both,
+                samples_dir: None,
+                runs_file: None,
+                hotkey,
+            }
+        }
+
+        /// Covers: [P7-04] `hotkey_real_builds_ten_presses_with_the_tray_seed`: one app started with `-silent` and the tray seed
+        /// (no start screen, save-only), ten presses of the region hotkey, each closed by Escape, one run per press whose
+        /// metrics are the gaps between the six marks and the gate T3e under its D-02 name
+        #[test]
+        fn hotkey_real_builds_ten_presses_with_the_tray_seed() {
+            let (dir, trigger, app) = arena("ten");
+            let keys = Keys::new(trigger.clone());
+            let outcome = run(&ctx(&keys, &app, 10, fast()), Scenario::HotkeyReal).unwrap();
+            // 1. Ten runs, one per press
+            assert_eq!(outcome.runs.len(), 10);
+            // 2. The app was started once, with `-silent`, on the tray seed of RR-2 (save-only: the clipboard stays untouched)
+            let args = std::fs::read_to_string(format!("{}.args", trigger.display())).unwrap();
+            assert_eq!(args.lines().collect::<Vec<_>>(), ["-silent"], "{args:?}");
+            let seed = std::fs::read_to_string(format!("{}.seed", trigger.display())).unwrap();
+            assert!(
+                seed.contains(r#""ShowStartScreen": false"#) && seed.contains("SaveImageToFile"),
+                "{seed}"
+            );
+            // 3. The keys: the region hotkey then Escape, ten times, in that order and nothing else
+            let want: Vec<(u16, String)> = (0..10)
+                .flat_map(|_| [(18, "ca".to_owned()), (53, String::new())])
+                .collect();
+            assert_eq!(*keys.typed.borrow(), want);
+            // 4. Every run carries the five gaps and the total of the scripted marks (two displays: the gate's name)
+            for (i, run) in outcome.runs.iter().enumerate() {
+                let m = |name: &str| run.metrics.get(name).copied().flatten();
+                // Press i+1 is the one whose last gap is 140 + i
+                let extra = i as f64;
+                assert_eq!(m("T3e"), Some(390.0 + extra), "{:?}", run.metrics);
+                assert_eq!(m("pressed_to_received_ms"), Some(100.0));
+                assert_eq!(m("received_to_grab_started_ms"), Some(3.0));
+                assert_eq!(m("grab_ms"), Some(87.0));
+                assert_eq!(m("done_to_window_created_ms"), Some(60.0));
+                assert_eq!(m("created_to_first_frame_ms"), Some(140.0 + extra));
+                assert_eq!(m("last_window_created_ms"), Some(260.0));
+            }
+            // 5. The displays are said, and the app is gone
+            assert!(
+                outcome.notes.iter().any(|n| n.contains("displays: 2")),
+                "{:?}",
+                outcome.notes
+            );
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// Covers: [P7-04] the window-open state is started without `-silent` and its latency is information under another name;
+        /// one display makes it `T3e_1display`, never the gate
+        #[test]
+        fn the_window_open_state_and_one_display_are_not_the_gate() {
+            let (dir, trigger, app) = arena("window");
+            let mut keys = Keys::new(trigger.clone());
+            keys.displays = 1;
+            let mut options = fast();
+            options.window_open = true;
+            let outcome = run(&ctx(&keys, &app, 2, options), Scenario::HotkeyReal).unwrap();
+            // 1. No `-silent`
+            let args = std::fs::read_to_string(format!("{}.args", trigger.display())).unwrap();
+            assert_eq!(args.trim(), "", "{args:?}");
+            // 2. The name carries the state and the display count; the plain gate id is not written
+            let metrics = &outcome.runs[0].metrics;
+            assert_eq!(
+                metrics.get("T3e_window_open_1display").copied().flatten(),
+                Some(390.0)
+            );
+            assert!(!metrics.contains_key("T3e"), "{metrics:?}");
+            // 3. The second press is read from its own marks, not from the first's
+            assert_eq!(
+                outcome.runs[1]
+                    .metrics
+                    .get("T3e_window_open_1display")
+                    .copied()
+                    .flatten(),
+                Some(391.0)
+            );
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// Covers: [P7-04] the scenario on a build with two marks (the `482e40c0` cell of the matrix): every press has T3e, the
+        /// gaps are unmeasured (absent, never 0), and the notes say that the gaps are missing
+        #[test]
+        fn a_build_with_two_marks_runs_with_t3e_and_unmeasured_gaps() {
+            let (dir, trigger, app) = arena("twomarks");
+            let mut keys = Keys::new(trigger);
+            keys.six_marks = false;
+            let outcome = run(&ctx(&keys, &app, 3, fast()), Scenario::HotkeyReal).unwrap();
+            assert_eq!(outcome.runs.len(), 3);
+            // Every press has T3e, and the gaps are present but empty
+            for (i, run) in outcome.runs.iter().enumerate() {
+                let m = |name: &str| run.metrics.get(name).copied();
+                assert_eq!(m("T3e"), Some(Some(390.0 + i as f64)), "{:?}", run.metrics);
+                // Present and empty: unmeasured, not 0
+                assert_eq!(m("grab_ms"), Some(None), "{:?}", run.metrics);
+            }
+            assert!(
+                outcome
+                    .notes
+                    .iter()
+                    .any(|n| n.contains("no `grab_started`") || n.contains("split marks")),
+                "{:?}",
+                outcome.notes
+            );
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// Covers: [P7-04] plan rule R13 / STOP-0: with another `sharex-desktop` running its hotkey would answer instead of
+        /// the app under test; the scenario stops before it starts anything or types a key
+        #[test]
+        fn another_sharex_desktop_stops_the_scenario_before_any_key_is_typed() {
+            let (dir, trigger, _app) = arena("stop0");
+            let mut keys = Keys::new(trigger);
+            keys.others = vec![4242];
+            // The binary does not exist: a scenario that went on would fail to start it, with another message
+            let err = run(
+                &ctx(&keys, Path::new("/nonexistent/app"), 3, fast()),
+                Scenario::HotkeyReal,
+            )
+            .unwrap_err();
+            assert!(err.contains("STOP-0") && err.contains("4242"), "{err}");
+            assert!(keys.typed.borrow().is_empty());
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// Covers: [P7-04] plan rule R13: Escape is typed only while the overlay's own app is frontmost; when it is not, nothing
+        /// is typed into the other app, the app is stopped and started again, and the press still counts
+        #[test]
+        fn escape_is_typed_only_when_the_app_is_frontmost() {
+            let (dir, trigger, app) = arena("front");
+            let keys = Keys::new(trigger.clone());
+            // The second press leaves another app in front
+            keys.front.borrow_mut().extend([true, false]);
+            let outcome = run(&ctx(&keys, &app, 4, fast()), Scenario::HotkeyReal).unwrap();
+            assert_eq!(outcome.runs.len(), 4);
+            // 1. Four region presses, three Escapes (not after press 2)
+            let typed = keys.typed.borrow();
+            assert_eq!(typed.iter().filter(|k| k.0 == 18).count(), 4, "{typed:?}");
+            assert_eq!(typed.iter().filter(|k| k.0 == 53).count(), 3, "{typed:?}");
+            assert_eq!(
+                typed[..4],
+                [
+                    (18, "ca".to_owned()),
+                    (53, String::new()),
+                    (18, "ca".to_owned()),
+                    (18, "ca".to_owned())
+                ]
+            );
+            // 2. The app was started a second time, and the note says so
+            let launches = std::fs::read_to_string(format!("{}.args", trigger.display()))
+                .unwrap()
+                .lines()
+                .count();
+            assert_eq!(launches, 2);
+            assert!(
+                outcome.notes.iter().any(|n| n.contains("restarted")),
+                "{:?}",
+                outcome.notes
             );
             let _ = std::fs::remove_dir_all(&dir);
         }

@@ -1,0 +1,15 @@
+xtask: quiet check: try 1 of 3: load: 1:07  up 17:20, 2 users, load averages: 2.87 3.31 5.50; busiest: Finder (pid 513) 56.4 %, WindowServer (pid 200) 22.1 %, Code Helper (Ren (pid 669) 16.3 %, Code Helper (Ren (pid 668) 12.3 %, kernel_task (pid 0) 11.4 %; not quiet, waiting 600 s
+xtask: quiet check: try 2 of 3: load: 1:18  up 17:30, 2 users, load averages: 5.15 5.10 5.37; busiest: xtask (pid 60997) 96.1 %, Finder (pid 513) 63.7 %, Code Helper (Ren (pid 669) 13.2 %, WindowServer (pid 200) 12.2 %, kernel_task (pid 0) 8.7 %; not quiet, waiting 600 s
+xtask: quiet check: try 3 of 3: load: 1:28  up 17:41, 2 users, load averages: 2.54 2.69 3.72; busiest: Finder (pid 513) 52.7 %, Code Helper (Ren (pid 669) 15.7 %, WindowServer (pid 200) 13.2 %, kernel_task (pid 0) 10.3 %, Code Helper (Ren (pid 668) 6.5 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/P7-04/sharex-desktop-p704-old (10 run(s))
+[hotkey-real] press 1: T3e_1display 242.5 ms (no split marks in this build)
+[hotkey-real] press 2: T3e_1display 237.1 ms (no split marks in this build)
+[hotkey-real] press 3: T3e_1display 238.1 ms (no split marks in this build)
+[hotkey-real] press 4: T3e_1display 238.1 ms (no split marks in this build)
+[hotkey-real] press 5: T3e_1display 238.9 ms (no split marks in this build)
+[hotkey-real] press 6: T3e_1display 240.3 ms (no split marks in this build)
+[hotkey-real] press 7: T3e_1display 233.6 ms (no split marks in this build)
+[hotkey-real] press 8: T3e_1display 238.7 ms (no split marks in this build)
+[hotkey-real] press 9: T3e_1display 235.1 ms (no split marks in this build)
+[hotkey-real] press 10: T3e_1display 236.3 ms (no split marks in this build)
+xtask resource: wrote /Users/tam/sharex-v7-runs/P7-04/old-tray/hotkey-real.json
