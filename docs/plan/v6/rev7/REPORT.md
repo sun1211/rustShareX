@@ -452,3 +452,30 @@ The footprint is flat inside every run (45–50 MB at +5 s … +end; `Malloc Lar
 **Tests / break-it:** none to write: no owner in our code was found (card: "else n/a with reason"). No source file changed.
 
 **Verdict: PARTIAL.** The card's literal DONE condition ("0/10 reproduced") is met for the anomaly; the Expected CPU ≤ 0.05 % is missed in 5 of 14 runs and attributed, from profiles only, to input events on a machine that is in use. NOT VERIFIED: the controlled input experiment above; the same ten runs on a quiet machine (D-03); Retina.
+
+## F7-04 · QoS-per-job prototype verdict (continues U-06) (2026-12-22) — DONE: reverted, the prototype is not adopted
+
+**Question (card):** keep the QoS prototype (every pool thread at `QOS_CLASS_BACKGROUND`, patch `docs/plan/v6/rev6/evidence/U-06-proto-qos.patch`) or revert it? Rule of the card: keep only if capture latency is ≤ +5 ms **and** CPU is not worse; otherwise revert.
+
+**Method (the card's step 1, as written).** Real hotkey presses with the real release binaries, two displays, tray, 8 presses per run, interleaved in time: baseline `sharex-desktop-3755b37f` r1, prototype `sharex-desktop-proto-qos` r1, baseline r2, prototype r2 (`zsh docs/plan/v6/rev6/evidence/U-06-run-script.sh ~/sharex-rev5/bin/<binary> 8 <binary>-r<n>`, 15:27–15:33). Step 2: `U-06-parse.py` on every perf file, output in `logs/F7-04/parse-all.txt`, run logs in `logs/F7-04/*.run.txt`. Both binaries are the builds of rev 5/6, i.e. before F7-01 (pressed→received 101.4 ms in every run, as in the old baseline).
+
+**The machine was loaded for the whole time** (load averages 21 → 26 → 24 → 19 before each run, 67.7 after the last; Finder, `kernel_task`, other sessions' `engine-…` builds), so absolute numbers are not the T3e of a quiet machine; they are paired and interleaved.
+
+| run | presses | T3e p50 (min–max), ms | grab p50, ms | restarts (another app was frontmost) |
+|---|---|---|---|---|
+| baseline r1 | 8 | 400.1 (380.7–2208.7) | 115.9 | 8 |
+| prototype r1 | 8 | 538.4 (401.6–1188.6) | 226.4 | 5 |
+| baseline r2 | 8 | 383.2 (377.7–521.0) | 81.1 | 0 |
+| prototype r2 | 7 | 1683.3 (484.8–6762.4) | 1296.9 | 3 |
+| **baseline, both** | 16 | **391.3** (max 2208.7) | 99.7 | – |
+| **prototype, both** | 15 | **652.8** (max 6762.4) | 288.9 | – |
+
+**Latency leg: fails.** The pair r1 (both runs ran within two minutes of each other, load 21–24): +138.3 ms at p50 and the grab is twice as long (226.4 vs 115.9 ms). Pooled: +261.5 ms at p50, grab +189.2 ms, the time after the grab +70.1 ms (266.4 vs 196.3). The limit of the rule is +5 ms; the pooled median is 52 times that limit and each pair is over it. The cause is the expected one for this change: the grab runs on a pool thread that is now a background-class thread, and the scheduler gives it less CPU when the machine is busy; it is what the run shows, but I did not isolate it (no run with only the grab thread changed).
+
+**CPU leg: NOT VERIFIED, and not needed for the verdict** (the rule is "latency ≤ +5 ms **and** CPU ≤ before"; one failed leg decides). The script prints the CPU time of the process at the last press minus the CPU time of the first process; when the app is restarted it is a difference of two different processes, so three of the four numbers are meaningless (baseline r1 `-300 ms`, prototype r1 `640 ms`, prototype r2 `840 ms`). Only baseline r2 had no restart: 1980 ms over 8 presses (247 ms per press).
+
+**Deviations and surprises.** Restarts: the script presses Escape only when the app is frontmost and restarts it otherwise; other applications took the focus in 16 of the 32 presses (31 of them parse to a complete mark set, the 31 in the table) (`frontpid=455` / `503` / `32082`), so the runs have restarts (first press after a 12-second warm-up each time). The prototype r2 had odd presses (1: `windows_during=1`, the overlay did not show within the script's 4-second wait, and the Escape that followed left one saved image; 6: `marks+3`; 7: `marks+11`) while the load average went to 67; one capture image and the preview thumbnail were created, **not looked at and deleted at once** (`find … -name '*.png' -o -name '*.jpg'` → 0). I did not repeat the runs: the verdict does not change by a quieter retake unless the prototype turned out to cost under +5 ms, and nothing in the 15 prototype presses points that way (the fastest prototype press was 401.6 ms against 377.7 ms for the fastest baseline press).
+
+**Tests / break-it: none exist and none apply.** The prototype is not in the tree: `grep -rn 'pthread_set_qos_class\|QOS_CLASS' --include='*.rs' --include='*.toml'` finds nothing outside the evidence patch, `crates/kernel/src/lib.rs:4` is still `#![forbid(unsafe_code)]`, and there is no "prototype contract test" to run or to break. The card's fallback ("prototype branch gone → DONE 'dropped'") applies to the tree; the binaries were still on the disk, so the measurement was made.
+
+**Verdict: revert = not adopted.** Nothing to revert in the code; the patch stays in `docs/plan/v6/rev6/evidence/` as the record, and K7-06/the kernel cards must not add a QoS class to the pool without a measurement that passes the +5 ms rule. NOT VERIFIED: the CPU leg; a retake on a quiet machine (D-03) — command: the card's step 1 with the four binaries after a quiet check; the same on the current build (F7-01/F7-02), because the old binaries have the 101 ms hotkey delay in them.

@@ -1,0 +1,31 @@
+# label=sharex-desktop-3755b37f-r2 bin=/Users/tam/sharex-rev5/bin/sharex-desktop-3755b37f (49933728 bytes) presses=8 rr=/Users/tam/sharex-v7-runs/F7-04-tmp/rr5.O6uEEQ
+# displays: 2
+# load before (ps, top 6 by cpu):
+#   72206  86.9 /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS
+#   72453  76.7 /Users/tam/Library/Developer/CoreSimulator/Devices/A8B02A86-7806-4864-AA3F-690AAC942145/data/Containers/
+#   72337  69.4 /Users/tam/.rustup/toolchains/1.100.0-aarch64-apple-darwin/bin/rustc
+#   72504  69.3 /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS
+#   34885  64.2 /usr/libexec/diagnosticd
+#   72338  53.4 /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS
+# loadavg before: { 26.46 25.49 29.90 }
+# launch 1 pid=72540: 4 marks, tray_ready=+356.9ms
+press 1: marks+7 windows_during=3 frontpid=72540 (app 72540) dismissed_by=escape windows_after=1
+press 2: marks+7 windows_during=3 frontpid=72540 (app 72540) dismissed_by=escape windows_after=1
+press 3: marks+7 windows_during=3 frontpid=72540 (app 72540) dismissed_by=escape windows_after=1
+press 4: marks+7 windows_during=3 frontpid=72540 (app 72540) dismissed_by=escape windows_after=1
+press 5: marks+7 windows_during=3 frontpid=72540 (app 72540) dismissed_by=escape windows_after=1
+press 6: marks+7 windows_during=3 frontpid=72540 (app 72540) dismissed_by=escape windows_after=1
+press 7: marks+7 windows_during=3 frontpid=72540 (app 72540) dismissed_by=escape windows_after=1
+press 8: marks+7 windows_during=3 frontpid=72540 (app 72540) dismissed_by=escape windows_after=1
+# cpu of the process over the 8 presses: 1980 ms
+# after stop: pgrep -x sharex-desktop -> ''
+# files saved by the captures: 0 (a cancelled region capture saves none)
+# load after (ps, top 6 by cpu):
+#   74667  76.0 /Users/tam/tmp/rust_git_ext/target/debug/gitext
+#   72453  71.4 /Users/tam/Library/Developer/CoreSimulator/Devices/A8B02A86-7806-4864-AA3F-690AAC942145/data/Containers/
+#   74138  65.7 target/release/build/vd-engine-office/7c8c1b41bd4d4ff9/out/zz_probe-7c8c1b41bd4d4ff9
+#   46268  54.1 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.815
+#     513  37.2 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#     200  32.3 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+# loadavg after: { 19.47 24.01 29.16 }
+# RR=/Users/tam/sharex-v7-runs/F7-04-tmp/rr5.O6uEEQ

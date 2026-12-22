@@ -1,0 +1,39 @@
+# label=sharex-desktop-3755b37f-r1 bin=/Users/tam/sharex-rev5/bin/sharex-desktop-3755b37f (49933728 bytes) presses=8 rr=/Users/tam/sharex-v7-runs/F7-04-tmp/rr5.4k5WAp
+# displays: 2
+# load before (ps, top 6 by cpu):
+#   34127 142.3 node
+#   24213  63.1 /Users/tam/data/ai/viewDocs/target/debug/build/vd-engine-office/b8bca4fa1ec50e4c/out/word_formats-b8bca4
+#     513  41.2 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#     200  40.6 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+#   33070  38.2 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/159.0.815
+#     668  21.5 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code 
+# loadavg before: { 21.46 18.35 29.15 }
+# launch 1 pid=34234: 4 marks, tray_ready=+1132.7ms
+press 1: marks+7 windows_during=3 frontpid=503 (app 34234) dismissed_by=restart windows_after=-
+# launch 2 pid=34757: 4 marks, tray_ready=+1061.8ms
+press 2: marks+7 windows_during=3 frontpid=503 (app 34757) dismissed_by=restart windows_after=-
+# launch 3 pid=35272: 4 marks, tray_ready=+804.9ms
+press 3: marks+7 windows_during=3 frontpid=32082 (app 35272) dismissed_by=restart windows_after=-
+# launch 4 pid=61455: 4 marks, tray_ready=+493.7ms
+press 4: marks+7 windows_during=3 frontpid=455 (app 61455) dismissed_by=restart windows_after=-
+# launch 5 pid=67188: 4 marks, tray_ready=+355.0ms
+press 5: marks+7 windows_during=3 frontpid=455 (app 67188) dismissed_by=restart windows_after=-
+# launch 6 pid=67626: 4 marks, tray_ready=+354.5ms
+press 6: marks+7 windows_during=3 frontpid=455 (app 67626) dismissed_by=restart windows_after=-
+# launch 7 pid=68062: 4 marks, tray_ready=+224.9ms
+press 7: marks+7 windows_during=3 frontpid=455 (app 68062) dismissed_by=restart windows_after=-
+# launch 8 pid=68419: 4 marks, tray_ready=+296.2ms
+press 8: marks+7 windows_during=3 frontpid=455 (app 68419) dismissed_by=restart windows_after=-
+# launch 9 pid=68688: 4 marks, tray_ready=+244.1ms
+# cpu of the process over the 8 presses: -300 ms
+# after stop: pgrep -x sharex-desktop -> ''
+# files saved by the captures: 0 (a cancelled region capture saves none)
+# load after (ps, top 6 by cpu):
+#   24213  83.9 /Users/tam/data/ai/viewDocs/target/debug/build/vd-engine-office/b8bca4fa1ec50e4c/out/word_formats-b8bca4
+#   69049  62.5 /usr/libexec/spotlightknowledged.updater
+#     513  50.2 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder
+#   68952  44.0 /Users/tam/Library/Developer/CoreSimulator/Devices/A8B02A86-7806-4864-AA3F-690AAC942145/data/Containers/
+#   69047  30.0 /Users/tam/.rustup/toolchains/1.97.0-aarch64-apple-darwin/bin/rustdoc
+#   57889  28.4 /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS
+# loadavg after: { 23.82 24.44 30.17 }
+# RR=/Users/tam/sharex-v7-runs/F7-04-tmp/rr5.4k5WAp
