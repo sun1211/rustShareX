@@ -506,15 +506,26 @@ fn upload_dialogs_extension(dialogs: Arc<crate::upload_host::UploadDialogs>) -> 
 
 /// The prompts a test asked for through the control channel and what the user answered, shared by the control thread (which asks)
 /// and the UI thread (which shows them): `prompts.select` and `prompts.error` open dialogs that no product flow asks yet.
-#[derive(Default)]
 pub struct PromptHook {
     /// The asked prompts the UI thread has not shown yet, with the slot of their answer.
     asked: std::sync::Mutex<Vec<(usize, sx_shell::prompts::PromptKind)>>,
     /// One slot per asked prompt: `None` while it waits, the answer once it was given.
     answers: std::sync::Mutex<Vec<Option<Value>>>,
+    /// Asks the UI for a frame. The control thread queues a prompt and returns, so without this nothing draws the prompt until some
+    /// other frame happens to come (the 100 ms eframe used to put on the frames of a parked window hid that).
+    wake: Arc<dyn Fn() + Send + Sync>,
 }
 
 impl PromptHook {
+    /// A hook that calls `wake` after it queued a prompt.
+    pub fn new(wake: Arc<dyn Fn() + Send + Sync>) -> Self {
+        Self {
+            asked: std::sync::Mutex::default(),
+            answers: std::sync::Mutex::default(),
+            wake,
+        }
+    }
+
     /// Queues a prompt and returns the slot its answer will be in.
     fn ask(&self, kind: sx_shell::prompts::PromptKind) -> usize {
         // The slot exists before the prompt is shown, so a result can be asked at once
@@ -528,6 +539,8 @@ impl PromptHook {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push((slot, kind));
+        // The prompt is in the queue before the UI is asked for the frame that shows it
+        (self.wake)();
         slot
     }
 }

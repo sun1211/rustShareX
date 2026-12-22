@@ -1,0 +1,32 @@
+## A (throttle restored = upstream eframe): the four layout_parity cases that failed with the patch
+test s_com_04 ... ok
+test s_com_05 ... ok
+test ui_f_1_01_the_select_dialog_has_a_head_and_full_width_option_buttons ... ok
+test ui_p_5_01_the_prompt_hooks_open_the_select_and_error_dialogs_and_return_the_answer ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 151 filtered out; finished in 8.86s
+-- repeat 1
+test s_com_04 ... ok
+test s_com_05 ... ok
+test ui_f_1_01_the_select_dialog_has_a_head_and_full_width_option_buttons ... ok
+test ui_p_5_01_the_prompt_hooks_open_the_select_and_error_dialogs_and_return_the_answer ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 151 filtered out; finished in 10.53s
+-- repeat 2
+## B' (patched eframe + the prompt hook wakes the UI): the four layout_parity cases
+test s_com_04 ... ok
+test s_com_05 ... ok
+test ui_f_1_01_the_select_dialog_has_a_head_and_full_width_option_buttons ... ok
+test ui_p_5_01_the_prompt_hooks_open_the_select_and_error_dialogs_and_return_the_answer ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 151 filtered out; finished in 8.65s
+-- repeat 1
+test s_com_04 ... ok
+test s_com_05 ... ok
+test ui_f_1_01_the_select_dialog_has_a_head_and_full_width_option_buttons ... ok
+test ui_p_5_01_the_prompt_hooks_open_the_select_and_error_dialogs_and_return_the_answer ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 151 filtered out; finished in 8.64s
+-- repeat 2
+test s_com_04 ... ok
+test s_com_05 ... ok
+test ui_f_1_01_the_select_dialog_has_a_head_and_full_width_option_buttons ... ok
+test ui_p_5_01_the_prompt_hooks_open_the_select_and_error_dialogs_and_return_the_answer ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 151 filtered out; finished in 9.29s
+-- repeat 3

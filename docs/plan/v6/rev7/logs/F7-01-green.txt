@@ -1,0 +1,10 @@
+test a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms ... hotkey_pressed to hotkey_received with the main window hidden: 0.3 ms
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 52 filtered out; finished in 3.58s
+test a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms ... hotkey_pressed to hotkey_received with the main window hidden: 0.3 ms
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 52 filtered out; finished in 3.31s
+test a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms ... hotkey_pressed to hotkey_received with the main window hidden: 0.3 ms
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 52 filtered out; finished in 3.47s
+test a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms ... hotkey_pressed to hotkey_received with the main window hidden: 0.3 ms
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 52 filtered out; finished in 3.44s
+test a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms ... hotkey_pressed to hotkey_received with the main window hidden: 0.6 ms
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 52 filtered out; finished in 3.47s

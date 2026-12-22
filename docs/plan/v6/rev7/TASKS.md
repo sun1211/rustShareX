@@ -8,16 +8,16 @@
 - **"G-17":** the old plan (`docs/plan/v7/plan_v6_rev5_remain.md:154`, row U-25) and `rev6/QUESTIONS.md` row 3 cite "G-17"; no file defines it. **Undefined, dropped by D-09.** No other TASKS row cites it.
 - **Counting rule (used by T-P1a and T-P1b):** a data row is a line matching `^\| [A-Z]7?-[0-9]+[a-z]? \|`; a new row matches `^\| [PFKUIC]7-`.
 
-## Checkpoint (after P7-05, 2026-12-22)
+## Checkpoint (after F7-01, 2026-12-22)
 
 Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by the builder script.
 
 | state | Part A | Part B | Part C | Part D (v7) |
 |---|---|---|---|---|
 | BLOCKED | 0 | 3 | 0 | 1 |
-| DONE | 12 | 22 | 9 | 5 |
+| DONE | 12 | 22 | 9 | 6 |
 | DROPPED | 0 | 1 | 2 | 0 |
-| NOT STARTED | 25 | 24 | 21 | 25 |
+| NOT STARTED | 25 | 24 | 21 | 24 |
 | NOT VERIFIED | 2 | 1 | 0 | 0 |
 | PARKED | 0 | 1 | 0 | 0 |
 | PARTIAL | 24 | 8 | 1 | 1 |
@@ -222,10 +222,10 @@ Columns as in Part B. `req` names the `RQ-*` ids of plan section 2. The order of
 | P7-07 | Record fixed decisions | all | P7-01 | DONE | 1/1 | – | QUESTIONS.md section A holds D-01 … D-17 (17 rows); 19 rows that were BLOCKED-BY I-02 (E-39 … E-57) freed; no `*7-` row is BLOCKED-BY a decision | `logs/P7-07-red.txt`, `logs/P7-07-real.txt`; REPORT.md section P7-07 | P7-02 |
 | P7-02 | Byte footprint, robust harness (cont. N-33) | RQ-01, RQ-23 | P7-01 | DONE | 1/3 | – | 162 xtask tests green (11 new, red first, 7 break-its); real run: physfoot = footprint -f bytes to the byte, kill -9 in run 3 kept 2 runs, D-03 flagged `loaded`; adds flags --quiet-window/--quiet-wait and one flag pair on the N1 case (REPORT.md) | `logs/P7-02-*`, `evidence/P7-02-run-script.sh`; REPORT.md section P7-02 | P7-03 |
 | P7-03 | Quiet machine | RQ-23 | P7-02 | DONE | 1/3 | – | DONE "no change": H1 refuted. A/B 3 × 3 `idle-real`, Finder CPU A 28.3 % (21.0–34.3) vs B `.noindex` 36.6 % (21.6–51.0), no-app baseline 55.7 %; Finder is sizing the root volume for its own open windows (`TFSInfoSizer::SizeFolder`, vRefNum -100 '/'). Red test + break-it done, code reverted (diff kept) | `logs/P7-03-*`, `evidence/P7-03-ab-script.sh`; REPORT.md section P7-03 | P7-06 |
-| P7-06 | Green CI baseline | RQ-22 | P7-03 | BLOCKED | 2/3 | – | BLOCKED: `ci` red (exit 1, twice) on a one-display machine: 10 tests in 5 suites need a width over 1080 (`displays=1`, DELL 1080×1920 only). `layout_parity` 155/155 green; the rev6 block did not return. Other ci steps green; `cargo test --workspace` 5432/0 (separately). Owner: reconnect the 2560×1440 display, run `cargo xtask ci` twice | `logs/P7-06-*`; REPORT.md section P7-06 | P7-04 |
+| P7-06 | Green CI baseline | RQ-22 | P7-03 | BLOCKED | 2/3 | – | BLOCKED: `ci` red (exit 1, twice) on a one-display machine: 10 tests in 5 suites need a width over 1080 (`displays=1`, DELL 1080×1920 only). `layout_parity` 155/155 green; the rev6 block did not return. Other ci steps green; `cargo test --workspace` 5432/0 (separately). Owner: reconnect the 2560×1440 display, run `cargo xtask ci` twice **Update 2026-12-22 (during F7-01):** the 2560×1440 display is connected again (`displays=2`); the full `cargo xtask e2e` then gave 1065 passed / 1 failed, the failing case in `idle_frames`, a suite that is unstable on two displays with or without the F7-01 change (4 of 4 rounds red with the old behaviour, 3 of 4 with the new; F7-01 REPORT). So `ci` twice green is still not reached; a retry needs that suite looked at first (not done: the card is BLOCKED after 2 tries) | `logs/P7-06-*`; REPORT.md section P7-06, `logs/F7-01-e2e/`, `logs/F7-01-idle-frames-ab.txt` | P7-04 |
 | P7-04 | One T3e instrument | RQ-14 | P7-02, P7-03 | PARTIAL | 1/3 | – | scenario `hotkey-real` built (11 new tests red first, 7 break-its, 52 resource tests green); 5 real cells at 1 display: tray 482e40c0 238.1 ms (reproduces 236.8), tray 4adcb05f 365.0, tray HEAD 364.4, window-open 48.8 / 69.7. Build explains 127 of the 161 ms; 32.6 ms (second display / load) NOT separable with one display, above ±20 ms. Key 18 not 19; metric names per D-02 | `logs/P7-04-*`, `logs/P7-04-real/`, `evidence/P7-04-run-script*.sh`; REPORT.md section P7-04 | P7-05 |
 | P7-05 | Release soak scenario | RQ-03, RQ-20 | P7-02, P7-03 | DONE | 2/3 | – | scenarios `soak-real` and `peak-real` built (6 new tests red first, 7 break-its; the card's seed break survived once and led to a fix; 58 resource tests green). Real, HEAD, 1 display, loaded: T1c +54.19 / +55.73 / +50.39 MiB (median 54.19 vs gate 3 = the "before" of K7-01/K7-02), 35 files and 5 cycles each; peak +51.84 / +48.20 / +47.38 MiB. Clipboard: attempt 1 DIFFERENT (another program wrote it: change counter), attempt 2 identical before/after and counter 38 → 38 | `logs/P7-05-*`, `logs/P7-05-real/`, `logs/P7-05-real-clipboard/`, `evidence/P7-05-*.sh`; REPORT.md section P7-05 | K7-01, K7-02 |
-| F7-01 | Hotkey without 101 ms delay | RQ-14 | P7-04 | NOT STARTED | 0/3 | – | – | – | – |
+| F7-01 | Hotkey without 101 ms delay | RQ-14 | P7-04 | DONE | 1/3 | – | cause: eframe 0.37 delays every repaint request of an invisible window by 100 ms (3 places on the path); fix: `vendor/eframe` with one hunk (not on Windows) + `PromptHook::new(wake)` (a lost wake the delay had hidden). Red e2e case 102.5 ms → 0.3 ms; real, 2 displays, tray: `pressed→received` 101.4 → 0.4 ms, T3e p50 383.6 → 120.2 ms (hard gate 150 passed, goal 100 not); idle T2a 0.0/0.0199 %, soak 35 files + 5 cycles ok; full e2e 1065 pass / 1 fail (`idle_frames`, unstable on 2 displays with or without the patch). Card deviations: fix is a patched dependency, test is an e2e case, not applied on Windows | `logs/F7-01-*`, `vendor/eframe/PATCH.md`, `evidence/F7-01-*.sh`; REPORT.md section F7-01 | F7-02 |
 | F7-02 | Grab parallel to overlay | RQ-14, RQ-20 | F7-01 | NOT STARTED | 0/3 | – | – | – | – |
 | F7-03 | idle-window anomaly | RQ-04 | P7-02, P7-03 | NOT STARTED | 0/3 | – | – | – | – |
 | F7-04 | QoS prototype verdict (cont. U-06) | RQ-14, RQ-06 | P7-03 | NOT STARTED | 0/3 | – | – | – | – |

@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "libs/*", "features/core/*", "features/domain/*", "features/catalog", "apps/*", "xtask"]
+# The patched copy of a third-party crate (see `[patch.crates-io]` below) is not ours to build, test or lint as a member
+exclude = ["vendor"]
 
 [workspace.package]
 edition = "2024"
@@ -96,3 +98,9 @@ strip = true
 [profile.e2e]
 debug-assertions = true
 inherits = "release"
+
+# eframe 0.37.0 with one change (plan v7 card F7-01): it no longer delays a repaint request of an invisible window by 100 ms outside
+# Windows, which made every wake of the hidden main window (the hotkey, a job, a tray click) wait 100 ms for its frame. What the
+# change is, how to see it and when to remove it: vendor/eframe/PATCH.md. Remove it with plan v7 card K7-08 (own frame loop).
+[patch.crates-io]
+eframe = { path = "vendor/eframe" }

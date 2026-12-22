@@ -1,0 +1,108 @@
+{
+  "commit": "b2975fc5-f701",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "package_oracle-7",
+        "cpu_percent": 80.2,
+        "pid": 45602
+      },
+      {
+        "command": "Finder",
+        "cpu_percent": 56.1,
+        "pid": 513
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 22.9,
+        "pid": 200
+      },
+      {
+        "command": "Notes",
+        "cpu_percent": 20.4,
+        "pid": 505
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 18.3,
+        "pid": 0
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 1,
+    "uptime": "9:47  up 1 day, 2 hrs, 2 users, load averages: 6.60 4.94 4.73"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "T1c": 56.17194366455078,
+    "cycles_done": 5.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 104350728.0,
+    "footprint_s0_bytes": 45450176.0,
+    "growth_mb": 56.17194366455078,
+    "s0_after_mb": 99.51660919189452,
+    "s0_mb": 43.34466552734375
+  },
+  "median": {
+    "T1c": 56.17194366455078,
+    "cycles_done": 5.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 104350728.0,
+    "footprint_s0_bytes": 45450176.0,
+    "growth_mb": 56.17194366455078,
+    "s0_after_mb": 99.51660919189452,
+    "s0_mb": 43.34466552734375
+  },
+  "min": {
+    "T1c": 56.17194366455078,
+    "cycles_done": 5.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 104350728.0,
+    "footprint_s0_bytes": 45450176.0,
+    "growth_mb": 56.17194366455078,
+    "s0_after_mb": 99.51660919189452,
+    "s0_mb": 43.34466552734375
+  },
+  "notes": [
+    "release build, real full-screen captures of the displays that are on, save-only seed; 35 captures and 5 wake/close cycles (RR-12). The 4K and 5760x2160 pictures of plan section 1.1 cannot be made on these displays"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T1c": 56.17194366455078,
+    "cycles_done": 5.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 104350728.0,
+    "footprint_s0_bytes": 45450176.0,
+    "growth_mb": 56.17194366455078,
+    "s0_after_mb": 99.51660919189452,
+    "s0_mb": 43.34466552734375
+  },
+  "p95": {
+    "T1c": 56.17194366455078,
+    "cycles_done": 5.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 104350728.0,
+    "footprint_s0_bytes": 45450176.0,
+    "growth_mb": 56.17194366455078,
+    "s0_after_mb": 99.51660919189452,
+    "s0_mb": 43.34466552734375
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T1c": 56.17194366455078,
+        "cycles_done": 5.0,
+        "files_saved": 35.0,
+        "footprint_s0_after_bytes": 104350728.0,
+        "footprint_s0_bytes": 45450176.0,
+        "growth_mb": 56.17194366455078,
+        "s0_after_mb": 99.51660919189452,
+        "s0_mb": 43.34466552734375
+      }
+    }
+  ],
+  "scenario": "soak-real"
+}

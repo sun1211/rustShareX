@@ -304,4 +304,63 @@ Machine: **1 display** (DELL 1080×1920, `preflight: displays=1`, Screen Recordi
 - **Attempt 1** (the three-plus-three run above, about an hour): `CLIPBOARD: DIFFERENT` (`before: «class HTML», 594, «class utf8», 21 … Unicode text, 42`; `after: «class HTML», 398, «class utf8», 97 …`). The listing cannot tell the app from the person at the machine, so I measured the app alone: the pasteboard change counter (it rises on every write by any program) stood at 35, 35, 35 while idle, rose to 36 during a first 3-capture try, then **38, 38, 38** and **stayed at 38 across 3 further real captures** (`files 3, 4, 5`; the first try's "0 files" was my `find` looking for `*.png`: the app saves `.jpg`). Between my own checks, with no app of mine running, the counter went 36 → 38. So something else on this machine writes the pasteboard, and the app did not. This is an inference from the counter, not a proof of who wrote it.
 - **Attempt 2** (one real soak, 35 captures, 5 cycles, 5.5 min, `logs/P7-05-real-clipboard/run-script.log`): `clipboard before: «class utf8», 83390, «class ut16», 166590, string, 34577, Unicode text, 166588`, `clipboard after:` the same string, **`CLIPBOARD LISTING: identical before and after`**, change counter `38` before and `38` after, and the once-a-second watcher logged only its first line (`03:57:44 counter=38`). (The `Terminated: 15` line in that log is the watcher being stopped by the script.) This meets the card's check literally on a real soak.
 
-**NOT VERIFIED:** (a) 2 displays: the soak captures every display that is on, so with the 2560×1440 display back the numbers will be larger and must be re-taken (`evidence/P7-05-run-script.sh <xtask> <app> <commit> <out>`); (b) a quiet machine: both batches are `loaded` (D-03 not reached, Finder); (c) the 4K/5760×2160 pictures of plan §1.1 (not makeable on these displays); (d) the clipboard check on an idle machine for the full three-run script (it prints the change counter now).
+**NOT VERIFIED:** (a) 2 displays: the soak captures every display that is on, so with the 2560×1440 display back the numbers will be larger and must be re-taken (**update 2026-12-22, F7-01:** the display is back; one soak on the F7-01 build gave S0 43.3 → S0′ 99.5 MB, +56.17 MB, 35 files, 5 cycles; three runs are still to take) (`evidence/P7-05-run-script.sh <xtask> <app> <commit> <out>`); (b) a quiet machine: both batches are `loaded` (D-03 not reached, Finder); (c) the 4K/5760×2160 pictures of plan §1.1 (not makeable on these displays); (d) the clipboard check on an idle machine for the full three-run script (it prints the change counter now).
+
+## F7-01 · Hotkey reaches the app without the 101 ms delay (2026-12-22) — DONE
+
+**Criteria (card):** in the tray state the hotkey reaches the kernel in ≤ 10 ms (`pressed → received` p50); T3e ≤ 150 ms; gain [E] about −90 ms; red-first test, break-it, `hotkey-real --runs 10`, `cargo xtask e2e --suite capture_hotkey`.
+
+**Result:** `pressed → received` p50 **101.4 → 0.4 ms** (max 0.9); T3e (tray, **both displays on**, the D-02 state) p50 **383.6 → 120.2 ms**, a gain of 263 ms, not 90: the same wait sat in three places of the path. T3e is inside the hard gate (150) and above the goal (100): `warn  T3e: 119.90 ms is above the goal 100 ms … loaded` (`logs/F7-01-check.txt`); before: `FAIL  T3e: 383.30 ms is above the hard gate 150 ms`.
+
+### Cause (not one of the card's three hypotheses as written)
+
+| card hypothesis | verdict | evidence |
+|---|---|---|
+| H1: the sink waits for a frame that the hidden root runs on a ~100 ms cadence | **the wait for a frame is real, the cadence is not the app's** | `shell-core` pumps the inbox in the frame (`ShellCore::logic`, `PUMP_BATCH`); the hotkey sink posts and calls the waker (`ctx.request_repaint()`), and the frame comes 100 ms later; idle frames are not periodic (0 wake-ups in 300 s) |
+| H2: the event loop sleeps in a ~100 ms `WaitUntil` (`request_repaint_after(100ms)` in the app) | **a 100 ms deadline exists, in eframe, not in the app** | `eframe 0.37.0 src/native/run.rs`, `UserEvent::RequestRepaint`: `when.max(Instant::now() + INVISIBLE_WINDOW_REPAINT_INTERVAL)` (= 100 ms) for every window that is invisible or minimized, i.e. the root after `Visible(false)`; no 100 ms repaint request in `apps/desktop` (`grep`) |
+| H3: the run loop does not service the event while inactive | **false** | `hotkey_pressed` is written in the OS callback itself and is on time; the 101 ms lies after it, and with the window open the same hop is 0.4 ms |
+
+Proof by experiment (one build of HEAD with only that line changed, via `--config patch.crates-io…`, no repo file touched; `hotkey-real --runs 10`, 1 display, tray): `pressed→received` 101.1 / 101.4 (two baseline cells) → **0.3**, `done→window_created` 98.5 / 105.1 → **10.4**, `created→first_frame` 127.7 / 129.0 → **25.0**, T3e 362.7 / 372.3 → **66.4 ms** (`logs/F7-01-h2-experiment.txt`).
+
+**The card's step 3 could not be done as written:** "dispatch the capture command to the kernel directly from the sink's thread" needs the dispatcher on that thread, but `Dispatcher::dispatch/pump` take `&mut self` and are driven by the UI frame (that is K7-07's AppCore). It would also not have helped: the overlay's windows are created and drawn by later frames of the same hidden root, which waited as well (the two other 100 ms).
+
+### What I changed
+
+1. **`vendor/eframe` = eframe 0.37.0 with one hunk** (`src/native/run.rs`): the 100 ms delay applies only on Windows, where upstream added it (egui issue 7776). Wired by `[patch.crates-io]` in `Cargo.toml` (+ `[workspace] exclude = ["vendor"]`, so it is not a member), the register row of `docs/dependencies.md`, `vendor/eframe/PATCH.md` (what, why, `diff -r` to see it, **remove it with K7-08**), and `"vendor"` in the comment checker's skip list (a third-party copy is not ours to annotate). `Cargo.lock`: the two `source`/`checksum` lines of `eframe`.
+2. **`PromptHook::new(wake)` in `apps/desktop/src/e2e.rs`** (e2e build only): `prompts.select`/`prompts.error` queued a prompt on the control thread and never woke the UI, so the dialog showed only if some other frame came; that frame used to be the 100 ms-delayed repaint of the parked windows. Found by the full e2e run, below.
+
+**Deviations (stated):** (1) the fix is a patched dependency, not code in the hotkey sink; (2) the red test is a real-app E2E case in `apps/desktop/tests/e2e/app_lifecycle.rs`, not `wiring_hotkey.rs` (a fake-hotkey wiring test cannot see an eframe delay, and the card says never to mock the thing under test); (3) the fix applies on macOS and Linux, **not on Windows**, where I cannot test it (G5).
+
+### Tests (red first `logs/F7-01-red.txt`, green `logs/F7-01-green.txt`, break-its `logs/F7-01-breakit.txt`)
+
+`a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms` (`app_lifecycle`, `-silent` start, real app, real eframe, the fake display layout, `Control+Alt+1` through the same sink as a real press, reads the two perf marks):
+- **red** on the unpatched tree: `hotkey_pressed to hotkey_received with the main window hidden: 102.5 ms` … `the press took 102.5 ms to reach the kernel with the main window hidden; the limit is 10 ms`.
+- **green** 3 + 2 times after: `0.3 ms`, `0.3 ms`, `0.3 ms`, `0.3 ms`, `0.6 ms`.
+- **break-it 1:** the throttle put back inside `vendor/eframe` → `102.2 ms … FAILED`; restored with `cmp`. **Break-it 2:** `"vendor"` removed from the comment checker's skip list → `xtask comments: 605 comment violation(s)` (in the third-party code); restored → `ok (2097 files, 0 baseline exceptions)`.
+
+### Real runs on this machine (two displays again, `displays=2`; `evidence/F7-01-run-script.sh`, `logs/F7-01-real/`)
+
+D-03: one look (the waits are skipped; every run is `loaded`: Finder 31–51 %, another session's `gitext` 46 %), 10 real presses per cell, apps copied to names of their own, no other ShareX.
+
+| cell | metric | min | **p50** | max | restarts |
+|---|---|---|---|---|---|
+| tray, before (`08937456`) | `T3e` | 292.7 | **383.6** | 791.6 | 9 |
+| tray, **F7-01 build** | `T3e` | 102.5 | **120.2** | 160.3 | 8 |
+| window open, before | `T3e_window_open` | 95.6 | 118.4 | 174.3 | 4 |
+| window open, F7-01 | `T3e_window_open` | 94.3 | 108.0 | 151.2 | 4 |
+
+F7-01 tray gaps, p50 ms: `pressed→received` **0.4**, `received→grab_started` 1.8, grab 70.8, `done→window_created` **10.2** (was 66.8), `created→first_frame` **36.1** (was 141.4); last display's window created 84.2 (was 241.3). What is left of T3e is the grab (about 71 ms) and the two windows: F7-02's target.
+
+P7-04's open 32.6 ms (second display and load): HEAD tray T3e is 383.6 ms on two displays against 364.4 ms on one, so the second display explains about 19 ms of it.
+
+**Regression checks on the same build:** `idle-real` ×2 (T2a, T2b): `T2a 0.0 %` and `0.0199 %` (hard 0.05), `T2b 0.0167/s` both (hard 1), 9 threads (`logs/F7-01-idle/`); before the build, with the all-platform experiment binary, three idle runs gave 0.0532 / 0.0199 / 0.0 against three baseline runs of 0.0199 / 0.0033 / 0.0033, wake-ups 0 to 0.017/s: not distinguishable at n = 3, one sample above 0.05, which no baseline run reached. `soak-real --runs 1` (35 real captures, 5 real wake/close cycles, i.e. the hidden-to-visible transitions): `S0 43.3 MB, S0' 99.5 MB (+56.17 MB), 35 file(s) saved, 5 wake/close cycle(s)`, so no lost wake and T1c is as before (50–56 MiB). `Clipboard`: `CLIPBOARD LISTING: DIFFERENT`; the change counter rose at 09:48:04 (before the first capture) and 09:52:50 (during the last idle wait) and not during the 35 captures: other programs, not shown by this run (P7-05 attempt 2 was identical on a quiet stretch).
+
+### Full e2e (`cargo xtask e2e`, 143 suites, `logs/F7-01-e2e/`)
+
+- **Run 1 (patch, no hook fix):** 1059 passed, 7 failed. Three are the one-display failures of P7-06. **Four were new** (`s_com_04`, `s_com_05`, `ui_f_1_01_…`, `ui_p_5_01_…`, all "Timed out waiting for node s-com-05…"). A/B on the same machine, throttle restored → 4/4 pass twice; patch → 0/4 and 1/4. Trace of eframe's events (temporary, removed) showed the app idle (0.1–0.3 % CPU), no frame after t = 224 ms, and in the working run the extra frame at ~208 ms from the delayed parked-window repaints: the lost wake of the test hook above. After the hook fix, 4/4 pass three times (`logs/F7-01-ab-layout-parity.txt`).
+- **Run 2 (final):** 1065 passed, **1 failed**, 14 ignored: `idle_frames::the_paused_network_monitor_draws_no_frames` (`8 passes in 4 s … network-monitor … "occluded":true`). `capture_hotkey` 1/1, `app_lifecycle` 53/53, `layout_parity` 155/155; the three one-display failures of P7-06 and the visual ones are gone because the 2560×1440 display is back.
+- **`idle_frames` is unstable on two displays and not because of this change:** alternating the two behaviours in one build (a temporary `EFRAME_THROTTLE` switch, removed), four rounds each, same machine: throttle restored → the suite failed in **4 of 4** rounds (3, 3, 4+, 2 cases); patch → **3 of 4** (4, 2, 1, 0 cases) (`logs/F7-01-idle-frames-ab.txt`); the failing windows are always `"occluded":true`. It passed in both P7-06 runs, when there was one display. **Open for P7-06** (see its row).
+
+`E2E-REPORT.md` carries the dates and results of run 2; the new case has no row, like the P-05 perf case, because the report lists ported `$TS` cases.
+
+**NOT VERIFIED:** (a) Windows and Linux (the patch is not applied on Windows; Linux was not run; G5); (b) T3e goal 100 ms (at 120.2 ms; F7-02, F7-03); (c) a quiet machine (`loaded` throughout); (d) `cargo xtask ci` twice green with two displays (the `idle_frames` instability above); (e) the clipboard check on this build on an idle machine.

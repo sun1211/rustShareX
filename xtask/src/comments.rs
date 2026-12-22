@@ -32,6 +32,8 @@ const SKIPPED_DIRS: &[&str] = &[
     "node_modules",
     "fixtures",
     "spikes",
+    // A patched copy of a third-party crate is not ours to annotate (`vendor/eframe`, plan v7 card F7-01)
+    "vendor",
     "artifacts",
 ];
 

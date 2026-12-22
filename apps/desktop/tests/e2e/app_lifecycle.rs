@@ -2336,6 +2336,74 @@ fn a_region_capture_writes_the_six_capture_marks_in_order() {
     let _ = std::fs::remove_file(&file);
 }
 
+/// The time stamp of the first line that names `mark`, in milliseconds (`[perf] +811.7ms overlay_first_frame`).
+fn mark_ms(lines: &[String], mark: &str) -> f64 {
+    let line = &lines[mark_lines(lines, mark)[0]];
+    // The second word is the stamp
+    let stamp = line.split_whitespace().nth(1).unwrap();
+    stamp
+        .trim_start_matches('+')
+        .trim_end_matches("ms")
+        .parse()
+        .unwrap()
+}
+
+/// Covers: [T3e][F7-01] with the main window hidden to the tray (a `-silent` start) a hotkey reaches the kernel within 10 ms of
+/// the press (`hotkey_pressed` to `hotkey_received`). eframe delays every repaint request of an invisible window by 100 ms, so
+/// until the app takes that delay out the hop is a flat 101 ms (P-05, P7-04); with the window open it is under a millisecond.
+#[test]
+fn a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms() {
+    let file = perf_file("hidden-hop");
+    let layout = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts/single")
+        .canonicalize()
+        .unwrap();
+    let mut options = perf_options(&["-silent"], &file, true);
+    // One fake display, so the capture that the press starts has a screen
+    options.env.push((
+        "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+        layout.to_string_lossy().into_owned(),
+    ));
+    // The hidden main window keeps repainting, which a settle would call busy
+    options.busy_windows = vec!["main".to_owned()];
+    let mut app = Session::start(&options).unwrap();
+    // 1. The hotkeys are registered with the OS fake before one can be pressed
+    wait_for(Duration::from_secs(15), "registered hotkeys", || {
+        accelerators_of(&mut app.client).ok().filter(|a| !a.is_empty())
+    })
+    .unwrap();
+    // 2. The start has settled: the tray is up and nothing is drawn any more (the marks of the start are in the file)
+    wait_for(Duration::from_secs(15), "the tray_ready mark", || {
+        (!mark_lines(&perf_lines(&file), "tray_ready").is_empty()).then_some(())
+    })
+    .unwrap();
+    std::thread::sleep(Duration::from_secs(2));
+    // 3. Ctrl+Option+1 is the region capture; the press goes through the same sink as a real one
+    assert!(press_accelerator(&mut app.client, "Control+Alt+1").unwrap());
+    wait_for(Duration::from_secs(15), "the overlay_first_frame mark", || {
+        (!mark_lines(&perf_lines(&file), "overlay_first_frame").is_empty()).then_some(())
+    })
+    .unwrap();
+    // 4. The hop from the OS callback to the kernel's handling of the press
+    let lines = perf_lines(&file);
+    let hop = mark_ms(&lines, "hotkey_received") - mark_ms(&lines, "hotkey_pressed");
+    println!("hotkey_pressed to hotkey_received with the main window hidden: {hop:.1} ms");
+    // Escape closes the overlay after its input delay
+    std::thread::sleep(Duration::from_millis(700));
+    app.client
+        .call(
+            "ui.key",
+            json!({ "key": "Escape", "viewport": "region-overlay-1" }),
+        )
+        .unwrap();
+    app.close();
+    let _ = std::fs::remove_file(&file);
+    assert!(
+        hop <= 10.0,
+        "the press took {hop:.1} ms to reach the kernel with the main window hidden; the limit is 10 ms: {lines:?}"
+    );
+}
+
 /// Covers: [P2b] after a silent start `app.counters` lists the seven counters the app registers (their values belong to the
 /// cards that count the events)
 #[test]

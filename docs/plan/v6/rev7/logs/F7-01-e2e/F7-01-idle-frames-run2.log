@@ -1,0 +1,31 @@
+    Finished `e2e` profile [optimized] target(s) in 0.31s
+     Running tests/e2e/idle_frames.rs (target/e2e/build/sharex-desktop/e7c4fe041f61eeca/out/idle_frames-e7c4fe041f61eeca)
+
+running 11 tests
+test a_task_that_waits_for_its_upload_draws_no_frames ... ok
+test a_toast_draws_frames_only_while_it_fades ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`
+test a_window_covered_by_another_app_draws_no_frames ... ignored, known FAIL, card U-05 is PARKED until the parked toast and dialog windows go (design B, card U-21): run it with `cargo test --profile e2e -p sharex-desktop --features e2e --test idle_frames -- --ignored --exact a_window_covered_by_another_app_draws_no_frames`
+test five_seconds_after_start_no_frame_is_drawn ... ok
+test the_idle_auto_capture_window_draws_no_frames ... ok
+test the_idle_gif_trimmer_draws_no_frames ... ok
+test the_idle_scrolling_capture_window_draws_no_frames ... FAILED
+test the_idle_video_converter_draws_no_frames ... ok
+test the_idle_video_thumbnailer_draws_no_frames ... ok
+test the_idle_video_trimmer_draws_no_frames ... ok
+test the_paused_network_monitor_draws_no_frames ... ok
+
+failures:
+
+---- the_idle_scrolling_capture_window_draws_no_frames stdout ----
+
+thread 'the_idle_scrolling_capture_window_draws_no_frames' (8301234) panicked at apps/desktop/tests/e2e/idle_frames.rs:557:13:
+called `Result::unwrap()` on an `Err` value: "4 passes in 4 s with the scrolling-capture window at rest; windows: [{\"name\":\"dialog\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"dialog\"},{\"name\":\"main\",\"occluded\":false,\"repaint_ms\":52877,\"title\":\"ShareX\"},{\"name\":\"scrolling-capture\",\"occluded\":true,\"repaint_ms\":null,\"title\":\"scrolling-capture\"},{\"name\":\"toast\",\"occluded\":null,\"repaint_ms\":null,\"title\":\"toast\"}]"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_idle_scrolling_capture_window_draws_no_frames
+
+test result: FAILED. 8 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 68.02s
+
+error: test failed, to rerun pass `-p sharex-desktop --test idle_frames`

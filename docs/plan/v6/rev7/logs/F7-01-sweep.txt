@@ -1,0 +1,13 @@
+fmt ok
+    Checking sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 34.36s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.57s
+xtask comments: ok (2097 files, 0 baseline exceptions)
+xtask status: up to date
+    Checking sharex-cli v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 00s
+test result: ok. 106 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.01s
+test result: ok. 58 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.48s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.71s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.87s

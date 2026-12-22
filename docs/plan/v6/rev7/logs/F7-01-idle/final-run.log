@@ -1,0 +1,30 @@
+started 2026-12-22 09:34:37
+=== idle cell f701a (b2975fc5-f701) 09:34:37
+exit code 0
+xtask: quiet check: try 1 of 1: load: 9:34  up 1 day,  1:47, 2 users, load averages: 3.77 4.25 4.85; busiest: Finder (pid 513) 49.8 %, WindowServer (pid 200) 32.8 %, Code Helper (Ren (pid 668) 25.9 %, kernel_task (pid 0)
+xtask resource: idle-real on /Users/tam/sharex-v7-runs/F7-01-idle-final/sharex-desktop-f701i-f701a (1 run(s))
+[idle-real run 1] +5s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 108.8 MB, cpu 350 ms, threads 14, fds 44
+[idle-real run 1] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 108.7 MB, cpu 350 ms, threads 9, fds 44
+[idle-real run 1] +30s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 107.3 MB, cpu 350 ms, threads 9, fds 44
+[idle-real run 1] +60s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 107.3 MB, cpu 350 ms, threads 8, fds 44
+[idle-real run 1] +90s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 107.5 MB, cpu 370 ms, threads 8, fds 44
+[idle-real run 1] window 300.8 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 5 in 300 s (0.02/s, 9 since the start), power 0
+[idle-real run 1] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 89.7 MB, cpu 370 ms, threads 7, fds 44
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-01-idle-final/f701a/idle-real.json
+load: quiet=False tries=1
+  run 1 {'T2a': 0.0, 'T2b': 0.0167, 'T2d': 9.0, 'wakeups_per_s': 0.0167}
+=== idle cell f701b (b2975fc5-f701) 09:41:12
+exit code 0
+xtask: quiet check: try 1 of 1: load: 9:41  up 1 day,  1:53, 2 users, load averages: 8.51 5.57 5.13; busiest: Finder (pid 513) 56.0 %, WindowServer (pid 200) 38.8 %, Code Helper (Ren (pid 669) 20.1 %, Code Helper (Ren (p
+xtask resource: idle-real on /Users/tam/sharex-v7-runs/F7-01-idle-final/sharex-desktop-f701i-f701b (1 run(s))
+[idle-real run 1] +5s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.1 MB, cpu 350 ms, threads 14, fds 44
+[idle-real run 1] +15s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 108.9 MB, cpu 350 ms, threads 9, fds 44
+[idle-real run 1] +30s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 108.9 MB, cpu 350 ms, threads 9, fds 44
+[idle-real run 1] +60s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 108.9 MB, cpu 350 ms, threads 8, fds 44
+[idle-real run 1] +90s: footprint 40.0 MB, Malloc Large 0.0 MB, rss 109.1 MB, cpu 380 ms, threads 8, fds 44
+[idle-real run 1] window 300.8 s: cpu 60 ms (0.0199 %), top cpu 0 %, wake-ups 5 in 300 s (0.02/s, 6 since the start), power 0
+[idle-real run 1] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 70.7 MB, cpu 440 ms, threads 7, fds 44
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-01-idle-final/f701b/idle-real.json
+load: quiet=False tries=1
+  run 1 {'T2a': 0.0199, 'T2b': 0.0167, 'T2d': 9.0, 'wakeups_per_s': 0.0167}
+done 09:47:47; processes left: []

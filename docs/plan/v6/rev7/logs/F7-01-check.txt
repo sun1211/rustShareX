@@ -1,0 +1,4 @@
+== base-tray
+FAIL  T3e: 383.30 ms is above the hard gate 150 ms (scenario hotkey-real; min 292.70 / median 383.30 / max 791.60; loaded)
+== f701-tray
+warn  T3e: 119.90 ms is above the goal 100 ms (scenario hotkey-real; min 102.50 / median 119.90 / max 160.30; loaded)

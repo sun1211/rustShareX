@@ -1,0 +1,8 @@
+round 1 A-throttle: test the_idle_auto_capture_window_draws_no_frames ... FAILED test the_idle_scrolling_capture_window_draws_no_frames ... FAILED test the_idle_video_thumbnailer_draws_no_frames ... FAILED test result: FAILED. 6 passed; 3 failed; 2 i
+round 1 B-patched: test five_seconds_after_start_no_frame_is_drawn ... FAILED test the_idle_gif_trimmer_draws_no_frames ... FAILED test the_idle_video_converter_draws_no_frames ... FAILED test the_idle_video_trimmer_draws_no_frames ... FAILED test r
+round 2 A-throttle: test a_task_that_waits_for_its_upload_draws_no_frames ... FAILED test the_idle_gif_trimmer_draws_no_frames ... FAILED test the_paused_network_monitor_draws_no_frames ... FAILED test result: FAILED. 6 passed; 3 failed; 2 ignored; 0
+round 2 B-patched: test five_seconds_after_start_no_frame_is_drawn ... FAILED test the_idle_video_converter_draws_no_frames ... FAILED test result: FAILED. 7 passed; 2 failed; 2 ignored; 0 measured; 0 filtered out; finished in 70.00s 
+round 3 A-throttle: test a_task_that_waits_for_its_upload_draws_no_frames ... FAILED test five_seconds_after_start_no_frame_is_drawn ... FAILED test the_idle_gif_trimmer_draws_no_frames ... FAILED test the_idle_scrolling_capture_window_draws_no_frame
+round 3 B-patched: test the_idle_scrolling_capture_window_draws_no_frames ... FAILED test result: FAILED. 8 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 68.47s 
+round 4 A-throttle: test the_idle_gif_trimmer_draws_no_frames ... FAILED test the_idle_video_converter_draws_no_frames ... FAILED test result: FAILED. 7 passed; 2 failed; 2 ignored; 0 measured; 0 filtered out; finished in 68.48s 
+round 4 B-patched: test result: ok. 9 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 68.67s 

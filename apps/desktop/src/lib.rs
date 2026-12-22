@@ -730,7 +730,7 @@ fn show(
             e2e::register_upload_dialogs(Arc::clone(&upload_dialogs));
             // The same for the dialogs no product flow asks yet (select box, error window)
             #[cfg(feature = "e2e")]
-            let prompt_hook = Arc::new(e2e::PromptHook::default());
+            let prompt_hook = Arc::new(e2e::PromptHook::new(waker.as_fn()));
             #[cfg(feature = "e2e")]
             e2e::register_prompt_hook(Arc::clone(&prompt_hook));
             // Step 12: the control channel, only in an e2e build and only when both variables are set

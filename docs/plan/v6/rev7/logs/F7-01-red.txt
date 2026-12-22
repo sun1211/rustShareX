@@ -1,0 +1,17 @@
+
+running 1 test
+test a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms ... hotkey_pressed to hotkey_received with the main window hidden: 102.5 ms
+
+thread 'a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms' (6400984) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:2401:5:
+the press took 102.5 ms to reach the kernel with the main window hidden; the limit is 10 ms: ["[perf] +0.0ms main_entered", "[perf] +42.3ms kernel_ready", "[perf] +679.7ms tray_ready", "[perf] +680.3ms ui_ready", "[perf] +2893.9ms hotkey_pressed", "[perf] +299
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 52 filtered out; finished in 4.17s
+
+error: test failed, to rerun pass `-p sharex-desktop --test app_lifecycle`
