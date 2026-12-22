@@ -514,3 +514,32 @@ Green on HEAD: `cargo test -p sx-platform capture` → 9 passed (`logs/K7-01/K7-
 **Not done, and why (a deviation the owner may overrule):** step 2 (`CGBitmapContext`) is not implemented. The goal it serves (one buffer per display) is already met, it saves at most 4 ms, and it would replace the validated K-01 path (padded rows, premultiplied cursors, channel orders) with a second one. If the owner wants it anyway: E3 in `experiments.txt` is the working draw (`NoneSkipLast`, the image's colour space).
 
 **Verdict: PARTIAL.** NOT VERIFIED: the card's own evidence file repeated on HEAD (`alloc-trace` build: `CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=none cargo build --release -p sharex-desktop --features alloc-trace`, then a press with `SHAREX_ALLOC_TRACE_FILE`); the grab hop on a quiet machine (D-03); 4K; the Windows and Linux capturers (not touched).
+
+## K7-02 · Give memory back after a session (2026-12-22) — PARTIAL: no sub-step has a measured gain, no code kept
+
+**Criteria (card):** after an editor or capture session the footprint returns to ≤ S0 + 3 MB. Steps, each its own commit and measured: (a) Skia cache limits + purge on editor close; (b) `MemoryRelief` + `malloc_zone_pressure_relief(NULL, 0)` at idle settle points; (c) destroy the editor viewport on close instead of hiding it. Fallback: a sub-step with no measured gain is reverted and recorded; still above +3 MB → PARTIAL, U7-03 continues.
+
+**Red today** (the card's e2e cases exist already, `#[ignore]`d "quiet only"; run as written with `cargo test --profile e2e -p sharex-desktop --features e2e --test idle_release <case> -- --ignored --nocapture`, machine `loaded`, 2 displays; `logs/K7-02/red-*.txt`):
+
+| case | S0 | S0' (90 s later) | growth | limit |
+|---|---|---|---|---|
+| `five_editor_sessions_grow_the_footprint_by_at_most_5_mb`, run 1 | 45.0 MB | 127.0 MB | **+82.0 MB** | 5 |
+| same, run 2 (scratch build, `exp1-skia-and-vmmap.txt`) | 44.0 | 60.0 | **+16.0** | 5 |
+| same, run 3 (scratch build, `exp2-relief.txt`) | 45.0 | 126.0 | **+81.0** | 5 |
+| `an_idle_app_returns_to_its_start_footprint_and_draws_no_frame` (7 captures) | 133.0 | 138.0 | **+5.0** (frames 669 → 669) | 3 |
+| same, with the relief thread (`exp3-…`) | 132.0 | 139.0 | **+7.0** (frames 1107 → 1107) | 3 |
+
+The growth jumps between runs (+82, +16, +81; E-20 saw +77, +212, +17). The footprint categories explain it (`footprint -p`, S0' of run 1): **Malloc Large 63 MB in 2 regions** (0 at S0), Malloc Small 22 → 31 MB, graphics (unmapped) 2 → 11 MB, IOSurface unchanged 5.2 MB. `vmmap -w` of run 3 (`exp2-vmmap-s0prime-malloc-lines.txt`): `Malloc Large (empty)  7242c00000-7244ba8000 [ 31.7M 0K 0K 31.6M]` and `…7244c00000-7246bb0000 [ 31.7M 0K 0K 31.7M]`: two freed 31.7 MiB blocks that libmalloc keeps, resident 0, dirty 0, **swapped 63.3 MB**, which the footprint counts. Run 2 had no such regions (S0' categories: Malloc Small 28 MB, graphics 11 MB, no Malloc Large) and still grew +16 MB. E-20 traced the 31.7 MiB blocks to macOS itself: a system font file decrypted into a `CFData` that doubles up to 31.7 MiB (`libFontParser … __CFDataGrow → realloc → xzm_malloc_large_huge`) every time a normal window draws its title bar and menu text; libmalloc's timer gives the blocks back at a time the app does not control.
+
+**(a) Skia caches: nothing to give back.** Scratch log inside the app at the editor's release (60 s after the last close; `exp2-skia-and-relief-at-release.txt`): `on_release: skia resource cache used 0 limit 33554432; font cache used 0 limit 2097152`. The raster library holds 0 B in both caches, so a purge frees nothing and lower limits change nothing. Not built, not committed (the card's fallback).
+
+**(b) `malloc_zone_pressure_relief`: freed nothing in 9 of 9 calls.** Scratch call in the app, footprint read with `proc_pid_rusage` before and after:
+- at the editor's release, run 3 (+81 MB, the 63.3 MB of empty large blocks present): `relief: footprint before 131695672 after 131695672 relief returned 0`;
+- every 15 s through the 7-capture case (`exp3-relief-idle.txt`, 8 calls from t+15 s to t+120 s, the captures end near t+45 s): `t+ 45s footprint before 145720328 after 145720328 relief returned 0` … `t+120s footprint before 145228808 after 145228808 relief returned 0`.
+This is the third independent result: E-20 (`S0' 258 MB` unchanged) and the research note (2 of 12 runs). Not built (no trait, no settle hook, no test, as the card's own fallback says), not committed.
+
+**(c) Destroy the viewport on close instead of hiding it: not tried, reasoned only.** `crates/shell-core/src/viewports.rs` already releases a closed window's native window after `IDLE_RELEASE` (60 s, issue 005) and the gate reads the footprint 90 s after the last close, so destroying at the close moves nothing at S0'. In run 2 the window was released and 9 MB of graphics memory (unmapped) was still there, so the viewport is not what holds it. **NOT VERIFIED by a run**; command if wanted: the editor-cycles case with `IDLE_RELEASE` set to 0 in a scratch build, and compare `Owned physical footprint (unmapped) (graphics)`.
+
+**Result.** The card's accept line (≤ S0 + 3 MB) is not met and none of its three sub-steps helps, measured in the app that is the unit under test. What is left is system memory (the font-parser blocks libmalloc keeps, +63 MB when they are still there), +6 MB Malloc Small and +9 MB of graphics. A fix that changes the app (not a call at idle) belongs to the owner decision D14 of rev 6 (options listed in `handoffs/E-20.md` §6) and to U7-03, as the card says. No tree change; the three scratch edits were reverted (`git status` shows only these logs). Editor reopen time is unchanged (nothing changed).
+
+**Verdict: PARTIAL.** NOT VERIFIED: sub-step (c) by a run; the release build (`soak-real`, five RR-6/RR-7 cycles; the e2e profile is not the release binary and the editor cannot be opened on a release build without the e2e hooks); a quiet machine (D-03); the same cases on Windows/Linux (different allocators and font stacks).

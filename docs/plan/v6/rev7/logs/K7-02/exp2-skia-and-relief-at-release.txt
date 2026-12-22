@@ -1,0 +1,2 @@
+on_release: skia resource cache used 0 limit 33554432; font cache used 0 limit 2097152
+relief: footprint before 131695672 after 131695672 relief returned 0

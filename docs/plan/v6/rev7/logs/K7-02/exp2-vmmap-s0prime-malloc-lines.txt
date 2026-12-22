@@ -1,0 +1,9 @@
+REGION TYPE                    START - END         [ VSIZE  RSDNT  DIRTY   SWAP] PRT/MAX SHRMOD PURGE    REGION DETAIL
+REGION TYPE                    START - END         [ VSIZE  RSDNT  DIRTY   SWAP] PRT/MAX SHRMOD PURGE    REGION DETAIL
+Malloc Large (empty)       7242c00000-7244ba8000   [ 31.7M     0K     0K  31.6M] rw-/rwx SM=PRV  
+Malloc Large (empty)       7244c00000-7246bb0000   [ 31.7M     0K     0K  31.7M] rw-/rwx SM=PRV  
+REGION TYPE                        SIZE     SIZE     SIZE     SIZE     SIZE     SIZE     SIZE    COUNT (non-coalesced) 
+Malloc Large (empty)              63.3M       0K       0K    63.3M       0K       0K       0K        2         see MALLOC ZONE table below
+TOTAL                            388.9G   384.9M    1649K   124.0M       0K    7248K    6848K     6541 
+TOTAL, minus reserved VM space   388.9G   384.9M    1649K   124.0M       0K    7248K    6848K     6541 
+TOTAL                                       74.1M        96K        96K      31.1M     114893      22.5M      8902K     28%     109

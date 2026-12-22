@@ -1,0 +1,8 @@
+t+  15s footprint before 138413064 after 138413064 relief returned 0
+t+  30s footprint before 138413064 after 138413064 relief returned 0
+t+  45s footprint before 145720328 after 145720328 relief returned 0
+t+  60s footprint before 145622024 after 145622024 relief returned 0
+t+  75s footprint before 145425416 after 145425416 relief returned 0
+t+  90s footprint before 145327112 after 145327112 relief returned 0
+t+ 105s footprint before 145228808 after 145228808 relief returned 0
+t+ 120s footprint before 145228808 after 145228808 relief returned 0

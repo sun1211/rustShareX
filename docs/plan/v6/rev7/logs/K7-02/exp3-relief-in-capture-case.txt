@@ -1,0 +1,17 @@
+
+running 1 test
+test an_idle_app_returns_to_its_start_footprint_and_draws_no_frame ... idle return: S0 132.0 MB, after 139.0 MB, growth +7.0 MB, frames Some(1107) to Some(1107)
+
+thread 'an_idle_app_returns_to_its_start_footprint_and_draws_no_frame' (13599703) panicked at apps/desktop/tests/e2e/idle_release.rs:331:29:
+after 7 captures and 90 s the footprint is 7.0 MB over its start (S0 132.0); the limit is 3 MB
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    an_idle_app_returns_to_its_start_footprint_and_draws_no_frame
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 134.45s
+
+error: test failed, to rerun pass `-p sharex-desktop --test idle_release`

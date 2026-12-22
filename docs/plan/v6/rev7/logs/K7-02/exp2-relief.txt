@@ -1,0 +1,44 @@
+
+running 1 test
+test five_editor_sessions_grow_the_footprint_by_at_most_5_mb ... S0 categories:
+22 MB        0 B          0 B         19    Malloc Small
+5216 KB        0 B          0 B          6    IOSurface
+3888 KB        0 B          0 B         41    Untagged
+2272 KB        0 B          0 B         15    Owned physical footprint (unmapped) (graphics)
+1851 KB        0 B          0 B       1005    __DATA_DIRTY
+1725 KB        0 B          0 B       1026    __DATA
+1280 KB        0 B          0 B       1072    __DATA_CONST
+1200 KB        0 B          0 B         66    IOAccelerator (graphics)
+1104 KB        0 B          0 B          5    CG Image
+960 KB        0 B          0 B         12    Malloc Metadata
+editor cycle 0: open 273.0 MB
+editor cycle 1: open 275.0 MB
+editor cycle 2: open 279.0 MB
+editor cycle 3: open 273.0 MB
+editor cycle 4: open 275.0 MB
+S0' categories:
+63 MB        0 B          0 B          2    Malloc Large
+30 MB        0 B          0 B         21    Malloc Small
+11 MB        0 B          0 B         25    Owned physical footprint (unmapped) (graphics)
+5216 KB        0 B          0 B          7    IOSurface
+3888 KB        0 B          0 B         41    Untagged
+1851 KB        0 B          0 B       1005    __DATA_DIRTY
+1725 KB        0 B          0 B       1026    __DATA
+1552 KB        0 B          0 B         99    IOAccelerator (graphics)
+1280 KB        0 B          0 B       1072    __DATA_CONST
+1104 KB        0 B          0 B          5    CG Image
+editor cycles: S0 45.0 MB, S0' 126.0 MB, growth +81.0 MB
+
+thread 'five_editor_sessions_grow_the_footprint_by_at_most_5_mb' (13217256) panicked at apps/desktop/tests/e2e/idle_release.rs:260:29:
+5 editor sessions grew the footprint by 81.0 MB (S0 45.0, after 126.0); the limit is 5 MB
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    five_editor_sessions_grow_the_footprint_by_at_most_5_mb
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 133.84s
+
+error: test failed, to rerun pass `-p sharex-desktop --test idle_release`
