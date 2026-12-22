@@ -1,0 +1,227 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e
+   Compiling rustls v0.23.46
+   Compiling russh v0.65.4
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling suppaftp v13.0.0
+   Compiling lettre v0.11.24
+   Compiling ureq v3.5.2
+   Compiling sx-platform v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/platform)
+   Compiling sx-kernel v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/kernel)
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+   Compiling sx-feature-tray v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tray)
+   Compiling sx-shell-core v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell-core)
+   Compiling sx-feature-appearance v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/appearance)
+   Compiling sx-feature-hotkeys v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/hotkeys)
+   Compiling sx-feature-recent v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recent)
+   Compiling sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+   Compiling sx-feature-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/capture)
+   Compiling sx-feature-jobs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/jobs)
+   Compiling sx-feature-logs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/logs)
+   Compiling sx-feature-workflows v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/workflows)
+   Compiling sx-feature-remote-storage v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/remote-storage)
+   Compiling sx-feature-permissions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/permissions)
+   Compiling sx-feature-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-image)
+   Compiling sx-feature-update v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/update)
+   Compiling sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+   Compiling sx-feature-viewer v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/viewer)
+   Compiling sx-feature-recording v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/recording)
+   Compiling sx-feature-main-window v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/main-window)
+   Compiling sx-feature-auto-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/auto-capture)
+   Compiling sx-feature-pin v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/pin)
+   Compiling sx-feature-tools-screen v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-screen)
+   Compiling sx-feature-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/effects)
+   Compiling sx-feature-settings v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/settings)
+   Compiling sx-feature-tasks v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tasks)
+   Compiling sx-feature-actions-toolbar v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions-toolbar)
+   Compiling sx-feature-notifications v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/notifications)
+   Compiling sx-feature-tools-data v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-data)
+   Compiling sx-feature-history v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/history)
+   Compiling sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+   Compiling sx-feature-print v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/print)
+   Compiling sx-feature-tools-video v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-video)
+   Compiling sx-feature-upload v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/upload)
+   Compiling sx-feature-watch-folders v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/watch-folders)
+   Compiling sx-feature-recovery v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recovery)
+   Compiling sx-feature-integration v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/integration)
+   Compiling sx-feature-actions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions)
+   Compiling sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5m 14s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_capture -- --test-threads=1
+
+running 1 test
+test s_cap_01_region_capture_overlay ... FAILED
+
+failures:
+
+---- s_cap_01_region_capture_overlay stdout ----
+
+thread 's_cap_01_region_capture_overlay' (17075605) panicked at apps/desktop/tests/e2e/visual_capture.rs:157:6:
+called `Result::unwrap()` on an `Err` value: "s-cap-01 (light) differs from its baseline in 6.78% of pixels; s-cap-01 (dark) differs from its baseline in 6.78% of pixels"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    s_cap_01_region_capture_overlay
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.53s
+
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling russh v0.65.4
+   Compiling lettre v0.11.24
+   Compiling ureq v3.5.2
+   Compiling sx-platform v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/platform)
+   Compiling sx-kernel v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/kernel)
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+   Compiling sx-feature-tray v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tray)
+   Compiling sx-shell-core v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell-core)
+   Compiling sx-feature-hotkeys v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/hotkeys)
+   Compiling sx-feature-recent v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recent)
+   Compiling sx-feature-actions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions)
+   Compiling sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+   Compiling sx-feature-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/capture)
+   Compiling sx-feature-remote-storage v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/remote-storage)
+   Compiling sx-feature-workflows v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/workflows)
+   Compiling sx-feature-permissions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/permissions)
+   Compiling sx-feature-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-image)
+   Compiling sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+   Compiling sx-feature-actions-toolbar v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions-toolbar)
+   Compiling sx-feature-update v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/update)
+   Compiling sx-feature-recording v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/recording)
+   Compiling sx-feature-viewer v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/viewer)
+   Compiling sx-feature-main-window v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/main-window)
+   Compiling sx-feature-pin v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/pin)
+   Compiling sx-feature-tools-screen v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-screen)
+   Compiling sx-feature-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/effects)
+   Compiling sx-feature-settings v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/settings)
+   Compiling sx-feature-tasks v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tasks)
+   Compiling sx-feature-notifications v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/notifications)
+   Compiling sx-feature-tools-data v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-data)
+   Compiling sx-feature-history v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/history)
+   Compiling sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+   Compiling sx-feature-print v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/print)
+   Compiling sx-feature-tools-video v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-video)
+   Compiling sx-feature-auto-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/auto-capture)
+   Compiling sx-feature-upload v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/upload)
+   Compiling sx-feature-logs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/logs)
+   Compiling sx-feature-appearance v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/appearance)
+   Compiling sx-feature-jobs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/jobs)
+   Compiling sx-feature-recovery v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recovery)
+   Compiling sx-feature-watch-folders v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/watch-folders)
+   Compiling sx-feature-integration v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/integration)
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5m 31s
+     Running tests/e2e/visual_capture.rs (target/e2e/build/sharex-desktop/a4c4ba4d652615fd/out/visual_capture-a4c4ba4d652615fd)
+error: test failed, to rerun pass `-p sharex-desktop --test visual_capture`
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_common -- --test-threads=1
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5.72s
+     Running tests/e2e/visual_common.rs (target/e2e/build/sharex-desktop/d9c83c27c6f3d513/out/visual_common-d9c83c27c6f3d513)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_editor -- --test-threads=1
+
+running 8 tests
+test s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation ... FAILED
+test s_ed_02_start_screen_and_s_ed_03_new_image ... FAILED
+test s_ed_05_insert_image_s_ed_06_emoji_picker ... ok
+test s_ed_07_effect_parameter_dialog ... FAILED
+test s_ed_08_toolbar_customization ... FAILED
+test s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation ... FAILED
+test s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options ... FAILED
+test s_view_01_the_image_viewer_on_a_grey_picture ... FAILED
+
+failures:
+
+---- s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation stdout ----
+
+thread 's_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation' (17079190) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-04 (dark) differs from its baseline in 0.22% of pixels
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- s_ed_02_start_screen_and_s_ed_03_new_image stdout ----
+
+thread 's_ed_02_start_screen_and_s_ed_03_new_image' (17079574) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-03 (dark) differs from its baseline in 0.25% of pixels
+
+---- s_ed_07_effect_parameter_dialog stdout ----
+
+thread 's_ed_07_effect_parameter_dialog' (17080741) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-07a (dark) differs from its baseline in 0.36% of pixels
+
+---- s_ed_08_toolbar_customization stdout ----
+
+thread 's_ed_08_toolbar_customization' (17081284) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-08 (dark) differs from its baseline in 0.81% of pixels
+
+---- s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation stdout ----
+
+thread 's_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation' (17082010) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-fx-01 (dark) differs from its baseline in 100.00% of pixels
+
+---- s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options stdout ----
+
+thread 's_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options' (17082340) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-pin-02 (dark) differs from its baseline in 100.00% of pixels
+
+---- s_view_01_the_image_viewer_on_a_grey_picture stdout ----
+
+thread 's_view_01_the_image_viewer_on_a_grey_picture' (17083307) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-view-01 (dark) differs from its baseline in 100.00% of pixels
+
+
+failures:
+    s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation
+    s_ed_02_start_screen_and_s_ed_03_new_image
+    s_ed_07_effect_parameter_dialog
+    s_ed_08_toolbar_customization
+    s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation
+    s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options
+    s_view_01_the_image_viewer_on_a_grey_picture
+
+test result: FAILED. 1 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 65.76s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.18s
+     Running tests/e2e/visual_editor.rs (target/e2e/build/sharex-desktop/82849cc7f78ddd8f/out/visual_editor-82849cc7f78ddd8f)
+error: test failed, to rerun pass `-p sharex-desktop --test visual_editor`
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_pipeline -- --test-threads=1
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5.02s
+     Running tests/e2e/visual_pipeline.rs (target/e2e/build/sharex-desktop/a30388651bc65b0b/out/visual_pipeline-a30388651bc65b0b)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_settings -- --test-threads=1
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4.85s
+     Running tests/e2e/visual_settings.rs (target/e2e/build/sharex-desktop/c6264cfa4f6a56c5/out/visual_settings-c6264cfa4f6a56c5)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_shell -- --test-threads=1
+
+running 3 tests
+test s_shell_01_main_window_with_its_hotkey_empty_state ... ok
+test s_shell_02_navigation_rail ... ok
+test s_shell_03_tools_flyout ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 7.26s
+     Running tests/e2e/visual_shell.rs (target/e2e/build/sharex-desktop/8f8946106aa735d1/out/visual_shell-8f8946106aa735d1)
+xtask e2e: 6 suite(s), 12 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask e2e: failing suite(s): visual_capture, visual_editor
+exit 1

@@ -1,0 +1,21 @@
+[profile.release.package.russh]
+opt-level = "s"
+
+[profile.release.package.rustls]
+opt-level = "s"
+
+[profile.release.package.lettre]
+opt-level = "s"
+
+[profile.release.package.rxing]
+opt-level = "s"
+
+[profile.release.package.naga]
+opt-level = "s"
+
+[profile.release.package.zip]
+opt-level = "s"
+
+[profile.release.package.sx-uploaders]
+opt-level = "s"
+

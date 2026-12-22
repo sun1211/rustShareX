@@ -1,0 +1,134 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e
+    Finished `e2e` profile [optimized] target(s) in 0.35s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_capture -- --test-threads=1
+
+running 1 test
+test s_cap_01_region_capture_overlay ... FAILED
+
+failures:
+
+---- s_cap_01_region_capture_overlay stdout ----
+
+thread 's_cap_01_region_capture_overlay' (17024595) panicked at apps/desktop/tests/e2e/visual_capture.rs:157:6:
+called `Result::unwrap()` on an `Err` value: "s-cap-01 (light) differs from its baseline in 6.78% of pixels; s-cap-01 (dark) differs from its baseline in 6.78% of pixels"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    s_cap_01_region_capture_overlay
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.77s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.41s
+     Running tests/e2e/visual_capture.rs (target/e2e/build/sharex-desktop/37c42bc948255005/out/visual_capture-37c42bc948255005)
+error: test failed, to rerun pass `-p sharex-desktop --test visual_capture`
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_common -- --test-threads=1
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5.22s
+     Running tests/e2e/visual_common.rs (target/e2e/build/sharex-desktop/78c640fbd0cd1c9f/out/visual_common-78c640fbd0cd1c9f)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_editor -- --test-threads=1
+
+running 8 tests
+test s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation ... FAILED
+test s_ed_02_start_screen_and_s_ed_03_new_image ... FAILED
+test s_ed_05_insert_image_s_ed_06_emoji_picker ... ok
+test s_ed_07_effect_parameter_dialog ... FAILED
+test s_ed_08_toolbar_customization ... FAILED
+test s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation ... FAILED
+test s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options ... FAILED
+test s_view_01_the_image_viewer_on_a_grey_picture ... FAILED
+
+failures:
+
+---- s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation stdout ----
+
+thread 's_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation' (17027054) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-04 (dark) differs from its baseline in 0.22% of pixels
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- s_ed_02_start_screen_and_s_ed_03_new_image stdout ----
+
+thread 's_ed_02_start_screen_and_s_ed_03_new_image' (17027502) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-03 (dark) differs from its baseline in 0.25% of pixels
+
+---- s_ed_07_effect_parameter_dialog stdout ----
+
+thread 's_ed_07_effect_parameter_dialog' (17028610) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-07a (dark) differs from its baseline in 0.36% of pixels
+
+---- s_ed_08_toolbar_customization stdout ----
+
+thread 's_ed_08_toolbar_customization' (17029119) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-ed-08 (dark) differs from its baseline in 0.81% of pixels
+
+---- s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation stdout ----
+
+thread 's_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation' (17029471) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-fx-01 (dark) differs from its baseline in 100.00% of pixels
+
+---- s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options stdout ----
+
+thread 's_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options' (17029725) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-pin-02 (dark) differs from its baseline in 100.00% of pixels
+
+---- s_view_01_the_image_viewer_on_a_grey_picture stdout ----
+
+thread 's_view_01_the_image_viewer_on_a_grey_picture' (17030997) panicked at crates/e2e-client/src/editor.rs:397:29:
+s-view-01 (dark) differs from its baseline in 100.00% of pixels
+
+
+failures:
+    s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation
+    s_ed_02_start_screen_and_s_ed_03_new_image
+    s_ed_07_effect_parameter_dialog
+    s_ed_08_toolbar_customization
+    s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation
+    s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options
+    s_view_01_the_image_viewer_on_a_grey_picture
+
+test result: FAILED. 1 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 66.21s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.11s
+     Running tests/e2e/visual_editor.rs (target/e2e/build/sharex-desktop/10116c3265e7e141/out/visual_editor-10116c3265e7e141)
+error: test failed, to rerun pass `-p sharex-desktop --test visual_editor`
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_pipeline -- --test-threads=1
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5.03s
+     Running tests/e2e/visual_pipeline.rs (target/e2e/build/sharex-desktop/82d83cf8b0a73bc2/out/visual_pipeline-82d83cf8b0a73bc2)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_settings -- --test-threads=1
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4.76s
+     Running tests/e2e/visual_settings.rs (target/e2e/build/sharex-desktop/793ab3c645efe6ac/out/visual_settings-793ab3c645efe6ac)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_shell -- --test-threads=1
+
+running 3 tests
+test s_shell_01_main_window_with_its_hotkey_empty_state ... ok
+test s_shell_02_navigation_rail ... ok
+test s_shell_03_tools_flyout ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 6.98s
+     Running tests/e2e/visual_shell.rs (target/e2e/build/sharex-desktop/2c7daea5fa69e506/out/visual_shell-2c7daea5fa69e506)
+xtask e2e: 6 suite(s), 12 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask e2e: failing suite(s): visual_capture, visual_editor
+exit 1

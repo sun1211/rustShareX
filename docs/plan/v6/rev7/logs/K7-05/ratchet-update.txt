@@ -1,0 +1,1 @@
+xtask resource: the size ratchet of xtask/budgets/resource.toml is now 49.39 MB

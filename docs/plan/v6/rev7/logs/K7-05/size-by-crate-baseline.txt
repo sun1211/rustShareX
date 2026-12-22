@@ -1,0 +1,29 @@
+xtask resource: size on /Users/tam/sharex-v7-bins/sharex-desktop-k705-sym (1 run(s))
+[size] code size by crate (29542156 B of `__text` attributed):
+[size]     3.34 MB  (C, ObjC, system)
+[size]     3.09 MB  core
+[size]     1.39 MB  sx_kernel
+[size]     1.19 MB  sx_effects
+[size]     1.17 MB  sx_ui_kit
+[size]     0.91 MB  alloc
+[size]     0.90 MB  naga
+[size]     0.81 MB  egui
+[size]     0.59 MB  std
+[size]     0.57 MB  sx_feature_tasks
+[size]     0.57 MB  sharex_desktop
+[size]     0.50 MB  sx_platform
+[size]     0.48 MB  wgpu_core
+[size]     0.48 MB  sx_feature_upload
+[size]     0.39 MB  russh
+[size]     0.36 MB  rustls
+[size]     0.35 MB  hashbrown
+[size]     0.35 MB  harfrust
+[size]     0.34 MB  sx_uploaders
+[size]     0.33 MB  sx_feature_editor
+[size]     0.29 MB  zune_jpeg
+[size]     0.29 MB  rxing
+[size]     0.29 MB  serde_json
+[size]     0.28 MB  skrifa
+[size]     0.27 MB  sx_feature_workflows
+[size] /Users/tam/sharex-v7-bins/sharex-desktop-k705-sym: 58314944 B (58.31 MB), gzip -9 23233412 B, xz -9e 15441140 B
+xtask resource: wrote /Users/tam/sharex-v7-runs/K7-05-sym/size.json

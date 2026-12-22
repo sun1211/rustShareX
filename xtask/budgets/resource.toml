@@ -177,4 +177,4 @@ what = "no size regression against the last accepted build"
 unit = "MB"
 scope = "ci"
 tolerance = 0.1
-ratchet = 49.885
+ratchet = 49.39

@@ -1,0 +1,2 @@
+xtask resource: size on /Users/tam/sharex-v7-bins/sharex-desktop-k703 (1 run(s))
+[size] /Users/tam/sharex-v7-bins/sharex-desktop-k703: 49950256 B (49.95 MB), gzip -9 21829448 B, xz -9e 14573828 B

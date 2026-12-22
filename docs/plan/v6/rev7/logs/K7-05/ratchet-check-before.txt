@@ -1,0 +1,5 @@
+skip  T4a: not measured
+skip  T4b-gzip: not measured
+skip  T4b-xz: not measured
+skip  T4c: not measured
+skip  T4d: not measured

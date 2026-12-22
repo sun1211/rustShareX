@@ -1,0 +1,6 @@
+warn  T4a: 49.39 MB is above the hard gate 38 MB (scenario size; min 49.39 / median 49.39 / max 49.39; scope local: only a warning in this job)
+warn  T4b-gzip: 21.60 MB is above the hard gate 17 MB (scenario size; min 21.60 / median 21.60 / max 21.60; scope local: only a warning in this job)
+warn  T4b-xz: 14.46 MB is above the hard gate 11 MB (scenario size; min 14.46 / median 14.46 / max 14.46; scope local: only a warning in this job)
+skip  T4c: not measured
+FAIL  T4d: 49.39 MB is above the ratchet 46.39 MB + 0.1 MB (scenario size; min 49.39 / median 49.39 / max 49.39)
+xtask resource: a hard gate or a ratchet is broken (lines marked FAIL above)
