@@ -1,0 +1,38 @@
+$ cargo test -p sx-platform capture
+     Running unittests src/lib.rs (target/debug/build/sx-platform/ef302f38f7727f22/out/sx_platform-ef302f38f7727f22)
+test tests_r111::capture_failure_paths ... ok
+test with_cursor::tests::a_failed_or_empty_read_keeps_the_capture_and_a_native_drawer_is_not_wrapped ... ok
+test tests_r111::mixed_dpi_capture_is_pixel_exact_per_display ... ok
+test tests_r111::capture_window_cursor_and_input_suites_accept_the_fakes ... ok
+test native::macos::capture::tests::a_grab_has_the_same_pixels_as_before ... ok
+test native::macos::capture::tests::a_translucent_premultiplied_pixel_becomes_straight_alpha ... ok
+test native::macos::capture::tests::a_picture_in_the_display_colour_space_reads_in_srgb ... ok
+test native::macos::capture::tests::a_grab_allocates_one_frame ... ok
+test native::macos::capture::tests::a_real_grab_allocates_one_frame_per_display ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 68 filtered out; finished in 0.65s
+     Running tests/alloc_trace.rs (target/debug/build/sx-platform/13a8544d07a860bc/out/alloc_trace-13a8544d07a860bc)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/fake_trash.rs (target/debug/build/sx-platform/639f1b37dc3b862f/out/fake_trash-639f1b37dc3b862f)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/large_alloc.rs (target/debug/build/sx-platform/5113f2b887b9991b/out/large_alloc-5113f2b887b9991b)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+     Running tests/native_macos_hooks.rs (target/debug/build/sx-platform/4a61d8c952e418f4/out/native_macos_hooks-4a61d8c952e418f4)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/native_macos_media.rs (target/debug/build/sx-platform/91f5b1ae4eedc4e8/out/native_macos_media-91f5b1ae4eedc4e8)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/native_macos_ml.rs (target/debug/build/sx-platform/888c5673c426de34/out/native_macos_ml-888c5673c426de34)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/native_macos_ocr.rs (target/debug/build/sx-platform/c390ee24d627269d/out/native_macos_ocr-c390ee24d627269d)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/native_macos_system_audio.rs (target/debug/build/sx-platform/a4941852f48444ad/out/native_macos_system_audio-a4941852f48444ad)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/native_macos_updater.rs (target/debug/build/sx-platform/a8168b886d0c11dd/out/native_macos_updater-a8168b886d0c11dd)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/native_macos_window_settings.rs (target/debug/build/sx-platform/3317e46c5d7570cd/out/native_macos_window_settings-3317e46c5d7570cd)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+     Running tests/native_trash_macos.rs (target/debug/build/sx-platform/fcce69964e5eb413/out/native_trash_macos-fcce69964e5eb413)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/native_updater.rs (target/debug/build/sx-platform/acdb6ac74d359f64/out/native_updater-acdb6ac74d359f64)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/native_watcher.rs (target/debug/build/sx-platform/8cd6b24647d734d9/out/native_watcher-8cd6b24647d734d9)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

@@ -479,3 +479,38 @@ The footprint is flat inside every run (45–50 MB at +5 s … +end; `Malloc Lar
 **Tests / break-it: none exist and none apply.** The prototype is not in the tree: `grep -rn 'pthread_set_qos_class\|QOS_CLASS' --include='*.rs' --include='*.toml'` finds nothing outside the evidence patch, `crates/kernel/src/lib.rs:4` is still `#![forbid(unsafe_code)]`, and there is no "prototype contract test" to run or to break. The card's fallback ("prototype branch gone → DONE 'dropped'") applies to the tree; the binaries were still on the disk, so the measurement was made.
 
 **Verdict: revert = not adopted.** Nothing to revert in the code; the patch stays in `docs/plan/v6/rev6/evidence/` as the record, and K7-06/the kernel cards must not add a QoS class to the pool without a measurement that passes the +5 ms rule. NOT VERIFIED: the CPU leg; a retake on a quiet machine (D-03) — command: the card's step 1 with the four binaries after a quiet check; the same on the current build (F7-01/F7-02), because the old binaries have the 101 ms hotkey delay in them.
+
+## K7-01 · One RGBA copy per display (continues K-01) (2026-12-22) — PARTIAL
+
+**Criteria (card):** a real grab allocates one display-sized buffer per display, not three; V6 L2 peak ≤ 1 frame + 6 MB; [E] grab −20…−40 ms, peak −44 MiB; tests `a_grab_allocates_one_frame_per_display` (red today: 3) and the unedited `pipeline_copy`; break-it: reintroduce `to_vec`; real run `peak-real` (−2 frames) and the `hotkey-real` grab hop.
+
+**Finding first: the card describes a state that no longer exists.** Its evidence (`alloc-trace-start-up.md`, 3 × 14.06 + 3 × 7.9 MiB) is the build before row K-01 (commit `54bb14a2`, 2026-12-20: `cg_image_to_rgba` reads the OS bytes in place and writes the converted pixels straight into the `Arc` the picture keeps; `crates/platform/src/native/macos/support.rs`, `frame::rgba_image_from_rows`). Steps 1 and 3 of the card (remove the two intermediate copies) were done there. So "red today: 3" is false: the test is **green on HEAD**.
+
+**What I added (one test, no production code).** `a_real_grab_allocates_one_frame_per_display` in `crates/platform/src/native/macos/capture.rs` (next to K-01's test, where the counting allocator is; the card's path `crates/platform/tests/contract/capture.rs` does not exist and a second integration binary would copy that allocator). It grabs every real display through the public `capture_displays` call, counts the live bytes of the calling thread and requires peak ≤ frame + 1 MiB; it skips without the Screen Recording grant or without a display. K-01's own test used a synthetic picture and `cg_image_to_rgba` only.
+
+**Red evidence = the break-its** (`logs/K7-01/breakit.txt`, files restored, `git diff --stat` = the +42 test lines only):
+- the card's: `.to_vec()` of the OS bytes → `a_grab_allocates_one_frame` red (`held 16588816 bytes … for a frame of 8294400`) **and** the new test red (`the grab of display 2 held 29491968 bytes at once for a frame of 14745600 bytes`);
+- a copy of the finished frame inside `capture_displays` → **only the new test** is red (`held 29491984 bytes`, 4 other tests ok): this is what the new test adds over K-01's.
+
+Green on HEAD: `cargo test -p sx-platform capture` → 9 passed (`logs/K7-01/K7-01-verify-platform.txt`); `cargo test -p sx-feature-tasks --test pipeline_copy` → 3 passed, unedited (`…verify-pipeline-copy.txt`); fmt, `clippy -p sx-platform --all-targets -D warnings`, `xtask comments` (2097 files) and `xtask status` are ok.
+
+**Real measurements on HEAD** (`logs/K7-01/experiments.txt`, throwaway tests, reverted):
+- footprint peak of one real grab of the 2560×1440 display, first grab of a process: frame 14.06 MiB, peak over before **14.34 MiB** = one frame;
+- stages in a release build: `CGDisplayCreateImage` 22–57 ms (118 ms on the first call) and the whole `cg_image_to_rgba` **2.1–6.4 ms** (one 32.5 ms outlier at load average 104); `CGDataProvider::data` costs 0.0 ms, it is not a copy;
+- **the card's step 2** (draw once into the final buffer with `CGBitmapContext`, the image's own colour space): the pixels are identical (0 of 3,686,400 differ) and it takes 3.0–5.7 ms against 4.0–7.9 ms in place on the large display and 2.0–4.5 against 2.1–3.2 ms on the small one: **a saving of 0–4 ms per grab**, not 20–40 ms.
+
+**Real run, before against after K-01** (`logs/K7-01/`, `evidence/K7-01-ab-script.sh`; interleaved A B A B; A = `sharex-desktop-4adcb05f`, the last build before K-01, B = `sharex-desktop-3755b37f`, the first with it; two displays, tray, every run `loaded`, load average 33 → 17; app logs: no error, warning or panic line):
+
+| | `peak-real` peak over the pre-press value, MB (3 runs per cell) | `hotkey-real` grab hop p50 / min / max, ms (10 presses) |
+|---|---|---|
+| A1 before K-01 | 59.2, 46.9, 58.2 | 93.2 / 73.6 / 361.6 |
+| B1 with K-01 | 59.2, 59.3, 59.1 | 91.8 / 69.8 / 400.4 |
+| A2 before K-01 | 58.1, 60.4, 59.1 | 138.8 / 90.9 / 968.7 |
+| B2 with K-01 | 57.7, 58.4, 59.7 | 109.0 / 76.9 / 157.0 |
+| pooled | A median **58.6** (46.9–60.4) · B median **59.2** (57.7–59.7) | p50 within load noise; minima −4 and −14 ms |
+
+**Result:** the task of the card is true and now guarded by a test that sees the real path, but **the card's expected effects are not there**: K-01 did not change the app's peak (58.6 → 59.2 MB, not −44 MiB) and the grab hop did not fall by 20–40 ms (the grab is the OS call, 22–57 ms of it, and a 2–6 ms conversion). The three copies of the old state were transient (freed inside the grab); the +59 MB peak of a press is set later, with the frame alive in the overlay. Not shown here which owner it is (NOT VERIFIED): `peak-real` against a build with the overlay's copies counted, or the `alloc-trace` build on a press.
+
+**Not done, and why (a deviation the owner may overrule):** step 2 (`CGBitmapContext`) is not implemented. The goal it serves (one buffer per display) is already met, it saves at most 4 ms, and it would replace the validated K-01 path (padded rows, premultiplied cursors, channel orders) with a second one. If the owner wants it anyway: E3 in `experiments.txt` is the working draw (`NoneSkipLast`, the image's colour space).
+
+**Verdict: PARTIAL.** NOT VERIFIED: the card's own evidence file repeated on HEAD (`alloc-trace` build: `CARGO_PROFILE_RELEASE_DEBUG=line-tables-only CARGO_PROFILE_RELEASE_STRIP=none cargo build --release -p sharex-desktop --features alloc-trace`, then a press with `SHAREX_ALLOC_TRACE_FILE`); the grab hop on a quiet machine (D-03); 4K; the Windows and Linux capturers (not touched).

@@ -1,0 +1,5 @@
+$ cargo test -p sx-feature-tasks --test pipeline_copy
+test a_mutating_step_never_changes_the_shared_original ... ok
+test a_4k_capture_adds_one_frame_until_a_step_mutates ... ok
+test the_first_mutating_step_adds_exactly_one_more_frame ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s

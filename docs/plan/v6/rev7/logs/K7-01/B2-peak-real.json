@@ -1,0 +1,94 @@
+{
+  "commit": "3755b37f-B2",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "word_formats-b8b",
+        "cpu_percent": 49.6,
+        "pid": 41425
+      },
+      {
+        "command": "Finder",
+        "cpu_percent": 44.5,
+        "pid": 513
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 32.9,
+        "pid": 0
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 27.4,
+        "pid": 200
+      },
+      {
+        "command": "Code Helper",
+        "cpu_percent": 23.1,
+        "pid": 1010
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 1,
+    "uptime": "15:48  up 1 day,  8:01, 2 users, load averages: 29.39 35.39 39.30"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "peak_bytes": 104547312.0,
+    "peak_over_pre_mb": 59.67192077636719,
+    "pre_press_bytes": 42320832.0
+  },
+  "median": {
+    "peak_bytes": 103580680.0,
+    "peak_over_pre_mb": 58.42194366455078,
+    "pre_press_bytes": 42255296.0
+  },
+  "min": {
+    "peak_bytes": 102745072.0,
+    "peak_over_pre_mb": 57.68754577636719,
+    "pre_press_bytes": 41976768.0
+  },
+  "notes": [
+    "release build, one real full-screen capture per run, the footprint read about four times a second for 6 s (RR-13, observational: a peak between two reads is missed)"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "peak_bytes": 103580680.0,
+    "peak_over_pre_mb": 58.42194366455078,
+    "pre_press_bytes": 42255296.0
+  },
+  "p95": {
+    "peak_bytes": 104547312.0,
+    "peak_over_pre_mb": 59.67192077636719,
+    "pre_press_bytes": 42320832.0
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "peak_bytes": 102745072.0,
+        "peak_over_pre_mb": 57.68754577636719,
+        "pre_press_bytes": 42255296.0
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "peak_bytes": 103580680.0,
+        "peak_over_pre_mb": 58.42194366455078,
+        "pre_press_bytes": 42320832.0
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "peak_bytes": 104547312.0,
+        "peak_over_pre_mb": 59.67192077636719,
+        "pre_press_bytes": 41976768.0
+      }
+    }
+  ],
+  "scenario": "peak-real"
+}

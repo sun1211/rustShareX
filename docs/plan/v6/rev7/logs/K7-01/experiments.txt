@@ -1,0 +1,32 @@
+K7-01 scratch experiments (2026-12-22, HEAD code, throwaway #[ignore] tests in capture.rs, reverted with `git checkout` / cp of the saved file; outputs verbatim)
+
+## E1 footprint peak of one real display grab (debug test build, sampler thread every 200 us, phys_footprint via proc_pid_rusage)
+Only round 0 of a process is meaningful: later rounds reuse memory the system allocator kept.
+EXP display 2 round 0: frame 14.06 MiB; peak-before 14.34 MiB; after-before 14.33 MiB; took 363.6 ms
+EXP display 1 round 0: frame 7.91 MiB; peak-before 0.02 MiB; after-before 0.00 MiB; took 106.1 ms   (memory already kept from display 2)
+
+## E2 stages of one grab, release test build, machine load average 104
+STAGES display 2 round 0: CGDisplayCreateImage 118.1 ms; cg_image_to_rgba 5.4 ms (of which CopyData alone 0.0 ms)
+STAGES display 2 round 1: CGDisplayCreateImage 36.1 ms; cg_image_to_rgba 32.5 ms (of which CopyData alone 0.0 ms)
+STAGES display 2 round 2: CGDisplayCreateImage 49.8 ms; cg_image_to_rgba 3.9 ms (of which CopyData alone 0.0 ms)
+STAGES display 2 round 3: CGDisplayCreateImage 27.6 ms; cg_image_to_rgba 4.8 ms (of which CopyData alone 0.0 ms)
+STAGES display 2 round 4: CGDisplayCreateImage 56.7 ms; cg_image_to_rgba 4.1 ms (of which CopyData alone 0.0 ms)
+STAGES display 2 round 5: CGDisplayCreateImage 26.9 ms; cg_image_to_rgba 6.4 ms (of which CopyData alone 0.0 ms)
+STAGES display 1 round 0: CGDisplayCreateImage 24.0 ms; cg_image_to_rgba 2.2 ms (of which CopyData alone 0.0 ms)
+STAGES display 1 round 1: CGDisplayCreateImage 28.7 ms; cg_image_to_rgba 2.1 ms (of which CopyData alone 0.0 ms)
+STAGES display 1 round 2: CGDisplayCreateImage 22.0 ms; cg_image_to_rgba 2.6 ms (of which CopyData alone 0.0 ms)
+STAGES display 1 round 3: CGDisplayCreateImage 27.3 ms; cg_image_to_rgba 2.8 ms (of which CopyData alone 0.0 ms)
+STAGES display 1 round 4: CGDisplayCreateImage 24.7 ms; cg_image_to_rgba 2.1 ms (of which CopyData alone 0.0 ms)
+STAGES display 1 round 5: CGDisplayCreateImage 21.6 ms; cg_image_to_rgba 2.4 ms (of which CopyData alone 0.0 ms)
+
+## E3 the card's step 2 (CGBitmapContext over an owned buffer, the image's own colour space, NoneSkipLast) against the in-place conversion, release test build, load average 17-35
+DRAW display 2 round 0: in-place convert 6.7 ms; CGContext draw 5.7 ms; pixels with different colour 0 of 3686400
+DRAW display 2 round 1: in-place convert 6.5 ms; CGContext draw 3.7 ms; pixels with different colour 0 of 3686400
+DRAW display 2 round 2: in-place convert 4.0 ms; CGContext draw 3.0 ms; pixels with different colour 0 of 3686400
+DRAW display 2 round 3: in-place convert 7.9 ms; CGContext draw 4.4 ms; pixels with different colour 0 of 3686400
+DRAW display 2 round 4: in-place convert 5.2 ms; CGContext draw 3.8 ms; pixels with different colour 0 of 3686400
+DRAW display 1 round 0: in-place convert 2.4 ms; CGContext draw 2.1 ms; pixels with different colour 0 of 2073600
+DRAW display 1 round 1: in-place convert 3.1 ms; CGContext draw 4.5 ms; pixels with different colour 0 of 2073600
+DRAW display 1 round 2: in-place convert 2.4 ms; CGContext draw 3.1 ms; pixels with different colour 0 of 2073600
+DRAW display 1 round 3: in-place convert 2.1 ms; CGContext draw 2.0 ms; pixels with different colour 0 of 2073600
+DRAW display 1 round 4: in-place convert 3.2 ms; CGContext draw 2.4 ms; pixels with different colour 0 of 2073600

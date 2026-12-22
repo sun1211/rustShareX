@@ -17,10 +17,10 @@ Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by 
 | BLOCKED | 0 | 3 | 0 | 1 |
 | DONE | 12 | 22 | 9 | 7 |
 | DROPPED | 0 | 1 | 2 | 0 |
-| NOT STARTED | 25 | 24 | 21 | 21 |
+| NOT STARTED | 25 | 24 | 21 | 20 |
 | NOT VERIFIED | 2 | 1 | 0 | 0 |
 | PARKED | 0 | 1 | 0 | 0 |
-| PARTIAL | 24 | 8 | 1 | 3 |
+| PARTIAL | 24 | 8 | 1 | 4 |
 | **Total** | 63 | 60 | 33 | 32 |
 
 ---
@@ -229,7 +229,7 @@ Columns as in Part B. `req` names the `RQ-*` ids of plan section 2. The order of
 | F7-02 | Grab parallel to overlay | RQ-14, RQ-20 | F7-01 | PARTIAL | 1/3 | – | overlay windows made ~10 ms after the press, during the grab (`RegionSelector::open/close`, hub pending request, `viewport::create_hidden`); first frame ~10 ms after the grab (was ~35). Real, one display, quiet: T3e p50 70 → 41 ms. NOT established: T3e in the D-02 state (two displays): retaken under heavy load, F7-02 p50 235 / 222 / 97 ms against F7-01 142 / 119 / 141 ms in three interleaved cells; 11 of 40 F7-02 presses had a first frame >100 ms after the grab, 0 of 40 for F7-01 (cause unknown, not load alone); may need reverting for two displays; failed grab not observed on the real app. Card names `wiring_hotkey.rs` (does not exist): tests are in `flow.rs` + e2e | `logs/F7-02-*`, `evidence/F7-02-run-script.sh`; REPORT.md section F7-02 | F7-03 |
 | F7-03 | idle-window anomaly | RQ-04 | P7-02, P7-03 | PARTIAL | 1/3 | – | anomaly (181 MB, 13 s) reproduced 0/14 (10 plain + 4 profiled): footprint 46.0–48.8 MB, CPU in the window 0–1190 ms. 5 of 14 runs are over 0.05 % (0.14–0.39 %); the Time Profiler of two of them shows pointer events from the window server and the redraws they cause (no timer, no leak), so attributed to input on a machine in use, not proven by a controlled input run. No source change | `logs/F7-03/`, `evidence/F7-03-*`; REPORT.md section F7-03 | F7-04 |
 | F7-04 | QoS prototype verdict (cont. U-06) | RQ-14, RQ-06 | P7-03 | DONE | 1/3 | – | verdict revert (not adopted): 4 paired real-hotkey runs (2 baseline, 2 prototype, 32 presses of which 31 complete, two displays, loaded machine): T3e p50 391.3 ms baseline vs 652.8 ms prototype (+261.5 ms, rule +5 ms), grab p50 99.7 vs 288.9 ms; the CPU leg could not be read (3 of 4 runs restarted the app), NOT VERIFIED and not needed. No QoS code in the tree, no contract test exists | `logs/F7-04/`; REPORT.md section F7-04 | K7-01 |
-| K7-01 | One RGBA copy per display (cont. K-01) | RQ-03, RQ-14 | P7-05 | NOT STARTED | 0/3 | – | – | – | – |
+| K7-01 | One RGBA copy per display (cont. K-01) | RQ-03, RQ-14 | P7-05 | PARTIAL | 1/3 | – | one frame per display already true since K-01 (`54bb14a2`); new test `a_real_grab_allocates_one_frame_per_display` sees the real `capture_displays` path (2 break-its red, 1 of them only this test); 9 platform + 3 `pipeline_copy` tests green. The card's [E] gains are not there: peak-real 58.6 MB before K-01 vs 59.2 MB with it (not −44 MiB), grab hop within noise; CGBitmapContext draw (step 2) measured at 0–4 ms and not built | `logs/K7-01/`, `evidence/K7-01-ab-script.sh`; REPORT.md section K7-01 | K7-02 |
 | K7-02 | Memory back after session (cont. U-11) | RQ-03 | K7-01, P7-05 | NOT STARTED | 0/3 | – | – | – | – |
 | K7-03 | Small-alloc diet (cont. L8) | RQ-01 | P7-02, K7-02 | NOT STARTED | 0/3 | – | – | – | – |
 | K7-04 | Start-up overlap, Metal only | RQ-10, RQ-11, RQ-15 | P7-02, P7-03 | NOT STARTED | 0/3 | – | – | – | – |

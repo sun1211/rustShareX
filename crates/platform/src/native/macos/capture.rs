@@ -378,6 +378,7 @@ mod tests {
     use std::alloc::{GlobalAlloc, Layout, System};
     use std::cell::Cell;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use sx_contracts::cancel::CancelToken;
 
     /// An allocator that counts the live bytes of the one thread that switched counting on (row K-01). The other tests of this
     /// binary run on other threads and are not counted.
@@ -500,6 +501,47 @@ mod tests {
             peak <= frame_bytes + 1024 * 1024,
             "the grab held {peak} bytes at once for a frame of {frame_bytes} bytes"
         );
+    }
+
+    /// Covers: [REQ-T1b] row K7-01: a real grab through the public call holds one display-sized frame per display, not three
+    /// (the OS bytes copied, the converted copy and the shared copy of it used to be alive together; row K-01 made it one)
+    #[test]
+    fn a_real_grab_allocates_one_frame_per_display() {
+        // Without Screen Recording the call refuses (covered by `every_display_is_captured_at_its_pixel_size`): nothing to count
+        if !screen_recording_granted() {
+            eprintln!("skipped: Screen Recording is not granted to this process");
+            return;
+        }
+        let all = screens().expect("displays");
+        // A runner without a display has nothing to grab
+        if all.is_empty() {
+            eprintln!("skipped: no display");
+            return;
+        }
+        // One grab per display, each counted on its own
+        for screen in &all {
+            let request = DisplayCaptureRequest {
+                display_ids: Some(vec![screen.info.id.clone()]),
+                ..DisplayCaptureRequest::default()
+            };
+            start_counting();
+            let frames = MacPlatform.capture_displays(&request, &CancelToken::default());
+            let peak = stop_counting();
+            let frames = frames.expect("grab");
+            // One frame came back and it is the whole display
+            assert_eq!(frames.len(), 1);
+            let frame_bytes = frames[0].image.data.len();
+            assert_eq!(
+                frame_bytes,
+                (screen.info.bounds.width * screen.info.bounds.height) as usize * 4
+            );
+            // The peak is the frame itself plus a little (a second copy would add a whole frame, 8 to 14 MiB)
+            assert!(
+                peak <= frame_bytes + 1024 * 1024,
+                "the grab of display {} held {peak} bytes at once for a frame of {frame_bytes} bytes",
+                screen.cg_id
+            );
+        }
     }
 
     /// Covers: [REQ-INV2] row K-01: the pixels of a grab are the same as before the change: BGRA source rows with 4 bytes of

@@ -1,0 +1,38 @@
+# displays: 2; loadavg { 31.37 59.15 47.44 }
+=== A1 peak-real (15:42:56) sharex-desktop-4adcb05f
+exit 0
+xtask resource: peak-real on /Users/tam/sharex-rev5/bin/sharex-desktop-4adcb05f (3 run(s))
+[peak-real] run 1: before the press 40.8 MB, peak 100.0 MB, +59.2 MB
+[peak-real] run 2: before the press 40.7 MB, peak 87.6 MB, +46.9 MB
+[peak-real] run 3: before the press 40.9 MB, peak 99.1 MB, +58.2 MB
+xtask resource: wrote /Users/tam/sharex-v7-runs/K7-01-ab/A1-peak-real/peak-real.json
+=== A1 hotkey-real (15:43:58) sharex-desktop-4adcb05f
+exit 0
+=== B1 peak-real (15:44:49) sharex-desktop-3755b37f
+exit 0
+xtask resource: peak-real on /Users/tam/sharex-rev5/bin/sharex-desktop-3755b37f (3 run(s))
+[peak-real] run 1: before the press 40.3 MB, peak 99.6 MB, +59.2 MB
+[peak-real] run 2: before the press 40.5 MB, peak 99.8 MB, +59.3 MB
+[peak-real] run 3: before the press 40.2 MB, peak 99.3 MB, +59.1 MB
+xtask resource: wrote /Users/tam/sharex-v7-runs/K7-01-ab/B1-peak-real/peak-real.json
+=== B1 hotkey-real (15:45:50) sharex-desktop-3755b37f
+exit 0
+=== A2 peak-real (15:46:38) sharex-desktop-4adcb05f
+exit 0
+xtask resource: peak-real on /Users/tam/sharex-rev5/bin/sharex-desktop-4adcb05f (3 run(s))
+[peak-real] run 1: before the press 40.7 MB, peak 98.8 MB, +58.1 MB
+[peak-real] run 2: before the press 40.6 MB, peak 101.0 MB, +60.4 MB
+[peak-real] run 3: before the press 41.0 MB, peak 100.1 MB, +59.1 MB
+xtask resource: wrote /Users/tam/sharex-v7-runs/K7-01-ab/A2-peak-real/peak-real.json
+=== A2 hotkey-real (15:47:38) sharex-desktop-4adcb05f
+exit 0
+=== B2 peak-real (15:48:28) sharex-desktop-3755b37f
+exit 0
+xtask resource: peak-real on /Users/tam/sharex-rev5/bin/sharex-desktop-3755b37f (3 run(s))
+[peak-real] run 1: before the press 40.3 MB, peak 98.0 MB, +57.7 MB
+[peak-real] run 2: before the press 40.4 MB, peak 98.8 MB, +58.4 MB
+[peak-real] run 3: before the press 40.0 MB, peak 99.7 MB, +59.7 MB
+xtask resource: wrote /Users/tam/sharex-v7-runs/K7-01-ab/B2-peak-real/peak-real.json
+=== B2 hotkey-real (15:49:29) sharex-desktop-3755b37f
+exit 0
+done 15:50:16; processes left: []

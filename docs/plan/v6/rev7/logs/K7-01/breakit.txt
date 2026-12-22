@@ -1,0 +1,19 @@
+K7-01 break-its of `a_real_grab_allocates_one_frame_per_display` (files restored byte-identical afterwards: `git diff --stat` shows only the +42 test lines of capture.rs)
+
+## Green on HEAD (no change to the grab code)
+test native::macos::capture::tests::a_grab_allocates_one_frame ... ok
+test native::macos::capture::tests::a_real_grab_allocates_one_frame_per_display ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.64s
+
+## Break-it 1 (the card's): cg_image_to_rgba copies the OS bytes with `.to_vec()` first, as before row K-01
+thread 'native::macos::capture::tests::a_grab_allocates_one_frame' panicked at crates/platform/src/native/macos/capture.rs:500:9:
+the grab held 16588816 bytes at once for a frame of 8294400 bytes
+thread 'native::macos::capture::tests::a_real_grab_allocates_one_frame_per_display' panicked at crates/platform/src/native/macos/capture.rs:539:13:
+the grab of display 2 held 29491968 bytes at once for a frame of 14745600 bytes
+test result: FAILED. 3 passed; 2 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.40s
+
+## Break-it 2: capture_displays copies the finished frame once more (`image = RgbaImage { …, data: Arc::from(&image.data[..]) }`); the synthetic K-01 test cannot see it
+test native::macos::capture::tests::a_grab_allocates_one_frame ... ok
+test native::macos::capture::tests::a_real_grab_allocates_one_frame_per_display ... 
+the grab of display 2 held 29491984 bytes at once for a frame of 14745600 bytes
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.95s

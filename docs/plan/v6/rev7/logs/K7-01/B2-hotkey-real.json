@@ -1,0 +1,210 @@
+{
+  "commit": "3755b37f-B2",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "word_formats-b8b",
+        "cpu_percent": 74.5,
+        "pid": 41425
+      },
+      {
+        "command": "word_formats-b8b",
+        "cpu_percent": 72.5,
+        "pid": 12167
+      },
+      {
+        "command": "Finder",
+        "cpu_percent": 39.4,
+        "pid": 513
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 36.9,
+        "pid": 0
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 25.1,
+        "pid": 200
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 1,
+    "uptime": "15:49  up 1 day,  8:02, 2 users, load averages: 30.30 34.30 38.61"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "T3e": 506.5,
+    "created_to_first_frame_ms": 145.89999999999964,
+    "done_to_window_created_ms": 122.20000000000071,
+    "grab_ms": 157.0,
+    "last_window_created_ms": 368.3999999999997,
+    "pressed_to_received_ms": 101.89999999999418,
+    "received_to_grab_started_ms": 8.799999999999272
+  },
+  "median": {
+    "T3e": 389.59999999999854,
+    "created_to_first_frame_ms": 138.1999999999989,
+    "done_to_window_created_ms": 57.0,
+    "grab_ms": 100.90000000000146,
+    "last_window_created_ms": 250.6999999999971,
+    "pressed_to_received_ms": 101.40000000000146,
+    "received_to_grab_started_ms": 2.0
+  },
+  "min": {
+    "T3e": 380.5,
+    "created_to_first_frame_ms": 134.5,
+    "done_to_window_created_ms": 15.099999999998545,
+    "grab_ms": 76.89999999999418,
+    "last_window_created_ms": 244.79999999999927,
+    "pressed_to_received_ms": 100.60000000000036,
+    "received_to_grab_started_ms": 1.7999999999992724
+  },
+  "notes": [
+    "displays: 2; state: tray; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e` (decision D-02: the gate `T3e` is the tray state with both displays on)"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T3e": 389.59999999999854,
+    "created_to_first_frame_ms": 138.1999999999989,
+    "done_to_window_created_ms": 57.0,
+    "grab_ms": 100.90000000000146,
+    "last_window_created_ms": 250.6999999999971,
+    "pressed_to_received_ms": 101.40000000000146,
+    "received_to_grab_started_ms": 2.0
+  },
+  "p95": {
+    "T3e": 506.5,
+    "created_to_first_frame_ms": 145.89999999999964,
+    "done_to_window_created_ms": 122.20000000000071,
+    "grab_ms": 157.0,
+    "last_window_created_ms": 368.3999999999997,
+    "pressed_to_received_ms": 101.89999999999418,
+    "received_to_grab_started_ms": 8.799999999999272
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3e": 399.6000000000003,
+        "created_to_first_frame_ms": 145.89999999999964,
+        "done_to_window_created_ms": 22.80000000000109,
+        "grab_ms": 124.10000000000036,
+        "last_window_created_ms": 254.0,
+        "pressed_to_received_ms": 101.79999999999929,
+        "received_to_grab_started_ms": 5.0
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e": 506.5,
+        "created_to_first_frame_ms": 138.1999999999989,
+        "done_to_window_created_ms": 101.90000000000146,
+        "grab_ms": 157.0,
+        "last_window_created_ms": 368.3999999999997,
+        "pressed_to_received_ms": 100.60000000000036,
+        "received_to_grab_started_ms": 8.799999999999272
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e": 380.5,
+        "created_to_first_frame_ms": 135.8000000000029,
+        "done_to_window_created_ms": 60.39999999999782,
+        "grab_ms": 81.0,
+        "last_window_created_ms": 244.79999999999927,
+        "pressed_to_received_ms": 101.39999999999782,
+        "received_to_grab_started_ms": 1.9000000000014552
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e": 389.1000000000022,
+        "created_to_first_frame_ms": 141.5,
+        "done_to_window_created_ms": 27.30000000000291,
+        "grab_ms": 117.0,
+        "last_window_created_ms": 247.90000000000143,
+        "pressed_to_received_ms": 101.29999999999929,
+        "received_to_grab_started_ms": 2.0
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e": 504.6000000000022,
+        "created_to_first_frame_ms": 137.70000000000073,
+        "done_to_window_created_ms": 122.20000000000071,
+        "grab_ms": 140.79999999999927,
+        "last_window_created_ms": 367.0,
+        "pressed_to_received_ms": 101.40000000000146,
+        "received_to_grab_started_ms": 2.5
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e": 385.0,
+        "created_to_first_frame_ms": 137.39999999999782,
+        "done_to_window_created_ms": 57.0,
+        "grab_ms": 87.20000000000073,
+        "last_window_created_ms": 248.70000000000073,
+        "pressed_to_received_ms": 101.40000000000146,
+        "received_to_grab_started_ms": 2.0
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e": 390.7000000000007,
+        "created_to_first_frame_ms": 140.20000000000073,
+        "done_to_window_created_ms": 68.89999999999782,
+        "grab_ms": 78.40000000000146,
+        "last_window_created_ms": 250.70000000000073,
+        "pressed_to_received_ms": 101.40000000000146,
+        "received_to_grab_started_ms": 1.7999999999992724
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e": 389.59999999999854,
+        "created_to_first_frame_ms": 139.0,
+        "done_to_window_created_ms": 15.099999999998545,
+        "grab_ms": 127.90000000000146,
+        "last_window_created_ms": 250.6999999999971,
+        "pressed_to_received_ms": 101.89999999999418,
+        "received_to_grab_started_ms": 5.700000000004366
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e": 381.1999999999971,
+        "created_to_first_frame_ms": 134.5,
+        "done_to_window_created_ms": 66.40000000000146,
+        "grab_ms": 76.89999999999418,
+        "last_window_created_ms": 246.90000000000143,
+        "pressed_to_received_ms": 101.40000000000146,
+        "received_to_grab_started_ms": 2.0
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3e": 394.90000000000146,
+        "created_to_first_frame_ms": 142.3000000000029,
+        "done_to_window_created_ms": 47.19999999999709,
+        "grab_ms": 100.90000000000146,
+        "last_window_created_ms": 252.8000000000029,
+        "pressed_to_received_ms": 101.40000000000146,
+        "received_to_grab_started_ms": 3.099999999998545
+      }
+    }
+  ],
+  "scenario": "hotkey-real"
+}
