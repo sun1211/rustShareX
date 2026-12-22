@@ -583,3 +583,46 @@ This is the third independent result: E-20 (`S0' 258 MB` unchanged) and the rese
 **NOT VERIFIED:** the same three pairs on a quiet machine (D-03); Windows/Linux (the same `I18n`, other allocators); the time of the first frame of a window that parses the catalogs (command: `hotkey-real`-style marks around `editor.open`).
 
 **Verdict: DONE.**
+
+## K7-04 · Start-up overlaps eframe; Metal only (2026-12-23) — PARTIAL: both steps measured, no gain, nothing kept
+
+**Criteria (card):** the kernel composition runs on a thread during eframe's set-up and the creator joins it; wgpu asks for Metal only; expected T3a ≤ 200 ms / p95 ≤ 250 ms, T3f ≤ 0.30 s, [E] −20…−40 ms; fallback: no gain → revert, record.
+
+**Step 1, the app work before `run_native` and in the creator** (scratch marks along `run` and the creator, release build, empty `HOME`, `-silent -multi`, 5 starts, `logs/K7-04/step1-marks-run{1..5}.txt`, medians of the five; the scratch marks are removed):
+
+| from → to | ms (median) | what runs |
+|---|---|---|
+| `main_entered` → `s_logged` | 3.1 | flags, folders, the logger (the first log line compiles the redaction regexes: 2.7) |
+| → `s_platform` | 4.8 | `native_platform` (hotkeys, history database, secure store) |
+| → `kernel_ready` | 5.8 | the bounds of the window, **`compose_in`: 0.9** |
+| → `run_native` called | 8.4 | the rest of `show` (icon, options, the video host slot) |
+| `run_native` → the creator starts | **177.3** | eframe, winit, AppKit, wgpu/Metal: window, device, surface |
+| `startup::run` | 9.2 | the start-up commands of the kernel (steps 8–10) |
+| `install_main_window_with` | 18.0 | the windows registered in the shell |
+| tray (`TrayHost::new`) | 11.2 | the status item |
+| `tray_ready` | 224.8 | |
+
+The first run after the build (cold file cache) shows the composition at **16.8 ms** (`s_bounds` +15.8 → `kernel_ready` +32.6), the four warm runs at 0.9 ms. So the premise of the card (about 20–40 ms of composition to hide behind eframe's 130–177 ms) holds only for a cold start; on a warm one there is about 1 ms to overlap.
+
+**Tests, red first.**
+- `wiring_gpu.rs::only_the_metal_backend_is_asked_for` (macOS): red `left: Backends(VULKAN | GL | METAL | DX12 | BROWSER_WEBGPU)`, `right: Backends(METAL)` (`logs/K7-04/red-metal.txt`; the sanity line that eframe's default is not Metal passed); green with `backends = METAL`, 3 passed (`green-metal.txt`).
+- `app_lifecycle.rs::compose_starts_before_the_window_loop` (two marks, `compose_started` and `window_loop_entered`, and an e2e-only `SHAREX_E2E_COMPOSE_DELAY_MS=300` so the order is not a race between two 1 ms steps): red on the sequential code, which is also the card's break-it "compose on main": `order in ["+0.0ms main_entered", "+23.3ms compose_started", "+350.5ms kernel_ready", "+355.8ms window_loop_entered", "+597.0ms tray_ready", …]` (`red-order.txt`); green with the thread: 2 passed with the older `a_silent_start_writes_the_start_marks_in_order` (`green-order.txt`). A real run of the thread build shows the overlap only when the composition is long: cold `+18.0 compose_started, +23.7 window_loop_entered, +34.7 kernel_ready`, warm `+5.0, +6.2 kernel_ready, +7.5 window_loop_entered` (`thread-marks-run{1..3}.txt`).
+- **Deviation:** the card names `apps/desktop/tests/wiring_start.rs`; the test went into `app_lifecycle.rs` next to the other mark-order test, whose launcher (`SilentLaunch`, the real binary) it needs. Both tests are gone with the code (below).
+
+**Real run** (`evidence/K7-04-ab-start.sh`, `evidence/K7-04-summary.py`; interleaved A B C × 3 rounds × 10 starts, empty `HOME`, load average 2–7, so not the D-03 quiet machine; A = HEAD `59677e45`, B = A + Metal only, C = B + the thread):
+
+| scenario, metric | A | B (Metal) | C (Metal + thread) | per round (A / C) |
+|---|---|---|---|---|
+| `start-silent` T3a median (ms) | 235.1 | 235.1 | **230.2** | 221.5 245.9 235.1 / 231.8 228.9 229.4 |
+| `start-silent` T3a p95 | 267.9 | 278.5 | 292.5 | |
+| `start-silent` CPU in the first 5 s | 310 ms | 310 ms | 310 ms | (T3f target 300 ms) |
+| `start-window` T3b median (ms) | 281.4 | 280.4 | **291.9** | 273.7 296.8 283.2 / 305.8 290.5 288.8 |
+| `start-window` T3b p95 | 322.1 | 326.7 | 349.1 | |
+
+**Reading it:** Metal only changes nothing (235.1 → 235.1, 281.4 → 280.4, CPU the same: the default "primary plus GL" costs nothing on this build, where only Metal is compiled in: `cargo tree --target aarch64-apple-darwin` lists `objc2-metal` and `wgpu-hal` and no `ash`, `glow` or `khronos-egl`, `logs/K7-04/compiled-backends.txt`). The thread gives −4.9 ms in `start-silent` and +10.5 ms in `start-window`, both inside the 10–25 ms spread between rounds of the same build; the p95 is worse, not better. The card's [E] −20…−40 ms is not reached, T3a is still 230–235 ms against 200 and p95 268–292 against 250, T3f 0.31 against 0.30. Per the card's fallback ("no gain → revert, record") **nothing is kept**: `git diff -- apps` is empty; the patch that was measured is `evidence/K7-04-not-adopted.diff`.
+
+**What the table says about the target.** 177 of the 225 ms are inside `run_native` before our creator runs (79 %); our own work before it is 8.4 ms and our creator's work is 40 ms (the start-up commands 9.2, the windows 18.0, the tray 11.2). The remaining levers are therefore (1) eframe's own set-up (window, wgpu device and surface creation; a Time Profiler capture of it was made on 2026-12-19, `docs/plan/v6/start-up-profile-macos.md`, 70 ms CPU plus sleeps) and (2) the 9.2 ms of start-up commands, which need only the dispatcher and could run on a thread before the window exists, but then the hotkey sink would be installed after the keys are registered (a press in the first 200 ms would be lost). Neither is in this card; (2) changes an order the card did not ask to change, so it is listed, not done.
+
+**Not run (the change is not kept):** the hotkey press right after `tray_ready` on the thread build, and the failure path of the thread (a composition error now surfaces after the window exists, as an `Err` of the creator, instead of before it). **NOT VERIFIED:** a cold start (first start after login; the composition is 16.8 ms there and the thread would hide most of it; needs a purged file cache: `sudo purge`, then `start-silent --runs 1` on binary C, which `sharex-desktop-k704-thread` still is in `~/sharex-v7-bins`); a quiet-machine retake (D-03).
+
+**Verdict: PARTIAL** — steps 1 to 4 done and measured; the card's Done-when (−20…−40 ms, T3a ≤ 200) is not met and the fallback was applied.

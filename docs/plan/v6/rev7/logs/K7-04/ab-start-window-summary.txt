@@ -1,0 +1,7 @@
+tag metric    median of each round (ms)          all 30: median / p95 / min / max
+A   T3b       273.7 296.8 283.2                  281.4 / 322.1 / 251.1 / 430.2   (n=30)
+A   cpu_5s    median 300 ms  max 410 ms
+B   T3b       298.6 279.9 275.3                  280.4 / 326.7 / 254.3 / 356.4   (n=30)
+B   cpu_5s    median 300 ms  max 340 ms
+C   T3b       305.8 290.5 288.8                  291.9 / 349.1 / 252.2 / 352.8   (n=30)
+C   cpu_5s    median 300 ms  max 350 ms

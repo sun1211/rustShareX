@@ -1,0 +1,10 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.98s
+     Running tests/wiring_gpu.rs (target/debug/build/sharex-desktop/5cf134f6f070a418/out/wiring_gpu-5cf134f6f070a418)
+
+running 3 tests
+test only_the_metal_backend_is_asked_for ... ok
+test the_native_options_ask_for_one_frame_of_latency ... ok
+test the_device_asks_for_an_8k_texture_side ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

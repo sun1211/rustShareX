@@ -1,0 +1,6 @@
+[perf] +0.0ms main_entered
+[perf] +5.0ms compose_started
+[perf] +6.2ms kernel_ready
+[perf] +7.5ms window_loop_entered
+[perf] +211.3ms tray_ready
+[perf] +211.5ms ui_ready

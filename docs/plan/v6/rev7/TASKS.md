@@ -17,10 +17,10 @@ Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by 
 | BLOCKED | 0 | 3 | 0 | 1 |
 | DONE | 12 | 22 | 9 | 8 |
 | DROPPED | 0 | 1 | 2 | 0 |
-| NOT STARTED | 25 | 24 | 21 | 18 |
+| NOT STARTED | 25 | 24 | 21 | 17 |
 | NOT VERIFIED | 2 | 1 | 0 | 0 |
 | PARKED | 0 | 1 | 0 | 0 |
-| PARTIAL | 24 | 8 | 1 | 5 |
+| PARTIAL | 24 | 8 | 1 | 6 |
 | **Total** | 63 | 60 | 33 | 32 |
 
 ---
@@ -232,7 +232,7 @@ Columns as in Part B. `req` names the `RQ-*` ids of plan section 2. The order of
 | K7-01 | One RGBA copy per display (cont. K-01) | RQ-03, RQ-14 | P7-05 | PARTIAL | 1/3 | – | one frame per display already true since K-01 (`54bb14a2`); new test `a_real_grab_allocates_one_frame_per_display` sees the real `capture_displays` path (2 break-its red, 1 of them only this test); 9 platform + 3 `pipeline_copy` tests green. The card's [E] gains are not there: peak-real 58.6 MB before K-01 vs 59.2 MB with it (not −44 MiB), grab hop within noise; CGBitmapContext draw (step 2) measured at 0–4 ms and not built | `logs/K7-01/`, `evidence/K7-01-ab-script.sh`; REPORT.md section K7-01 | K7-02 |
 | K7-02 | Memory back after session (cont. U-11) | RQ-03 | K7-01, P7-05 | PARTIAL | 1/3 | – | no sub-step has a measured gain, no code kept: (a) Skia resource cache 0 B / font cache 0 B at the editor release; (b) `malloc_zone_pressure_relief` freed 0 B in 9 of 9 calls (incl. with 63.3 MB of cached empty large blocks); (c) not run, the window is already released after 60 s. Red e2e cases unchanged: editor cycles +82 / +16 / +81 MB (limit 5), idle return +5 / +7 MB (limit 3); the held memory is macOS's font-parser blocks (+63 MB) + 6 MB Malloc Small + 9 MB graphics → D14 / U7-03 | `logs/K7-02/`; REPORT.md section K7-02 | K7-03 |
 | K7-03 | Small-alloc diet (cont. L8) | RQ-01 | P7-02, K7-02 | DONE | 1/3 | – | one owner over 1 MB found and made lazy: the Fluent catalogs (23 of 25 are kept as text; `main-window` and `tray` stay eager, the tray asks for 136 of their keys at start). T1a median 40.58 → 37.91 MB (−2.67 MB; 3 interleaved pairs, all lower), heap −5.2k nodes / −2.0 MB; 7 kernel + 2 e2e tests red first, break-it red; 14 e2e suites and 557 unit tests green. Emoji table already lazy (`OnceLock`). Machine `loaded` | `logs/K7-03/`, `evidence/K7-03-ab-script.sh`; REPORT.md section K7-03 | K7-04 |
-| K7-04 | Start-up overlap, Metal only | RQ-10, RQ-11, RQ-15 | P7-02, P7-03 | NOT STARTED | 0/3 | – | – | – | – |
+| K7-04 | Start-up overlap, Metal only | RQ-10, RQ-11, RQ-15 | P7-02, P7-03 | PARTIAL | 1/3 | – | steps 1–4 done, no gain, nothing kept (card fallback): the app work before `run_native` is 8.4 ms and the composition 0.9 ms warm (16.8 ms cold), 177 of 225 ms sit inside eframe before the creator; A/B 3×10 `start-silent` T3a median A 235.1 / Metal 235.1 / Metal+thread 230.2 ms, `start-window` T3b 281.4 / 280.4 / 291.9 ms, CPU 5 s 310 ms in all; two tests red first (Metal backends, mark order), reverted with the code | `logs/K7-04/`, `evidence/K7-04-ab-start.sh`, `evidence/K7-04-summary.py`, `evidence/K7-04-not-adopted.diff`; REPORT.md section K7-04 | K7-05 |
 | K7-05 | Binary diet without D3/D13 | RQ-16, RQ-17, RQ-19 | P7-06 | NOT STARTED | 0/3 | – | – | – | – |
 | K7-06 | Emoji table compressed | RQ-16 | K7-05 | NOT STARTED | 0/3 | – | D-04 fixed | – | – |
 | K7-07 | ShellCore/AppCore split (cont. U-12, U-13) | RQ-01, RQ-13, RQ-21 | Phase A checkpoint | NOT STARTED | 0/5 | – | D-06 fixed | – | – |

@@ -1,0 +1,410 @@
+diff --git a/apps/desktop/src/e2e_fakes.rs b/apps/desktop/src/e2e_fakes.rs
+index e1b9b892..2a7fdc11 100644
+--- a/apps/desktop/src/e2e_fakes.rs
++++ b/apps/desktop/src/e2e_fakes.rs
+@@ -57,6 +57,9 @@ pub struct E2eFakes {
+     /// `SHAREX_E2E_GRAB_DELAY_MS`: how long a full-size display grab of the fake screen takes (F7-02: a real grab takes
+     /// tens of milliseconds, the fixture none).
+     pub grab_delay_ms: Option<u64>,
++    /// `SHAREX_E2E_COMPOSE_DELAY_MS`: how long the kernel's composition waits before it starts (K7-04: a real composition takes
++    /// a few milliseconds, too short to tell from a test whether the window loop was entered while it runs).
++    pub compose_delay_ms: Option<u64>,
+ }
+ 
+ /// A switch is on for `1` or `true`.
+@@ -106,6 +109,7 @@ impl E2eFakes {
+             imaging_recycle_ms: millis(get("SHAREX_E2E_IMAGING_RECYCLE_MS")),
+             file_types_delay_ms: millis(get("SHAREX_E2E_FILE_TYPES_DELAY_MS")),
+             grab_delay_ms: millis(get("SHAREX_E2E_GRAB_DELAY_MS")),
++            compose_delay_ms: millis(get("SHAREX_E2E_COMPOSE_DELAY_MS")),
+         }
+     }
+ }
+diff --git a/apps/desktop/src/lib.rs b/apps/desktop/src/lib.rs
+index 86018c2b..4e692755 100644
+--- a/apps/desktop/src/lib.rs
++++ b/apps/desktop/src/lib.rs
+@@ -87,15 +87,23 @@ fn folder_policies(env: &dyn Fn(&str) -> Option<String>) -> sx_config::paths::Po
+ 
+ /// The GPU options of eframe (plan v6 card G1): the surface keeps one frame queued instead of two (one drawable less per window;
+ /// egui-wgpu raises it to two itself while a window is resized), and the device keeps the texture side of eframe's own setup, 8192,
+-/// which limits the glyph atlas (a 16,384 atlas is never allocated).
++/// which limits the glyph atlas (a 16,384 atlas is never allocated). On macOS only the Metal backend is asked for (card K7-04).
+ pub fn gpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
+-    eframe::egui_wgpu::WgpuConfiguration {
++    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
++    let mut options = eframe::egui_wgpu::WgpuConfiguration {
+         surface: eframe::egui_wgpu::SurfaceConfig {
+             desired_maximum_frame_latency: Some(1),
+             ..eframe::egui_wgpu::SurfaceConfig::HIGH_THROUGHPUT
+         },
+         ..eframe::egui_wgpu::WgpuConfiguration::default()
++    };
++    // K7-04: a Mac has one backend, Metal; eframe's default asks for "primary plus GL", so the instance would try every other
++    // backend that is compiled in before it settles on Metal
++    #[cfg(target_os = "macos")]
++    if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_setup {
++        setup.instance_descriptor.backends = eframe::wgpu::Backends::METAL;
+     }
++    options
+ }
+ 
+ /// Runs the app until it quits and returns the process exit code. `args` excludes the program name.
+@@ -301,29 +309,46 @@ pub fn run(args: &[String]) -> i32 {
+     // same reason as the bounds
+     let silent_run = main_bounds::silent_run_of_file(platform.fs.as_ref(), &personal);
+     let show_tray = main_bounds::show_tray_of_file(platform.fs.as_ref(), &personal);
+-    // Steps 6–7: kernel and catalog; a failure here is a bug in the composition
+-    let composed = match compose::compose_in(
+-        platform,
+-        &personal,
+-        &env,
+-        options.sandbox,
+-        chosen.config_file.as_deref(),
+-    ) {
+-        Ok(composed) => composed,
++    // Steps 6–7: kernel and catalog, on their own thread while eframe sets the window up (card K7-04); the creator of the window
++    // loop joins it. The guard and the process runner stay here: the end of the loop releases the guard and may start the app again
++    let single_instance = Arc::clone(&platform.single_instance);
++    let process = Arc::clone(&platform.process);
++    let composing = {
++        let personal = personal.clone();
++        let config_file = chosen.config_file.clone();
++        let sandbox = options.sandbox;
++        let exe_dir = exe_dir.to_string_lossy().into_owned();
++        std::thread::Builder::new().name("compose".to_owned()).spawn(
++            move || -> Result<compose::Composed, String> {
++                perf::mark(perf::COMPOSE_STARTED);
++                // The e2e build may make the composition slow, so a test can tell what runs while it does
++                #[cfg(feature = "e2e")]
++                if let Some(ms) = e2e_fakes::E2eFakes::from_env(&env).compose_delay_ms {
++                    std::thread::sleep(std::time::Duration::from_millis(ms));
++                }
++                // A failure here is a bug in the composition: the creator reports it and the run ends
++                let composed =
++                    compose::compose_in(platform, &personal, &env, sandbox, config_file.as_deref())?;
++                perf::mark(perf::KERNEL_READY);
++                // The screenshots folder expands `%MyDocuments%`-style variables and anchors a relative path at the application's folder
++                composed
++                    .pipeline
++                    .set_folder_resolver(config::folder_resolver(variables, exe_dir));
++                Ok(composed)
++            },
++        )
++    };
++    // Nothing can run without the kernel
++    let composing = match composing {
++        Ok(handle) => handle,
+         Err(error) => {
+-            log.info(&format!("compose failed: {error}"));
+-            // Nothing can run without the kernel
++            log.info(&format!("compose thread failed: {error}"));
+             return EXIT_FAILED;
+         }
+     };
+-    perf::mark(perf::KERNEL_READY);
+-    // The screenshots folder expands `%MyDocuments%`-style variables and anchors a relative path at the application's folder
+-    composed.pipeline.set_folder_resolver(config::folder_resolver(
+-        variables,
+-        exe_dir.to_string_lossy().into_owned(),
+-    ));
+     let code = show(
+-        composed,
++        composing,
++        (single_instance, process),
+         startup.options,
+         startup.args,
+         &log,
+@@ -398,8 +423,14 @@ struct WindowStart {
+ 
+ /// Steps 8–15: start-up commands, tray, main window, event loop. `launch_args` is this launch's command line
+ /// (without the program name); the first frame runs it like the lines later launches forward.
++// The e2e build records a restart instead of starting the app, so it never reads the process runner
++#[cfg_attr(feature = "e2e", allow(unused_variables))]
+ fn show(
+-    composed: compose::Composed,
++    composing: std::thread::JoinHandle<Result<compose::Composed, String>>,
++    (single_instance, process): (
++        Arc<dyn sx_platform::single_instance::SingleInstance>,
++        Arc<dyn sx_platform::process::ProcessRunner>,
++    ),
+     options: sx_cli_args::StartupOptions,
+     launch_args: Vec<String>,
+     log: &Arc<Logger>,
+@@ -407,64 +438,6 @@ fn show(
+     proxy_http: Arc<upload_host::ProxiedHttp>,
+     window_start: WindowStart,
+ ) -> i32 {
+-    let compose::Composed {
+-        dispatcher,
+-        platform,
+-        tray,
+-        capabilities,
+-        capability_rows,
+-        bridge,
+-        warmup,
+-        pipeline,
+-        pin,
+-        viewer,
+-        ocr,
+-        data_tools,
+-        image_tools,
+-        tool_options,
+-        toolbar,
+-        screen_tools,
+-        window_options,
+-        editor,
+-        editor_uploads,
+-        presets,
+-        overlay,
+-        recorder,
+-        scrolling,
+-        shot_sink,
+-        watch_inbox,
+-        shell_jobs,
+-        upload_settings,
+-    } = composed;
+-    let personal = personal.to_path_buf();
+-    let pipeline_for_editor = Arc::clone(&pipeline);
+-    let platform_for_editor = platform.clone();
+-    let single = Arc::clone(&platform.single_instance);
+-    let dialogs = Arc::clone(&platform.dialogs);
+-    let tile_fs = Arc::clone(&platform.fs);
+-    let integration = Arc::clone(&platform.integration);
+-    let launcher = Arc::clone(&platform.launcher);
+-    let hotkeys = Arc::clone(&platform.hotkeys);
+-    let image_platform = image_host::ImagePlatform {
+-        fs: Arc::clone(&platform.fs),
+-        dialogs: Arc::clone(&platform.dialogs),
+-    };
+-    let effects_platform = effects_host::EffectsPlatform {
+-        fs: Arc::clone(&platform.fs),
+-        dialogs: Arc::clone(&platform.dialogs),
+-        clipboard: Arc::clone(&platform.clipboard),
+-        launcher: Arc::clone(&platform.launcher),
+-        temp: platform.paths.temp(),
+-    };
+-    #[cfg(feature = "e2e")]
+-    let copy_clipboard = Arc::clone(&platform.clipboard);
+-    let video_host_slot = video_host::native_host(
+-        &platform,
+-        std::env::var("PATH").unwrap_or_default(),
+-        Arc::clone(&pipeline),
+-        tool_options.thumbnail.clone(),
+-    );
+-    let (windows, displays) = (Arc::clone(&platform.windows), Arc::clone(&platform.displays));
+     let WindowStart {
+         folder_notice,
+         bounds: start,
+@@ -500,10 +473,79 @@ fn show(
+     // The shell is built inside the window loop; its quit handle comes back here to tell a restart from a quit
+     let quit_handle: Arc<std::sync::Mutex<Option<sx_shell::QuitIntent>>> = Arc::default();
+     let quit_slot = Arc::clone(&quit_handle);
++    perf::mark(perf::WINDOW_LOOP_ENTERED);
+     let result = eframe::run_native(
+         "ShareX",
+         native,
+         Box::new(move |cc| {
++            // The composition ran beside eframe's own set-up: this is the first place that needs its result
++            let composed = match composing.join() {
++                Ok(Ok(composed)) => composed,
++                Ok(Err(error)) => {
++                    app_log.info(&format!("compose failed: {error}"));
++                    return Err(error.into());
++                }
++                // The panic hook has logged what the thread said
++                Err(_) => return Err("the composition thread panicked".into()),
++            };
++            let compose::Composed {
++                dispatcher,
++                platform,
++                tray,
++                capabilities,
++                capability_rows,
++                bridge,
++                warmup,
++                pipeline,
++                pin,
++                viewer,
++                ocr,
++                data_tools,
++                image_tools,
++                tool_options,
++                toolbar,
++                screen_tools,
++                window_options,
++                editor,
++                editor_uploads,
++                presets,
++                overlay,
++                recorder,
++                scrolling,
++                shot_sink,
++                watch_inbox,
++                shell_jobs,
++                upload_settings,
++            } = composed;
++            let personal = personal.to_path_buf();
++            let pipeline_for_editor = Arc::clone(&pipeline);
++            let platform_for_editor = platform.clone();
++            let single = Arc::clone(&platform.single_instance);
++            let dialogs = Arc::clone(&platform.dialogs);
++            let tile_fs = Arc::clone(&platform.fs);
++            let integration = Arc::clone(&platform.integration);
++            let launcher = Arc::clone(&platform.launcher);
++            let hotkeys = Arc::clone(&platform.hotkeys);
++            let image_platform = image_host::ImagePlatform {
++                fs: Arc::clone(&platform.fs),
++                dialogs: Arc::clone(&platform.dialogs),
++            };
++            let effects_platform = effects_host::EffectsPlatform {
++                fs: Arc::clone(&platform.fs),
++                dialogs: Arc::clone(&platform.dialogs),
++                clipboard: Arc::clone(&platform.clipboard),
++                launcher: Arc::clone(&platform.launcher),
++                temp: platform.paths.temp(),
++            };
++            #[cfg(feature = "e2e")]
++            let copy_clipboard = Arc::clone(&platform.clipboard);
++            let video_host_slot = video_host::native_host(
++                &platform,
++                std::env::var("PATH").unwrap_or_default(),
++                Arc::clone(&pipeline),
++                tool_options.thumbnail.clone(),
++            );
++            let (windows, displays) = (Arc::clone(&platform.windows), Arc::clone(&platform.displays));
+             let ctx = &cc.egui_ctx;
+             #[cfg(feature = "e2e")]
+             let clock = e2e::shell_clock();
+@@ -869,7 +911,7 @@ fn show(
+         }),
+     );
+     // Release the single-instance guard whatever way the loop ended
+-    let _ = platform.single_instance.release();
++    let _ = single_instance.release();
+     // A restart starts the app again once the guard is free
+     let restart = quit_handle
+         .lock()
+@@ -883,7 +925,7 @@ fn show(
+         let runner: Arc<dyn sx_platform::process::ProcessRunner> =
+             Arc::new(sx_platform::fake::FakeProcessRunner::new());
+         #[cfg(not(feature = "e2e"))]
+-        let runner = Arc::clone(&platform.process);
++        let runner = Arc::clone(&process);
+         relaunch(&*runner, log);
+     }
+     // The loop ended normally or with a window-system error
+diff --git a/apps/desktop/src/perf.rs b/apps/desktop/src/perf.rs
+index 63ddb2c5..aace91b4 100644
+--- a/apps/desktop/src/perf.rs
++++ b/apps/desktop/src/perf.rs
+@@ -25,6 +25,10 @@ static PERF: OnceLock<Perf> = OnceLock::new();
+ 
+ /// The first line of `run`.
+ pub const MAIN_ENTERED: &str = "main_entered";
++/// The kernel's composition begins (K7-04).
++pub const COMPOSE_STARTED: &str = "compose_started";
++/// The app hands the main thread to eframe's window loop (K7-04).
++pub const WINDOW_LOOP_ENTERED: &str = "window_loop_entered";
+ /// The kernel is composed.
+ pub const KERNEL_READY: &str = "kernel_ready";
+ /// The tray icon exists.
+diff --git a/apps/desktop/tests/e2e/app_lifecycle.rs b/apps/desktop/tests/e2e/app_lifecycle.rs
+index 3cdec9a5..1b72979b 100644
+--- a/apps/desktop/tests/e2e/app_lifecycle.rs
++++ b/apps/desktop/tests/e2e/app_lifecycle.rs
+@@ -2124,6 +2124,64 @@ fn a_silent_start_writes_the_start_marks_in_order() {
+     }
+ }
+ 
++/// Covers: [T3a][K7-04] the kernel is composed on a thread while eframe sets the window up. With the composition made to take
++/// 300 ms, the app enters the window loop at once (`window_loop_entered` comes before `kernel_ready`, which comes after the 300 ms),
++/// the composition began before the loop was entered, and the creator waits for the composition (`tray_ready` is last).
++#[test]
++fn compose_starts_before_the_window_loop() {
++    let file = perf_file("compose");
++    let folder = file.with_extension("d");
++    std::fs::create_dir_all(&folder).unwrap();
++    std::fs::write(folder.join("ApplicationConfig.json"), r#"{"ShowTray": true}"#).unwrap();
++    let mut child = Command::new(env!("CARGO_BIN_EXE_sharex-desktop"))
++        .args(["-silent", "-multi"])
++        .env("SHAREX_PERSONAL_FOLDER", &folder)
++        .env("SHAREX_DOCUMENTS_FOLDER", folder.join("Documents"))
++        .env("SHAREX_E2E_SHELL_STUB", "1")
++        .env("SHAREX_PERF", "1")
++        .env("SHAREX_PERF_FILE", &file)
++        // The composition waits 300 ms, far longer than the hand-over to the window loop
++        .env("SHAREX_E2E_COMPOSE_DELAY_MS", "300")
++        // The app ends itself if this test process dies without cleaning up
++        .env("SHAREX_E2E_PARENT_PID", std::process::id().to_string())
++        .stdout(Stdio::null())
++        .stderr(Stdio::null())
++        .spawn()
++        .unwrap();
++    // The last of the marks is written when the tray exists
++    let lines = wait_for(Duration::from_secs(30), "the tray_ready mark", || {
++        let lines = perf_lines(&file);
++        (!mark_lines(&lines, "tray_ready").is_empty()).then_some(lines)
++    });
++    // The app is this test's own: stopped before anything is asserted
++    let _ = child.kill();
++    let _ = child.wait();
++    let _ = std::fs::remove_dir_all(&folder);
++    let _ = std::fs::remove_file(&file);
++    let lines = lines.unwrap();
++    let at = |mark: &str| {
++        let found = mark_lines(&lines, mark);
++        assert_eq!(found.len(), 1, "`{mark}` in {lines:?}");
++        found[0]
++    };
++    let (started, entered, kernel, tray) = (
++        at("compose_started"),
++        at("window_loop_entered"),
++        at("kernel_ready"),
++        at("tray_ready"),
++    );
++    // 1. The composition began before the window loop was entered, and the loop was entered while it ran
++    assert!(
++        started < entered && entered < kernel && kernel < tray,
++        "order in {lines:?}"
++    );
++    // 2. The delay really held the composition (so the order above was not a race between two quick steps)
++    assert!(
++        mark_ms(&lines, "kernel_ready") - mark_ms(&lines, "compose_started") >= 250.0,
++        "the composition was not slowed: {lines:?}"
++    );
++}
++
+ /// Covers: [P2] without `SHAREX_PERF=1` nothing is measured and no file is written, even when `SHAREX_PERF_FILE` is set
+ #[test]
+ fn without_the_perf_variable_nothing_is_written() {
+diff --git a/apps/desktop/tests/wiring_gpu.rs b/apps/desktop/tests/wiring_gpu.rs
+index 567e2aeb..6c6288a8 100644
+--- a/apps/desktop/tests/wiring_gpu.rs
++++ b/apps/desktop/tests/wiring_gpu.rs
+@@ -55,3 +55,25 @@ fn the_device_asks_for_an_8k_texture_side() {
+     // The limit the device is created with is what epaint sizes its atlas by
+     assert_eq!(descriptor.required_limits.max_texture_dimension_2d, 8192);
+ }
++
++/// Covers: [K7-04] on macOS the wgpu instance is asked for the Metal backend only. The default of eframe is "primary plus GL",
++/// so the instance would probe every backend that is compiled in before it finds the Metal adapter; the sanity line makes this
++/// fail if eframe's own default ever became Metal only, so the test cannot pass on defaults by accident.
++#[cfg(target_os = "macos")]
++#[test]
++fn only_the_metal_backend_is_asked_for() {
++    use eframe::wgpu::Backends;
++    let WgpuSetup::CreateNew(default) = WgpuConfiguration::default().wgpu_setup else {
++        panic!("eframe creates the device by default");
++    };
++    // The default holds more than Metal, so the assertion below says something (WGPU_BACKEND would change it: not set here)
++    assert_ne!(
++        default.instance_descriptor.backends,
++        Backends::METAL,
++        "eframe's default changed: the card's premise is gone"
++    );
++    let WgpuSetup::CreateNew(setup) = gpu_options().wgpu_setup else {
++        panic!("the app lets eframe create the device");
++    };
++    assert_eq!(setup.instance_descriptor.backends, Backends::METAL);
++}

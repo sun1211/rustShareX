@@ -1,0 +1,110 @@
+=== start-window round 1 A 04:18:24
+xtask: quiet check: try 1 of 1: load: 4:18  up 1 day, 20:31, 2 users, load averages: 6.32 5.67 8.85; busiest: Finder (pid 513) 77.6 %, WindowServer (pid 200) 23.7 %, kernel_task (pid 0) 12.3 %, Code H
+[start-window] run 1: mark `main_window_first_frame` after 254 ms, cpu to +5 s 300 ms
+[start-window] run 2: mark `main_window_first_frame` after 286 ms, cpu to +5 s 340 ms
+[start-window] run 3: mark `main_window_first_frame` after 251 ms, cpu to +5 s 290 ms
+[start-window] run 4: mark `main_window_first_frame` after 280 ms, cpu to +5 s 320 ms
+[start-window] run 5: mark `main_window_first_frame` after 273 ms, cpu to +5 s 300 ms
+[start-window] run 6: mark `main_window_first_frame` after 281 ms, cpu to +5 s 330 ms
+[start-window] run 7: mark `main_window_first_frame` after 272 ms, cpu to +5 s 300 ms
+[start-window] run 8: mark `main_window_first_frame` after 279 ms, cpu to +5 s 310 ms
+[start-window] run 9: mark `main_window_first_frame` after 258 ms, cpu to +5 s 300 ms
+[start-window] run 10: mark `main_window_first_frame` after 274 ms, cpu to +5 s 320 ms
+=== start-window round 1 B 04:19:23
+xtask: quiet check: try 1 of 1: load: 4:19  up 1 day, 20:32, 2 users, load averages: 5.47 5.57 8.59; busiest: Finder (pid 513) 68.4 %, WindowServer (pid 200) 26.0 %, kernel_task (pid 0) 14.2 %, Code H
+[start-window] run 1: mark `main_window_first_frame` after 255 ms, cpu to +5 s 320 ms
+[start-window] run 2: mark `main_window_first_frame` after 260 ms, cpu to +5 s 310 ms
+[start-window] run 3: mark `main_window_first_frame` after 289 ms, cpu to +5 s 290 ms
+[start-window] run 4: mark `main_window_first_frame` after 326 ms, cpu to +5 s 320 ms
+[start-window] run 5: mark `main_window_first_frame` after 290 ms, cpu to +5 s 330 ms
+[start-window] run 6: mark `main_window_first_frame` after 356 ms, cpu to +5 s 310 ms
+[start-window] run 7: mark `main_window_first_frame` after 307 ms, cpu to +5 s 300 ms
+[start-window] run 8: mark `main_window_first_frame` after 285 ms, cpu to +5 s 300 ms
+[start-window] run 9: mark `main_window_first_frame` after 327 ms, cpu to +5 s 320 ms
+[start-window] run 10: mark `main_window_first_frame` after 313 ms, cpu to +5 s 310 ms
+=== start-window round 1 C 04:20:21
+xtask: quiet check: try 1 of 1: load: 4:20  up 1 day, 20:32, 2 users, load averages: 6.76 5.99 8.56; busiest: Finder (pid 513) 40.2 %, WindowServer (pid 200) 14.8 %, clippy-driver (pid 50471) 12.0 %, 
+[start-window] run 1: mark `main_window_first_frame` after 312 ms, cpu to +5 s 310 ms
+[start-window] run 2: mark `main_window_first_frame` after 318 ms, cpu to +5 s 350 ms
+[start-window] run 3: mark `main_window_first_frame` after 339 ms, cpu to +5 s 310 ms
+[start-window] run 4: mark `main_window_first_frame` after 324 ms, cpu to +5 s 340 ms
+[start-window] run 5: mark `main_window_first_frame` after 291 ms, cpu to +5 s 330 ms
+[start-window] run 6: mark `main_window_first_frame` after 304 ms, cpu to +5 s 300 ms
+[start-window] run 7: mark `main_window_first_frame` after 291 ms, cpu to +5 s 300 ms
+[start-window] run 8: mark `main_window_first_frame` after 276 ms, cpu to +5 s 300 ms
+[start-window] run 9: mark `main_window_first_frame` after 307 ms, cpu to +5 s 320 ms
+[start-window] run 10: mark `main_window_first_frame` after 298 ms, cpu to +5 s 310 ms
+=== start-window round 2 A 04:21:20
+xtask: quiet check: try 1 of 1: load: 4:21  up 1 day, 20:33, 2 users, load averages: 5.42 5.74 8.30; busiest: WindowServer (pid 200) 16.3 %, clippy-driver (pid 51903) 13.4 %, Finder (pid 513) 13.2 %, 
+[start-window] run 1: mark `main_window_first_frame` after 286 ms, cpu to +5 s 290 ms
+[start-window] run 2: mark `main_window_first_frame` after 278 ms, cpu to +5 s 320 ms
+[start-window] run 3: mark `main_window_first_frame` after 279 ms, cpu to +5 s 300 ms
+[start-window] run 4: mark `main_window_first_frame` after 297 ms, cpu to +5 s 320 ms
+[start-window] run 5: mark `main_window_first_frame` after 308 ms, cpu to +5 s 310 ms
+[start-window] run 6: mark `main_window_first_frame` after 322 ms, cpu to +5 s 330 ms
+[start-window] run 7: mark `main_window_first_frame` after 430 ms, cpu to +5 s 410 ms
+[start-window] run 8: mark `main_window_first_frame` after 297 ms, cpu to +5 s 300 ms
+[start-window] run 9: mark `main_window_first_frame` after 314 ms, cpu to +5 s 300 ms
+[start-window] run 10: mark `main_window_first_frame` after 293 ms, cpu to +5 s 320 ms
+=== start-window round 2 B 04:22:18
+xtask: quiet check: try 1 of 1: load: 4:22  up 1 day, 20:34, 2 users, load averages: 4.54 5.46 8.02; busiest: Finder (pid 513) 47.2 %, Code Helper (pid 750) 26.6 %, WindowServer (pid 200) 18.1 %, kern
+[start-window] run 1: mark `main_window_first_frame` after 271 ms, cpu to +5 s 300 ms
+[start-window] run 2: mark `main_window_first_frame` after 280 ms, cpu to +5 s 300 ms
+[start-window] run 3: mark `main_window_first_frame` after 269 ms, cpu to +5 s 290 ms
+[start-window] run 4: mark `main_window_first_frame` after 282 ms, cpu to +5 s 290 ms
+[start-window] run 5: mark `main_window_first_frame` after 291 ms, cpu to +5 s 290 ms
+[start-window] run 6: mark `main_window_first_frame` after 275 ms, cpu to +5 s 310 ms
+[start-window] run 7: mark `main_window_first_frame` after 254 ms, cpu to +5 s 290 ms
+[start-window] run 8: mark `main_window_first_frame` after 294 ms, cpu to +5 s 340 ms
+[start-window] run 9: mark `main_window_first_frame` after 280 ms, cpu to +5 s 290 ms
+[start-window] run 10: mark `main_window_first_frame` after 290 ms, cpu to +5 s 290 ms
+=== start-window round 2 C 04:23:17
+xtask: quiet check: try 1 of 1: load: 4:23  up 1 day, 20:35, 2 users, load averages: 4.67 5.47 7.87; busiest: Finder (pid 513) 60.6 %, WindowServer (pid 200) 18.2 %, Code Helper (Ren (pid 668) 14.6 %,
+[start-window] run 1: mark `main_window_first_frame` after 275 ms, cpu to +5 s 290 ms
+[start-window] run 2: mark `main_window_first_frame` after 295 ms, cpu to +5 s 290 ms
+[start-window] run 3: mark `main_window_first_frame` after 291 ms, cpu to +5 s 290 ms
+[start-window] run 4: mark `main_window_first_frame` after 292 ms, cpu to +5 s 300 ms
+[start-window] run 5: mark `main_window_first_frame` after 272 ms, cpu to +5 s 300 ms
+[start-window] run 6: mark `main_window_first_frame` after 267 ms, cpu to +5 s 300 ms
+[start-window] run 7: mark `main_window_first_frame` after 308 ms, cpu to +5 s 340 ms
+[start-window] run 8: mark `main_window_first_frame` after 353 ms, cpu to +5 s 330 ms
+[start-window] run 9: mark `main_window_first_frame` after 290 ms, cpu to +5 s 290 ms
+[start-window] run 10: mark `main_window_first_frame` after 279 ms, cpu to +5 s 290 ms
+=== start-window round 3 A 04:24:15
+xtask: quiet check: try 1 of 1: load: 4:24  up 1 day, 20:36, 2 users, load averages: 3.64 4.98 7.52; busiest: duetexpertd (pid 487) 64.9 %, Finder (pid 513) 29.2 %, WindowServer (pid 200) 19.1 %, Code
+[start-window] run 1: mark `main_window_first_frame` after 260 ms, cpu to +5 s 290 ms
+[start-window] run 2: mark `main_window_first_frame` after 306 ms, cpu to +5 s 300 ms
+[start-window] run 3: mark `main_window_first_frame` after 265 ms, cpu to +5 s 290 ms
+[start-window] run 4: mark `main_window_first_frame` after 260 ms, cpu to +5 s 300 ms
+[start-window] run 5: mark `main_window_first_frame` after 297 ms, cpu to +5 s 300 ms
+[start-window] run 6: mark `main_window_first_frame` after 285 ms, cpu to +5 s 300 ms
+[start-window] run 7: mark `main_window_first_frame` after 289 ms, cpu to +5 s 300 ms
+[start-window] run 8: mark `main_window_first_frame` after 315 ms, cpu to +5 s 320 ms
+[start-window] run 9: mark `main_window_first_frame` after 269 ms, cpu to +5 s 290 ms
+[start-window] run 10: mark `main_window_first_frame` after 282 ms, cpu to +5 s 290 ms
+=== start-window round 3 B 04:25:14
+xtask: quiet check: try 1 of 1: load: 4:25  up 1 day, 20:37, 2 users, load averages: 2.60 4.41 7.13; busiest: Finder (pid 513) 73.4 %, WindowServer (pid 200) 20.9 %, kernel_task (pid 0) 11.0 %, Code H
+[start-window] run 1: mark `main_window_first_frame` after 276 ms, cpu to +5 s 300 ms
+[start-window] run 2: mark `main_window_first_frame` after 276 ms, cpu to +5 s 280 ms
+[start-window] run 3: mark `main_window_first_frame` after 268 ms, cpu to +5 s 320 ms
+[start-window] run 4: mark `main_window_first_frame` after 281 ms, cpu to +5 s 290 ms
+[start-window] run 5: mark `main_window_first_frame` after 268 ms, cpu to +5 s 290 ms
+[start-window] run 6: mark `main_window_first_frame` after 287 ms, cpu to +5 s 290 ms
+[start-window] run 7: mark `main_window_first_frame` after 274 ms, cpu to +5 s 310 ms
+[start-window] run 8: mark `main_window_first_frame` after 291 ms, cpu to +5 s 320 ms
+[start-window] run 9: mark `main_window_first_frame` after 274 ms, cpu to +5 s 290 ms
+[start-window] run 10: mark `main_window_first_frame` after 264 ms, cpu to +5 s 280 ms
+=== start-window round 3 C 04:26:12
+xtask: quiet check: try 1 of 1: load: 4:26  up 1 day, 20:38, 2 users, load averages: 2.13 3.98 6.78; busiest: Finder (pid 513) 54.6 %, WindowServer (pid 200) 19.2 %, Code Helper (Ren (pid 668) 14.8 %,
+[start-window] run 1: mark `main_window_first_frame` after 252 ms, cpu to +5 s 310 ms
+[start-window] run 2: mark `main_window_first_frame` after 273 ms, cpu to +5 s 290 ms
+[start-window] run 3: mark `main_window_first_frame` after 349 ms, cpu to +5 s 330 ms
+[start-window] run 4: mark `main_window_first_frame` after 276 ms, cpu to +5 s 300 ms
+[start-window] run 5: mark `main_window_first_frame` after 287 ms, cpu to +5 s 290 ms
+[start-window] run 6: mark `main_window_first_frame` after 320 ms, cpu to +5 s 300 ms
+[start-window] run 7: mark `main_window_first_frame` after 274 ms, cpu to +5 s 300 ms
+[start-window] run 8: mark `main_window_first_frame` after 296 ms, cpu to +5 s 290 ms
+[start-window] run 9: mark `main_window_first_frame` after 291 ms, cpu to +5 s 300 ms
+[start-window] run 10: mark `main_window_first_frame` after 296 ms, cpu to +5 s 330 ms
+# finished Wed Dec 23 04:27:11 +07 2026
+exit 0

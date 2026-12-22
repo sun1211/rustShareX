@@ -1,0 +1,110 @@
+=== start-silent round 1 A 04:09:08
+xtask: quiet check: try 1 of 1: load: 4:09  up 1 day, 20:21, 2 users, load averages: 4.24 7.05 12.27; busiest: Finder (pid 513) 66.3 %, WindowServer (pid 200) 21.9 %, kernel_task (pid 0) 12.8 %, claud
+[start-silent] run 1: mark `tray_ready` after 230 ms, cpu to +5 s 320 ms
+[start-silent] run 2: mark `tray_ready` after 213 ms, cpu to +5 s 310 ms
+[start-silent] run 3: mark `tray_ready` after 228 ms, cpu to +5 s 310 ms
+[start-silent] run 4: mark `tray_ready` after 246 ms, cpu to +5 s 300 ms
+[start-silent] run 5: mark `tray_ready` after 206 ms, cpu to +5 s 310 ms
+[start-silent] run 6: mark `tray_ready` after 206 ms, cpu to +5 s 300 ms
+[start-silent] run 7: mark `tray_ready` after 219 ms, cpu to +5 s 300 ms
+[start-silent] run 8: mark `tray_ready` after 205 ms, cpu to +5 s 310 ms
+[start-silent] run 9: mark `tray_ready` after 244 ms, cpu to +5 s 340 ms
+[start-silent] run 10: mark `tray_ready` after 224 ms, cpu to +5 s 310 ms
+=== start-silent round 1 B 04:10:06
+xtask: quiet check: try 1 of 1: load: 4:10  up 1 day, 20:22, 2 users, load averages: 4.30 6.65 11.77; busiest: Finder (pid 513) 69.0 %, WindowServer (pid 200) 20.1 %, kernel_task (pid 0) 17.6 %, Code 
+[start-silent] run 1: mark `tray_ready` after 245 ms, cpu to +5 s 320 ms
+[start-silent] run 2: mark `tray_ready` after 249 ms, cpu to +5 s 330 ms
+[start-silent] run 3: mark `tray_ready` after 241 ms, cpu to +5 s 320 ms
+[start-silent] run 4: mark `tray_ready` after 253 ms, cpu to +5 s 310 ms
+[start-silent] run 5: mark `tray_ready` after 278 ms, cpu to +5 s 350 ms
+[start-silent] run 6: mark `tray_ready` after 225 ms, cpu to +5 s 320 ms
+[start-silent] run 7: mark `tray_ready` after 219 ms, cpu to +5 s 300 ms
+[start-silent] run 8: mark `tray_ready` after 255 ms, cpu to +5 s 320 ms
+[start-silent] run 9: mark `tray_ready` after 257 ms, cpu to +5 s 300 ms
+[start-silent] run 10: mark `tray_ready` after 280 ms, cpu to +5 s 350 ms
+=== start-silent round 1 C 04:11:05
+xtask: quiet check: try 1 of 1: load: 4:11  up 1 day, 20:23, 2 users, load averages: 3.35 5.99 11.20; busiest: Finder (pid 513) 69.7 %, WindowServer (pid 200) 19.2 %, kernel_task (pid 0) 10.8 %, Code 
+[start-silent] run 1: mark `tray_ready` after 200 ms, cpu to +5 s 310 ms
+[start-silent] run 2: mark `tray_ready` after 215 ms, cpu to +5 s 300 ms
+[start-silent] run 3: mark `tray_ready` after 235 ms, cpu to +5 s 310 ms
+[start-silent] run 4: mark `tray_ready` after 224 ms, cpu to +5 s 320 ms
+[start-silent] run 5: mark `tray_ready` after 230 ms, cpu to +5 s 310 ms
+[start-silent] run 6: mark `tray_ready` after 293 ms, cpu to +5 s 330 ms
+[start-silent] run 7: mark `tray_ready` after 222 ms, cpu to +5 s 330 ms
+[start-silent] run 8: mark `tray_ready` after 233 ms, cpu to +5 s 310 ms
+[start-silent] run 9: mark `tray_ready` after 242 ms, cpu to +5 s 330 ms
+[start-silent] run 10: mark `tray_ready` after 256 ms, cpu to +5 s 320 ms
+=== start-silent round 2 A 04:12:03
+xtask: quiet check: try 1 of 1: load: 4:12  up 1 day, 20:24, 2 users, load averages: 3.06 5.39 10.62; busiest: Finder (pid 513) 52.7 %, WindowServer (pid 200) 14.8 %, clippy-driver (pid 24593) 12.4 %,
+[start-silent] run 1: mark `tray_ready` after 258 ms, cpu to +5 s 330 ms
+[start-silent] run 2: mark `tray_ready` after 242 ms, cpu to +5 s 320 ms
+[start-silent] run 3: mark `tray_ready` after 238 ms, cpu to +5 s 310 ms
+[start-silent] run 4: mark `tray_ready` after 250 ms, cpu to +5 s 300 ms
+[start-silent] run 5: mark `tray_ready` after 257 ms, cpu to +5 s 310 ms
+[start-silent] run 6: mark `tray_ready` after 268 ms, cpu to +5 s 360 ms
+[start-silent] run 7: mark `tray_ready` after 238 ms, cpu to +5 s 320 ms
+[start-silent] run 8: mark `tray_ready` after 255 ms, cpu to +5 s 330 ms
+[start-silent] run 9: mark `tray_ready` after 213 ms, cpu to +5 s 310 ms
+[start-silent] run 10: mark `tray_ready` after 225 ms, cpu to +5 s 320 ms
+=== start-silent round 2 B 04:13:02
+xtask: quiet check: try 1 of 1: load: 4:13  up 1 day, 20:25, 2 users, load averages: 3.73 5.29 10.23; busiest: Finder (pid 513) 49.3 %, WindowServer (pid 200) 20.4 %, Code Helper (Ren (pid 668) 13.0 %
+[start-silent] run 1: mark `tray_ready` after 239 ms, cpu to +5 s 300 ms
+[start-silent] run 2: mark `tray_ready` after 231 ms, cpu to +5 s 300 ms
+[start-silent] run 3: mark `tray_ready` after 235 ms, cpu to +5 s 300 ms
+[start-silent] run 4: mark `tray_ready` after 231 ms, cpu to +5 s 310 ms
+[start-silent] run 5: mark `tray_ready` after 236 ms, cpu to +5 s 310 ms
+[start-silent] run 6: mark `tray_ready` after 239 ms, cpu to +5 s 300 ms
+[start-silent] run 7: mark `tray_ready` after 244 ms, cpu to +5 s 310 ms
+[start-silent] run 8: mark `tray_ready` after 231 ms, cpu to +5 s 330 ms
+[start-silent] run 9: mark `tray_ready` after 223 ms, cpu to +5 s 330 ms
+[start-silent] run 10: mark `tray_ready` after 208 ms, cpu to +5 s 320 ms
+=== start-silent round 2 C 04:14:00
+xtask: quiet check: try 1 of 1: load: 4:14  up 1 day, 20:26, 2 users, load averages: 4.68 5.23 9.90; busiest: Finder (pid 513) 49.0 %, WindowServer (pid 200) 26.2 %, mds (pid 155) 20.4 %, kernel_task 
+[start-silent] run 1: mark `tray_ready` after 205 ms, cpu to +5 s 320 ms
+[start-silent] run 2: mark `tray_ready` after 230 ms, cpu to +5 s 310 ms
+[start-silent] run 3: mark `tray_ready` after 264 ms, cpu to +5 s 310 ms
+[start-silent] run 4: mark `tray_ready` after 218 ms, cpu to +5 s 300 ms
+[start-silent] run 5: mark `tray_ready` after 249 ms, cpu to +5 s 310 ms
+[start-silent] run 6: mark `tray_ready` after 228 ms, cpu to +5 s 310 ms
+[start-silent] run 7: mark `tray_ready` after 225 ms, cpu to +5 s 310 ms
+[start-silent] run 8: mark `tray_ready` after 221 ms, cpu to +5 s 330 ms
+[start-silent] run 9: mark `tray_ready` after 242 ms, cpu to +5 s 330 ms
+[start-silent] run 10: mark `tray_ready` after 236 ms, cpu to +5 s 320 ms
+=== start-silent round 3 A 04:14:59
+xtask: quiet check: try 1 of 1: load: 4:15  up 1 day, 20:27, 2 users, load averages: 5.84 5.46 9.66; busiest: Finder (pid 513) 68.4 %, WindowServer (pid 200) 19.1 %, kernel_task (pid 0) 12.6 %, Code H
+[start-silent] run 1: mark `tray_ready` after 221 ms, cpu to +5 s 310 ms
+[start-silent] run 2: mark `tray_ready` after 238 ms, cpu to +5 s 310 ms
+[start-silent] run 3: mark `tray_ready` after 234 ms, cpu to +5 s 330 ms
+[start-silent] run 4: mark `tray_ready` after 227 ms, cpu to +5 s 300 ms
+[start-silent] run 5: mark `tray_ready` after 261 ms, cpu to +5 s 370 ms
+[start-silent] run 6: mark `tray_ready` after 222 ms, cpu to +5 s 310 ms
+[start-silent] run 7: mark `tray_ready` after 236 ms, cpu to +5 s 310 ms
+[start-silent] run 8: mark `tray_ready` after 223 ms, cpu to +5 s 300 ms
+[start-silent] run 9: mark `tray_ready` after 239 ms, cpu to +5 s 310 ms
+[start-silent] run 10: mark `tray_ready` after 306 ms, cpu to +5 s 380 ms
+=== start-silent round 3 B 04:15:57
+xtask: quiet check: try 1 of 1: load: 4:16  up 1 day, 20:28, 2 users, load averages: 6.32 5.72 9.48; busiest: Finder (pid 513) 52.2 %, rustc (pid 36237) 27.5 %, WindowServer (pid 200) 20.7 %, kernel_t
+[start-silent] run 1: mark `tray_ready` after 235 ms, cpu to +5 s 310 ms
+[start-silent] run 2: mark `tray_ready` after 236 ms, cpu to +5 s 300 ms
+[start-silent] run 3: mark `tray_ready` after 233 ms, cpu to +5 s 310 ms
+[start-silent] run 4: mark `tray_ready` after 269 ms, cpu to +5 s 310 ms
+[start-silent] run 5: mark `tray_ready` after 221 ms, cpu to +5 s 320 ms
+[start-silent] run 6: mark `tray_ready` after 211 ms, cpu to +5 s 310 ms
+[start-silent] run 7: mark `tray_ready` after 220 ms, cpu to +5 s 320 ms
+[start-silent] run 8: mark `tray_ready` after 231 ms, cpu to +5 s 320 ms
+[start-silent] run 9: mark `tray_ready` after 223 ms, cpu to +5 s 320 ms
+[start-silent] run 10: mark `tray_ready` after 220 ms, cpu to +5 s 300 ms
+=== start-silent round 3 C 04:16:55
+xtask: quiet check: try 1 of 1: load: 4:16  up 1 day, 20:29, 2 users, load averages: 6.94 5.90 9.30; busiest: Finder (pid 513) 67.6 %, WindowServer (pid 200) 20.5 %, Code Helper (Ren (pid 669) 15.1 %,
+[start-silent] run 1: mark `tray_ready` after 228 ms, cpu to +5 s 300 ms
+[start-silent] run 2: mark `tray_ready` after 254 ms, cpu to +5 s 320 ms
+[start-silent] run 3: mark `tray_ready` after 330 ms, cpu to +5 s 380 ms
+[start-silent] run 4: mark `tray_ready` after 231 ms, cpu to +5 s 310 ms
+[start-silent] run 5: mark `tray_ready` after 214 ms, cpu to +5 s 310 ms
+[start-silent] run 6: mark `tray_ready` after 212 ms, cpu to +5 s 310 ms
+[start-silent] run 7: mark `tray_ready` after 213 ms, cpu to +5 s 310 ms
+[start-silent] run 8: mark `tray_ready` after 261 ms, cpu to +5 s 320 ms
+[start-silent] run 9: mark `tray_ready` after 221 ms, cpu to +5 s 310 ms
+[start-silent] run 10: mark `tray_ready` after 239 ms, cpu to +5 s 320 ms
+# finished Wed Dec 23 04:17:54 +07 2026
+exit 0
