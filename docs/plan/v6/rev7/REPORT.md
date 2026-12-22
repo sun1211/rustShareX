@@ -409,6 +409,25 @@ The window is made about 10 ms after the press in every press, during the grab; 
 2. **A failed grab on the real app.** The e2e build cannot make the grab fail and I did not revoke Screen Recording. Covered by the flow test (`close` is called, error path unchanged) and the viewport test (a window not declared is not kept), not by an observed OS window closing. Command to run it: an e2e case with a capturer that returns `Permission` after the delay, then `winlist <pid>` showing `total` back to the window count before the press.
 3. Windows and Linux: not run (the hidden-window creation and the pixel pass are the same egui calls; eframe's own paint path differs per OS).
 
+### F7-02 addendum (2026-12-22, after F7-03): the two-display retake, `logs/F7-02-ab2/`
+
+The second display was connected again at 15:15, so I ran the open measurement: three interleaved cells of the F7-02 build (`d25d2f1d`) and the F7-01 build, two displays, tray, 10 presses each (`evidence/F7-02-run-script.sh`). **The machine was heavily loaded** (load averages 11–47 at the cell starts; other sessions' `engine-…` builds at 70 %, Finder, ScanDoc, `kernel_task` at 27–39 %, WindowServer at 27–33 %); every run is `loaded`.
+
+| cell | F7-02 T3e p50 (min–max) | F7-01 T3e p50 (min–max) | F7-02 grab p50 / max | F7-01 grab p50 / max |
+|---|---|---|---|---|
+| 1 | 235.2 (86.2–586.7) | 141.8 (118.1–198.6) | 126.0 / 526.4 | 88.6 / 137.4 |
+| 2 | 222.2 (89.3–410.9) | 118.5 (106.0–167.9) | 106.5 / 366.0 | 70.8 / 112.0 |
+| 3 | 96.9 (79.8–531.0) | 140.5 (120.0–536.5) | 70.1 / 456.4 | 85.4 / 456.5 |
+
+What it shows and what it does not:
+- **The medians cannot be trusted.** The grab itself has outliers of 366–526 ms in both builds under this load (F7-01 cell 3: 456.5 ms), and the F7-02 medians swing from 97 to 235 ms between neighbouring cells.
+- **The fast presses of F7-02 are much faster** (minimum T3e 79.8–89.3 ms against 106–120 ms) and its window is made at 8–31 ms.
+- **The post-grab stall is real and belongs to F7-02:** the first frame came more than 100 ms after `grab_done` in 6 of 30 F7-02 presses here (107, 118, 119, 127, 134, 145 ms; max 145) and in 5 of 10 in the first two-display cell, against **0 of 30** for the F7-01 build in the same cells (after-grab p50 45–51 ms, max 71.5 ms), and 0 of 40 on one display. So under load it is not only noise.
+- **Not found why.** Candidates I did not test: (1) the window server doing the grab and the creation of two hidden windows at once (F7-02 grab p50 is higher than F7-01's in two of the three cells, 126 and 106 against 89 and 71 ms); (2) the first draw to a hidden window that was made 70 ms earlier instead of 5 ms earlier. Finding out needs per-pass marks in the root pass and a build with symbols; not done.
+- **Consequence for the gate.** With the second display on, F7-02 does not reliably improve T3e and can make the p50 worse under load (222–235 ms against a hard gate of 150 ms in two cells). F7-01 alone measured 118–142 ms in the same cells. If the next quiet measurement shows the same, the change should be reverted for two displays or made conditional, and the gate argued at U7-04 (D-11). The one-display gain (T3e 70 → 41 ms) stands.
+
+So F7-02 stays **PARTIAL**, and the row of the ledger says that the two-display state is the open part.
+
 ## F7-03 · The 181 MB / 13 s window-idle run (2026-12-22) — PARTIAL
 
 **Question (card):** is the anomaly of report §4.2 run 3 (a window-open idle run with 181 MB and 13 s of CPU) reproducible? Expected: ≤ 55 MB and CPU ≤ 0.05 %.
