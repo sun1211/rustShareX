@@ -1,0 +1,6 @@
+grab_started 2473.7, window created 2482.9, grab_done 2875.5, first frame 2880.8 (ms since the start)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 53 filtered out; finished in 3.76s
+grab_started 2476.1, window created 2485.7, grab_done 2881.2, first frame 2886.0 (ms since the start)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 53 filtered out; finished in 3.79s
+grab_started 2438.8, window created 2449.6, grab_done 2839.4, first frame 2846.8 (ms since the start)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 53 filtered out; finished in 3.77s

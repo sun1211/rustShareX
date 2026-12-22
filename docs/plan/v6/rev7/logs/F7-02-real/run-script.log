@@ -1,0 +1,47 @@
+preflight: screen_recording_granted=true accessibility_trusted=true display 2: 2560x1440 scale=1.0 main=true display 1: 1080x1920 scale=1.0 main=false displays=2 
+started 2026-12-22 11:25:48
+=== cell f702a (67f7fd4f-f702a) 11:25:48
+exit code 0
+xtask: quiet check: try 1 of 1: load: 11:25  up 1 day,  3:38, 2 users, load averages: 24.85 23.35 18.77; busiest: Google Chrome He (pid 46268) 46.9 %, Finder (pid 513) 37.2 %, WindowServer (pid 200) 2
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/F7-02-real/sharex-desktop-f702-f702a (10 run(s))
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-02-real/f702a/hotkey-real.json
+load: quiet=False tries=1
+  T3e                          n=10 min    72.7  p50   141.1  max   236.1
+  pressed_to_received_ms       n=10 min     0.3  p50     0.4  max     0.6
+  received_to_grab_started_ms  n=10 min     1.6  p50     2.0  max     5.0
+  grab_ms                      n=10 min    55.3  p50    74.2  max    99.7
+  done_to_window_created_ms    n=10 min   -92.0  p50   -65.2  max   -48.1
+  created_to_first_frame_ms    n=10 min    63.4  p50   131.3  max   226.1
+  last_window_created_ms       n=10 min     9.3  p50    10.5  max    14.8
+  note: displays: 2; state: tray; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e` (decision D-02: the gate `T3e` is the tray state with both displays on)
+  note: the app was restarted 9 time(s) because another app was frontmost after a press (Escape was not typed)
+=== cell f701ctl (b2975fc5-f701ctl) 11:28:04
+exit code 0
+xtask: quiet check: try 1 of 1: load: 11:28  up 1 day,  3:40, 2 users, load averages: 7.99 17.51 17.12; busiest: Finder (pid 513) 41.7 %, WindowServer (pid 200) 27.6 %, Code Helper (Ren (pid 668) 25.3
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/F7-02-real/sharex-desktop-f702-f701ctl (10 run(s))
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-02-real/f701ctl/hotkey-real.json
+load: quiet=False tries=1
+  T3e                          n=10 min    64.6  p50   117.9  max   159.9
+  pressed_to_received_ms       n=10 min     0.3  p50     0.4  max     0.7
+  received_to_grab_started_ms  n=10 min     1.6  p50     1.9  max     3.3
+  grab_ms                      n=10 min    28.1  p50    68.0  max    99.9
+  done_to_window_created_ms    n=10 min     7.0  p50    11.1  max    20.2
+  created_to_first_frame_ms    n=10 min     5.4  p50    35.9  max    46.7
+  last_window_created_ms       n=10 min    40.1  p50    81.9  max   114.3
+  note: displays: 2; state: tray; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e` (decision D-02: the gate `T3e` is the tray state with both displays on)
+  note: the app was restarted 6 time(s) because another app was frontmost after a press (Escape was not typed)
+=== cell f702b (67f7fd4f-f702b) 11:29:50
+exit code 0
+xtask: quiet check: try 1 of 1: load: 11:29  up 1 day,  3:42, 2 users, load averages: 10.50 15.25 16.24; busiest: Finder (pid 513) 53.2 %, WindowServer (pid 200) 32.9 %, Code Helper (Ren (pid 669) 16.
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/F7-02-real/sharex-desktop-f702-f702b (10 run(s))
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-02-real/f702b/hotkey-real.json
+load: quiet=False tries=1
+  T3e_1display                 n=10 min    40.5  p50    44.0  max    82.4
+  pressed_to_received_ms       n=10 min     0.3  p50     0.3  max     0.7
+  received_to_grab_started_ms  n=10 min     1.5  p50     2.3  max    24.7
+  grab_ms                      n=10 min    28.4  p50    33.1  max    50.9
+  done_to_window_created_ms    n=10 min   -42.9  p50   -25.5  max   -20.2
+  created_to_first_frame_ms    n=10 min    30.4  p50    33.7  max    58.4
+  last_window_created_ms       n=10 min    10.0  p50    10.4  max    24.0
+  note: displays: 1; state: tray; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)
+done 11:30:37; processes left: []

@@ -217,7 +217,14 @@ pub fn run(args: &[String]) -> i32 {
                         None => fixture,
                     };
                     platform.displays = Arc::new(fixture.clone());
-                    platform.capturer = Arc::new(fixture);
+                    // A grab that takes time, when asked for: the fixture answers at once, a real screen does not
+                    platform.capturer = match e2e_fakes::E2eFakes::from_env(&env).grab_delay_ms {
+                        Some(ms) => Arc::new(e2e_fakes::SlowCapturer::new(
+                            Arc::new(fixture),
+                            std::time::Duration::from_millis(ms),
+                        )),
+                        None => Arc::new(fixture),
+                    };
                 }
                 Err(error) => log.info(&format!("fake capture: {error}")),
             }

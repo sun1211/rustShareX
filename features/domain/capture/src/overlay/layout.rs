@@ -18,6 +18,18 @@ pub struct OverlaySpec {
     pub scale_factor: f64,
 }
 
+impl OverlaySpec {
+    /// The spec of the `index`th (from 0) display of a grab: the fixture and the `$TS` name displays from 1, and the same
+    /// name serves the window that is asked for before the grab and the one drawn after it.
+    pub fn numbered(index: usize, bounds: PhysRect, scale_factor: f64) -> Self {
+        Self {
+            display_id: (index + 1).to_string(),
+            bounds,
+            scale_factor,
+        }
+    }
+}
+
 /// What a sync of the windows has to do.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct OverlayDiff {

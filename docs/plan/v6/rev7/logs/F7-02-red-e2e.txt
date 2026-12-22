@@ -1,0 +1,6 @@
+   --> features/domain/capture/src/flow.rs:532:13
+grab_started 2647.3, window created 3059.5, grab_done 3057.0, first frame 3085.6 (ms since the start)
+thread 'the_overlay_window_is_made_while_the_screen_is_still_being_grabbed' (9004494) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:2467:5:
+the window was made 412.2 ms after the grab began; the grab takes 400 ms and the window must not wait for it: ["[perf] +0.0ms main_entered", "[perf] +46.0ms kernel_ready", "[perf] +326.0ms tray_ready", "[perf] +326.6ms ui_ready", "[perf] +2644.7ms hotkey_pressed", "[perf] +2645.1ms hotkey_received", "[perf] +2647.3ms g
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 53 filtered out; finished in 3.96s
+error: test failed, to rerun pass `-p sharex-desktop --test app_lifecycle`

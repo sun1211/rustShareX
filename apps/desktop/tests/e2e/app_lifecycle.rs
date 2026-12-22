@@ -2404,6 +2404,128 @@ fn a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms() {
     );
 }
 
+/// The marks of one region capture from the tray on the fake screen `layout`, whose grab takes 400 ms: the lines of the perf file
+/// once the first overlay frame is in. The overlay is closed with Escape and the app ended before it returns.
+fn region_capture_marks_with_a_slow_grab(layout: &str, name: &str) -> Vec<String> {
+    let file = perf_file(name);
+    let layout = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts")
+        .join(layout)
+        .canonicalize()
+        .unwrap();
+    let mut options = perf_options(&["-silent"], &file, true);
+    // The fake displays of the layout, whose grab takes 400 ms
+    options.env.push((
+        "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+        layout.to_string_lossy().into_owned(),
+    ));
+    options
+        .env
+        .push(("SHAREX_E2E_GRAB_DELAY_MS".to_owned(), "400".to_owned()));
+    // The hidden main window keeps repainting, which a settle would call busy
+    options.busy_windows = vec!["main".to_owned()];
+    let mut app = Session::start(&options).unwrap();
+    wait_for(Duration::from_secs(15), "registered hotkeys", || {
+        accelerators_of(&mut app.client).ok().filter(|a| !a.is_empty())
+    })
+    .unwrap();
+    wait_for(Duration::from_secs(15), "the tray_ready mark", || {
+        (!mark_lines(&perf_lines(&file), "tray_ready").is_empty()).then_some(())
+    })
+    .unwrap();
+    std::thread::sleep(Duration::from_secs(2));
+    // Ctrl+Option+1 is the region capture
+    assert!(press_accelerator(&mut app.client, "Control+Alt+1").unwrap());
+    wait_for(Duration::from_secs(15), "the overlay_first_frame mark", || {
+        (!mark_lines(&perf_lines(&file), "overlay_first_frame").is_empty()).then_some(())
+    })
+    .unwrap();
+    let lines = perf_lines(&file);
+    // Escape closes the overlay after its input delay
+    std::thread::sleep(Duration::from_millis(700));
+    app.client
+        .call(
+            "ui.key",
+            json!({ "key": "Escape", "viewport": "region-overlay-1" }),
+        )
+        .unwrap();
+    app.close();
+    let _ = std::fs::remove_file(&file);
+    lines
+}
+
+/// Covers: [T3e][F7-02] a region capture from the tray makes the overlay window while the screen is still being grabbed: the
+/// fake screen takes 400 ms to grab, the window is made within the first half of that, and the first content frame comes after
+/// the pixels have arrived and soon after. Before F7-02 the window was made only when the grab was over (P-05: grab 87.4,
+/// window created 65.5, first frame 140.5, one after the other).
+#[test]
+fn the_overlay_window_is_made_while_the_screen_is_still_being_grabbed() {
+    let lines = region_capture_marks_with_a_slow_grab("single", "overlap");
+    let at = |mark: &str| mark_ms(&lines, mark);
+    let (started, done, created, frame) = (
+        at("grab_started"),
+        at("grab_done"),
+        at("overlay_window_created"),
+        at("overlay_first_frame"),
+    );
+    println!(
+        "grab_started {started:.1}, window created {created:.1}, grab_done {done:.1}, first frame {frame:.1} (ms since the start)"
+    );
+    // 1. The window is made during the first half of the grab, not after it
+    assert!(
+        created - started < 200.0,
+        "the window was made {:.1} ms after the grab began; the grab takes 400 ms and the window must not wait for it: {lines:?}",
+        created - started
+    );
+    // 2. The grab really took its 400 ms (the test would prove nothing if it were short)
+    assert!(
+        done - started >= 390.0,
+        "the grab took {:.1} ms: {lines:?}",
+        done - started
+    );
+    // 3. The window is announced once, when it is made, not again when the pixels arrive (one display, one mark: the harness
+    // reads the last mark of a press as the last display's window)
+    assert_eq!(
+        mark_lines(&lines, "overlay_window_created").len(),
+        1,
+        "the window was announced more than once: {lines:?}"
+    );
+    // 4. Nothing is drawn before the pixels exist, and the first frame follows them closely (the window was ready)
+    assert!(
+        frame >= done && frame - done < 100.0,
+        "the first frame came {:.1} ms after the grab ended: {lines:?}",
+        frame - done
+    );
+}
+
+/// Covers: [T3e][F7-02] the same on two displays (two hidden windows): both are made during the grab, each announced once, and
+/// the first frame follows the pixels closely. The first frame of two windows holds two pictures of different sizes.
+#[test]
+fn both_overlay_windows_of_two_displays_are_made_while_the_screen_is_still_being_grabbed() {
+    let lines = region_capture_marks_with_a_slow_grab("two-mixed-dpi", "overlap-two");
+    let at = |mark: &str| mark_ms(&lines, mark);
+    let (started, done, frame) = (at("grab_started"), at("grab_done"), at("overlay_first_frame"));
+    let created: Vec<f64> = mark_lines(&lines, "overlay_window_created")
+        .iter()
+        .map(|i| mark_ms(&lines[*i..=*i], "overlay_window_created"))
+        .collect();
+    println!(
+        "grab_started {started:.1}, windows created {created:?}, grab_done {done:.1}, first frame {frame:.1}"
+    );
+    // 1. One mark per display, both inside the first half of the grab
+    assert_eq!(created.len(), 2, "one announcement per display window: {lines:?}");
+    assert!(
+        created.iter().all(|c| *c - started < 200.0),
+        "a window was made late: {lines:?}"
+    );
+    // 2. The first frame follows the pixels closely
+    assert!(
+        frame >= done && frame - done < 100.0,
+        "the first frame came {:.1} ms after the grab ended: {lines:?}",
+        frame - done
+    );
+}
+
 /// Covers: [P2b] after a silent start `app.counters` lists the seven counters the app registers (their values belong to the
 /// cards that count the events)
 #[test]

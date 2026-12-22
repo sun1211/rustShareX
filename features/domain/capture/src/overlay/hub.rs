@@ -60,6 +60,8 @@ pub struct OverlayHub {
     inspector: Option<Arc<dyn WindowInspector>>,
     wake: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
     active: Mutex<Option<Active>>,
+    // The windows of a grab that has started and has no pictures yet (F7-02)
+    pending: Mutex<Option<Vec<OverlaySpec>>>,
     prepared: Mutex<Option<Vec<WindowHit>>>,
     warp: Mutex<Option<Warp>>,
     warped: Mutex<Vec<Pt>>,
@@ -73,6 +75,7 @@ impl OverlayHub {
             inspector,
             wake: Mutex::new(None),
             active: Mutex::new(None),
+            pending: Mutex::new(None),
             prepared: Mutex::new(None),
             warp: Mutex::new(None),
             warped: Mutex::new(Vec::new()),
@@ -120,6 +123,23 @@ impl OverlayHub {
             .lock()
             .ok()
             .and_then(|a| a.as_ref().map(|a| a.session.clone()))
+    }
+
+    /// The windows to create now, before their pictures exist (`RegionSelector::open`), if a grab is in progress.
+    pub fn pending(&self) -> Option<Vec<OverlaySpec>> {
+        self.pending.lock().ok().and_then(|p| p.clone())
+    }
+
+    /// Replaces what is pending (`None` clears it); true when this changed it.
+    fn set_pending(&self, specs: Option<Vec<OverlaySpec>>) -> bool {
+        // A poisoned lock means the UI died: nothing is pending
+        let Ok(mut slot) = self.pending.lock() else {
+            // No change
+            return false;
+        };
+        let changed = *slot != specs;
+        *slot = specs;
+        changed
     }
 
     /// Answers request `id`: the first answer resolves the waiting flow, a foreign or late id is ignored.
@@ -209,9 +229,33 @@ impl RegionSelector for OverlayHub {
         }
     }
 
+    fn open(&self, displays: &[OverlaySpec]) {
+        // No display, no window to ask for
+        if displays.is_empty() {
+            return;
+        }
+        // The UI creates the windows while the grab runs
+        self.set_pending(Some(displays.to_vec()));
+        self.wake_ui();
+    }
+
+    fn close(&self) {
+        // Only a pending request needs the UI told: the windows go away at its next pass
+        if self.set_pending(None) {
+            self.wake_ui();
+        }
+    }
+
     fn select(&self, request: &SelectRequest<'_>) -> Option<Selection> {
-        // Nothing frozen: nothing to select from
+        // The pictures are here (or there are none): the windows asked for early are now the session's, or not needed
+        let had_pending = self.set_pending(None);
+        // Nothing frozen: nothing to select from, and the windows asked for early go away
         if request.frames.is_empty() {
+            // The UI is told only when it has windows to drop
+            if had_pending {
+                self.wake_ui();
+            }
+            // Cancelled
             return None;
         }
         let displays: Vec<DisplayView> = request
@@ -219,12 +263,7 @@ impl RegionSelector for OverlayHub {
             .iter()
             .enumerate()
             .map(|(i, f)| DisplayView {
-                spec: OverlaySpec {
-                    // The fixture and the $TS name displays from 1
-                    display_id: (i + 1).to_string(),
-                    bounds: f.bounds,
-                    scale_factor: f.scale_factor,
-                },
+                spec: OverlaySpec::numbered(i, f.bounds, f.scale_factor),
                 frame: f.image.clone(),
             })
             .collect();

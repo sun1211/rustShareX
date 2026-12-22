@@ -1,0 +1,13 @@
+xtask: quiet check: try 1 of 1: load: 11:25  up 1 day,  3:38, 2 users, load averages: 24.85 23.35 18.77; busiest: Google Chrome He (pid 46268) 46.9 %, Finder (pid 513) 37.2 %, WindowServer (pid 200) 24.1 %, Google Chrome He (pid 21119) 21.6 %, Google Chrome He (pid 8364) 18.2 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/F7-02-real/sharex-desktop-f702-f702a (10 run(s))
+[hotkey-real] press 1: pressed→received 0.4, received→grab 3.3, grab 72.7, done→window -61.8, window→frame 196.8: T3e 211.4 ms
+[hotkey-real] press 2: pressed→received 0.4, received→grab 1.6, grab 77.7, done→window -68.7, window→frame 178.9: T3e 189.9 ms
+[hotkey-real] press 3: pressed→received 0.4, received→grab 2.1, grab 78.6, done→window -71.5, window→frame 176.4: T3e 186.0 ms
+[hotkey-real] press 4: pressed→received 0.4, received→grab 2.0, grab 75.7, done→window -68.6, window→frame 86.2: T3e 95.7 ms
+[hotkey-real] press 5: pressed→received 0.3, received→grab 1.8, grab 55.3, done→window -48.1, window→frame 63.4: T3e 72.7 ms
+[hotkey-real] press 6: pressed→received 0.3, received→grab 1.8, grab 78.3, done→window -70.1, window→frame 200.7: T3e 211.0 ms
+[hotkey-real] press 7: pressed→received 0.6, received→grab 1.6, grab 57.3, done→window -50.3, window→frame 78.6: T3e 87.8 ms
+[hotkey-real] press 8: pressed→received 0.4, received→grab 1.9, grab 99.7, done→window -92.0, window→frame 226.1: T3e 236.1 ms
+[hotkey-real] press 9: pressed→received 0.3, received→grab 5.0, grab 64.7, done→window -58.3, window→frame 84.6: T3e 96.3 ms
+[hotkey-real] press 10: pressed→received 0.5, received→grab 2.9, grab 65.6, done→window -56.9, window→frame 81.4: T3e 93.5 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-02-real/f702a/hotkey-real.json

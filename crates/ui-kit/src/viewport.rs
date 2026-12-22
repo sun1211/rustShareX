@@ -38,6 +38,18 @@ pub fn show_immediate(
     render_content_pass(ctx, id, builder, content);
 }
 
+/// Keeps the OS window of `id` made, hidden and empty, in a pass in which its content is not known yet (F7-02: an overlay
+/// window is made while the screen is still being grabbed). Call it in every such pass: a window that a pass does not declare
+/// is closed. The first `show_immediate` after it draws the content and shows the window, as for a window made by its own pass.
+pub fn create_hidden(ctx: &Context, id: ViewportId, builder: ViewportBuilder) {
+    // No window yet: the creation pass makes it and asks for the pass that lets eframe create it
+    if is_creation_pass(ctx, id) {
+        return render_creation_pass(ctx, id, builder);
+    }
+    // The window exists: it is declared again, hidden and empty, so it stays; no further pass is asked for
+    ctx.show_viewport_deferred(id, builder.with_visible(false), |_ui, _class| {});
+}
+
 /// Whether eframe would have to create the OS window of `id` in this pass.
 fn is_creation_pass(ctx: &Context, id: ViewportId) -> bool {
     // An embedded viewport is a panel inside the root: there is no OS window to create

@@ -1,0 +1,24 @@
+test a_failed_grab_closes_the_overlay ... FAILED
+test asks_for_a_live_overlay_without_annotation_then_grabs_the_screen_again_once_the_overlay_is_gone ... ok
+test cancelling_the_overlay_ends_the_capture_no_task_no_sound_last_region_unchanged ... ok
+test last_region_the_first_call_opens_the_overlay_the_second_captures_the_same_rectangle_without_it ... ok
+test region_capture_disable_annotation_turns_annotations_off_in_the_overlay_request ... ok
+test the_overlay_opens_one_window_for_the_one_display_of_active_monitor_mode ... FAILED
+test show_cursor_freezes_the_region_overlay_frames_with_the_cursor_so_the_overlay_and_the_crop_show_it ... ok
+test the_overlay_window_is_requested_before_the_grab_ends ... FAILED
+thread 'a_failed_grab_closes_the_overlay' (8812328) panicked at features/domain/capture/tests/flow.rs:465:5:
+thread 'the_overlay_opens_one_window_for_the_one_display_of_active_monitor_mode' (8812392) panicked at features/domain/capture/tests/flow.rs:450:5:
+thread 'the_overlay_window_is_requested_before_the_grab_ends' (8812393) panicked at features/domain/capture/tests/flow.rs:429:5:
+test result: FAILED. 38 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+error: test failed, to rerun pass `-p sx-feature-capture --test flow`
+test overlay::hub::tests::no_frames_leave_nothing_pending ... ok
+test overlay::hub::tests::close_drops_the_pending_request_and_wakes_the_ui ... FAILED
+test overlay::hub::tests::open_shows_a_pending_request_that_the_frames_replace ... FAILED
+assertion `left == right` failed
+  left: 0
+ right: 2
+assertion `left == right` failed
+  left: None
+ right: Some([OverlaySpec { display_id: "1", bounds: Rect { x: 0.0, y: 0.0, width: 100.0, height: 50.0, space: PhantomData<sx_geometry::Physical> }, scale_factor: 1.0 }, OverlaySpec { display_id: "2",
+test result: FAILED. 9 passed; 2 failed; 0 ignored; 0 measured; 54 filtered out; finished in 0.01s
+error: test failed, to rerun pass `-p sx-feature-capture --lib`

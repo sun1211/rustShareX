@@ -1,0 +1,9 @@
+test both_overlay_windows_of_two_displays_are_made_while_the_screen_is_still_being_grabbed ... grab_started 2619.6, windows created [2635.1, 2635.3], grab_done 3028.6, first frame 3044.7
+test the_overlay_window_is_made_while_the_screen_is_still_being_grabbed ... grab_started 2514.2, window created 2524.1, grab_done 2924.3, first frame 2929.0 (ms since the start)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 53 filtered out; finished in 7.78s
+test both_overlay_windows_of_two_displays_are_made_while_the_screen_is_still_being_grabbed ... grab_started 2398.1, windows created [2412.9, 2413.1], grab_done 2808.3, first frame 2824.2
+test the_overlay_window_is_made_while_the_screen_is_still_being_grabbed ... grab_started 2396.7, window created 2408.8, grab_done 2804.9, first frame 2812.7 (ms since the start)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 53 filtered out; finished in 7.40s
+test both_overlay_windows_of_two_displays_are_made_while_the_screen_is_still_being_grabbed ... grab_started 2574.2, windows created [2588.8, 2589.0], grab_done 2984.4, first frame 2990.2
+test the_overlay_window_is_made_while_the_screen_is_still_being_grabbed ... grab_started 2456.4, window created 2467.6, grab_done 2865.6, first frame 2870.7 (ms since the start)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 53 filtered out; finished in 7.73s

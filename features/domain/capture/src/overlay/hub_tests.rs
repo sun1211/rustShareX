@@ -325,3 +325,88 @@ fn the_session_carries_the_last_region_and_the_warp_hook_runs() {
     hub.cancel();
     assert_eq!(job.join().unwrap(), None);
 }
+
+/// The specs of `n` displays side by side, ids from 1.
+fn specs(n: usize) -> Vec<OverlaySpec> {
+    (0..n)
+        .map(|i| OverlaySpec {
+            display_id: (i + 1).to_string(),
+            bounds: rect(i as f64 * 100.0, 0.0, 100.0, 50.0),
+            scale_factor: 1.0,
+        })
+        .collect()
+}
+
+/// A hub whose wake-ups are counted.
+fn counted_hub() -> (Arc<OverlayHub>, Arc<std::sync::atomic::AtomicUsize>) {
+    let hub = hub();
+    let wakes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = wakes.clone();
+    // Every wake-up of the UI adds one
+    hub.set_wake(Arc::new(move || {
+        counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }));
+    (hub, wakes)
+}
+
+/// Covers: [F7-02] `open` shows the windows to ask for before there is any picture: a pending request with the specs and no
+/// session, and the UI is woken to create the windows; the frames that arrive replace it with the real session
+#[test]
+fn open_shows_a_pending_request_that_the_frames_replace() {
+    let (hub, wakes) = counted_hub();
+    hub.open(&specs(2));
+    // 1. Windows to create, nothing to draw yet, and the UI was told
+    assert_eq!(hub.pending(), Some(specs(2)));
+    assert!(hub.session().is_none());
+    assert_eq!(wakes.load(std::sync::atomic::Ordering::SeqCst), 1);
+    // 2. The frames arrive: the session takes over and nothing is pending any more
+    let job = start(
+        &hub,
+        vec![frame(0.0, 0.0, 4, 2, 1.0), frame(4.0, 0.0, 6, 2, 2.0)],
+        false,
+        RegionCaptureOptions::default(),
+    );
+    let session = wait_session(&hub);
+    assert_eq!(session.displays.len(), 2);
+    assert!(hub.pending().is_none());
+    hub.finish(session.id, None);
+    assert_eq!(job.join().unwrap(), None);
+}
+
+/// Covers: [F7-02] `close` (the grab failed) drops the pending windows and wakes the UI so they go away; closing twice or
+/// with nothing pending is harmless
+#[test]
+fn close_drops_the_pending_request_and_wakes_the_ui() {
+    let (hub, wakes) = counted_hub();
+    hub.open(&specs(1));
+    hub.close();
+    assert!(hub.pending().is_none());
+    // One wake for the open, one for the close
+    assert_eq!(wakes.load(std::sync::atomic::Ordering::SeqCst), 2);
+    // Nothing pending: no change, no panic
+    hub.close();
+    assert!(hub.pending().is_none());
+}
+
+/// Covers: [F7-02] a grab that gave no frames ends `select` at once as a cancel and leaves nothing pending, and `open` with
+/// no display asks for no window
+#[test]
+fn no_frames_leave_nothing_pending() {
+    let (hub, wakes) = counted_hub();
+    // No display: nothing pending and nobody woken
+    hub.open(&[]);
+    assert!(hub.pending().is_none());
+    assert_eq!(wakes.load(std::sync::atomic::Ordering::SeqCst), 0);
+    // One window is pending, then the grab gives no frame: the select answers at once and the window is not pending
+    hub.open(&specs(1));
+    let answer = hub.select(&SelectRequest {
+        frames: &[],
+        mode: SelectMode::Rectangle,
+        allow_annotation: false,
+        live: false,
+        options: &RegionCaptureOptions::default(),
+        last_region: None,
+    });
+    assert_eq!(answer, None);
+    assert!(hub.pending().is_none());
+}

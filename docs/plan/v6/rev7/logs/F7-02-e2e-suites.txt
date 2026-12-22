@@ -1,0 +1,25 @@
+test result: ok. 31 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 80.86s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 10.76s
+     Running tests/e2e/capture_overlay.rs (target/e2e/build/sharex-desktop/fc465689e597418b/out/capture_overlay-fc465689e597418b)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test overlay_crash_recovery -- --test-threads=1
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4.86s
+     Running tests/e2e/overlay_crash_recovery.rs (target/e2e/build/sharex-desktop/173f3de3a69df5f9/out/overlay_crash_recovery-173f3de3a69df5f9)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_capture -- --test-threads=1
+
+running 1 test
+test s_cap_01_region_capture_overlay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.57s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 7.32s
+     Running tests/e2e/visual_capture.rs (target/e2e/build/sharex-desktop/a4c4ba4d652615fd/out/visual_capture-a4c4ba4d652615fd)
+xtask e2e: 6 suite(s), 44 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated

@@ -25,6 +25,7 @@ use std::sync::Arc;
 use std::time::Instant;
 use sx_geometry::Rect;
 use sx_ui_kit::a11y;
+use sx_ui_kit::viewport::create_hidden;
 
 /// The a11y id of an overlay window's root (`$TS` `data-testid="s-cap-01"`).
 pub const OVERLAY_ROOT_ID: &str = "s-cap-01";
@@ -81,6 +82,8 @@ struct Shown {
 pub struct OverlayWindows {
     hub: Arc<OverlayHub>,
     shown: Option<Shown>,
+    // The names told to the host while the windows were only asked for (F7-02), so the request's own pass does not tell them twice
+    announced: Vec<String>,
     on_open: Box<dyn Fn(&str)>,
     on_drawn: Box<dyn Fn()>,
 }
@@ -93,6 +96,7 @@ impl OverlayWindows {
         Self {
             hub,
             shown: None,
+            announced: Vec::new(),
             on_open,
             on_drawn,
         }
@@ -100,9 +104,9 @@ impl OverlayWindows {
 
     /// Draws the windows of the current request; call once per frame from the root window.
     pub fn show(&mut self, ctx: &Context) {
-        // 1. No request: nothing is drawn and the frames' textures are released
+        // 1. No request: nothing is drawn and the frames' textures are released; a grab that has started only asks for windows
         let Some(session) = self.hub.session() else {
-            return self.render_idle();
+            return self.render_pending(ctx);
         };
         // 2. A new request replaces what was shown
         if self.shown.as_ref().is_none_or(|s| s.session.id != session.id) {
@@ -121,12 +125,38 @@ impl OverlayWindows {
     /// Drops the windows of a finished request.
     fn render_idle(&mut self) {
         self.shown = None;
+        self.announced.clear();
+    }
+
+    /// While the screen is grabbed there are no pictures yet: the windows are made now, hidden and empty, so the pass that
+    /// gets the pictures only draws and shows them. Without a grab in progress this is `render_idle`.
+    fn render_pending(&mut self, ctx: &Context) {
+        // No grab in progress: nothing to make
+        let Some(specs) = self.hub.pending() else {
+            return self.render_idle();
+        };
+        // The textures of an earlier request are not needed any more
+        self.shown = None;
+        let primary = primary_scale(specs.iter());
+        // One hidden window per display that is being grabbed
+        for spec in &specs {
+            let name = window_name(&spec.display_id);
+            create_hidden(
+                ctx,
+                ViewportId::from_hash_of(name.as_str()),
+                viewport_builder(&name, spec, primary),
+            );
+            // The host learns the window's name when it is made, once
+            self.announce_name(name);
+        }
     }
 
     /// Builds the windows of a new request and tells the host their names.
     fn render_open(&mut self, ctx: &Context, session: &Arc<Session>) {
         self.shown = Some(build_shown(ctx, session));
         self.announce();
+        // What was told while the windows were only asked for is told again for the next request
+        self.announced.clear();
     }
 
     /// Draws every display's window; the first answer of the frame wins.
@@ -152,14 +182,25 @@ impl OverlayWindows {
         }
     }
 
-    /// Tells the host the windows' names.
-    fn announce(&self) {
-        // Tell the host which viewports exist so it can address them
-        if let Some(shown) = &self.shown {
-            // One name per display window
-            for w in &shown.windows {
-                (self.on_open)(&w.name);
-            }
+    /// Tells the host the windows' names; the ones it was told when they were asked for are not told again.
+    fn announce(&mut self) {
+        let names: Vec<String> = self
+            .shown
+            .iter()
+            .flat_map(|shown| shown.windows.iter().map(|w| w.name.clone()))
+            .collect();
+        // One name per display window
+        for name in names {
+            self.announce_name(name);
+        }
+    }
+
+    /// Tells the host one window's name unless it knows it.
+    fn announce_name(&mut self, name: String) {
+        // Told once per request
+        if !self.announced.contains(&name) {
+            (self.on_open)(&name);
+            self.announced.push(name);
         }
     }
 }
@@ -295,20 +336,19 @@ fn build_shown(ctx: &Context, session: &Arc<Session>) -> Shown {
 }
 
 /// The scale of the display at the virtual origin (the layout is in its pixels, R5-02), else the first display's.
-fn primary_scale(session: &Session) -> f64 {
-    session
-        .displays
-        .iter()
-        .find(|d| d.spec.bounds.x == 0.0 && d.spec.bounds.y == 0.0)
-        .or(session.displays.first())
-        .map_or(1.0, |d| d.spec.scale_factor)
+fn primary_scale<'a>(specs: impl Iterator<Item = &'a OverlaySpec> + Clone) -> f64 {
+    specs
+        .clone()
+        .find(|s| s.bounds.x == 0.0 && s.bounds.y == 0.0)
+        .or_else(|| specs.clone().next())
+        .map_or(1.0, |s| s.scale_factor)
 }
 
-/// Places, feeds and paints one display's window; returns what its input asked for.
-fn show_display(ctx: &Context, window: &mut DisplayWindow, session: &Session, now: f64) -> Vec<Effect> {
-    let (x, y, w, h) = window_rect_points(&window.view.spec, primary_scale(session));
-    let builder = ViewportBuilder::default()
-        .with_title(window.name.clone())
+/// The viewport of a display's overlay window; the same for the window made during the grab and the one that draws.
+fn viewport_builder(name: &str, spec: &OverlaySpec, primary: f64) -> ViewportBuilder {
+    let (x, y, w, h) = window_rect_points(spec, primary);
+    ViewportBuilder::default()
+        .with_title(name.to_owned())
         .with_position(pos2(x as f32, y as f32))
         .with_inner_size(vec2(w as f32, h as f32))
         .with_decorations(false)
@@ -318,7 +358,13 @@ fn show_display(ctx: &Context, window: &mut DisplayWindow, session: &Session, no
         // presenting its frames. An opaque overlay lets the first paint of the covered main window block for a whole
         // second (`nextDrawable`), the UI thread stands still, and the overlay shows an empty board until it ends
         .with_transparent(true)
-        .with_always_on_top();
+        .with_always_on_top()
+}
+
+/// Places, feeds and paints one display's window; returns what its input asked for.
+fn show_display(ctx: &Context, window: &mut DisplayWindow, session: &Session, now: f64) -> Vec<Effect> {
+    let primary = primary_scale(session.displays.iter().map(|d| &d.spec));
+    let builder = viewport_builder(&window.name, &window.view.spec, primary);
     let id = ViewportId::from_hash_of(window.name.as_str());
     let mut effects = Vec::new();
     // Created through `show_immediate`: the overlay opens while the main window is hidden (a capture from the tray)

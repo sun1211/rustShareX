@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use sx_contracts::cancel::{Cancel, CancelToken};
 use sx_contracts::image::RgbaImage;
+use sx_feature_capture::overlay::layout::OverlaySpec;
 use sx_feature_capture::{
     CaptureAdapters, CaptureFlow, CaptureKind, CaptureOptions, CaptureSettings, CaptureShell, DesktopIcons,
     Message, Outcome, RegionSelector, Restore, SelectRequest, Selection, Settle, WindowActivator,
@@ -68,6 +69,8 @@ pub struct SpyCapturer {
     pub fail: Mutex<Fail>,
     pub transparent: AtomicBool,
     pub plain_pixels: Mutex<Option<Vec<CapturedFrame>>>,
+    /// How long a display grab takes (F7-02: the overlay must not wait for it).
+    pub grab_time: Mutex<std::time::Duration>,
 }
 
 impl ScreenCapturer for SpyCapturer {
@@ -95,12 +98,17 @@ impl ScreenCapturer for SpyCapturer {
             "displays:{ids}{}",
             if request.include_cursor { "|cursor" } else { "" }
         ));
+        // The grab takes its scripted time, a real wait, as the OS call does
+        std::thread::sleep(*self.grab_time.lock().unwrap());
         // The scripted failure decides the result.
-        match *self.fail.lock().unwrap() {
+        let result = match *self.fail.lock().unwrap() {
             Fail::Permission => Err(PlatformError::Permission("screen recording".into())),
             Fail::Other => Err(PlatformError::Io("boom".into())),
             Fail::No => self.inner.capture_displays(request, cancel),
-        }
+        };
+        // The end of the grab, success or not
+        note(&self.log, "grabbed");
+        result
     }
 
     fn capture_window(
@@ -183,6 +191,7 @@ pub struct ScriptSelector {
     /// `(allow_annotation, live, mode is rectangle)` per request.
     pub requests: Mutex<Vec<(bool, bool, bool)>>,
     pub prepared: Mutex<u32>,
+    pub log: Log,
 }
 
 impl RegionSelector for ScriptSelector {
@@ -192,6 +201,16 @@ impl RegionSelector for ScriptSelector {
 
     fn is_live(&self) -> bool {
         self.live.load(Ordering::Acquire)
+    }
+
+    fn open(&self, displays: &[OverlaySpec]) {
+        // The ids of the windows asked for, in order
+        let ids: Vec<&str> = displays.iter().map(|d| d.display_id.as_str()).collect();
+        note(&self.log, format!("overlay-open:{}", ids.join(",")));
+    }
+
+    fn close(&self) {
+        note(&self.log, "overlay-close");
     }
 
     fn select(&self, request: &SelectRequest<'_>) -> Option<Selection> {
@@ -288,6 +307,7 @@ impl Rig {
             fail: Mutex::new(Fail::No),
             transparent: AtomicBool::new(true),
             plain_pixels: Mutex::default(),
+            grab_time: Mutex::default(),
         });
         let windows = Arc::new(SpyWindows {
             inner: ScriptedWindowInspector::new(),
@@ -307,6 +327,7 @@ impl Rig {
             live: AtomicBool::new(false),
             requests: Mutex::default(),
             prepared: Mutex::new(0),
+            log: Arc::clone(&log),
         });
         let icons = Arc::new(SpyIcons {
             visible: AtomicBool::new(opts.icons.unwrap_or(true)),
@@ -399,7 +420,9 @@ impl Rig {
             .lock()
             .unwrap()
             .iter()
-            .filter(|e| !e.starts_with("sleep:") && *e != "list")
+            .filter(|e| {
+                !e.starts_with("sleep:") && *e != "list" && *e != "grabbed" && !e.starts_with("overlay-")
+            })
             .cloned()
             .collect()
     }

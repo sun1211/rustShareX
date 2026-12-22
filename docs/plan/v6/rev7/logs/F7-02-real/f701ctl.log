@@ -1,0 +1,13 @@
+xtask: quiet check: try 1 of 1: load: 11:28  up 1 day,  3:40, 2 users, load averages: 7.99 17.51 17.12; busiest: Finder (pid 513) 41.7 %, WindowServer (pid 200) 27.6 %, Code Helper (Ren (pid 668) 25.3 %, Code Helper (Ren (pid 669) 17.6 %, kernel_task (pid 0) 14.2 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/F7-02-real/sharex-desktop-f702-f701ctl (10 run(s))
+[hotkey-real] press 1: pressed→received 0.4, received→grab 1.7, grab 63.7, done→window 12.2, window→frame 36.3: T3e 114.3 ms
+[hotkey-real] press 2: pressed→received 0.3, received→grab 1.6, grab 71.9, done→window 10.5, window→frame 35.4: T3e 119.7 ms
+[hotkey-real] press 3: pressed→received 0.3, received→grab 1.9, grab 63.8, done→window 13.9, window→frame 46.7: T3e 126.6 ms
+[hotkey-real] press 4: pressed→received 0.6, received→grab 1.8, grab 68.0, done→window 20.2, window→frame 5.4: T3e 96.0 ms
+[hotkey-real] press 5: pressed→received 0.3, received→grab 3.3, grab 68.0, done→window 9.9, window→frame 35.2: T3e 116.7 ms
+[hotkey-real] press 6: pressed→received 0.4, received→grab 2.0, grab 69.5, done→window 10.0, window→frame 37.1: T3e 119.0 ms
+[hotkey-real] press 7: pressed→received 0.7, received→grab 1.8, grab 99.9, done→window 11.7, window→frame 45.8: T3e 159.9 ms
+[hotkey-real] press 8: pressed→received 0.4, received→grab 2.1, grab 86.3, done→window 11.6, window→frame 42.3: T3e 142.7 ms
+[hotkey-real] press 9: pressed→received 0.4, received→grab 2.0, grab 32.1, done→window 7.0, window→frame 23.9: T3e 65.4 ms
+[hotkey-real] press 10: pressed→received 0.3, received→grab 1.6, grab 28.1, done→window 10.1, window→frame 24.5: T3e 64.6 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-02-real/f701ctl/hotkey-real.json

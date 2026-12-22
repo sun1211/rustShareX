@@ -54,6 +54,9 @@ pub struct E2eFakes {
     pub imaging_recycle_ms: Option<u64>,
     /// `SHAREX_E2E_FILE_TYPES_DELAY_MS`: file-types lookup delay.
     pub file_types_delay_ms: Option<u64>,
+    /// `SHAREX_E2E_GRAB_DELAY_MS`: how long a full-size display grab of the fake screen takes (F7-02: a real grab takes
+    /// tens of milliseconds, the fixture none).
+    pub grab_delay_ms: Option<u64>,
 }
 
 /// A switch is on for `1` or `true`.
@@ -102,7 +105,53 @@ impl E2eFakes {
             overlay_refresh_ms: millis(get("SHAREX_E2E_OVERLAY_REFRESH_MS")),
             imaging_recycle_ms: millis(get("SHAREX_E2E_IMAGING_RECYCLE_MS")),
             file_types_delay_ms: millis(get("SHAREX_E2E_FILE_TYPES_DELAY_MS")),
+            grab_delay_ms: millis(get("SHAREX_E2E_GRAB_DELAY_MS")),
         }
+    }
+}
+
+/// A screen that takes `delay` to grab, like a real one: it waits, then answers as the capturer it wraps does.
+#[cfg(feature = "e2e")]
+pub struct SlowCapturer {
+    inner: std::sync::Arc<dyn sx_platform::capture::ScreenCapturer>,
+    delay: std::time::Duration,
+}
+
+#[cfg(feature = "e2e")]
+impl SlowCapturer {
+    /// `inner` with every full-size display grab taking `delay` more.
+    pub fn new(
+        inner: std::sync::Arc<dyn sx_platform::capture::ScreenCapturer>,
+        delay: std::time::Duration,
+    ) -> Self {
+        Self { inner, delay }
+    }
+}
+
+#[cfg(feature = "e2e")]
+impl sx_platform::capture::ScreenCapturer for SlowCapturer {
+    fn supports(&self) -> Vec<sx_platform::capture::CaptureSupport> {
+        self.inner.supports()
+    }
+
+    fn capture_displays(
+        &self,
+        request: &sx_platform::capture::DisplayCaptureRequest,
+        cancel: &dyn sx_contracts::cancel::Cancel,
+    ) -> sx_platform::error::PlatformResult<Vec<sx_platform::capture::CapturedFrame>> {
+        // A warm-up grab is a corner of the screen and costs nothing here; only the grab a capture waits for is slow
+        if request.max_pixels.is_none() {
+            std::thread::sleep(self.delay);
+        }
+        self.inner.capture_displays(request, cancel)
+    }
+
+    fn capture_window(
+        &self,
+        request: &sx_platform::capture::WindowCaptureRequest,
+        cancel: &dyn sx_contracts::cancel::Cancel,
+    ) -> sx_platform::error::PlatformResult<sx_platform::capture::CapturedFrame> {
+        self.inner.capture_window(request, cancel)
     }
 }
 
@@ -334,6 +383,15 @@ mod tests {
         assert_eq!(fakes.toast_refresh_ms, Some(50));
         assert_eq!(fakes.overlay_refresh_ms, None);
         assert_eq!(fakes.start_screen, None);
+    }
+
+    /// Covers: [F7-02] the grab delay of the fake screen is a number of milliseconds like the other delays
+    #[test]
+    fn the_grab_delay_parses_as_milliseconds() {
+        let fakes = E2eFakes::from_env(&lookup(&[("SHAREX_E2E_GRAB_DELAY_MS", "400")]));
+        assert_eq!(fakes.grab_delay_ms, Some(400));
+        let bad = E2eFakes::from_env(&lookup(&[("SHAREX_E2E_GRAB_DELAY_MS", "slow")]));
+        assert_eq!(bad.grab_delay_ms, None);
     }
 
     #[cfg(feature = "e2e")]

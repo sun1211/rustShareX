@@ -5,6 +5,7 @@
 //! blocks on the platform calls, so the kernel never waits for a screen grab (architect §7.1).
 
 use crate::model::{CaptureKind, CaptureOptions, CapturedShot, Metadata, Outcome};
+use crate::overlay::layout::OverlaySpec;
 use crate::pixels::{crop, stitch};
 use crate::ports::{CaptureAdapters, Message, SelectMode, SelectRequest, Selection};
 use crate::settings::CaptureSettings;
@@ -527,17 +528,34 @@ impl CaptureFlow {
         } else {
             None
         };
+        // The overlay creates its windows (empty and hidden) while the screen is grabbed, one per display that is grabbed
+        let grabbed: Vec<OverlaySpec> = displays
+            .iter()
+            .filter(|d| ids.as_ref().is_none_or(|ids| ids.contains(&d.id)))
+            .enumerate()
+            .map(|(i, d)| OverlaySpec::numbered(i, d.bounds, d.scale_factor))
+            .collect();
+        a.selector.open(&grabbed);
         // The overlay fetches its window rectangles while the screen is grabbed. ShowCursor draws the cursor into
         // the frozen frames, so the overlay shows it and the crop keeps it (labelled deviation, parity audit DR-15).
         a.selector.prepare();
-        let frames = self.capturer.capture_displays(
+        // The grab itself; a failure here must not leave the windows that were asked for
+        let frames = match self.capturer.capture_displays(
             &DisplayCaptureRequest {
                 display_ids: ids,
                 include_cursor: s.show_cursor,
                 max_pixels: None,
             },
             cancel,
-        )?;
+        ) {
+            Ok(frames) => frames,
+            // A failed grab (no permission, cancelled) ends the capture as before; the windows asked for are not needed
+            Err(error) => {
+                a.selector.close();
+                // The error is the capture's result, unchanged
+                return Err(error);
+            }
+        };
         // 2. Ask the user; a cancel ends the capture. A live overlay has no frozen picture to annotate on.
         let live = a.selector.is_live();
         // The user may cancel the overlay.

@@ -414,6 +414,89 @@ fn a_selection_that_names_a_window_uses_that_windows_metadata() {
     assert_eq!(shot.metadata, meta("Chosen", "p"));
 }
 
+/// Covers: [F7-02]
+/// The overlay's windows are asked for when the grab starts, not when it ends: the grab takes 200 ms here and the request
+/// to open the windows is logged before the grab began, so their creation overlaps it.
+#[test]
+fn the_overlay_window_is_requested_before_the_grab_ends() {
+    let rig = Rig::new(TWO, Opts::default());
+    *rig.spy.grab_time.lock().unwrap() = std::time::Duration::from_millis(200);
+    rig.pick(rect(100.0, 100.0, 400.0, 300.0));
+    let shot = rig.capture(CaptureKind::Region, &cfg(&[])).shot;
+    let order = rig.order();
+    // An entry that is missing fails the test: it never counts as "late"
+    let at = |what: &str| {
+        order
+            .iter()
+            .position(|e| e == what)
+            .unwrap_or_else(|| panic!("{what} is not in {order:?}"))
+    };
+    // One window per grabbed display (the two displays of the layout), asked for before the grab began and so before it ended
+    assert!(at("overlay-open:1,2") < at("capture"), "{order:?}");
+    assert!(at("capture") < at("grabbed"), "{order:?}");
+    // A grab that worked leaves the windows to the selection: nothing closes them here
+    assert!(!order.iter().any(|e| e == "overlay-close"), "{order:?}");
+    assert!(shot.is_some());
+}
+
+/// Covers: [F7-02]
+/// The overlay's windows follow the displays that are grabbed: the one display under the cursor of an ActiveMonitorMode
+/// capture gets one window, named as the selector names the frames of the grab (from 1).
+#[test]
+fn the_overlay_opens_one_window_for_the_one_display_of_active_monitor_mode() {
+    let rig = Rig::new(TWO, Opts::default());
+    // The cursor is on the right display, so only that one is grabbed
+    rig.cursor_at(500.0, 5.0);
+    rig.pick(rect(450.0, 5.0, 50.0, 50.0));
+    let settings = cfg(&[(
+        "CaptureSettings.RegionCaptureOptions",
+        json!({ "ActiveMonitorMode": true }),
+    )]);
+    rig.capture(CaptureKind::Region, &settings);
+    let order = rig.order();
+    // One window, named 1 as the frames of the grab are, and not the two of the whole screen
+    assert!(order.iter().any(|e| e == "overlay-open:1"), "{order:?}");
+    assert!(!order.iter().any(|e| e == "overlay-open:1,2"), "{order:?}");
+}
+
+/// Covers: [F7-02]
+/// A grab that fails (here the screen recording permission) closes the windows that were asked for, and the capture ends
+/// as it did before: the permission message, no capture, no overlay question.
+#[test]
+fn a_failed_grab_closes_the_overlay() {
+    let rig = Rig::new(TWO, Opts::default());
+    *rig.spy.fail.lock().unwrap() = Fail::Permission;
+    let outcome = rig.capture(CaptureKind::Region, &cfg(&[]));
+    let order = rig.order();
+    // An entry that is missing fails the test: it never counts as "late"
+    let at = |what: &str| {
+        order
+            .iter()
+            .position(|e| e == what)
+            .unwrap_or_else(|| panic!("{what} is not in {order:?}"))
+    };
+    // Opened, then the grab failed, then closed
+    assert!(
+        at("overlay-open:1,2") < at("grabbed") && at("grabbed") < at("overlay-close"),
+        "{order:?}"
+    );
+    // The error path is the one of before: the permission error, the message, and the overlay never asked to select
+    assert_eq!(
+        (
+            outcome.shot,
+            outcome.error,
+            rig.messages(),
+            rig.selector.requests.lock().unwrap().len()
+        ),
+        (
+            None,
+            Some("error.capture.permission"),
+            vec![Message::PermissionNeeded("screen recording".into())],
+            0
+        )
+    );
+}
+
 /// Covers: [F-CAP-10] [F-CAP-05]
 /// Ports: R5-10 capture-service#16
 #[test]

@@ -6,6 +6,7 @@
 //! `sleep`/`activateWindow`/`isForeground` deps of `capture-service.ts`. The desktop app implements them (the overlay
 //! is card R5-11); [`CaptureAdapters::headless`] is the no-UI default.
 
+use crate::overlay::layout::OverlaySpec;
 use crate::overlay::options::RegionCaptureOptions;
 use std::sync::Arc;
 use std::time::Duration;
@@ -79,6 +80,11 @@ pub struct Selection {
 pub trait RegionSelector: Send + Sync {
     /// Called just before the screen is grabbed (the overlay fetches its window rectangles meanwhile).
     fn prepare(&self) {}
+    /// The grab of `displays` is starting: the overlay may create its windows now, empty and hidden, so they exist when the
+    /// pixels arrive (`select`). The ids are the ones `select` gives the windows of the same frames.
+    fn open(&self, _displays: &[OverlaySpec]) {}
+    /// The grab failed: the windows asked for with `open` are not needed (`select` was never called).
+    fn close(&self) {}
     /// True when the overlay is drawn over the real screen (Windows live selection).
     fn is_live(&self) -> bool {
         false

@@ -1,0 +1,89 @@
+preflight: screen_recording_granted=true accessibility_trusted=true display 1: 1080x1920 scale=1.0 main=true displays=1 
+started 2026-12-22 12:11:29
+=== cell f702-1 (67f7fd4f-f702r1) 12:11:29
+exit code 0
+xtask: quiet check: try 1 of 1: load: 12:11  up 1 day,  4:24, 2 users, load averages: 1.35 1.40 2.45; busiest: Finder (pid 513) 47.5 %, Code Helper (Ren (pid 669) 12.3 %, Code Helper (Ren (pid 668) 11
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/F7-02-ab/sharex-desktop-f702-f702-1 (10 run(s))
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-02-ab/f702-1/hotkey-real.json
+load: quiet=False tries=1
+  T3e_1display                 n=10 min    38.7  p50    41.2  max    47.2
+  pressed_to_received_ms       n=10 min     0.3  p50     0.3  max     0.4
+  received_to_grab_started_ms  n=10 min     1.4  p50     1.5  max     3.5
+  grab_ms                      n=10 min    27.8  p50    28.6  max    31.4
+  done_to_window_created_ms    n=10 min   -22.3  p50   -20.0  max   -17.4
+  created_to_first_frame_ms    n=10 min    28.0  p50    30.3  max    36.1
+  last_window_created_ms       n=10 min    10.0  p50    10.9  max    13.3
+  note: displays: 1; state: tray; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)
+=== cell f701-1 (b2975fc5-f701r1) 12:12:16
+exit code 0
+xtask: quiet check: try 1 of 1: load: 12:12  up 1 day,  4:24, 2 users, load averages: 1.68 1.50 2.43; busiest: Finder (pid 513) 43.6 %, WindowServer (pid 200) 19.9 %, kernel_task (pid 0) 12.9 %, Code 
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/F7-02-ab/sharex-desktop-f702-f701-1 (10 run(s))
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-02-ab/f701-1/hotkey-real.json
+load: quiet=False tries=1
+  T3e_1display                 n=10 min    61.4  p50    70.1  max   152.3
+  pressed_to_received_ms       n=10 min     0.3  p50     0.4  max     0.6
+  received_to_grab_started_ms  n=10 min     1.4  p50     1.6  max    19.5
+  grab_ms                      n=10 min    23.5  p50    34.1  max    76.7
+  done_to_window_created_ms    n=10 min     4.5  p50     8.7  max    15.8
+  created_to_first_frame_ms    n=10 min    22.3  p50    25.3  max    50.3
+  last_window_created_ms       n=10 min    38.5  p50    46.4  max   102.0
+  note: displays: 1; state: tray; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)
+  note: the app was restarted 4 time(s) because another app was frontmost after a press (Escape was not typed)
+=== cell f702-2 (67f7fd4f-f702r2) 12:13:41
+exit code 0
+xtask: quiet check: try 1 of 1: load: 12:13  up 1 day,  4:26, 2 users, load averages: 5.34 2.81 2.85; busiest: Finder (pid 513) 46.7 %, Code Helper (Ren (pid 668) 27.6 %, Code Helper (Ren (pid 669) 20
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/F7-02-ab/sharex-desktop-f702-f702-2 (10 run(s))
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-02-ab/f702-2/hotkey-real.json
+load: quiet=False tries=1
+  T3e_1display                 n=10 min    38.8  p50    40.5  max    46.7
+  pressed_to_received_ms       n=10 min     0.3  p50     0.3  max     0.4
+  received_to_grab_started_ms  n=10 min     1.4  p50     1.5  max     2.2
+  grab_ms                      n=10 min    26.7  p50    28.6  max    30.1
+  done_to_window_created_ms    n=10 min   -21.7  p50   -19.8  max   -17.3
+  created_to_first_frame_ms    n=10 min    28.1  p50    29.7  max    35.0
+  last_window_created_ms       n=10 min    10.2  p50    10.3  max    13.7
+  note: displays: 1; state: tray; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)
+=== cell f701-2 (b2975fc5-f701r2) 12:14:28
+exit code 0
+xtask: quiet check: try 1 of 1: load: 12:14  up 1 day,  4:27, 2 users, load averages: 4.43 2.94 2.89; busiest: Finder (pid 513) 46.0 %, WindowServer (pid 200) 16.0 %, Code Helper (Ren (pid 668) 15.8 %
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/F7-02-ab/sharex-desktop-f702-f701-2 (10 run(s))
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-02-ab/f701-2/hotkey-real.json
+load: quiet=False tries=1
+  T3e_1display                 n=10 min    61.7  p50    68.4  max   122.8
+  pressed_to_received_ms       n=10 min     0.3  p50     0.3  max     0.4
+  received_to_grab_started_ms  n=10 min     1.5  p50     1.6  max     4.8
+  grab_ms                      n=10 min    27.8  p50    34.4  max    86.9
+  done_to_window_created_ms    n=10 min     3.3  p50     8.2  max    16.3
+  created_to_first_frame_ms    n=10 min    22.8  p50    23.5  max    28.6
+  last_window_created_ms       n=10 min    38.9  p50    42.5  max    96.7
+  note: displays: 1; state: tray; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)
+=== cell f702-3 (67f7fd4f-f702r3) 12:15:15
+exit code 0
+xtask: quiet check: try 1 of 1: load: 12:15  up 1 day,  4:27, 2 users, load averages: 3.36 2.85 2.86; busiest: Finder (pid 513) 47.9 %, WindowServer (pid 200) 14.8 %, Code Helper (Ren (pid 668) 13.6 %
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/F7-02-ab/sharex-desktop-f702-f702-3 (10 run(s))
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-02-ab/f702-3/hotkey-real.json
+load: quiet=False tries=1
+  T3e_1display                 n=10 min    50.4  p50    64.6  max   132.5
+  pressed_to_received_ms       n=10 min     0.3  p50     0.4  max     0.4
+  received_to_grab_started_ms  n=10 min     1.7  p50     2.2  max     4.5
+  grab_ms                      n=10 min    35.4  p50    47.3  max    69.1
+  done_to_window_created_ms    n=10 min   -60.4  p50   -39.1  max   -26.9
+  created_to_first_frame_ms    n=10 min    39.8  p50    53.6  max   121.1
+  last_window_created_ms       n=10 min     3.9  p50    10.9  max    15.1
+  note: displays: 1; state: tray; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)
+=== cell f701-3 (b2975fc5-f701r3) 12:16:01
+exit code 0
+xtask: quiet check: try 1 of 1: load: 12:16  up 1 day,  4:28, 2 users, load averages: 13.18 5.31 3.75; busiest: Finder (pid 513) 37.7 %, kernel_task (pid 0) 13.5 %, WindowServer (pid 200) 12.3 %, Code
+xtask resource: hotkey-real on /Users/tam/sharex-v7-runs/F7-02-ab/sharex-desktop-f702-f701-3 (10 run(s))
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-02-ab/f701-3/hotkey-real.json
+load: quiet=False tries=1
+  T3e_1display                 n=10 min    61.9  p50    69.2  max    91.4
+  pressed_to_received_ms       n=10 min     0.3  p50     0.4  max     0.8
+  received_to_grab_started_ms  n=10 min     1.6  p50     1.7  max     3.8
+  grab_ms                      n=10 min    26.1  p50    29.8  max    49.6
+  done_to_window_created_ms    n=10 min     7.0  p50     9.7  max    15.5
+  created_to_first_frame_ms    n=10 min    23.4  p50    25.2  max    29.3
+  last_window_created_ms       n=10 min    38.3  p50    41.4  max    64.4
+  note: displays: 1; state: tray; key: Ctrl+Option+1 (region capture, key 18); 10 press(es), the metric is `T3e_1display` (decision D-02: the gate `T3e` is the tray state with both displays on)
+  note: the app was restarted 5 time(s) because another app was frontmost after a press (Escape was not typed)
+done 12:17:37; processes left: []

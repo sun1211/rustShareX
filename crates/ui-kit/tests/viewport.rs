@@ -14,7 +14,7 @@ use egui::{
 };
 use std::cell::Cell;
 use std::rc::Rc;
-use sx_ui_kit::viewport::show_immediate;
+use sx_ui_kit::viewport::{create_hidden, show_immediate};
 
 /// What the pretend eframe saw and what the content did.
 struct Run {
@@ -75,6 +75,29 @@ impl Run {
             show_immediate(&self.ctx, id, ViewportBuilder::default(), move |_ui, _class| {
                 drawn.set(drawn.get() + 1);
             });
+        });
+        // The textures are not painted here
+        output.textures_delta.clear();
+        output.viewport_output
+    }
+}
+
+impl Run {
+    /// Like `pass`, but the window is only kept made: its content is not known yet.
+    fn pass_hidden(&self, id: ViewportId, created: &[ViewportId]) -> OrderedViewportIdMap<ViewportOutput> {
+        let mut viewports: ViewportIdMap<ViewportInfo> = ViewportIdMap::default();
+        viewports.insert(ViewportId::ROOT, ViewportInfo::default());
+        // The windows that exist
+        for window in created {
+            viewports.insert(*window, created_info());
+        }
+        let input = RawInput {
+            viewport_id: ViewportId::ROOT,
+            viewports,
+            ..RawInput::default()
+        };
+        let mut output = self.ctx.run_ui(input, |_ui| {
+            create_hidden(&self.ctx, id, ViewportBuilder::default());
         });
         // The textures are not painted here
         output.textures_delta.clear();
@@ -157,4 +180,40 @@ fn an_embedded_viewport_is_drawn_at_once() {
         ViewportId::ROOT,
         &ViewportCommand::RequestPaintWhileHidden
     ));
+}
+
+/// Covers: [F7-02] a window made before its content is known is declared hidden and empty in every pass it is wanted, asks
+/// for the creating pass once, never draws, and the first content pass after it draws and shows it
+#[test]
+fn a_window_made_before_its_content_is_kept_hidden_until_the_content_pass_shows_it() {
+    let run = Run::new();
+    let window = ViewportId::from_hash_of("overlay");
+    // 1. No window yet: declared hidden and empty, and the hidden main window is asked to paint once
+    let first = run.pass_hidden(window, &[]);
+    assert_eq!(output_of(&first, window).builder.visible, Some(false));
+    assert!(has_command(
+        &first,
+        ViewportId::ROOT,
+        &ViewportCommand::RequestPaintWhileHidden
+    ));
+    // 2. eframe made the window; the content is still unknown: declared again (so it is not closed), no new paint request,
+    // nothing drawn and nothing shown
+    let second = run.pass_hidden(window, &[window]);
+    let again = output_of(&second, window);
+    assert_eq!(again.builder.visible, Some(false));
+    assert!(
+        again.viewport_ui_cb.is_some(),
+        "still declared, so egui keeps the window"
+    );
+    assert!(!has_command(
+        &second,
+        ViewportId::ROOT,
+        &ViewportCommand::RequestPaintWhileHidden
+    ));
+    assert_eq!((run.rendered.get(), run.drawn.get()), (0, 0));
+    assert!(!has_command(&second, window, &ViewportCommand::Visible(true)));
+    // 3. The content arrives: drawn at once, and the window is shown
+    let third = run.pass(window, &[window]);
+    assert_eq!((run.rendered.get(), run.drawn.get()), (1, 1));
+    assert!(has_command(&third, window, &ViewportCommand::Visible(true)));
 }
