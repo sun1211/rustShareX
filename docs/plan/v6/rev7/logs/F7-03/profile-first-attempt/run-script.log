@@ -1,0 +1,23 @@
+started 2026-12-22 13:53:47
+run 1 pid 40343 13:53:51
+run 1 profiled until 13:59:14 (323 s after launch)
+run 2 pid 49287 14:00:23
+run 2 profiled until 14:05:50 (327 s after launch)
+run 3 pid 61581 14:06:56
+run 3 profiled until 14:12:15 (319 s after launch)
+run 4 pid 6495 14:13:26
+run 4 profiled until 14:19:43 (377 s after launch)
+harness exit 0
+[idle-window run 1] +90s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 96.9 MB, cpu 590 ms, threads 9, fds 46
+[idle-window run 1] window 301.1 s: cpu 40 ms (0.0133 %), top cpu 0 %, wake-ups 3 in 300 s (0.01/s, 12 since the start), power 0
+[idle-window run 1] +end: footprint 49.0 MB, Malloc Large 0.0 MB, rss 69.6 MB, cpu 630 ms, threads 7, fds 45
+[idle-window run 2] +90s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 85.4 MB, cpu 650 ms, threads 9, fds 45
+[idle-window run 2] window 301.1 s: cpu 100 ms (0.0332 %), top cpu 0 %, wake-ups 2 in 300 s (0.01/s, 3 since the start), power 0
+[idle-window run 2] +end: footprint 46.0 MB, Malloc Large 0.0 MB, rss 62.4 MB, cpu 750 ms, threads 8, fds 45
+[idle-window run 3] +90s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 110.4 MB, cpu 400 ms, threads 9, fds 45
+[idle-window run 3] window 300.9 s: cpu 50 ms (0.0166 %), top cpu 0 %, wake-ups 1 in 300 s (0.00/s, 1 since the start), power 0
+[idle-window run 3] +end: footprint 48.0 MB, Malloc Large 0.0 MB, rss 73.8 MB, cpu 450 ms, threads 8, fds 45
+[idle-window run 4] +90s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 112.2 MB, cpu 400 ms, threads 9, fds 45
+[idle-window run 4] window 301.1 s: cpu 290 ms (0.0963 %), top cpu 0 %, wake-ups 2 in 300 s (0.01/s, 2 since the start), power 0
+[idle-window run 4] +end: footprint 48.0 MB, Malloc Large 0.0 MB, rss 78.1 MB, cpu 690 ms, threads 9, fds 45
+done 14:19:58; processes left: []

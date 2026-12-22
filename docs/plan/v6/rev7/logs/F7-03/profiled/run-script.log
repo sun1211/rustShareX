@@ -1,0 +1,27 @@
+started 2026-12-22 14:46:07
+run 1 pid 8815 14:46:12
+run 1: recording starts at age 85 s (14:47:37)
+run 2 pid 49215 14:52:47
+run 2: recording starts at age 85 s (14:54:13)
+run 1: recording ended 14:54:44
+run 3 pid 68135 14:59:20
+run 3: recording starts at age 85 s (15:00:45)
+run 2: recording ended 15:01:05
+run 4 pid 83754 15:05:54
+run 3: recording ended 15:06:35
+run 4: recording starts at age 85 s (15:07:18)
+harness exit 0
+run 4: recording ended 15:12:59
+[idle-window run 1] +90s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 61.8 MB, cpu 550 ms, threads 9, fds 45
+[idle-window run 1] window 304.4 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 0 in 300 s (0.00/s, 0 since the start), power 0
+[idle-window run 1] +end: footprint 47.0 MB, Malloc Large 0.0 MB, rss 50.5 MB, cpu 560 ms, threads 8, fds 45
+[idle-window run 2] +90s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 22.1 MB, cpu 510 ms, threads 8, fds 45
+[idle-window run 2] window 301.4 s: cpu 100 ms (0.0332 %), top cpu 0 %, wake-ups 0 in 300 s (0.00/s, 0 since the start), power 0
+[idle-window run 2] +end: footprint 47.0 MB, Malloc Large 0.0 MB, rss 17.2 MB, cpu 610 ms, threads 8, fds 45
+[idle-window run 3] +90s: footprint 46.0 MB, Malloc Large 0.0 MB, rss 9.6 MB, cpu 540 ms, threads 7, fds 45
+[idle-window run 3] window 302.7 s: cpu 1190 ms (0.3931 %), top cpu 0.3 %, wake-ups 1 in 300 s (0.00/s, 1 since the start), power 0.3
+[idle-window run 3] +end: footprint 47.0 MB, Malloc Large 0.0 MB, rss 20.8 MB, cpu 1730 ms, threads 9, fds 45
+[idle-window run 4] +90s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 35.4 MB, cpu 720 ms, threads 8, fds 45
+[idle-window run 4] window 301.3 s: cpu 980 ms (0.3253 %), top cpu 0.3 %, wake-ups 0 in 300 s (0.00/s, 0 since the start), power 0.3
+[idle-window run 4] +end: footprint 49.0 MB, Malloc Large 0.0 MB, rss 17.0 MB, cpu 1700 ms, threads 8, fds 44
+done 15:12:59; processes left: []

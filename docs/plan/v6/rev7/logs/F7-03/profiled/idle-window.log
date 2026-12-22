@@ -1,0 +1,35 @@
+xtask: quiet check: try 1 of 1: load: 14:46  up 1 day,  6:58, 2 users, load averages: 63.52 146.38 105.30; busiest: mds_stores (pid 315) 130.5 %, ScanDoc (pid 5898) 72.2 %, mds (pid 155) 53.4 %, kernel_task (pid 0) 22.4 %, WindowServer (pid 200) 19.0 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: idle-window on /Users/tam/sharex-v7-runs/F7-03-profile/sharex-desktop-f703p (4 run(s))
+[idle-window run 1] pid 8815, arguments []
+[idle-window run 1] +5s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 101.9 MB, cpu 530 ms, threads 15, fds 45
+[idle-window run 1] +15s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 96.8 MB, cpu 530 ms, threads 10, fds 45
+[idle-window run 1] +30s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 96.8 MB, cpu 530 ms, threads 10, fds 45
+[idle-window run 1] +60s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 55.9 MB, cpu 530 ms, threads 9, fds 45
+[idle-window run 1] +90s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 61.8 MB, cpu 550 ms, threads 9, fds 45
+[idle-window run 1] window 304.4 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 0 in 300 s (0.00/s, 0 since the start), power 0
+[idle-window run 1] +end: footprint 47.0 MB, Malloc Large 0.0 MB, rss 50.5 MB, cpu 560 ms, threads 8, fds 45
+[idle-window run 2] pid 49215, arguments []
+[idle-window run 2] +5s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 97.6 MB, cpu 480 ms, threads 12, fds 45
+[idle-window run 2] +15s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 97.0 MB, cpu 480 ms, threads 9, fds 45
+[idle-window run 2] +30s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 26.7 MB, cpu 480 ms, threads 9, fds 45
+[idle-window run 2] +60s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 16.2 MB, cpu 480 ms, threads 8, fds 45
+[idle-window run 2] +90s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 22.1 MB, cpu 510 ms, threads 8, fds 45
+[idle-window run 2] window 301.4 s: cpu 100 ms (0.0332 %), top cpu 0 %, wake-ups 0 in 300 s (0.00/s, 0 since the start), power 0
+[idle-window run 2] +end: footprint 47.0 MB, Malloc Large 0.0 MB, rss 17.2 MB, cpu 610 ms, threads 8, fds 45
+[idle-window run 3] pid 68135, arguments []
+[idle-window run 3] +5s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 98.9 MB, cpu 490 ms, threads 15, fds 45
+[idle-window run 3] +15s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 66.1 MB, cpu 490 ms, threads 8, fds 45
+[idle-window run 3] +30s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 19.4 MB, cpu 490 ms, threads 8, fds 45
+[idle-window run 3] +60s: footprint 50.0 MB, Malloc Large 0.0 MB, rss 28.1 MB, cpu 540 ms, threads 9, fds 45
+[idle-window run 3] +90s: footprint 46.0 MB, Malloc Large 0.0 MB, rss 9.6 MB, cpu 540 ms, threads 7, fds 45
+[idle-window run 3] window 302.7 s: cpu 1190 ms (0.3931 %), top cpu 0.3 %, wake-ups 1 in 300 s (0.00/s, 1 since the start), power 0.3
+[idle-window run 3] +end: footprint 47.0 MB, Malloc Large 0.0 MB, rss 20.8 MB, cpu 1730 ms, threads 9, fds 45
+[idle-window run 4] pid 83754, arguments []
+[idle-window run 4] +5s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 98.4 MB, cpu 690 ms, threads 15, fds 45
+[idle-window run 4] +15s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 95.2 MB, cpu 690 ms, threads 9, fds 45
+[idle-window run 4] +30s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 25.7 MB, cpu 690 ms, threads 9, fds 45
+[idle-window run 4] +60s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 20.2 MB, cpu 690 ms, threads 8, fds 45
+[idle-window run 4] +90s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 35.4 MB, cpu 720 ms, threads 8, fds 45
+[idle-window run 4] window 301.3 s: cpu 980 ms (0.3253 %), top cpu 0.3 %, wake-ups 0 in 300 s (0.00/s, 0 since the start), power 0.3
+[idle-window run 4] +end: footprint 49.0 MB, Malloc Large 0.0 MB, rss 17.0 MB, cpu 1700 ms, threads 8, fds 44
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-03-profile/idle-window/idle-window.json

@@ -1,0 +1,83 @@
+xtask: quiet check: try 1 of 1: load: 12:47  up 1 day, 5 hrs, 2 users, load averages: 3.01 3.54 4.45; busiest: Finder (pid 513) 104.1 %, Code Helper (Ren (pid 668) 11.0 %, kernel_task (pid 0) 9.8 %, Code Helper (Ren (pid 669) 9.7 %, clippy-driver (pid 36998) 7.0 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: idle-window on /Users/tam/sharex-v7-runs/F7-03/sharex-desktop-f703 (10 run(s))
+[idle-window run 1] pid 37427, arguments []
+[idle-window run 1] +5s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 111.5 MB, cpu 330 ms, threads 14, fds 45
+[idle-window run 1] +15s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 111.2 MB, cpu 330 ms, threads 9, fds 45
+[idle-window run 1] +30s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 111.2 MB, cpu 330 ms, threads 9, fds 45
+[idle-window run 1] +60s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 111.2 MB, cpu 330 ms, threads 8, fds 45
+[idle-window run 1] +90s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 111.3 MB, cpu 360 ms, threads 8, fds 45
+[idle-window run 1] window 300.9 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 10 in 300 s (0.03/s, 12 since the start), power 0
+[idle-window run 1] +end: footprint 46.0 MB, Malloc Large 0.0 MB, rss 110.2 MB, cpu 360 ms, threads 7, fds 45
+[idle-window run 2] pid 78725, arguments []
+[idle-window run 2] +5s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 111.9 MB, cpu 290 ms, threads 14, fds 45
+[idle-window run 2] +15s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 111.7 MB, cpu 290 ms, threads 10, fds 45
+[idle-window run 2] +30s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 111.7 MB, cpu 290 ms, threads 10, fds 45
+[idle-window run 2] +60s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 111.7 MB, cpu 290 ms, threads 9, fds 45
+[idle-window run 2] +90s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 111.9 MB, cpu 300 ms, threads 9, fds 45
+[idle-window run 2] window 300.9 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 6 in 300 s (0.02/s, 9 since the start), power 0
+[idle-window run 2] +end: footprint 46.0 MB, Malloc Large 0.0 MB, rss 111.9 MB, cpu 300 ms, threads 8, fds 45
+[idle-window run 3] pid 43223, arguments []
+[idle-window run 3] +5s: footprint 50.0 MB, Malloc Large 0.0 MB, rss 111.9 MB, cpu 300 ms, threads 14, fds 45
+[idle-window run 3] +15s: footprint 50.0 MB, Malloc Large 0.0 MB, rss 111.7 MB, cpu 300 ms, threads 10, fds 45
+[idle-window run 3] +30s: footprint 50.0 MB, Malloc Large 0.0 MB, rss 111.7 MB, cpu 300 ms, threads 10, fds 45
+[idle-window run 3] +60s: footprint 50.0 MB, Malloc Large 0.0 MB, rss 111.7 MB, cpu 300 ms, threads 9, fds 45
+[idle-window run 3] +90s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 111.8 MB, cpu 310 ms, threads 9, fds 45
+[idle-window run 3] window 300.9 s: cpu 420 ms (0.1396 %), top cpu 0.1 %, wake-ups 6 in 300 s (0.02/s, 7 since the start), power 0.1
+[idle-window run 3] +end: footprint 49.0 MB, Malloc Large 0.0 MB, rss 93.7 MB, cpu 730 ms, threads 8, fds 45
+[idle-window run 4] pid 83219, arguments []
+[idle-window run 4] +5s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 112.8 MB, cpu 560 ms, threads 14, fds 45
+[idle-window run 4] +15s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 112.6 MB, cpu 560 ms, threads 10, fds 45
+[idle-window run 4] +30s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 112.6 MB, cpu 560 ms, threads 10, fds 45
+[idle-window run 4] +60s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.4 MB, cpu 570 ms, threads 9, fds 45
+[idle-window run 4] +90s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.4 MB, cpu 570 ms, threads 9, fds 45
+[idle-window run 4] window 300.9 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 9 in 300 s (0.03/s, 11 since the start), power 0
+[idle-window run 4] +end: footprint 48.0 MB, Malloc Large 0.0 MB, rss 110.6 MB, cpu 580 ms, threads 8, fds 45
+[idle-window run 5] pid 6217, arguments []
+[idle-window run 5] +5s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.3 MB, cpu 360 ms, threads 14, fds 45
+[idle-window run 5] +15s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.0 MB, cpu 360 ms, threads 8, fds 45
+[idle-window run 5] +30s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.0 MB, cpu 360 ms, threads 8, fds 45
+[idle-window run 5] +60s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.0 MB, cpu 360 ms, threads 7, fds 45
+[idle-window run 5] +90s: footprint 46.0 MB, Malloc Large 0.0 MB, rss 112.2 MB, cpu 380 ms, threads 9, fds 45
+[idle-window run 5] window 300.9 s: cpu 150 ms (0.0499 %), top cpu 0 %, wake-ups 0 in 300 s (0.00/s, 1 since the start), power 0
+[idle-window run 5] +end: footprint 46.0 MB, Malloc Large 0.0 MB, rss 70.2 MB, cpu 530 ms, threads 8, fds 45
+[idle-window run 6] pid 70774, arguments []
+[idle-window run 6] +5s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.8 MB, cpu 350 ms, threads 14, fds 45
+[idle-window run 6] +15s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.5 MB, cpu 350 ms, threads 9, fds 45
+[idle-window run 6] +30s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.5 MB, cpu 350 ms, threads 9, fds 45
+[idle-window run 6] +60s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.5 MB, cpu 350 ms, threads 8, fds 45
+[idle-window run 6] +90s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 110.8 MB, cpu 360 ms, threads 8, fds 45
+[idle-window run 6] window 300.9 s: cpu 10 ms (0.0033 %), top cpu 0 %, wake-ups 1 in 300 s (0.00/s, 1 since the start), power 0
+[idle-window run 6] +end: footprint 47.0 MB, Malloc Large 0.0 MB, rss 73.3 MB, cpu 370 ms, threads 7, fds 45
+[idle-window run 7] pid 88312, arguments []
+[idle-window run 7] +5s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.3 MB, cpu 350 ms, threads 14, fds 45
+[idle-window run 7] +15s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.1 MB, cpu 350 ms, threads 9, fds 45
+[idle-window run 7] +30s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.1 MB, cpu 350 ms, threads 9, fds 45
+[idle-window run 7] +60s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.1 MB, cpu 350 ms, threads 8, fds 45
+[idle-window run 7] +90s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 111.5 MB, cpu 400 ms, threads 10, fds 45
+[idle-window run 7] window 301.0 s: cpu 950 ms (0.3156 %), top cpu 0.3 %, wake-ups 0 in 300 s (0.00/s, 2 since the start), power 0.3
+[idle-window run 7] +end: footprint 49.0 MB, Malloc Large 0.0 MB, rss 88.0 MB, cpu 1350 ms, threads 8, fds 45
+[idle-window run 8] pid 2108, arguments []
+[idle-window run 8] +5s: footprint 53.0 MB, Malloc Large 0.0 MB, rss 112.5 MB, cpu 580 ms, threads 14, fds 45
+[idle-window run 8] +15s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 112.8 MB, cpu 1440 ms, threads 11, fds 45
+[idle-window run 8] +30s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 112.5 MB, cpu 1450 ms, threads 9, fds 45
+[idle-window run 8] +60s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 111.0 MB, cpu 1450 ms, threads 8, fds 45
+[idle-window run 8] +90s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 103.9 MB, cpu 1460 ms, threads 9, fds 45
+[idle-window run 8] window 301.0 s: cpu 80 ms (0.0266 %), top cpu 0 %, wake-ups 2 in 300 s (0.01/s, 3 since the start), power 0
+[idle-window run 8] +end: footprint 49.0 MB, Malloc Large 0.0 MB, rss 69.2 MB, cpu 1540 ms, threads 8, fds 44
+[idle-window run 9] pid 10671, arguments []
+[idle-window run 9] +5s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.2 MB, cpu 370 ms, threads 14, fds 45
+[idle-window run 9] +15s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 95.8 MB, cpu 1020 ms, threads 11, fds 45
+[idle-window run 9] +30s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 95.2 MB, cpu 1020 ms, threads 10, fds 45
+[idle-window run 9] +60s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 95.2 MB, cpu 1030 ms, threads 9, fds 45
+[idle-window run 9] +90s: footprint 47.0 MB, Malloc Large 0.0 MB, rss 95.9 MB, cpu 1360 ms, threads 11, fds 45
+[idle-window run 9] window 301.0 s: cpu 450 ms (0.1495 %), top cpu 0.1 %, wake-ups 5 in 300 s (0.02/s, 9 since the start), power 0.1
+[idle-window run 9] +end: footprint 47.0 MB, Malloc Large 0.0 MB, rss 71.8 MB, cpu 1810 ms, threads 9, fds 45
+[idle-window run 10] pid 25884, arguments []
+[idle-window run 10] +5s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 112.7 MB, cpu 470 ms, threads 15, fds 45
+[idle-window run 10] +15s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 94.3 MB, cpu 670 ms, threads 9, fds 45
+[idle-window run 10] +30s: footprint 49.0 MB, Malloc Large 0.0 MB, rss 94.3 MB, cpu 670 ms, threads 9, fds 45
+[idle-window run 10] +60s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 94.3 MB, cpu 670 ms, threads 8, fds 45
+[idle-window run 10] +90s: footprint 48.0 MB, Malloc Large 0.0 MB, rss 94.3 MB, cpu 690 ms, threads 8, fds 45
+[idle-window run 10] window 301.4 s: cpu 0 ms (0.0000 %), top cpu 0 %, wake-ups 7 in 300 s (0.02/s, 7 since the start), power 0
+[idle-window run 10] +end: footprint 47.0 MB, Malloc Large 0.0 MB, rss 71.6 MB, cpu 690 ms, threads 7, fds 45
+xtask resource: wrote /Users/tam/sharex-v7-runs/F7-03/idle-window/idle-window.json

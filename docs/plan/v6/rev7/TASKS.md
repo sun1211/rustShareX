@@ -8,7 +8,7 @@
 - **"G-17":** the old plan (`docs/plan/v7/plan_v6_rev5_remain.md:154`, row U-25) and `rev6/QUESTIONS.md` row 3 cite "G-17"; no file defines it. **Undefined, dropped by D-09.** No other TASKS row cites it.
 - **Counting rule (used by T-P1a and T-P1b):** a data row is a line matching `^\| [A-Z]7?-[0-9]+[a-z]? \|`; a new row matches `^\| [PFKUIC]7-`.
 
-## Checkpoint (after F7-01, 2026-12-22)
+## Checkpoint (after F7-03, 2026-12-22)
 
 Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by the builder script.
 
@@ -17,10 +17,10 @@ Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by 
 | BLOCKED | 0 | 3 | 0 | 1 |
 | DONE | 12 | 22 | 9 | 6 |
 | DROPPED | 0 | 1 | 2 | 0 |
-| NOT STARTED | 25 | 24 | 21 | 23 |
+| NOT STARTED | 25 | 24 | 21 | 22 |
 | NOT VERIFIED | 2 | 1 | 0 | 0 |
 | PARKED | 0 | 1 | 0 | 0 |
-| PARTIAL | 24 | 8 | 1 | 2 |
+| PARTIAL | 24 | 8 | 1 | 3 |
 | **Total** | 63 | 60 | 33 | 32 |
 
 ---
@@ -227,7 +227,7 @@ Columns as in Part B. `req` names the `RQ-*` ids of plan section 2. The order of
 | P7-05 | Release soak scenario | RQ-03, RQ-20 | P7-02, P7-03 | DONE | 2/3 | – | scenarios `soak-real` and `peak-real` built (6 new tests red first, 7 break-its; the card's seed break survived once and led to a fix; 58 resource tests green). Real, HEAD, 1 display, loaded: T1c +54.19 / +55.73 / +50.39 MiB (median 54.19 vs gate 3 = the "before" of K7-01/K7-02), 35 files and 5 cycles each; peak +51.84 / +48.20 / +47.38 MiB. Clipboard: attempt 1 DIFFERENT (another program wrote it: change counter), attempt 2 identical before/after and counter 38 → 38 | `logs/P7-05-*`, `logs/P7-05-real/`, `logs/P7-05-real-clipboard/`, `evidence/P7-05-*.sh`; REPORT.md section P7-05 | K7-01, K7-02 |
 | F7-01 | Hotkey without 101 ms delay | RQ-14 | P7-04 | DONE | 1/3 | – | cause: eframe 0.37 delays every repaint request of an invisible window by 100 ms (3 places on the path); fix: `vendor/eframe` with one hunk (not on Windows) + `PromptHook::new(wake)` (a lost wake the delay had hidden). Red e2e case 102.5 ms → 0.3 ms; real, 2 displays, tray: `pressed→received` 101.4 → 0.4 ms, T3e p50 383.6 → 120.2 ms (hard gate 150 passed, goal 100 not); idle T2a 0.0/0.0199 %, soak 35 files + 5 cycles ok; full e2e 1065 pass / 1 fail (`idle_frames`, unstable on 2 displays with or without the patch). Card deviations: fix is a patched dependency, test is an e2e case, not applied on Windows | `logs/F7-01-*`, `vendor/eframe/PATCH.md`, `evidence/F7-01-*.sh`; REPORT.md section F7-01 | F7-02 |
 | F7-02 | Grab parallel to overlay | RQ-14, RQ-20 | F7-01 | PARTIAL | 1/3 | – | overlay windows made ~10 ms after the press, during the grab (`RegionSelector::open/close`, hub pending request, `viewport::create_hidden`); first frame ~10 ms after the grab (was ~35). Real, one display, quiet: T3e p50 70 → 41 ms. NOT established: T3e in the D-02 state (two displays): one loaded cell gave 141.1 ms with 5 of 10 presses stalling ~110 ms, cause unknown, second display dropped out; failed grab not observed on the real app. Card names `wiring_hotkey.rs` (does not exist): tests are in `flow.rs` + e2e | `logs/F7-02-*`, `evidence/F7-02-run-script.sh`; REPORT.md section F7-02 | F7-03 |
-| F7-03 | idle-window anomaly | RQ-04 | P7-02, P7-03 | NOT STARTED | 0/3 | – | – | – | – |
+| F7-03 | idle-window anomaly | RQ-04 | P7-02, P7-03 | PARTIAL | 1/3 | – | anomaly (181 MB, 13 s) reproduced 0/14 (10 plain + 4 profiled): footprint 46.0–48.8 MB, CPU in the window 0–1190 ms. 5 of 14 runs are over 0.05 % (0.14–0.39 %); the Time Profiler of two of them shows pointer events from the window server and the redraws they cause (no timer, no leak), so attributed to input on a machine in use, not proven by a controlled input run. No source change | `logs/F7-03/`, `evidence/F7-03-*`; REPORT.md section F7-03 | F7-04 |
 | F7-04 | QoS prototype verdict (cont. U-06) | RQ-14, RQ-06 | P7-03 | NOT STARTED | 0/3 | – | – | – | – |
 | K7-01 | One RGBA copy per display (cont. K-01) | RQ-03, RQ-14 | P7-05 | NOT STARTED | 0/3 | – | – | – | – |
 | K7-02 | Memory back after session (cont. U-11) | RQ-03 | K7-01, P7-05 | NOT STARTED | 0/3 | – | – | – | – |

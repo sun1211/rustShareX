@@ -1,0 +1,105 @@
+## profiled run 2
+samples: 102
+threads: [('Main Thread', 89), ('sharex-desktop-f703p', 12), ('com.apple.NSEventThread', 1)]
+seconds with samples: [(121, 1), (166, 95), (167, 1), (168, 1), (172, 1), (176, 1), (226, 1), (229, 1)]
+leaf frames:
+      6  _platform_strlen
+      5  iokit_user_client_trap
+      4  objc_msgSend
+      4  _platform_memmove
+      4  mach_msg2_trap
+      3  _xzm_xzone_malloc_tiny
+      2  kevent_id
+      2  0x105d05440
+      2  AGX::RenderContext<AGX::G13::Encoders, AGX::G13::Classes, AGX::G13::ObjClasses, AGX::G13::CommandEncoding>::encodeAndEmitRenderState(AGX::G13::VertexProgramVariant const*, AGX::G13::FragmentProgramVariant const*
+      1  start_wqthread
+inclusive frames:
+     89  0x1048cd25c
+     89  0x1048cd200
+     89  start
+     89  0x1048cdcc4
+     89  -[NSApplication run]
+     89  0x104ff2da0
+     69  _CFRunLoopRunSpecificWithOptions
+     67  _DPSBlockUntilNextEventMatchingListInMode
+     67  -[NSApplication(NSEventRouting) _nextEventMatchingEventMask:untilDate:inMode:dequeue:]
+     67  _DPSNextEvent
+     67  ReceiveNextEventCommon
+     67  RunCurrentEventLoopInMode
+     67  _BlockUntilNextEventMatchingListInMode
+     67  -[NSApplication(NSEventRouting) nextEventMatchingMask:untilDate:inMode:dequeue:]
+     57  __CFRunLoopRun
+     53  __CFRunLoopDoObservers
+     53  __CFRUNLOOP_IS_CALLING_OUT_TO_AN_OBSERVER_CALLBACK_FUNCTION__
+     38  0x10495f04c
+
+## profiled run 3
+samples: 1173
+threads: [('Main Thread', 706), ('com.apple.NSEventThread', 350), ('sharex-desktop-f703p', 117)]
+seconds with samples: [(2, 1), (8, 43), (9, 14), (10, 23), (11, 22), (12, 21), (13, 13), (14, 59), (15, 15), (16, 86), (17, 102), (18, 28), (19, 115), (20, 36), (21, 13), (22, 56), (23, 65), (25, 10), (26, 38), (34, 11),
+leaf frames:
+    247  mach_msg2_trap
+     42  0x101cb1440
+     27  start_wqthread
+     23  _xzm_xzone_malloc_tiny
+     23  _platform_memmove
+     23  _xzm_free_main
+     20  objc_msgSend
+     18  __kdebug_trace64
+     17  iokit_user_client_trap
+     16  0x100f90b80
+inclusive frames:
+    955  _CFRunLoopRunSpecificWithOptions
+    881  __CFRunLoopRun
+    701  0x100879cc4
+    701  start
+    701  -[NSApplication run]
+    701  0x100879200
+    701  0x10087925c
+    701  0x100f9eda0
+    658  -[NSApplication(NSEventRouting) nextEventMatchingMask:untilDate:inMode:dequeue:]
+    657  -[NSApplication(NSEventRouting) _nextEventMatchingEventMask:untilDate:inMode:dequeue:]
+    620  _DPSNextEvent
+    619  _DPSBlockUntilNextEventMatchingListInMode
+    619  _BlockUntilNextEventMatchingListInMode
+    619  ReceiveNextEventCommon
+    609  RunCurrentEventLoopInMode
+    465  __CFRunLoopDoObservers
+    442  __CFRUNLOOP_IS_CALLING_OUT_TO_AN_OBSERVER_CALLBACK_FUNCTION__
+    353  0x10209b1a4
+
+## profiled run 4
+samples: 797
+threads: [('Main Thread', 590), ('sharex-desktop-f703p', 134), ('com.apple.NSEventThread', 73)]
+seconds with samples: [(181, 1), (196, 1), (199, 24), (200, 260), (245, 106), (246, 190), (247, 89), (248, 105), (249, 21)]
+leaf frames:
+     69  mach_msg2_trap
+     56  0x103629440
+     37  _platform_memmove
+     33  _xzm_free_main
+     28  start_wqthread
+     28  _xzm_xzone_malloc_tiny
+     22  iokit_user_client_trap
+     19  _platform_memcmp
+     16  kevent_id
+     16  objc_msgSend
+inclusive frames:
+    590  0x1021f125c
+    590  0x102916da0
+    590  0x1021f1200
+    590  0x1021f1cc4
+    590  start
+    590  -[NSApplication run]
+    581  _CFRunLoopRunSpecificWithOptions
+    537  __CFRunLoopRun
+    529  -[NSApplication(NSEventRouting) nextEventMatchingMask:untilDate:inMode:dequeue:]
+    528  -[NSApplication(NSEventRouting) _nextEventMatchingEventMask:untilDate:inMode:dequeue:]
+    513  _DPSNextEvent
+    513  _DPSBlockUntilNextEventMatchingListInMode
+    512  ReceiveNextEventCommon
+    512  _BlockUntilNextEventMatchingListInMode
+    510  RunCurrentEventLoopInMode
+    487  __CFRunLoopDoObservers
+    484  __CFRUNLOOP_IS_CALLING_OUT_TO_AN_OBSERVER_CALLBACK_FUNCTION__
+    440  0x10228304c
+
