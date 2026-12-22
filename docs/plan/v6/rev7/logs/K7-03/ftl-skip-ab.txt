@@ -1,0 +1,6 @@
+round 1 A: footprint 41 MB (16384 bytes per page) | heap 111697 nodes (24328585 bytes) | phys_footprint_bytes=43516864
+round 1 B: footprint 39 MB (16384 bytes per page) | heap 105993 nodes (20383161 bytes) | phys_footprint_bytes=40371136
+round 2 A: footprint 40 MB (16384 bytes per page) | heap 111765 nodes (24351001 bytes) | phys_footprint_bytes=41780184
+round 2 B: footprint 37 MB (16384 bytes per page) | heap 105901 nodes (22077113 bytes) | phys_footprint_bytes=39027648
+round 3 A: footprint 37 MB (16384 bytes per page) | heap 104331 nodes (20847401 bytes) | phys_footprint_bytes=39158720
+round 3 B: footprint 37 MB (16384 bytes per page) | heap 105966 nodes (22055977 bytes) | phys_footprint_bytes=38568896

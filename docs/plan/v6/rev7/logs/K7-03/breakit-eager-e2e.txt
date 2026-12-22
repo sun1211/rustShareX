@@ -1,0 +1,58 @@
+   Compiling sx-kernel v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/kernel)
+   Compiling sx-shell-core v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell-core)
+   Compiling sx-feature-recovery v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recovery)
+   Compiling sx-feature-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/capture)
+   Compiling sx-feature-integration v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/integration)
+   Compiling sx-feature-actions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions)
+   Compiling sx-feature-appearance v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/appearance)
+   Compiling sx-feature-hotkeys v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/hotkeys)
+   Compiling sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+   Compiling sx-feature-recent v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/recent)
+   Compiling sx-feature-watch-folders v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/watch-folders)
+   Compiling sx-feature-jobs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/jobs)
+   Compiling sx-feature-workflows v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/workflows)
+   Compiling sx-feature-tools-image v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-image)
+   Compiling sx-feature-tasks v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tasks)
+   Compiling sx-feature-actions-toolbar v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/actions-toolbar)
+   Compiling sx-feature-notifications v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/notifications)
+   Compiling sx-feature-history v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/history)
+   Compiling sx-feature-update v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/update)
+   Compiling sx-feature-scrolling v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/scrolling)
+   Compiling sx-feature-print v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/print)
+   Compiling sx-feature-viewer v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/viewer)
+   Compiling sx-feature-logs v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/logs)
+   Compiling sx-feature-tools-screen v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-screen)
+   Compiling sx-feature-remote-storage v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/remote-storage)
+   Compiling sx-feature-permissions v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/permissions)
+   Compiling sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+   Compiling sx-feature-tools-data v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-data)
+   Compiling sx-feature-recording v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/recording)
+   Compiling sx-feature-main-window v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/main-window)
+   Compiling sx-feature-tools-video v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/tools-video)
+   Compiling sx-feature-auto-capture v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/auto-capture)
+   Compiling sx-feature-pin v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/pin)
+   Compiling sx-feature-upload v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/upload)
+   Compiling sx-feature-effects v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/effects)
+   Compiling sx-feature-settings v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/core/settings)
+   Compiling sx-control v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/control)
+   Compiling sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 7m 16s
+     Running tests/e2e/ui_lifecycle.rs (target/e2e/build/sharex-desktop/8e83b48e61bbe3e9/out/ui_lifecycle-8e83b48e61bbe3e9)
+
+running 1 test
+test a_silent_start_leaves_the_lazy_catalogs_unparsed ... 
+thread 'a_silent_start_leaves_the_lazy_catalogs_unparsed' (15360081) panicked at apps/desktop/tests/e2e/ui_lifecycle.rs:87:6:
+called `Result::unwrap()` on an `Err` value: "only 0 catalogs are still unparsed after a silent start; every window's catalog should wait"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    a_silent_start_leaves_the_lazy_catalogs_unparsed
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 6.28s
+
+error: test failed, to rerun pass `-p sharex-desktop --test ui_lifecycle`
+done

@@ -8,7 +8,7 @@
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentArgs, FluentResource, FluentValue};
 use std::collections::{BTreeSet, HashMap};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError, RwLock};
 use sx_contracts::message::{Message, MessageArg};
 use unic_langid::LanguageIdentifier;
 
@@ -103,11 +103,62 @@ pub fn id_of(key: &str) -> String {
 
 type Bundle = FluentBundle<FluentResource>;
 
+/// A catalog added with [`I18n::add_lazy_resource`] and not parsed yet.
+struct Pending {
+    language: String,
+    feature: String,
+    ftl: &'static str,
+}
+
 /// All catalogs and the current language.
 pub struct I18n {
-    bundles: HashMap<String, Bundle>,
+    bundles: RwLock<HashMap<String, Bundle>>,
+    /// Catalogs kept as text until a key is missing from the parsed ones (row K7-03: parsed Fluent resources are the one
+    /// start-up heap owner over 1 MB, and tray mode needs only a few of them).
+    pending: Mutex<Vec<Pending>>,
     language: String,
     missing: Mutex<BTreeSet<String>>,
+}
+
+/// Parses `ftl` and adds it to the bundle of `language` in `bundles` (what [`I18n::add_resource`] does).
+fn insert_resource(
+    bundles: &mut HashMap<String, Bundle>,
+    language: &str,
+    feature: &str,
+    ftl: &str,
+) -> Result<(), I18nError> {
+    let langid: LanguageIdentifier = language
+        .parse()
+        .map_err(|_| I18nError::Language(language.to_owned()))?;
+    let resource = FluentResource::try_new(ftl.to_owned()).map_err(|(_, errors)| I18nError::Parse {
+        feature: feature.to_owned(),
+        language: language.to_owned(),
+        count: errors.len(),
+    })?;
+    let bundle = bundles.entry(language.to_owned()).or_insert_with(|| {
+        let mut b = FluentBundle::new_concurrent(vec![langid]);
+        // Isolation marks would show up in tests and in non-bidi UI text.
+        b.set_use_isolating(false);
+        b
+    });
+    // The bundle rejects the whole resource when an id already exists; report the first clash.
+    bundle.add_resource(resource).map_err(|errors| {
+        let id = errors
+            .iter()
+            // Only an overriding-id error names the clashing id.
+            .find_map(|e| match e {
+                fluent_bundle::FluentError::Overriding { id, .. } => Some(id.clone()),
+                fluent_bundle::FluentError::ParserError(_) | fluent_bundle::FluentError::ResolverError(_) => {
+                    None
+                }
+            })
+            .unwrap_or_default();
+        I18nError::Duplicate {
+            feature: feature.to_owned(),
+            language: language.to_owned(),
+            id,
+        }
+    })
 }
 
 impl Default for I18n {
@@ -120,7 +171,8 @@ impl I18n {
     /// No catalogs yet; the language is English.
     pub fn new() -> Self {
         Self {
-            bundles: HashMap::new(),
+            bundles: RwLock::default(),
+            pending: Mutex::default(),
             language: DEFAULT_LANGUAGE.to_owned(),
             missing: Mutex::default(),
         }
@@ -129,44 +181,95 @@ impl I18n {
     /// Adds the `.ftl` text of `feature` for `language`. A syntax error or a duplicate id rejects the catalog and
     /// leaves the others as they were.
     pub fn add_resource(&mut self, language: &str, feature: &str, ftl: &str) -> Result<(), I18nError> {
-        let langid: LanguageIdentifier = language
-            .parse()
-            .map_err(|_| I18nError::Language(language.to_owned()))?;
-        let resource = FluentResource::try_new(ftl.to_owned()).map_err(|(_, errors)| I18nError::Parse {
-            feature: feature.to_owned(),
-            language: language.to_owned(),
-            count: errors.len(),
-        })?;
-        let bundle = self.bundles.entry(language.to_owned()).or_insert_with(|| {
-            let mut b = FluentBundle::new_concurrent(vec![langid]);
-            // Isolation marks would show up in tests and in non-bidi UI text.
-            b.set_use_isolating(false);
-            b
-        });
-        // The bundle rejects the whole resource when an id already exists; report the first clash.
-        bundle.add_resource(resource).map_err(|errors| {
-            let id = errors
-                .iter()
-                // Only an overriding-id error names the clashing id.
-                .find_map(|e| match e {
-                    fluent_bundle::FluentError::Overriding { id, .. } => Some(id.clone()),
-                    fluent_bundle::FluentError::ParserError(_)
-                    | fluent_bundle::FluentError::ResolverError(_) => None,
-                })
-                .unwrap_or_default();
-            I18nError::Duplicate {
-                feature: feature.to_owned(),
+        // `&mut self` means no reader is active, so the lock is not taken
+        let bundles = self.bundles.get_mut().unwrap_or_else(PoisonError::into_inner);
+        insert_resource(bundles, language, feature, ftl)
+    }
+
+    /// Keeps the `.ftl` text of `feature` for `language` without parsing it (row K7-03). The first key that the parsed
+    /// catalogs do not have parses every pending one ([`I18n::parse_pending`]), so a window that needs its strings gets
+    /// them with the same text an eager catalog would give; an app that never opens it never pays for the parse.
+    pub fn add_lazy_resource(&mut self, language: &str, feature: &str, ftl: &'static str) {
+        // Only the text is kept here
+        self.pending
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(Pending {
                 language: language.to_owned(),
-                id,
+                feature: feature.to_owned(),
+                ftl,
+            });
+    }
+
+    /// How many catalogs were added lazily and are not parsed yet.
+    pub fn pending(&self) -> usize {
+        self.pending.lock().unwrap_or_else(PoisonError::into_inner).len()
+    }
+
+    /// Whether a pending catalog (of `language` when given) defines the message `id`. The text is scanned, not parsed: a Fluent
+    /// message starts at the first column as `id`, spaces, `=`; a comment (`#`), a term (`-`), an indented line and a longer id
+    /// that starts with the same letters are not it.
+    fn pending_defines(&self, language: Option<&str>, id: &str) -> bool {
+        let pending = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
+        // Every pending catalog of the language asked for
+        pending
+            .iter()
+            .filter(|p| language.is_none_or(|l| p.language == l))
+            .any(|p| {
+                // One line at a time: the id, then only spaces, then `=`
+                p.ftl.lines().any(|line| {
+                    line.strip_prefix(id)
+                        .is_some_and(|rest| rest.trim_start_matches([' ', '\t']).starts_with('='))
+                })
+            })
+    }
+
+    /// [`I18n::parse_pending`] for a lookup, which has nobody to return the errors to: a rejected catalog is named in the log.
+    fn parse_pending_logged(&self) {
+        // Each rejected catalog is one log line; its keys then fall back like any missing key
+        for error in self.parse_pending() {
+            tracing::warn!("i18n: a lazy catalog was rejected: {error}");
+        }
+    }
+
+    /// Parses every pending catalog now and returns what [`I18n::add_resource`] would have returned for each rejected one
+    /// (a syntax error, or an id an earlier catalog already has); the other catalogs are added.
+    pub fn parse_pending(&self) -> Vec<I18nError> {
+        // The list is taken out first, so a lookup that runs meanwhile sees no pending catalog and does not wait on this one
+        let pending = std::mem::take(&mut *self.pending.lock().unwrap_or_else(PoisonError::into_inner));
+        // Nothing pending: no write lock
+        if pending.is_empty() {
+            return Vec::new();
+        }
+        let mut bundles = self.bundles.write().unwrap_or_else(PoisonError::into_inner);
+        let mut errors = Vec::new();
+        // One catalog after the other, in the order they were added
+        for item in pending {
+            // A rejected catalog is reported and the rest go on
+            if let Err(error) = insert_resource(&mut bundles, &item.language, &item.feature, item.ftl) {
+                errors.push(error);
             }
-        })
+        }
+        errors
     }
 
     /// Switches the language; later lookups use it at once. False when no catalog exists for it (English is
-    /// then what shows).
+    /// then what shows). A catalog that is still pending counts: the first lookup parses it.
     pub fn set_language(&mut self, language: &str) -> bool {
         language.clone_into(&mut self.language);
-        self.bundles.contains_key(language)
+        let parsed = self
+            .bundles
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains_key(language);
+        // A language that only has pending catalogs is available as well
+        parsed
+            || self
+                .pending
+                .get_mut()
+                .unwrap_or_else(PoisonError::into_inner)
+                .iter()
+                .any(|p| p.language == language)
     }
 
     /// The current language code.
@@ -176,7 +279,9 @@ impl I18n {
 
     /// Looks `id` up in `language`'s bundle and formats it.
     fn lookup(&self, language: &str, id: &str, args: &FluentArgs<'_>) -> Option<String> {
-        let bundle = self.bundles.get(language)?;
+        // Readers share the lock; only a late parse of a lazy catalog takes it alone
+        let bundles = self.bundles.read().unwrap_or_else(PoisonError::into_inner);
+        let bundle = bundles.get(language)?;
         let pattern = bundle.get_message(id)?.value()?;
         let mut errors = Vec::new();
         Some(
@@ -199,9 +304,24 @@ impl I18n {
             }
         }
         let id = id_of(key);
-        let found = self
-            .lookup(&self.language, &id, &fluent)
-            .or_else(|| self.lookup(DEFAULT_LANGUAGE, &id, &fluent));
+        let find = || {
+            self.lookup(&self.language, &id, &fluent)
+                .or_else(|| self.lookup(DEFAULT_LANGUAGE, &id, &fluent))
+        };
+        let mut found = self.lookup(&self.language, &id, &fluent);
+        // A miss in the current language while one of its own pending catalogs defines the id: parse them and look again before
+        // English answers
+        if found.is_none() && self.pending_defines(Some(&self.language), &id) {
+            self.parse_pending_logged();
+            found = self.lookup(&self.language, &id, &fluent);
+        }
+        let mut found = found.or_else(|| self.lookup(DEFAULT_LANGUAGE, &id, &fluent));
+        // A miss everywhere while a pending catalog defines the id: parse them and look again (a window's strings are found the first
+        // time it asks); an id nobody defines parses nothing
+        if found.is_none() && self.pending_defines(None, &id) {
+            self.parse_pending_logged();
+            found = find();
+        }
         // Missing everywhere: remember it and show the fallback.
         found.unwrap_or_else(|| {
             self.missing

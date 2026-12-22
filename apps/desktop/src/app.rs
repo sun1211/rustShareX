@@ -311,10 +311,16 @@ pub fn install_main_window_with(
     files: Files,
     dialogs: Option<Arc<dyn sx_platform::dialogs::Dialogs>>,
 ) -> (Vec<TrayMenuItem>, TrayRows) {
-    // A rejected catalog leaves the keys showing as themselves; say so
+    // The native menus and the tray are built at start from these two catalogs (a silent start asks for 119 keys of the first and
+    // 17 of the second), so they are parsed at once; a rejected catalog leaves the keys showing as themselves; say so
+    for (feature, ftl) in [("main-window", MAIN_WINDOW_EN), ("tray", TRAY_EN)] {
+        // One catalog per feature
+        if let Err(error) = shell.i18n_mut().add_resource("en", feature, ftl) {
+            log.info(&format!("i18n {feature}: {error}"));
+        }
+    }
+    // Every other catalog is kept as text until a key it defines is asked for (row K7-03): a tray start parses none of them
     for (feature, ftl) in [
-        ("main-window", MAIN_WINDOW_EN),
-        ("tray", TRAY_EN),
         ("tasks", TASKS_EN),
         ("notifications", NOTIFICATIONS_EN),
         ("settings", SETTINGS_EN),
@@ -328,9 +334,7 @@ pub fn install_main_window_with(
         ("update", UPDATE_EN),
     ] {
         // One catalog per feature
-        if let Err(error) = shell.i18n_mut().add_resource("en", feature, ftl) {
-            log.info(&format!("i18n {feature}: {error}"));
-        }
+        shell.i18n_mut().add_lazy_resource("en", feature, ftl);
     }
     // The window content draws the Main viewport
     if let Err(error) = shell.windows_mut().register(
@@ -1891,6 +1895,8 @@ impl eframe::App for DesktopApp {
                 .filter(|kind| viewports.is_created(**kind))
                 .count();
             crate::counters::set("live_ui_objects", created as u64);
+            // The catalogs that were kept as text and no key has asked for yet (row K7-03)
+            crate::counters::set("i18n_catalogs_pending", self.shell.i18n().pending() as u64);
         }
     }
 

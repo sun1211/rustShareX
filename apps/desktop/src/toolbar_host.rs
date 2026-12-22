@@ -257,10 +257,8 @@ pub fn install_toolbar_windows(shell: &mut Shell, log: &Logger, parts: &ToolbarP
     parts.sender.set(shell.sender());
     // A rejected catalog leaves the keys showing as themselves; say so
     for (name, text) in [("actions-toolbar", TOOLBAR_EN), ("print", PRINT_EN)] {
-        // A catalog that fails to load only costs its texts, not the window
-        if let Err(error) = shell.i18n_mut().add_resource("en", name, text) {
-            log.info(&format!("i18n {name}: {error}"));
-        }
+        // Kept as text until a key is missing from the parsed catalogs (row K7-03)
+        shell.i18n_mut().add_lazy_resource("en", name, text);
     }
     let contents: Vec<(ViewportKind, Box<dyn sx_shell::windows::WindowContent>)> = vec![
         (

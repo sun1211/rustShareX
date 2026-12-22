@@ -5,10 +5,10 @@
 //! adds its `bump` call and the test that asserts the value.
 
 /// The names registered at start, all at 0: windows opened in the history, window contents built and dropped, GPU surfaces
-/// created, toasts requested, and two gauges: the number of parked windows and the number of live UI objects (plan v6 card R-02:
+/// created, toasts requested, and three gauges: the number of parked windows, the number of i18n catalogs still pending (row K7-03) and the number of live UI objects (plan v6 card R-02:
 /// the native windows the shell has created and not released, each with its GPU surface, the root window included).
 #[cfg(feature = "e2e")]
-pub const NAMES: [&str; 7] = [
+pub const NAMES: [&str; 8] = [
     "history_opened",
     "window_contents_built",
     "window_contents_dropped",
@@ -16,6 +16,7 @@ pub const NAMES: [&str; 7] = [
     "toast_requested",
     "parked_windows",
     "live_ui_objects",
+    "i18n_catalogs_pending",
 ];
 
 /// Makes every name of [`NAMES`] answer 0 from the start.

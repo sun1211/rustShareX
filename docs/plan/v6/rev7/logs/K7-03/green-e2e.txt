@@ -1,0 +1,11 @@
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 10.54s
+     Running tests/e2e/ui_lifecycle.rs (target/e2e/build/sharex-desktop/8e83b48e61bbe3e9/out/ui_lifecycle-8e83b48e61bbe3e9)
+
+running 2 tests
+test a_silent_start_leaves_the_lazy_catalogs_unparsed ... ok
+test a_window_that_needs_a_lazy_catalog_parses_the_pending_ones ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 10.01s
+
+done

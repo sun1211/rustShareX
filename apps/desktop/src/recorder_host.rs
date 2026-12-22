@@ -117,10 +117,10 @@ pub fn install_recorder_windows(
     hub: Arc<RecorderHub>,
     dialogs: Arc<dyn sx_platform::dialogs::Dialogs>,
 ) {
-    // A rejected catalog only costs the texts
-    if let Err(error) = shell.i18n_mut().add_resource("en", "recording", RECORDING_EN) {
-        log.info(&format!("i18n recording: {error}"));
-    }
+    // Kept as text until a key is missing from the parsed catalogs (row K7-03)
+    shell
+        .i18n_mut()
+        .add_lazy_resource("en", "recording", RECORDING_EN);
     let contents: Vec<(ViewportKind, Box<dyn sx_shell::windows::WindowContent>)> = vec![
         (
             ViewportKind::RecorderBar,

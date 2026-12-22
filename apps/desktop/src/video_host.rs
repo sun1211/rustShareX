@@ -511,14 +511,10 @@ impl VideoHost for DesktopVideoHost {
 
 /// Registers the six video windows and their strings.
 pub fn install_video_windows(shell: &mut Shell, log: &Arc<Logger>, host: Arc<DesktopVideoHost>) {
-    // A strings file that does not parse is a build error of the crate, logged here
-    if shell
+    // Kept as text until a key is missing from the parsed catalogs (row K7-03)
+    shell
         .i18n_mut()
-        .add_resource("en", "tools-video", VIDEO_TOOLS_EN)
-        .is_err()
-    {
-        log.info("video tools: strings did not load");
-    }
+        .add_lazy_resource("en", "tools-video", VIDEO_TOOLS_EN);
     let host: Arc<dyn VideoHost> = host;
     let windows: Vec<(ViewportKind, Box<dyn sx_shell::windows::WindowContent>)> = vec![
         (

@@ -283,10 +283,8 @@ pub fn install_image_windows(shell: &mut Shell, log: &Logger, platform: ImagePla
         ("tools-image", TOOLS_IMAGE_EN),
         ("tools-screen", TOOLS_SCREEN_EN),
     ] {
-        // A catalog that fails to load only costs its texts, not the window
-        if let Err(error) = shell.i18n_mut().add_resource("en", name, text) {
-            log.info(&format!("i18n {name}: {error}"));
-        }
+        // Kept as text until a key is missing from the parsed catalogs (row K7-03)
+        shell.i18n_mut().add_lazy_resource("en", name, text);
     }
     let contents: Vec<(ViewportKind, Box<dyn sx_shell::windows::WindowContent>)> = vec![
         (ViewportKind::Pin, Box::new(PinWindow::new(pin.clone()))),

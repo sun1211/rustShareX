@@ -543,3 +543,43 @@ This is the third independent result: E-20 (`S0' 258 MB` unchanged) and the rese
 **Result.** The card's accept line (≤ S0 + 3 MB) is not met and none of its three sub-steps helps, measured in the app that is the unit under test. What is left is system memory (the font-parser blocks libmalloc keeps, +63 MB when they are still there), +6 MB Malloc Small and +9 MB of graphics. A fix that changes the app (not a call at idle) belongs to the owner decision D14 of rev 6 (options listed in `handoffs/E-20.md` §6) and to U7-03, as the card says. No tree change; the three scratch edits were reverted (`git status` shows only these logs). Editor reopen time is unchanged (nothing changed).
 
 **Verdict: PARTIAL.** NOT VERIFIED: sub-step (c) by a run; the release build (`soak-real`, five RR-6/RR-7 cycles; the e2e profile is not the release binary and the editor cannot be opened on a release build without the e2e hooks); a quiet machine (D-03); the same cases on Windows/Linux (different allocators and font stacks).
+
+## K7-03 · Small-allocation diet (continues L8 step 2) (2026-12-22/23) — DONE
+
+**Criteria (card):** every start-up heap owner over 1 MB that tray mode does not need becomes lazy; one commit per owner, with its byte delta; tests: `app.counters` shows it not built at a `-silent` start (red first); break-it: build eagerly → red; real run `idle-real --runs 3` per commit; expected T1a ≤ 40 MB with margin [E 36–38].
+
+**Step 1, re-measure on HEAD** (release build of `d25d2f1d`, empty `HOME`, `-silent`, +35 s; `logs/K7-03/footprint.txt`, `heap-s.txt`, `vmmap-summary.txt`): `Physical footprint: 40.5M` (peak 41.7M); `All zones: 111934 nodes (24363241 bytes)`; size classes `1040KB[1] 272KB[27] 208KB[1] …`; Malloc Small 23 MB. The size classes are those of the 2026-12-19 census (`docs/plan/v6/small-allocations-start-up.md`), whose owner table names **one** owner over 1 MB that tray mode does not need in full: the Fluent resources (`I18n::add_resource`, 1.4 MB live in 5,961 blocks); the window system (4.9 MB) is not ours, and every other owner is under 0.5 MB. **Deviation (same as that report, EC2):** the card's "tracer at 64 KiB for 5 s" cannot see allocations under 1 MiB made by the C libraries; the totals of `heap -s` are used instead, byte for byte.
+
+**Owner size, measured before building anything.** A scratch build that skips all `.ftl` parsing (env var, removed) against the same build with it, interleaved, tray, +35 s (`logs/K7-03/ftl-skip-ab.txt`): live nodes 111,697 / 111,765 → 105,993 / 105,901 (−5.7k nodes, the 5,961 blocks of the old report), footprint −2…−3 MB; heap bytes were noisy between launches (24.3, 24.4, 20.8 MB with parsing). So the owner is above the card's 0.5 MB line and is the one commit of this card.
+
+**Step 2, the emoji table:** `features/domain/editor/src/emoji.rs` builds it in a `OnceLock` (`catalog()`), and nothing in `apps/desktop/src` calls it at start; the census has no block of its size. Nothing to change.
+
+**What I built (one commit, one owner).**
+- `crates/kernel/src/i18n.rs`: `I18n::add_lazy_resource(language, feature, &'static str)` keeps the text; `pending()`, `parse_pending()`; a key that no parsed catalog has parses the pending ones only when a pending catalog's **text defines that message id** (a line `id =` at the first column; a longer id, a comment, a term or a text inside a value do not count), so ids nobody defines, which a tray start asks for (five `menu.destinations.*` keys have no id in any catalog), parse nothing; `set_language` counts a pending catalog as available; the parsed catalogs sit behind an `RwLock` so a late parse works through `&self`; a rejected lazy catalog is logged with `tracing::warn!`.
+- `apps/desktop/src`: `app.rs` keeps `main-window` and `tray` eager (a silent start asks for 119 keys of the first and 17 of the second, found by logging every key looked up, `ui_lifecycle` scratch run), and every other catalog (11 in `app.rs`, 5 image-window, 2 toolbar, and the effects, recording, scrolling, video-tools and auto-capture ones: 23 in all) is added lazily; the e2e gauge `i18n_catalogs_pending` in `counters.rs` and `app.rs`.
+
+**Tests, red first.**
+- `crates/kernel/tests/i18n_lazy.rs`, 7 cases. Red: compile error (`no method named add_lazy_resource / pending / parse_pending`, `logs/K7-03/red-i18n-lazy.txt`); after the first implementation the two cases of the id rule were red against the "any miss parses everything" version (`red-i18n-lazy-2.txt`: `left: 0 right: 1` twice); green 7 passed, the 19 older i18n tests still pass.
+- `apps/desktop/tests/e2e/ui_lifecycle.rs`: `a_silent_start_leaves_the_lazy_catalogs_unparsed` (gauge ≥ 20 after a silent start; it read 0 while the tray's own strings were in a lazy catalog and 23 after the fix) and `a_window_that_needs_a_lazy_catalog_parses_the_pending_ones` (editor start page opens → 0 pending). Green: 2 passed (`green-e2e.txt`).
+- **Break-it** (card): `add_lazy_resource` parses at once → 5 of 7 kernel cases red (`breakit-eager-kernel.txt`) and the e2e case red: `"only 0 catalogs are still unparsed after a silent start; every window's catalog should wait"` (`breakit-eager-e2e.txt`); restored byte-identical (`cmp`).
+
+**Real run, before against after** (`evidence/K7-03-ab-script.sh`, interleaved A B A B A B; A = release build of `d25d2f1d`, B = release build with the change; `idle-real --runs 1` for T1a plus a census launch with `heap -s` and `physfoot` at +35 s; two displays, tray; every run `loaded`, load average 10–35):
+
+| cell | T1a (MB) | heap nodes | heap bytes | footprint at +35 s (B) |
+|---|---|---|---|---|
+| A1 | 40.58 | 111,666 | 24,345,385 | 41,976,768 |
+| B1 | **37.44** | 106,139 | 22,253,481 | 40,387,520 |
+| A2 | 42.06 | 106,431 | 27,846,169 | 42,025,920 |
+| B2 | **38.31** | 101,225 | 25,840,329 | 39,551,912 |
+| A3 | 40.30 | 106,402 | 27,828,457 | 41,927,592 |
+| B3 | **37.91** | 101,155 | 25,800,697 | 40,043,456 |
+
+**Byte delta of this commit:** T1a median **40.58 → 37.91 MB (−2.67 MB)**, all three pairs lower (−3.14, −3.75, −2.39); heap −5.2 to −5.5k nodes and −2.0 to −2.1 MB per pair. T1a is now inside the card's expected 36–38 MB band, and under the hard gate of 41.94 MB (D-01) in all three cells (A had 42.06 above it once).
+
+**Regression sweep:** `cargo xtask e2e` on 14 suites (main_window, settings_window, history_window, editor_window, shell_tray_menu, shell_app_windows, startup_features, common_windows, recording_setup, scrolling, auto_capture, image_effects_window, cov_c_toolbar, ui_lifecycle): 84 results, 14 result lines ok, 0 failed (`sweep-e2e.txt`; the strings of every window still resolve after the late parse). `cargo test` of sx-kernel, sx-shell, sx-shell-core and sharex-desktop (`--lib --tests`): 78 result lines, 557 passed, 0 failed (`sweep-unit.txt`). Gates: fmt, `clippy -D warnings` (sx-kernel, sharex-desktop with e2e), `comments` (2098 files), ui-rule, layers, boundaries, contracts, duplicates, settings-readers, resource-rules, i18n all ok.
+
+**Open points.** (1) A rejected lazy catalog is only logged when parsed late (before, at start); the clash test of `crates/shell/tests/areas.rs` still guards the bundled files. (2) The first window that needs a lazy catalog pays about 1.4 MB and a few milliseconds on its first frame; not measured as a time. (3) The Down-state memory above 40 MB at the main window is not this card's (K7-02/U7-03).
+
+**NOT VERIFIED:** the same three pairs on a quiet machine (D-03); Windows/Linux (the same `I18n`, other allocators); the time of the first frame of a window that parses the catalogs (command: `hotkey-real`-style marks around `editor.open`).
+
+**Verdict: DONE.**

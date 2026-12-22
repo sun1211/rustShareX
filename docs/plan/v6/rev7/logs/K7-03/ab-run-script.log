@@ -1,0 +1,26 @@
+# displays: 2; loadavg { 34.98 23.98 52.66 }
+=== A1 idle-real (23:17:06)
+exit 0
+T1a 40.58 MB; T1d None; load quiet=False
+census A1: heap 111666 nodes (24345385 bytes) | phys_footprint_bytes=41976768
+=== B1 idle-real (23:24:26)
+exit 0
+T1a 37.44 MB; T1d None; load quiet=False
+census B1: heap 106139 nodes (22253481 bytes) | phys_footprint_bytes=40387520
+=== A2 idle-real (23:31:44)
+exit 0
+T1a 42.06 MB; T1d None; load quiet=False
+census A2: heap 106431 nodes (27846169 bytes) | phys_footprint_bytes=42025920
+=== B2 idle-real (23:38:59)
+exit 0
+T1a 38.31 MB; T1d None; load quiet=False
+census B2: heap 101225 nodes (25840329 bytes) | phys_footprint_bytes=39551912
+=== A3 idle-real (23:46:15)
+exit 0
+T1a 40.30 MB; T1d None; load quiet=False
+census A3: heap 106402 nodes (27828457 bytes) | phys_footprint_bytes=41927592
+=== B3 idle-real (23:53:30)
+exit 0
+T1a 37.91 MB; T1d None; load quiet=False
+census B3: heap 101155 nodes (25800697 bytes) | phys_footprint_bytes=40043456
+done 00:00:45; processes left: []

@@ -1,0 +1,4 @@
+   1 error: could not compile `sx-kernel` (test "i18n_lazy") due to 14 previous errors
+   7 error[E0599]: no method named `add_lazy_resource` found for struct `I18n` in the current scope
+   2 error[E0599]: no method named `parse_pending` found for struct `I18n` in the current scope
+   5 error[E0599]: no method named `pending` found for struct `I18n` in the current scope

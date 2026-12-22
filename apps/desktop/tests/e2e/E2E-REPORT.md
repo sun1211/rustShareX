@@ -1059,6 +1059,8 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | a tray only app holds no ui object | R-02 RC4 | After a silent start with the tray and 5 s of rest, the gauge `live_ui_objects` of `app.counters` (the native windows the shell has created and not released, root window included) is 0, the state Down of design B. **Known FAIL by construction, until card U-19:** today's host creates its root window `Main` at start and keeps it (2026-12-21: `1 UI objects are alive in a tray-only app`); `#[ignore]`d with the reason, run with `-- --ignored --exact a_tray_only_app_holds_no_ui_object` | not run | not run | not run | 2026-12-21 |
+| a silent start leaves the lazy catalogs unparsed | | | pass | not run | not run | 2026-12-22 |
+| a window that needs a lazy catalog parses the pending ones | | | pass | not run | not run | 2026-12-22 |
 
 ## image-effects-operations  (Rust: apps/desktop/tests/e2e/image_effects_operations.rs · card R6-07 · $TS: apps/desktop/e2e/image-effects-operations.test.ts)
 

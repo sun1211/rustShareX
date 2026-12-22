@@ -326,10 +326,10 @@ pub fn install_scrolling_window(
     uploads: EditorUploads,
     #[cfg(feature = "e2e")] page: Option<Arc<ScrollPage>>,
 ) -> Arc<ScrollingHub> {
-    // A rejected catalog only costs the texts
-    if let Err(error) = shell.i18n_mut().add_resource("en", "scrolling", SCROLLING_EN) {
-        log.info(&format!("i18n scrolling: {error}"));
-    }
+    // Kept as text until a key is missing from the parsed catalogs (row K7-03)
+    shell
+        .i18n_mut()
+        .add_lazy_resource("en", "scrolling", SCROLLING_EN);
     let service = ScrollingCapture::new(ScrollingOptions::default());
     let backend = Arc::new_cyclic(|me| DesktopScrolling {
         launcher: Arc::clone(&platform.launcher),

@@ -54,3 +54,63 @@ fn a_tray_only_app_holds_no_ui_object() {
     })
     .unwrap();
 }
+
+// Row K7-03: the Fluent catalogs are kept as text until a window's key is missing from the parsed ones.
+
+/// The gauge of `app.counters`: catalogs added lazily and not parsed yet.
+const PENDING: &str = "i18n_catalogs_pending";
+
+/// Reads [`PENDING`] from the app of `s`.
+fn pending(s: &mut sx_e2e_client::session::Session) -> Result<u64, String> {
+    let counters = app_counters(&mut s.client)?;
+    counters
+        .get(PENDING)
+        .copied()
+        .ok_or_else(|| format!("`{PENDING}` is not listed: {counters:?}"))
+}
+
+/// Covers: [K7-03] a silent start with the tray parses none of the lazily added catalogs: the tray needs only the kernel and
+/// shell strings, which are parsed at once.
+#[test]
+fn a_silent_start_leaves_the_lazy_catalogs_unparsed() {
+    run_test(&APP, &options(), "ui_lifecycle", "lazy-catalogs-silent", |s| {
+        when_idle(&mut s.client)?;
+        // The start-up work is over and the first frames have run
+        std::thread::sleep(Duration::from_secs(5));
+        let left = pending(s)?;
+        // Every host adds its catalog lazily: some twenty of them wait
+        if left < 20 {
+            return Err(format!("only {left} catalogs are still unparsed after a silent start; every window's catalog should wait"));
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+static SHOWN: FileSession = OnceLock::new();
+
+/// Covers: [K7-03] the first window that needs a lazy catalog (the editor's start page) parses the pending catalogs on its first
+/// missing key: it draws its real texts and nothing waits any more.
+#[test]
+fn a_window_that_needs_a_lazy_catalog_parses_the_pending_ones() {
+    run_test(&SHOWN, &options(), "ui_lifecycle", "lazy-catalogs-editor", |s| {
+        when_idle(&mut s.client)?;
+        std::thread::sleep(Duration::from_secs(3));
+        let before = pending(s)?;
+        // Nothing has asked for a lazy catalog yet
+        if before < 20 {
+            return Err(format!("only {before} catalogs wait before the editor opens"));
+        }
+        // The editor's start page asks for its own strings
+        sx_e2e_client::editor::open_start(&mut s.client)?;
+        let left = pending(s)?;
+        // Its keys were missing from the parsed catalogs: the pending ones were parsed
+        if left != 0 {
+            return Err(format!(
+                "{left} catalogs are still unparsed although the editor's start page is drawn"
+            ));
+        }
+        Ok(())
+    })
+    .unwrap();
+}

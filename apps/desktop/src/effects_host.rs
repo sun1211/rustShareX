@@ -60,10 +60,8 @@ pub(crate) fn load_presets(view: &sx_kernel::ReadView) -> (Option<Value>, Option
 
 /// Adds the catalog and the content of the `ImageEffects` viewport.
 pub fn install_effects_window(shell: &mut Shell, log: &Logger, platform: EffectsPlatform, personal: &Path) {
-    // A rejected catalog leaves the keys showing as themselves; say so
-    if let Err(error) = shell.i18n_mut().add_resource("en", "effects", EFFECTS_EN) {
-        log.info(&format!("i18n effects: {error}"));
-    }
+    // Kept as text until a key is missing from the parsed catalogs (row K7-03)
+    shell.i18n_mut().add_lazy_resource("en", "effects", EFFECTS_EN);
     let files = EffectsFiles::new(Arc::clone(&platform.fs), personal.join("ImageEffects"));
     let host = PlatformHost::new(
         files,

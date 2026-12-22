@@ -1,0 +1,16 @@
+test a_key_of_a_lazy_catalog_reads_like_an_eager_one ... ok
+test a_broken_lazy_catalog_is_reported_when_it_is_parsed ... ok
+test a_language_with_a_pending_catalog_can_be_selected ... ok
+test a_lazy_catalog_is_not_parsed_until_a_key_is_missing ... ok
+test a_lazy_id_that_an_eager_catalog_has_is_a_duplicate ... ok
+test only_an_id_that_a_pending_catalog_defines_parses_it ... FAILED
+test a_key_nobody_has_falls_back_and_leaves_the_pending_catalogs_alone ... FAILED
+thread 'only_an_id_that_a_pending_catalog_defines_parses_it' (15169359) panicked at crates/kernel/tests/i18n_lazy.rs:71:5:
+assertion `left == right` failed
+  left: 0
+ right: 1
+thread 'a_key_nobody_has_falls_back_and_leaves_the_pending_catalogs_alone' (15169354) panicked at crates/kernel/tests/i18n_lazy.rs:54:5:
+assertion `left == right` failed
+  left: 0
+ right: 1
+test result: FAILED. 5 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

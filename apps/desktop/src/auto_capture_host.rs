@@ -131,14 +131,10 @@ pub fn install_auto_capture(
     let sender = shell.sender();
     late.set(Arc::new(ImageShotSink::new(uploads)));
     let picker = Arc::new(OverlayPicker { screens, sender });
-    // A strings file that does not parse is a build error of the crate, logged here
-    if shell
+    // Kept as text until a key is missing from the parsed catalogs (row K7-03)
+    shell
         .i18n_mut()
-        .add_resource("en", "auto-capture", AUTO_CAPTURE_EN)
-        .is_err()
-    {
-        log.info("auto capture: strings did not load");
-    }
+        .add_lazy_resource("en", "auto-capture", AUTO_CAPTURE_EN);
     // A kind registered twice is logged, not fatal
     if shell
         .windows_mut()
