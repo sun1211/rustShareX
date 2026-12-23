@@ -970,3 +970,14 @@ The card's break-it "park again → red" is this comparison; the e2e case does n
 **Not done:** a third full `ci` (would repeat the same two visual failures); the E2E column does not yet cover the 14 suites of the K7-07/K7-08 parity set on the own host (`--visual --host own`); `ci` green twice on a machine with one display (owner): `cargo xtask ci; echo $?` twice. The E2E report now says `fail` for the 8 visual rows (dated 2026-12-23) and still carries two stale `recording-bar` fail rows dated 2026-11-29 that were in the report before (same test names pass in rows dated 2026-12-22): not touched.
 
 **Cleanup:** the clean worktree and its target dir were removed; today's `*.actual.png` of the failed visual runs were deleted; `find $HOME/sharex-v7-runs -type f ( -name '*.jpg' -o -name '*.png' )` = 0.
+
+## C7-03 · Final report and sign-off files (2026-12-24) — PARTIAL
+
+**Criteria (card):** v6 §11.2 report; side-by-side PNGs for OS-1…OS-4 under `handoffs/`; final checkpoint; every row of TASKS.md marked; the report lists every non-DONE row with reason; never "complete" while a row is not DONE.
+
+**Done:** `docs/plan/v6/rev7/FINAL-REPORT.md` has the six parts of §11.2 (per-card table of all 32 cards with commit, state, method and what is open; failures and their fix or record; suite counts from the real `ci` run 2 and the retries; the §1.2 before → after table from C7-01; the NOT VERIFIED list with commands; open owner decisions). The checkpoint table was rewritten by `python3 -I docs/plan/v6/rev7/ledger.py --write` and `--check` prints `PASS: table matches the rows`; its heading now says "final, after C7-03". Counts: 9 DONE, 20 PARTIAL, 2 BLOCKED, 1 NOT STARTED of 32.
+
+**BLOCKED: the side-by-side PNGs.** OS-1…OS-4 are pictures of the owner's screen that only the owner's eyes can judge; the standing rule is that screenshots of real runs of the owner's screen are not kept. The manual steps are in `FINAL-REPORT.md` §5 instead; no `handoffs/` PNG exists.
+
+**The plan is not complete:** 23 of 32 cards are not DONE.
+
