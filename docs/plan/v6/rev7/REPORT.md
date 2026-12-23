@@ -924,3 +924,15 @@ The card's break-it "park again → red" is this comparison; the e2e case does n
 **NOT DONE.** The hotkey press and the grab through the hotkey (the case starts the capture with the job, like `capture_hotkey`'s helper); the toast and "editor from the toast" legs (the pipeline runs with `showToast: false`); a capture that loses the UI at other points of the pipeline (before the upload, during the save); the real run `soak-real` from Down (owner decision: long runs go to C7-01); the ladder name `pipeline_flows` of the card is the suite `flows_from_down` here.
 
 **Verdict: PARTIAL.** The core claim of the card, a capture survives a teardown in the middle of its pipeline with the file, the upload and the history intact, is tested and seen to fail when the teardown cancels the pipeline; the other legs and the real run are not done. No capture was lost in any run.
+
+## I7-03 · host-own default, eframe removed (2026-12-23) — BLOCKED: skipped by decision D-15, nothing built
+
+**Criteria (card):** 1 the default switches to the own host, 2 `eframe` and its workarounds are removed, 3 `docs/dependencies.md` follows; full suites; release smoke RR-2…RR-7; `cargo tree -p sharex-desktop | grep eframe` empty; "D-15 already applied → card DONE 'skipped by D-15' with evidence".
+
+**Why it is skipped.** Decision D-15 of the plan: "Design-B parity difference not closed in 2 commits → keep `host-own` behind its feature (eframe stays default), record the difference, finish the remaining Phase B cards that do not depend on the default switch, skip I7-03, go to C." The difference exists and was not closed in two attempts: K7-09's footprint criterion fails (release, empty HOME: S0 25.8 MB, 40.8 and 41.4 MB after two Up/Down cycles, +15 MB; the e2e case `the_footprint_after_down_returns_near_the_start` stays `#[ignore]`, see K7-09), and the own host has not been run through the whole suite and the visual suites (K7-07/K7-08/K7-09 NOT VERIFIED lists). Two parity differences found on the way are recorded too: the covered window still draws on both hosts (U7-05, `idle_frames` case ignored) and the error-window Quit broke when the dialog was un-parked (U7-05).
+
+**Evidence that nothing changed** (`logs/I7-03/eframe-still-default.txt`): `cargo tree -p sharex-desktop | grep eframe` is not empty (`eframe v0.37.0 (vendor/eframe)`), `host-own` is an optional feature, `apps/desktop/src/lib.rs` uses `eframe as ui_host` unless `host-own` is set.
+
+**Status.** The plan calls this "DONE, skipped by D-15". The product requirement of the card (the new host is the only host, eframe gone) is not met, so it is recorded here as BLOCKED with the reason, not as DONE: a reader of this ledger must not take the row to mean the host was switched. Both hosts run the suites: the default eframe host (every suite) and `--host own` (the ones named in K7-09 to I7-02).
+
+**Open for the owner.** Whether to accept +15 MB at the first window (AppKit menu-bar objects that stay after the stack is dropped) and switch the default anyway, or to look at the accessory activation policy while Down (K7-09 addendum); until then eframe stays.

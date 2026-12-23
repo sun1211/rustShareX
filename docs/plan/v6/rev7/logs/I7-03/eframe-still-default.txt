@@ -1,0 +1,14 @@
+$ cargo tree -p sharex-desktop | grep eframe   (the card wants this EMPTY)
+├── eframe v0.37.0 (/Users/tam/data/ai/shareX_Rust/vendor/eframe)
+│   │   │   ├── eframe v0.37.0 (/Users/tam/data/ai/shareX_Rust/vendor/eframe) (*)
+
+$ grep -n "host-own\|default" apps/desktop/Cargo.toml
+19:host-own = ["dep:sx-ui-host"]
+
+$ git diff --stat 2cbceca5..HEAD -- apps/desktop/src/main.rs (the default host is still eframe: no change to which host starts)
+6:/// The frame loop the app runs on: eframe's, or with `--features host-own` the loop of this repository (plan v7 card K7-08).
+8:#[cfg(not(feature = "host-own"))]
+9:pub use eframe as ui_host;
+10:#[cfg(feature = "host-own")]
+11:pub use sx_ui_host::native as ui_host;
+98:pub fn gpu_options() -> ui_host::egui_wgpu::WgpuConfiguration {
