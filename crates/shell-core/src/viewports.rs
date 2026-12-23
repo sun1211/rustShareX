@@ -41,6 +41,8 @@ pub struct Viewports {
     open: Vec<ViewportKind>,
     slots: HashMap<ViewportKind, Slot>,
     bounds: HashMap<ViewportKind, Bounds>,
+    /// How many toast windows were opened since the start (the e2e counter `toast_requested` reads it).
+    toast_opens: u64,
 }
 
 impl Default for Viewports {
@@ -50,6 +52,7 @@ impl Default for Viewports {
             open: Vec::new(),
             slots: HashMap::new(),
             bounds: HashMap::new(),
+            toast_opens: 0,
         };
         viewports.show(ViewportKind::Main);
         viewports
@@ -84,6 +87,10 @@ impl Viewports {
             return false;
         }
         self.open.push(kind);
+        // A toast window that opens is a toast that was requested
+        if kind.class() == ViewportClass::Toast {
+            self.toast_opens += 1;
+        }
         // Lazy creation: the native window exists from the first time the window opens
         self.slots.insert(
             kind,
@@ -133,6 +140,29 @@ impl Viewports {
         }
         // The map has no order; the answer does
         released.sort();
+        released
+    }
+
+    /// How many toast windows were opened since the start.
+    #[must_use]
+    pub fn toast_opens(&self) -> u64 {
+        self.toast_opens
+    }
+
+    /// The UI stack goes Down: no native window survives. Every window that had one (open, or closed and not yet released) is
+    /// forgotten, and its kind is returned so its content can let go of its pictures. The remembered bounds stay.
+    pub fn release_all(&mut self) -> Vec<ViewportKind> {
+        // The windows that had a native window, whether they were shown or only hidden
+        let mut released: Vec<ViewportKind> = self
+            .slots
+            .iter()
+            .filter(|(_, slot)| slot.created)
+            .map(|(kind, _)| *kind)
+            .collect();
+        // The map has no order; the answer does
+        released.sort();
+        self.open.clear();
+        self.slots.clear();
         released
     }
 

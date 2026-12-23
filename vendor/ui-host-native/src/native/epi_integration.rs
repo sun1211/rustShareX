@@ -5,7 +5,7 @@ use web_time::Instant;
 use std::{path::PathBuf, sync::Arc};
 use winit::event_loop::ActiveEventLoop;
 
-use raw_window_handle::{HasDisplayHandle as _, HasWindowHandle as _};
+use raw_window_handle::{HandleError, HasDisplayHandle as _, HasWindowHandle as _};
 
 use egui::{DeferredViewportUiCallback, ViewportBuilder, ViewportId};
 use egui_winit::{EventResponse, WindowSettings};
@@ -203,7 +203,8 @@ impl EpiIntegration {
     #[allow(clippy::allow_attributes, clippy::too_many_arguments)]
     pub fn new(
         egui_ctx: egui::Context,
-        window: &Arc<winit::window::Window>,
+        // ShareX K7-09: `None` builds the integration of the state Down, which has no window
+        window: Option<&Arc<winit::window::Window>>,
         app_name: &str,
         native_options: &crate::NativeOptions,
         storage: Option<Box<dyn epi::Storage>>,
@@ -227,9 +228,13 @@ impl EpiIntegration {
                 .then_some(native_options.wgpu_options.surface),
             #[cfg(feature = "wgpu_no_default_features")]
             wgpu_render_state,
-            window: Some(Arc::clone(window)),
-            raw_display_handle: window.display_handle().map(|h| h.as_raw()),
-            raw_window_handle: window.window_handle().map(|h| h.as_raw()),
+            window: window.map(Arc::clone),
+            raw_display_handle: window.map_or(Err(HandleError::Unavailable), |window| {
+                window.display_handle().map(|h| h.as_raw())
+            }),
+            raw_window_handle: window.map_or(Err(HandleError::Unavailable), |window| {
+                window.window_handle().map(|h| h.as_raw())
+            }),
             activation_token: None,
         };
 
@@ -261,8 +266,9 @@ impl EpiIntegration {
             .map(|settings| settings.normal_geometry())
             .or_else(|| {
                 // Nothing saved yet, so use the window's own geometry, unless it starts maximized:
-                (!window.is_maximized() && window.fullscreen().is_none())
-                    .then(|| egui_winit::WindowGeometry::from_window(egui_ctx.zoom_factor(), window))
+                window
+                    .filter(|window| !window.is_maximized() && window.fullscreen().is_none())
+                    .map(|window| egui_winit::WindowGeometry::from_window(egui_ctx.zoom_factor(), window))
             });
 
         Self {
@@ -422,6 +428,17 @@ impl EpiIntegration {
 
     pub fn report_frame_time(&mut self, seconds: f32) {
         self.frame.info.cpu_usage = Some(seconds);
+    }
+
+    /// ShareX K7-09: whether the first frame was painted (the window was shown, or kept hidden on purpose).
+    pub fn first_frame_done(&self) -> bool {
+        !self.is_first_frame
+    }
+
+    /// ShareX K7-09: the first frame is out but the window stays hidden: nobody wants the root window on screen (a toast's
+    /// parent), so it is not shown after the first frame as eframe does.
+    pub fn keep_hidden_after_first_frame(&mut self) {
+        self.is_first_frame = false;
     }
 
     pub fn post_rendering(&mut self, window: &winit::window::Window) {

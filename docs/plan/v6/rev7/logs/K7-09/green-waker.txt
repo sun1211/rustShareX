@@ -1,0 +1,7 @@
+test wake_and_want_raises_one_ui_request ... ok
+test a_wake_reaches_the_ui_and_a_delayed_wake_carries_its_delay ... ok
+test a_retargeted_waker_reaches_only_its_new_target ... ok
+test the_waker_works_as_the_set_waker_closure_of_the_features ... ok
+test wake_after_the_context_is_gone_does_nothing_and_does_not_panic ... ok
+test a_wake_raises_a_repaint_request_on_a_real_context ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

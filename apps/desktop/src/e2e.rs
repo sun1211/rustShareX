@@ -12,6 +12,7 @@ use sx_control::{ControlConfig, EngineQueue, Extension, Router, UiBridge};
 use sx_kernel::Dispatcher;
 use sx_platform::tray::TrayMenuItem;
 use sx_shell::{QuitIntent, ViewportKind};
+use sx_ui_kit::waker::UiWaker;
 
 /// Launch options of the e2e app on macOS: the app does not make itself the active app when it starts.
 ///
@@ -50,7 +51,7 @@ pub fn tray_rows_json(items: &[TrayMenuItem]) -> Value {
 
 /// The `tray.*` methods: `tray.menu` lists the rows the OS tray shows now, `tray.state` the icon (shown, tooltip, white
 /// variant, progress), `tray.pick {id}` chooses a row as a click would, `tray.click {button}` clicks the icon.
-fn tray_extension(probe: TrayProbe, ctx: Context) -> Extension {
+fn tray_extension(probe: TrayProbe, waker: UiWaker) -> Extension {
     let TrayProbe {
         observer,
         picks,
@@ -94,7 +95,7 @@ fn tray_extension(probe: TrayProbe, ctx: Context) -> Extension {
             // The row id goes through the same queue as a native tray click
             Some(id) => {
                 picks.push(id.to_owned());
-                ctx.request_repaint();
+                waker.wake();
                 Ok(json!("queued"))
             }
             None => Err("`id` must be a string".to_owned()),
@@ -265,8 +266,12 @@ fn own_window_content(
 /// `app.windowshot` (the client's `screenshot` of a secondary window): eframe cannot read back an immediate viewport, so the
 /// window's content is taken from the platform, from the window's own pixels (`own_window_content`); only where the OS cannot
 /// do that, the content rectangle is cropped out of a real screen capture. `None` leaves the main window to the bridge.
-fn window_shot(ctx: Context, params: &Value) -> Option<Result<Value, String>> {
+fn window_shot(params: &Value) -> Option<Result<Value, String>> {
     let name = params["viewport"].as_str().filter(|n| *n != "main")?;
+    // While the UI stack is Down there is no window to shoot
+    let Some(ctx) = current_ctx() else {
+        return Some(Err(sx_control::ui_state::UI_DOWN.to_owned()));
+    };
     // Without a capturer the bridge answers (and times out for an immediate viewport)
     let capturer = SCREEN.get()?;
     let id = eframe::egui::ViewportId::from_hash_of(name);
@@ -381,6 +386,76 @@ pub fn register_editor(hub: sx_feature_editor::EditorHub) {
 /// The control bridge of this process, set once when the control channel starts.
 static BRIDGE: OnceLock<UiBridge> = OnceLock::new();
 
+/// The egui context of the UI stack while there is one: `app.windowshot` reads the windows through it. The context goes with the
+/// stack (plan v7 card K7-09), so nothing else may keep a clone of it.
+static CURRENT_CTX: std::sync::Mutex<Option<Context>> = std::sync::Mutex::new(None);
+
+/// The context of the UI stack, `None` while it is Down.
+fn current_ctx() -> Option<Context> {
+    CURRENT_CTX.lock().ok().and_then(|slot| slot.clone())
+}
+
+/// Sets or clears the context of the UI stack.
+fn set_current_ctx(ctx: Option<Context>) {
+    if let Ok(mut slot) = CURRENT_CTX.lock() {
+        *slot = ctx;
+    }
+}
+
+/// The UI stack goes Down: the context is let go, so it can be dropped.
+pub fn ui_released() {
+    set_current_ctx(None);
+    // The bridge keeps no context and no tree of the windows that are gone
+    if let Some(bridge) = BRIDGE.get() {
+        bridge.release();
+    }
+}
+
+/// How many egui contexts exist now, for the gauge `live_contexts`.
+static LIVE_CONTEXTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Lives in the data of an egui context and counts it until the context is dropped: the gauge `live_contexts` is 0 only when no
+/// clone of a context outlives the UI stack that built it (plan v7 card K7-09, teardown step "egui Context").
+struct ContextProbe;
+
+impl ContextProbe {
+    /// A context exists: one more on the gauge.
+    fn new() -> Self {
+        let now = LIVE_CONTEXTS.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        crate::counters::set("live_contexts", now);
+        Self
+    }
+}
+
+impl Drop for ContextProbe {
+    /// The context is gone: one less on the gauge.
+    fn drop(&mut self) {
+        let now = LIVE_CONTEXTS.fetch_sub(1, std::sync::atomic::Ordering::SeqCst) - 1;
+        crate::counters::set("live_contexts", now);
+    }
+}
+
+/// Puts the probe into the data of `ctx`; it is dropped with the context.
+fn track_context(ctx: &Context) {
+    ctx.data_mut(|data| {
+        data.insert_temp(
+            eframe::egui::Id::unique("e2e-context-probe"),
+            Arc::new(ContextProbe::new()),
+        )
+    });
+}
+
+/// The UI stack was built again with `ctx`: the control bridge and the window shots use the new context.
+pub fn ui_built(ctx: &Context) {
+    // The new context is counted
+    track_context(ctx);
+    // The bridge watches the passes of every window through a plugin of the context
+    if let Some(bridge) = BRIDGE.get() {
+        bridge.install(ctx);
+    }
+    set_current_ctx(Some(ctx.clone()));
+}
+
 /// Tells the control channel the main window was shown or hidden, for `window.state`.
 pub fn note_main_window_visible(visible: bool) {
     // Without a control channel nothing is told
@@ -400,7 +475,7 @@ pub fn register_scrolling(signal: Arc<sx_feature_scrolling::ScrollingSignal>) {
 
 /// `app.openWindow {kind}` opens a window without running its job, as the old test hook `openWindow` did. Only the scrolling
 /// capture window needs it: its job starts a capture at once.
-fn open_window_extension(signal: Arc<sx_feature_scrolling::ScrollingSignal>, ctx: Context) -> Extension {
+fn open_window_extension(signal: Arc<sx_feature_scrolling::ScrollingSignal>, waker: UiWaker) -> Extension {
     Arc::new(move |method, params| {
         // Only `app.openWindow` is answered here
         if method != "app.openWindow" {
@@ -414,7 +489,7 @@ fn open_window_extension(signal: Arc<sx_feature_scrolling::ScrollingSignal>, ctx
             )));
         }
         signal.show();
-        ctx.request_repaint();
+        waker.wake();
         Some(Ok(json!("opened")))
     })
 }
@@ -1062,6 +1137,8 @@ fn spawn_parent_watch(env: &dyn Fn(&str) -> Option<String>) {
 /// engine calls on the UI thread and keeps the server alive for as long as the app lives.
 pub fn start(
     ctx: &Context,
+    waker: UiWaker,
+    ui_state: Arc<sx_control::ui_state::UiStateCell>,
     quit: QuitIntent,
     log: &Logger,
     tray: TrayProbe,
@@ -1073,6 +1150,9 @@ pub fn start(
     spawn_parent_watch(env);
     let ui = UiBridge::new();
     ui.install(ctx);
+    // The first context is counted too
+    track_context(ctx);
+    set_current_ctx(Some(ctx.clone()));
     // The app tells the bridge when it shows or hides the main window (see `note_main_window_visible`)
     let _ = BRIDGE.set(ui.clone());
     // The windows a test can address: the main window, the R5-12 toast and pipeline dialogs and the R5-13 settings
@@ -1174,15 +1254,16 @@ pub fn start(
     for index in 1..=8 {
         ui.name_viewport(&sx_feature_capture::ui::overlay::window_name(&index.to_string()));
     }
-    let wake_ctx = ctx.clone();
-    let queue = EngineQueue::new(Arc::new(move || wake_ctx.request_repaint()));
-    let quit_ctx = ctx.clone();
+    // The control threads reach the app through the waker, never through a context: the context goes with the UI stack
+    let wake_queue = waker.clone();
+    let queue = EngineQueue::new(Arc::new(move || wake_queue.wake()));
+    let quit_waker = waker.clone();
     // `app.quit` asks the shell to close on its next frame; `force` has no extra effect yet
     let quit_fn: Arc<dyn Fn(bool) + Send + Sync> = Arc::new(move |_force| {
         quit.request();
-        quit_ctx.request_repaint();
+        quit_waker.wake();
     });
-    let tray_ext = tray_extension(tray, ctx.clone());
+    let tray_ext = tray_extension(tray, waker.clone());
     // The fakes join the tray methods when the platform carries them
     let extension = match FAKES.get() {
         Some(fakes) => chain(tray_ext, fakes_extension(fakes.clone(), Arc::clone(&queue))),
@@ -1217,23 +1298,27 @@ pub fn start(
     };
     // The window hook joins when the app registered the scrolling signal
     let extension = match SCROLLING.get() {
-        Some(signal) => chain(extension, open_window_extension(Arc::clone(signal), ctx.clone())),
+        Some(signal) => chain(
+            extension,
+            open_window_extension(Arc::clone(signal), waker.clone()),
+        ),
         None => extension,
     };
     // Secondary windows are shot from the real screen
-    let shot_ctx = ctx.clone();
     let extension = chain(
         Arc::new(move |method, params| {
             // Only `app.windowshot` is answered here
             if method == "app.windowshot" {
-                window_shot(shot_ctx.clone(), params)
+                window_shot(params)
             } else {
                 None
             }
         }),
         extension,
     );
-    let router = Router::new(ui, Arc::clone(&queue), quit_fn).with_extension(extension);
+    let router = Router::new(ui, Arc::clone(&queue), quit_fn)
+        .with_extension(extension)
+        .with_ui_state(ui_state);
     // A port that cannot be bound is logged; the app still runs
     let server = match sx_control::start(&config, router) {
         Ok(server) => server,
@@ -1327,7 +1412,7 @@ mod tests {
                 picks: picks.clone(),
                 tray: sx_platform::native::desktop::tray::NativeTray::new(),
             },
-            Context::default(),
+            UiWaker::from_fn(|_| {}),
         );
         assert_eq!(ext("tray.menu", &json!({})), Some(Ok(json!({"items": []}))));
         assert_eq!(ext("tray.pick", &json!({"id": "x"})), Some(Ok(json!("queued"))));

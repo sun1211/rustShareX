@@ -290,6 +290,13 @@ pub struct Options {
     pub host_own: bool,
 }
 
+/// What `SHAREX_E2E_UI` is for `suite` (plan v7 card K7-09): on the own host the UI stack stays up (`always`) for every suite but
+/// `ui_lifecycle`, which runs the real lifecycle, so the existing cases keep their windows; eframe has no lifecycle.
+pub fn ui_stack_mode(options: &Options, suite: &str) -> Option<&'static str> {
+    // Only the own host has a stack that can go down, and only the lifecycle suite wants it to
+    (options.host_own && suite != "ui_lifecycle").then_some("always")
+}
+
 /// The cargo features of the e2e app: the control channel, and the new frame loop when `--host own` asked for it.
 pub fn cargo_features(options: &Options) -> &'static str {
     // One feature list per host
@@ -550,6 +557,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
         if options.update_baselines {
             command.env("UPDATE_BASELINES", "all");
         }
+        // The own host keeps its UI stack up for the suites that do not test the lifecycle
+        if let Some(mode) = ui_stack_mode(&options, suite) {
+            command.env("SHAREX_E2E_UI", mode);
+        }
         let output = command.output().map_err(|e| format!("cannot start cargo: {e}"))?;
         stop_leftovers(&pids);
         let text = String::from_utf8_lossy(&output.stdout).into_owned();
@@ -687,6 +698,21 @@ mod tests {
         // A host nobody knows, or none, is refused
         assert!(parse(&["--host", "gtk"]).is_err());
         assert!(parse(&["--host"]).is_err());
+    }
+
+    /// Covers: plan v7 card K7-09 (v6 B5): on the own host every suite but the lifecycle's runs with `SHAREX_E2E_UI=always`, so
+    /// the UI stack stays Up and every existing case keeps its windows; `ui_lifecycle` runs the real lifecycle; eframe has none.
+    #[test]
+    fn only_the_lifecycle_suite_lets_the_ui_stack_go_down() {
+        let own = parse_args(&["--host".to_owned(), "own".to_owned()]).unwrap();
+        let eframe = parse_args(&[]).unwrap();
+        // The own host keeps the stack up for the suites that do not test the lifecycle
+        assert_eq!(ui_stack_mode(&own, "app_lifecycle"), Some("always"));
+        assert_eq!(ui_stack_mode(&own, "capture_overlay"), Some("always"));
+        // The lifecycle suite runs the real lifecycle
+        assert_eq!(ui_stack_mode(&own, "ui_lifecycle"), None);
+        // eframe has no lifecycle to switch
+        assert_eq!(ui_stack_mode(&eframe, "app_lifecycle"), None);
     }
 
     #[test]

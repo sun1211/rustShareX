@@ -27,6 +27,7 @@ SHAREX_CONTROL_PORT=47631 SHAREX_CONTROL_TOKEN=t cargo run -p sharex-desktop --f
 - A line that is not JSON gets `error: "bad json: …"`; the connection stays usable once authenticated.
 - A connection silent for 10 minutes gets `error: "idle timeout"` and closes.
 - An unknown method gets `error: "unknown method <name>"`; the connection stays usable.
+- While the UI stack is Down (`ui.state` says `down`), every `ui.*` method except `ui.state` gets `error: "ui_down"`: there is no window to act on. With `SHAREX_E2E_UI=always` the stack never goes Down, so every suite keeps its windows.
 
 ## Methods
 
@@ -39,6 +40,7 @@ Viewports are addressed by name (`viewport`, default `main`). Widgets are addres
 | `engine.commands` | – | list of `{id, feature, labelKey, shortcut, undoable, destructive, origins}` |
 | `engine.execute` | `{id, params}` (origin `Control`) | the command output, or the command error |
 | `state.inspect` | `{feature?, since?}` | `{version, slices, documents, active, blobs}`; `{version, slice}` with `feature`; `{unchanged: true, version}` when `since` is current |
+| `ui.state` | – | `{state}`: `down`, `warming`, `up` or `linger`, the state of the UI stack (K7-09; v6 B5). It answers in every state; an app with no lifecycle answers `up` |
 | `ui.inspect` | `{viewport?}` | `{viewport, frame, settled, focus, nodes: [{nodeId, id, role, label, value, toggled, bounds, enabled, selected, children}]}`; `focus` is the author id of the node that holds the keyboard focus, `null` when none or it has no id |
 | `ui.clickId` / `ui.clickText` | `{id}` / `{text}` | `"queued"`; error `no node with id …` when absent |
 | `ui.click` | `{x, y}` | `"queued"` |

@@ -1,0 +1,4 @@
+test ui_state_answers_in_every_state_and_other_ui_methods_say_ui_down ... FAILED
+thread 'ui_state_answers_in_every_state_and_other_ui_methods_say_ui_down' (19560731) panicked at crates/control/tests/ui_state.rs:45:9:
+assertion `left == right` failed: ui.inspect in down answered Err("no tree yet for `main`")
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

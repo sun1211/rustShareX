@@ -1,0 +1,19 @@
+== comments
+crates/ui-host/tests/lifecycle.rs:143: [control-flow] in `the_other_pairs_are_decided_too`: For needs a comment on the line above or at the end of its line
+crates/ui-host/tests/lifecycle.rs:153: [control-flow] in `only_the_linger_asks_to_be_woken`: For needs a comment on the line above or at the end of its line
+xtask comments: 35 comment violation(s)
+== layers
+xtask layers: ok (80 scanned)
+== boundaries
+xtask boundaries: ok (80 scanned)
+== duplicates
+xtask duplicates: ok (1 scanned)
+== contracts
+xtask contracts: ok (32 scanned)
+== resource-rules
+xtask resource-rules: ok (2069 files; no-file-uri 0 (0 allowed, enforce), no-bare-repaint 0 (0 allowed, enforce), no-stored-context 0 (0 allowed, enforce), idle-audit 8 (8 allowed, enforce), no-large-
+Diff in /Users/tam/data/ai/shareX_Rust/apps/desktop/src/app.rs:45:
+ };
+ use sx_platform::app_menus::AppMenus;
+ use sx_platform::launcher::Launcher;
+[31m-use sx_platform::native::memory::map::NativeFileMapper;

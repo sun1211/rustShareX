@@ -1,0 +1,11 @@
+error[E0432]: unresolved import `sx_control::ui_state`
+  --> crates/control/tests/ui_state.rs:10:17
+   |
+10 | use sx_control::ui_state::{UiState, UiStateCell};
+--
+error[E0599]: no method named `with_ui_state` found for struct `Router` in the current scope
+  --> crates/control/tests/ui_state.rs:20:6
+   |
+15 |     Router::new(
+--
+error: could not compile `sx-control` (test "ui_state") due to 2 previous errors

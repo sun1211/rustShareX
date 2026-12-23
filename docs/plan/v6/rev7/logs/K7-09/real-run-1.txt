@@ -1,0 +1,9 @@
+# pid 51782 bin /Users/tam/sharex-v7-bins/sharex-desktop-k709own 11:58:38 load averages: 6.36 9.60 26.58
+S0 (tray, +12 s): phys_footprint_bytes=25756584  windows: [total=0 onscreen=0 ]
+cycle 1 Up (+4 s): phys_footprint_bytes=48628672  windows: [onscreen layer=0 size=900x752 name="ShareX" total=8 onscreen=1 ]
+windows=1 close_pressed=1
+cycle 1 +70 s after the close: phys_footprint_bytes=40797120  windows: [total=5 onscreen=0 ]
+cycle 2 Up (+4 s): phys_footprint_bytes=48448448  windows: [onscreen layer=0 size=900x752 name="ShareX" total=8 onscreen=1 ]
+windows=1 close_pressed=1
+cycle 2 +70 s after the close: phys_footprint_bytes=41370560  windows: [total=5 onscreen=0 ]
+pictures left:        0

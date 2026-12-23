@@ -1,0 +1,8 @@
+xtask: quiet check: try 1 of 1: load: 12:24  up 2 days,  4:37, 2 users, load averages: 4.71 5.31 8.84; busiest: Finder (pid 513) 47.7 %, WindowServer (pid 200) 19.1 %, kernel_task (pid 0) 14.4 %, Google Chrome He (pid 553) 8.6 %, Code Helper (pid 749) 7.8 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: hotkey-real on /Users/tam/sharex-v7-bins/sharex-desktop-k709own (5 run(s))
+[hotkey-real] press 1: pressed→received 0.3, received→grab 2.6, grab 34.8, done→window 34.9, window→frame 25.6: T3e_1display 98.2 ms
+[hotkey-real] press 2: pressed→received 0.3, received→grab 1.4, grab 29.7, done→window 26.6, window→frame 25.2: T3e_1display 83.2 ms
+[hotkey-real] press 3: pressed→received 0.3, received→grab 1.7, grab 29.3, done→window 23.6, window→frame 25.7: T3e_1display 80.6 ms
+[hotkey-real] press 4: pressed→received 0.2, received→grab 2.2, grab 33.9, done→window 22.9, window→frame 24.6: T3e_1display 83.8 ms
+[hotkey-real] press 5: pressed→received 0.3, received→grab 1.8, grab 33.4, done→window 24.3, window→frame 25.8: T3e_1display 85.6 ms
+xtask resource: wrote docs/plan/v6/rev7/logs/K7-09/hotkey-N/hotkey-real.json

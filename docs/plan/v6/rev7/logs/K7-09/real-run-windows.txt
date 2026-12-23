@@ -1,0 +1,26 @@
+S0 phys_footprint_bytes=25363416
+Up phys_footprint_bytes=48366576
+  id=99497 layer=0 size=1080x30 on=false alpha=1 store=1 name=""
+  id=99495 layer=0 size=1080x30 on=false alpha=1 store=1 name=""
+  id=99499 layer=0 size=500x500 on=false alpha=1 store=1 name=""
+  id=99498 layer=0 size=1080x30 on=false alpha=1 store=1 name=""
+  id=99496 layer=0 size=1080x30 on=false alpha=1 store=1 name=""
+  id=99494 layer=0 size=480x252 on=false alpha=1 store=1 name="dialog"
+  id=99493 layer=3 size=400x68 on=false alpha=1 store=1 name="toast"
+  id=99492 layer=0 size=900x752 on=true alpha=1 store=1 name="ShareX"
+windows=1 close_pressed=1
++3 s (Linger) phys_footprint_bytes=53330952
+  id=99497 layer=0 size=1080x30 on=false alpha=1 store=1 name=""
+  id=99495 layer=0 size=1080x30 on=false alpha=1 store=1 name=""
+  id=99499 layer=0 size=500x500 on=false alpha=1 store=1 name=""
+  id=99498 layer=0 size=1080x30 on=false alpha=1 store=1 name=""
+  id=99496 layer=0 size=1080x30 on=false alpha=1 store=1 name=""
+  id=99494 layer=0 size=480x252 on=false alpha=1 store=1 name="dialog"
+  id=99493 layer=3 size=400x68 on=true alpha=1 store=1 name="toast"
+  id=99492 layer=0 size=900x752 on=false alpha=1 store=1 name="ShareX"
++70 s phys_footprint_bytes=41206792
+  id=99497 layer=0 size=1080x30 on=false alpha=1 store=1 name=""
+  id=99495 layer=0 size=1080x30 on=false alpha=1 store=1 name=""
+  id=99499 layer=0 size=500x500 on=false alpha=1 store=1 name=""
+  id=99498 layer=0 size=1080x30 on=false alpha=1 store=1 name=""
+  id=99496 layer=0 size=1080x30 on=false alpha=1 store=1 name=""

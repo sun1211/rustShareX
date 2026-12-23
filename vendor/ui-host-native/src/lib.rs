@@ -193,6 +193,9 @@ mod native;
 /// When the event loop sleeps and which window redraws (ShareX plan v7 card K7-08): pure, with its own tests in `crates/ui-host`.
 pub mod plan;
 
+/// The lifecycle of the UI stack: Down, Warming, Up, Linger (ShareX plan v7 card K7-09), pure, with its table in `crates/ui-host`.
+pub mod lifecycle;
+
 #[cfg(target_os = "macos")]
 pub use native::macos::WindowChromeMetrics;
 

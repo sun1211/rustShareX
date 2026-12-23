@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 /// What a wake reaches: `None` asks for a frame now, `Some(delay)` for a frame after `delay`.
-type Target = Arc<dyn Fn(Option<Duration>) + Send + Sync>;
+pub type Target = Arc<dyn Fn(Option<Duration>) + Send + Sync>;
 
 /// State shared by every clone of one waker.
 struct Shared {
@@ -18,6 +18,18 @@ struct Shared {
     target: Mutex<Option<Target>>,
     /// A caller asked for a UI while none was up and nobody has read the request yet.
     wanted: AtomicBool,
+}
+
+/// The target that repaints `ctx`: an immediate wake asks for the next frame, a delayed one for one frame after the delay.
+fn context_target(ctx: &egui::Context) -> Target {
+    let ctx = ctx.clone();
+    Arc::new(move |delay| {
+        // A delayed wake asks for one frame after the delay; an immediate one asks for the next frame
+        match delay {
+            None => crate::repaint::for_result(&ctx),
+            Some(delay) => crate::repaint::at(&ctx, delay),
+        }
+    })
 }
 
 /// A cheap, cloneable, thread-safe handle that asks the UI for a frame.
@@ -36,14 +48,21 @@ impl UiWaker {
     /// The waker of the UI host: a wake becomes `request_repaint` (or `request_repaint_after`) on `ctx`. This is the one place
     /// that keeps the context; the waker is what the rest of the app holds.
     pub fn from_context(ctx: &egui::Context) -> Self {
-        let ctx = ctx.clone();
-        Self::from_fn(move |delay| {
-            // A delayed wake asks for one frame after the delay; an immediate one asks for the next frame
-            match delay {
-                None => crate::repaint::for_result(&ctx),
-                Some(delay) => crate::repaint::at(&ctx, delay),
-            }
-        })
+        Self(Arc::new(Shared {
+            target: Mutex::new(Some(context_target(ctx))),
+            wanted: AtomicBool::new(false),
+        }))
+    }
+
+    /// Aims every clone of this waker at `target` (plan v7 card K7-09): the loop while the UI stack is Down, a context again
+    /// when it is built anew. A wake recorded by [`UiWaker::wake_and_want`] while nothing was aimed at stays.
+    pub fn retarget(&self, target: Target) {
+        *self.0.target.lock().unwrap_or_else(PoisonError::into_inner) = Some(target);
+    }
+
+    /// [`UiWaker::retarget`] at the repaint of `ctx`.
+    pub fn retarget_context(&self, ctx: &egui::Context) {
+        self.retarget(context_target(ctx));
     }
 
     /// The target of this waker, if the UI is still there. The lock is released before the target runs, so a target may

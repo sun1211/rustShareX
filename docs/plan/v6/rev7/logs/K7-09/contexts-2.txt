@@ -1,0 +1,10 @@
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.48s
+     Running tests/e2e/ui_lifecycle.rs (target/e2e/build/sharex-desktop/4fbcc7a4eaf2679f/out/ui_lifecycle-4fbcc7a4eaf2679f)
+
+running 1 test
+test open_then_close_ends_in_down_after_the_linger ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 1.30s
+
+exit 0

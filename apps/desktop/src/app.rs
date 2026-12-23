@@ -47,6 +47,7 @@ use sx_platform::app_menus::AppMenus;
 use sx_platform::launcher::Launcher;
 use sx_platform::native::desktop::app_menus::{AppMenusHost, NativeAppMenus};
 use sx_platform::native::desktop::tray::{NativeTray, TrayHost};
+use sx_platform::native::memory::map::NativeFileMapper;
 use sx_platform::tray::{Tray, TrayEvent, TrayMenuItem};
 use sx_shell::prompts::{
     MessageBoxButtons, MessageBoxIcon, MessageBoxRequest, PromptAnswer, PromptId, PromptKind,
@@ -1779,7 +1780,60 @@ fn hide_window(ctx: &Context) {
     crate::e2e::note_main_window_visible(false);
 }
 
+impl DesktopApp {
+    /// Whether any window is wanted now: the main window is on screen, another window is open or asked for, or the capture's
+    /// overlay windows are up. While none is, the UI stack may go Down (plan v7 card K7-09).
+    pub fn windows_wanted(&self) -> bool {
+        self.core.show_intent().is_visible()
+            || self.shell.other_window_wanted()
+            || self.overlay_shown
+            || self.overlay_closing
+            || self.overlay.as_ref().is_some_and(OverlayWindows::is_wanted)
+    }
+
+    /// The UI stack goes Down with `ctx`: the shell lets go of the pictures and aims the wakers at the loop, and the pieces
+    /// that kept a clone of the context of the UI let it go.
+    pub fn release_ui(&mut self, ctx: &Context, wake: &sx_ui_kit::waker::Target) {
+        self.log.info("ui: down");
+        self.shell.release_ui(ctx, wake);
+        // The control channel keeps no clone of the context
+        #[cfg(feature = "e2e")]
+        crate::e2e::ui_released();
+        // The window state of the old context is gone with it
+        self.first_frame_pending = true;
+    }
+
+    /// The UI stack was built again with `ctx`: the shell installs fonts, theme and icons on it and aims the wakers at it.
+    pub fn rebuild_ui(&mut self, ctx: &Context) {
+        self.log.info("ui: warming");
+        self.shell.rebuild_ui(ctx, &NativeFileMapper);
+        // The control channel watches the new context
+        #[cfg(feature = "e2e")]
+        crate::e2e::ui_built(ctx);
+    }
+}
+
 impl crate::ui_host::App for DesktopApp {
+    #[cfg(feature = "host-own")]
+    fn ui_wanted(&self) -> bool {
+        self.windows_wanted()
+    }
+
+    #[cfg(feature = "host-own")]
+    fn ui_shows_root(&self) -> bool {
+        self.core.show_intent().is_visible()
+    }
+
+    #[cfg(feature = "host-own")]
+    fn ui_released(&mut self, ctx: &Context, wake: &crate::ui_host::LoopWaker) {
+        self.release_ui(ctx, wake);
+    }
+
+    #[cfg(feature = "host-own")]
+    fn ui_built(&mut self, ctx: &Context) {
+        self.rebuild_ui(ctx);
+    }
+
     fn on_exit(&mut self) {
         // The settings edited in the last half second are still waiting for their debounced save: the close sequence writes every
         // document now (original `SettingManager.SaveAllSettings`), or the edit would be lost
@@ -1867,6 +1921,8 @@ impl crate::ui_host::App for DesktopApp {
                 .filter(|kind| viewports.is_created(**kind))
                 .count();
             crate::counters::set("live_ui_objects", created as u64);
+            // The toast windows the registry opened: a toast requested while the UI was Down counts like any other
+            crate::counters::set("toast_requested", viewports.toast_opens());
             // The catalogs that were kept as text and no key has asked for yet (row K7-03)
             crate::counters::set("i18n_catalogs_pending", self.shell.i18n().pending() as u64);
         }

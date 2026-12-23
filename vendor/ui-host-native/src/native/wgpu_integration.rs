@@ -10,7 +10,7 @@ use std::{rc::Rc, sync::Arc, time::Instant};
 
 use egui_winit::ActionRequested;
 use parking_lot::Mutex;
-use raw_window_handle::{HasDisplayHandle as _, HasWindowHandle as _};
+use raw_window_handle::{HandleError, HasDisplayHandle as _, HasWindowHandle as _};
 use winit::{
     event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy},
     window::{Window, WindowId},
@@ -27,7 +27,7 @@ use log::warn;
 use winit_integration::UserEvent;
 
 use crate::{
-    App, AppCreator, CreationContext, NativeOptions, Result, Storage,
+    App, AppCreator, CreationContext, NativeOptions, Result, Storage, lifecycle,
     native::{
         epi_integration::EpiIntegration,
         winit_integration::{EventResult, PassMode, sleep_if_invisible_or_minimized},
@@ -53,6 +53,38 @@ pub struct WgpuWinitApp<'app> {
     /// An optional pre-existing egui context. If `Some`, it is used instead of
     /// creating a new one via [`winit_integration::create_egui_context`]. Taken during initialization.
     egui_ctx: Option<egui::Context>,
+
+    /// ShareX K7-09: the app and a bare context while the UI stack is Down (`running` is `None` then).
+    down: Option<Down<'app>>,
+
+    /// ShareX K7-09: where the UI stack is.
+    lifecycle: lifecycle::State,
+
+    /// ShareX K7-09: the start of the app; the lifecycle reads its clock as the age of the app.
+    started: Instant,
+
+    /// ShareX K7-09: a window was wanted at least once. Until then the stack that start-up built lingers for no time.
+    ever_wanted: bool,
+
+    /// ShareX K7-09: where the root window was when the stack went down, for the next one.
+    root_builder: Option<ViewportBuilder>,
+
+    /// ShareX K7-09: the GPU device of the stack that is up was announced to [`crate::UiLifecycle::gpu_created`].
+    gpu_noted: bool,
+}
+
+/// ShareX K7-09: stands in the dropped stack for the app that was taken out of it.
+struct DroppedApp;
+
+impl App for DroppedApp {
+    fn ui(&mut self, _ui: &mut egui::Ui, _frame: &mut crate::Frame) {}
+}
+
+/// ShareX K7-09: what is left of the app while the UI stack is Down: the app itself and a context with no window, no GPU and
+/// no fonts built, which is only there so that `App::logic` has one to read.
+struct Down<'app> {
+    app: Box<dyn 'app + App>,
+    integration: EpiIntegration,
 }
 
 /// State that is initialized when the application is first starts running via
@@ -68,6 +100,9 @@ struct WgpuWinitRunning<'app> {
     shared: Rc<RefCell<SharedState>>,
 
     pending_deltas: TexturesDelta,
+
+    /// ShareX K7-09: the lifecycle is on, so a root window nobody wants on screen is not shown after its first frame.
+    lifecycle_on: bool,
 }
 
 impl Drop for WgpuWinitRunning<'_> {
@@ -150,6 +185,12 @@ impl<'app> WgpuWinitApp<'app> {
             running: None,
             app_creator: Some(app_creator),
             egui_ctx,
+            down: None,
+            lifecycle: lifecycle::State::Warming,
+            started: Instant::now(),
+            ever_wanted: false,
+            root_builder: None,
+            gpu_noted: false,
         }
     }
 
@@ -216,14 +257,46 @@ impl<'app> WgpuWinitApp<'app> {
         Ok(())
     }
 
-    fn init_run_state(
+    /// Installs the callback that turns a repaint request of `egui_ctx` into an event of the loop.
+    fn install_repaint_callback(&self, egui_ctx: &egui::Context) {
+        let event_loop_proxy = Arc::clone(&self.repaint_proxy);
+
+        egui_ctx.set_request_repaint_callback(move |info| {
+            log::trace!("request_repaint_callback: {info:?}");
+            let when = Instant::now() + info.delay;
+            let cumulative_pass_nr = info.current_cumulative_pass_nr;
+
+            event_loop_proxy
+                .lock()
+                .send_event(UserEvent::RequestRepaint {
+                    when,
+                    cumulative_pass_nr,
+                    viewport_id: info.viewport_id,
+                })
+                .ok();
+        });
+    }
+
+    /// ShareX K7-09: how a thread asks the loop for a pass of the app's logic without holding a context.
+    fn loop_waker(&self) -> crate::LoopWaker {
+        let proxy = Arc::clone(&self.repaint_proxy);
+        Arc::new(move |delay| {
+            // A wake without a delay is for now
+            let when = Instant::now() + delay.unwrap_or_default();
+            proxy.lock().send_event(UserEvent::Wake { when }).ok();
+        })
+    }
+
+    /// Builds the UI stack around `egui_ctx`: the painter (the GPU instance), the integration and, when `root` is given, the
+    /// root window with its surface and egui state. Without `root` (ShareX K7-09: a stack built ahead of its first window) the
+    /// stack has no window and no GPU device yet; the device is created with the first surface.
+    fn build_ui(
         &mut self,
         egui_ctx: egui::Context,
         event_loop: &ActiveEventLoop,
         storage: Option<Box<dyn Storage>>,
-        window: Window,
-        builder: ViewportBuilder,
-    ) -> crate::Result<&mut WgpuWinitRunning<'app>> {
+        root: Option<(Window, ViewportBuilder)>,
+    ) -> crate::Result<(EpiIntegration, Rc<RefCell<SharedState>>)> {
         profiling::function_scope!();
         // Inject the display handle into the wgpu setup so that wgpu can create
         // surfaces on platforms that require it (e.g. GLES on Wayland).
@@ -248,32 +321,39 @@ impl<'app> WgpuWinitApp<'app> {
             },
         ));
 
-        let mut viewport_info = ViewportInfo::default();
-        egui_winit::update_viewport_info(&mut viewport_info, &egui_ctx, &window, true);
+        // The root window, when there is one: its info, scale and surface
+        let root = match root {
+            Some((window, builder)) => {
+                let mut viewport_info = ViewportInfo::default();
+                egui_winit::update_viewport_info(&mut viewport_info, &egui_ctx, &window, true);
 
-        {
-            // Tell egui right away about native_pixels_per_point etc,
-            // so that the app knows about it during app creation:
-            let pixels_per_point = egui_winit::pixels_per_point(&egui_ctx, &window);
+                {
+                    // Tell egui right away about native_pixels_per_point etc,
+                    // so that the app knows about it during app creation:
+                    let pixels_per_point = egui_winit::pixels_per_point(&egui_ctx, &window);
 
-            egui_ctx.input_mut(|i| {
-                i.raw.viewports.insert(ViewportId::ROOT, viewport_info.clone());
-                i.pixels_per_point = pixels_per_point;
-            });
-        }
+                    egui_ctx.input_mut(|i| {
+                        i.raw.viewports.insert(ViewportId::ROOT, viewport_info.clone());
+                        i.pixels_per_point = pixels_per_point;
+                    });
+                }
 
-        let window = Arc::new(window);
+                let window = Arc::new(window);
 
-        {
-            profiling::scope!("set_window");
-            pollster::block_on(painter.set_window(ViewportId::ROOT, Some(Arc::clone(&window))))?;
-        }
+                {
+                    profiling::scope!("set_window");
+                    pollster::block_on(painter.set_window(ViewportId::ROOT, Some(Arc::clone(&window))))?;
+                }
+                Some((window, builder, viewport_info))
+            }
+            None => None,
+        };
 
         let wgpu_render_state = painter.render_state();
 
         let integration = EpiIntegration::new(
             egui_ctx.clone(),
-            &window,
+            root.as_ref().map(|(window, ..)| window),
             &self.app_name,
             &self.native_options,
             storage,
@@ -281,93 +361,58 @@ impl<'app> WgpuWinitApp<'app> {
             None,
             #[cfg(feature = "glow")]
             None,
-            wgpu_render_state.clone(),
+            wgpu_render_state,
         );
 
-        {
-            let event_loop_proxy = Arc::clone(&self.repaint_proxy);
+        self.install_repaint_callback(&egui_ctx);
 
-            egui_ctx.set_request_repaint_callback(move |info| {
-                log::trace!("request_repaint_callback: {info:?}");
-                let when = Instant::now() + info.delay;
-                let cumulative_pass_nr = info.current_cumulative_pass_nr;
+        let mut viewport_from_window = HashMap::default();
+        let mut viewports = Viewports::default();
 
-                event_loop_proxy
-                    .lock()
-                    .send_event(UserEvent::RequestRepaint {
-                        when,
-                        cumulative_pass_nr,
-                        viewport_id: info.viewport_id,
-                    })
-                    .ok();
-            });
+        if let Some((window, builder, viewport_info)) = root {
+            let mut egui_winit = egui_winit::State::new(
+                egui_ctx.clone(),
+                ViewportId::ROOT,
+                event_loop,
+                Some(window.scale_factor() as f32),
+                event_loop.system_theme(),
+                painter.max_texture_side(),
+            );
+            egui_winit.set_clipboard_shortcuts(self.native_options.clipboard_shortcuts);
+
+            #[cfg(feature = "accesskit")]
+            {
+                let event_loop_proxy = self.repaint_proxy.lock().clone();
+                egui_winit.init_accesskit(event_loop, &window, event_loop_proxy);
+            }
+
+            viewport_from_window.insert(window.id(), ViewportId::ROOT);
+            viewports.insert(
+                ViewportId::ROOT,
+                Viewport {
+                    ids: ViewportIdPair::ROOT,
+                    class: ViewportClass::Root,
+                    builder,
+                    deferred_commands: vec![],
+                    info: viewport_info,
+                    actions_requested: Default::default(),
+                    viewport_ui_cb: None,
+                    window: Some(window),
+                    egui_winit: Some(egui_winit),
+                    pending_delta: Default::default(),
+                },
+            );
         }
-
-        let mut egui_winit = egui_winit::State::new(
-            egui_ctx.clone(),
-            ViewportId::ROOT,
-            event_loop,
-            Some(window.scale_factor() as f32),
-            event_loop.system_theme(),
-            painter.max_texture_side(),
-        );
-        egui_winit.set_clipboard_shortcuts(self.native_options.clipboard_shortcuts);
-
-        #[cfg(feature = "accesskit")]
-        {
-            let event_loop_proxy = self.repaint_proxy.lock().clone();
-            egui_winit.init_accesskit(event_loop, &window, event_loop_proxy);
-        }
-
-        let app_creator = core::mem::take(&mut self.app_creator)
-            .expect("Single-use AppCreator has unexpectedly already been taken");
 
         crate::maybe_attach_inspection_plugin(&egui_ctx, Some(self.app_name.clone()));
 
-        let cc = CreationContext {
-            egui_ctx: egui_ctx.clone(),
-            integration_info: integration.frame.info().clone(),
-            storage: integration.frame.storage(),
-            #[cfg(feature = "glow")]
-            gl: None,
-            #[cfg(feature = "glow")]
-            get_proc_address: None,
-            wgpu_render_state,
-            window: Some(Arc::clone(&window)),
-            raw_display_handle: window.display_handle().map(|h| h.as_raw()),
-            raw_window_handle: window.window_handle().map(|h| h.as_raw()),
-        };
-        let app = {
-            profiling::scope!("user_app_creator");
-            app_creator(&cc).map_err(crate::Error::AppCreation)?
-        };
-
-        let mut viewport_from_window = HashMap::default();
-        viewport_from_window.insert(window.id(), ViewportId::ROOT);
-
-        let mut viewports = Viewports::default();
-        viewports.insert(
-            ViewportId::ROOT,
-            Viewport {
-                ids: ViewportIdPair::ROOT,
-                class: ViewportClass::Root,
-                builder,
-                deferred_commands: vec![],
-                info: viewport_info,
-                actions_requested: Default::default(),
-                viewport_ui_cb: None,
-                window: Some(window),
-                egui_winit: Some(egui_winit),
-                pending_delta: Default::default(),
-            },
-        );
-
+        let has_root = !viewports.is_empty();
         let shared = Rc::new(RefCell::new(SharedState {
             egui_ctx,
             viewport_from_window,
             viewports,
             painter,
-            focused_viewport: Some(ViewportId::ROOT),
+            focused_viewport: has_root.then_some(ViewportId::ROOT),
             resized_viewport: None,
             clipboard_shortcuts: self.native_options.clipboard_shortcuts,
         }));
@@ -386,16 +431,372 @@ impl<'app> WgpuWinitApp<'app> {
             });
         }
 
+        Ok((integration, shared))
+    }
+
+    fn init_run_state(
+        &mut self,
+        egui_ctx: egui::Context,
+        event_loop: &ActiveEventLoop,
+        storage: Option<Box<dyn Storage>>,
+        window: Window,
+        builder: ViewportBuilder,
+    ) -> crate::Result<&mut WgpuWinitRunning<'app>> {
+        profiling::function_scope!();
+        // The stack, with the root window
+        let (integration, shared) =
+            self.build_ui(egui_ctx.clone(), event_loop, storage, Some((window, builder)))?;
+
+        let app_creator = core::mem::take(&mut self.app_creator)
+            .expect("Single-use AppCreator has unexpectedly already been taken");
+
+        let (wgpu_render_state, window) = {
+            let shared = shared.borrow();
+            (
+                shared.painter.render_state(),
+                shared.viewports[&ViewportId::ROOT].window.clone(),
+            )
+        };
+
+        let cc = CreationContext {
+            egui_ctx,
+            integration_info: integration.frame.info().clone(),
+            storage: integration.frame.storage(),
+            #[cfg(feature = "glow")]
+            gl: None,
+            #[cfg(feature = "glow")]
+            get_proc_address: None,
+            wgpu_render_state,
+            raw_display_handle: window.as_ref().map_or(Err(HandleError::Unavailable), |window| {
+                window.display_handle().map(|h| h.as_raw())
+            }),
+            raw_window_handle: window.as_ref().map_or(Err(HandleError::Unavailable), |window| {
+                window.window_handle().map(|h| h.as_raw())
+            }),
+            window,
+        };
+        let app = {
+            profiling::scope!("user_app_creator");
+            app_creator(&cc).map_err(crate::Error::AppCreation)?
+        };
+
+        // Start-up created the device with the first window
+        self.note_gpu_created();
+        // The root window of the first frames is the one start-up built: remember how it was made, for the next one
+        self.root_builder = shared
+            .borrow()
+            .viewports
+            .get(&ViewportId::ROOT)
+            .map(|root| root.builder.clone());
+
         Ok(self.running.insert(WgpuWinitRunning {
             integration,
             app,
             shared,
             pending_deltas: Default::default(),
+            lifecycle_on: self.native_options.ui_lifecycle.is_some(),
         }))
+    }
+
+    // ------------------------------------------------------------------------
+    // ShareX K7-09: the lifecycle of the UI stack
+
+    /// Announces the GPU device once per stack: the first surface creates it.
+    fn note_gpu_created(&mut self) {
+        let created = self
+            .running
+            .as_ref()
+            .is_some_and(|running| running.shared.borrow().painter.render_state().is_some());
+        // Once per stack
+        if created && !self.gpu_noted {
+            self.gpu_noted = true;
+            if let Some(notify) = self
+                .native_options
+                .ui_lifecycle
+                .as_ref()
+                .and_then(|cfg| cfg.gpu_created.as_ref())
+            {
+                notify();
+            }
+        }
+    }
+
+    /// Tells the observer of the options the state, when it changed.
+    fn publish_state(&self) {
+        // Only a loop with a lifecycle has an observer
+        if let Some(observer) = self
+            .native_options
+            .ui_lifecycle
+            .as_ref()
+            .and_then(|cfg| cfg.observer.as_ref())
+        {
+            observer(self.lifecycle.name());
+        }
+    }
+
+    /// Opens the root window of a stack that has none (built ahead of its window, or after a Down): the window, its surface
+    /// (the GPU device is created with the first surface) and egui state, and tells the integration about them.
+    fn open_root_window(&mut self, event_loop: &ActiveEventLoop) {
+        let builder = self
+            .root_builder
+            .clone()
+            .unwrap_or_else(|| self.native_options.viewport.clone().with_visible(false));
+        let Some(running) = &mut self.running else {
+            return;
+        };
+        // A root that is there stays
+        if running.shared.borrow().viewports.contains_key(&ViewportId::ROOT) {
+            return;
+        }
+        {
+            let mut shared = running.shared.borrow_mut();
+            shared.viewports.insert(
+                ViewportId::ROOT,
+                Viewport {
+                    ids: ViewportIdPair::ROOT,
+                    class: ViewportClass::Root,
+                    builder,
+                    deferred_commands: vec![],
+                    info: ViewportInfo::default(),
+                    actions_requested: Default::default(),
+                    viewport_ui_cb: None,
+                    window: None,
+                    egui_winit: None,
+                    pending_delta: Default::default(),
+                },
+            );
+            shared.focused_viewport = Some(ViewportId::ROOT);
+        }
+        // Creates the window for every viewport that lacks one; its surface creates the device when there is none
+        self.initialized_all_windows(event_loop);
+        self.note_gpu_created();
+        let Some(running) = &mut self.running else {
+            return;
+        };
+        let shared = running.shared.borrow();
+        // The integration hands the window and the GPU state to the app (`Frame`), as it did at start-up
+        if let Some(window) = shared
+            .viewports
+            .get(&ViewportId::ROOT)
+            .and_then(|root| root.window.clone())
+        {
+            let frame = &mut running.integration.frame;
+            frame.raw_display_handle = window.display_handle().map(|h| h.as_raw());
+            frame.raw_window_handle = window.window_handle().map(|h| h.as_raw());
+            frame.window = Some(window);
+            frame.wgpu_render_state = shared.painter.render_state();
+            frame.wgpu_surface_config = frame
+                .wgpu_render_state
+                .is_some()
+                .then_some(self.native_options.wgpu_options.surface);
+        }
+    }
+
+    /// Builds the stack again from Down (the actions `CreateGpu`, `BuildContext` and `LoadFonts`, in this order): the GPU
+    /// instance in the painter, a new egui context, and the app's hook that installs fonts and theme on it.
+    fn bring_up(&mut self, event_loop: &ActiveEventLoop) -> crate::Result<()> {
+        let Some(Down {
+            mut app,
+            mut integration,
+        }) = self.down.take()
+        else {
+            return Ok(());
+        };
+        // The storage goes from the bare integration to the new one; the bare context is dropped with the old integration
+        let storage = integration.frame.storage.take();
+        drop(integration);
+        let egui_ctx = winit_integration::create_egui_context(storage.as_deref());
+        let (integration, shared) = self.build_ui(egui_ctx.clone(), event_loop, storage, None)?;
+        // Fonts, theme, icons and wakers go onto the new context
+        app.ui_built(&egui_ctx);
+        self.running = Some(WgpuWinitRunning {
+            integration,
+            app,
+            shared,
+            pending_deltas: Default::default(),
+            lifecycle_on: true,
+        });
+        Ok(())
+    }
+
+    /// Drops the UI stack and keeps the app (the action `Teardown`). The order matters and each step has its reason:
+    /// 1. the windows go first, so no surface is drawn on while the GPU is dropped;
+    /// 2. the painter is told to destroy, then dropped with its surfaces, device, queue, adapter and instance;
+    /// 3. the app lets go of what holds the context (window contents, thumbnails, wakers, the mapped font);
+    /// 4. the context is dropped with the integration, taking fonts, textures and loaders with it;
+    /// 5. a bare context takes its place, so `App::logic` still has one to read.
+    fn tear_down(&mut self) {
+        let Some(running) = self.running.take() else {
+            return;
+        };
+        let wake = self.loop_waker();
+        let mut running = running;
+        // The app is taken out of the stack that drops (it implements `Drop`, so it cannot be taken apart): a placeholder stays
+        let mut app: Box<dyn 'app + App> = core::mem::replace(&mut running.app, Box::new(DroppedApp));
+        {
+            let mut shared = running.shared.borrow_mut();
+            // Where the root window was and how big, for the next one
+            if let Some(root) = shared.viewports.get(&ViewportId::ROOT) {
+                let mut builder = root.builder.clone();
+                if let Some(inner) = root.info.inner_rect {
+                    builder = builder.with_inner_size(inner.size());
+                }
+                if let Some(outer) = root.info.outer_rect {
+                    builder = builder.with_position(outer.min);
+                }
+                self.root_builder = Some(builder.with_visible(false));
+            }
+            // 1. The windows: each viewport drops its window and its egui state
+            shared.viewports.clear();
+            shared.viewport_from_window.clear();
+            // 2. The painter (a no-op of egui-wgpu today, and the step that its API names)
+            shared.painter.destroy();
+        }
+        // 3. The app lets go of the context
+        app.ui_released(&running.integration.egui_ctx, &wake);
+        // The storage of the integration is kept for the next one
+        let storage = running.integration.frame.storage.take();
+        // 2. (continued) The painter is dropped with the shared state: surfaces, device, queue, adapter and instance
+        // 4. The context goes with the integration; the placeholder app goes with them
+        drop(running);
+        // The next stack has a device of its own
+        self.gpu_noted = false;
+        // 5. The bare context of the state Down
+        let bare = winit_integration::create_egui_context(storage.as_deref());
+        self.install_repaint_callback(&bare);
+        let integration = EpiIntegration::new(
+            bare,
+            None,
+            &self.app_name,
+            &self.native_options,
+            storage,
+            #[cfg(feature = "glow")]
+            None,
+            #[cfg(feature = "glow")]
+            None,
+            None,
+        );
+        self.down = Some(Down { app, integration });
+    }
+
+    /// Runs one action of the lifecycle.
+    fn run_action(&mut self, action: lifecycle::Action, event_loop: &ActiveEventLoop) -> crate::Result<()> {
+        // One arm per action
+        match action {
+            // The three build steps run together, in the order of the list
+            lifecycle::Action::CreateGpu => self.bring_up(event_loop)?,
+            lifecycle::Action::BuildContext | lifecycle::Action::LoadFonts => {}
+            lifecycle::Action::OpenWindows => self.open_root_window(event_loop),
+            // The loop sleeps until the end of the linger by itself (`lifecycle_wake`)
+            lifecycle::Action::StartLinger(_) => {}
+            lifecycle::Action::Teardown => self.tear_down(),
+        }
+        Ok(())
     }
 }
 
 impl WinitApp for WgpuWinitApp<'_> {
+    fn is_down(&self) -> bool {
+        self.down.is_some()
+    }
+
+    fn lifecycle_wake(&self) -> Option<Instant> {
+        // Only a linger has an end to wake for
+        lifecycle::wake_at(self.lifecycle).map(|at| self.started + at)
+    }
+
+    /// ShareX K7-09: runs `App::logic` with no window: a thread woke the loop, or a timer of the app ran out.
+    fn run_down_logic(&mut self, _event_loop: &ActiveEventLoop) -> crate::Result<EventResult> {
+        let Some(down) = self.down.as_mut() else {
+            return Ok(EventResult::Wait);
+        };
+        let logic = down
+            .integration
+            .update_logic_only(down.app.as_mut(), egui::RawInput::default());
+        // A quit of the app closes the root window of the commands; there is none, so the app ends here
+        let quit = logic
+            .viewport_commands
+            .get(&ViewportId::ROOT)
+            .is_some_and(|commands| commands.contains(&egui::ViewportCommand::Close));
+        if quit || down.integration.should_close() {
+            self.save_and_destroy();
+            return Ok(EventResult::Exit);
+        }
+        Ok(EventResult::Wait)
+    }
+
+    /// ShareX K7-09: reads what the app wants and moves the UI stack: `lifecycle::step` decides, the actions run here.
+    fn lifecycle(&mut self, event_loop: &ActiveEventLoop) -> crate::Result<EventResult> {
+        let Some(cfg) = self.native_options.ui_lifecycle.clone() else {
+            return Ok(EventResult::Wait);
+        };
+        let mut result = EventResult::Wait;
+        // A look can move the state more than once (built, then ready, then lingering): repeat until it settles
+        for _ in 0..4 {
+            // What the app says now, from whichever side holds it
+            let (wanted, held, first_frame, root_open) = match (&self.running, &self.down) {
+                (Some(running), _) => (
+                    running.app.ui_wanted(),
+                    running.app.ui_held(),
+                    running.integration.first_frame_done(),
+                    running.shared.borrow().viewports.contains_key(&ViewportId::ROOT),
+                ),
+                (None, Some(down)) => (down.app.ui_wanted(), down.app.ui_held(), false, false),
+                (None, None) => return Ok(result),
+            };
+            self.ever_wanted |= wanted;
+            // A window that is wanted needs a root window under it, whatever state the stack is in
+            if wanted && self.running.is_some() && !root_open {
+                self.open_root_window(event_loop);
+                if let Some(window_id) = self.window_id_from_viewport_id(ViewportId::ROOT) {
+                    result = EventResult::RepaintNext(window_id);
+                }
+            }
+            // The age of the app at this look; a window that was never wanted has no linger to wait for
+            let now = self.started.elapsed();
+            // The event of this state, if the app's wishes call for one
+            let event = match self.lifecycle {
+                lifecycle::State::Down if wanted => Some(lifecycle::Event::WindowWanted),
+                lifecycle::State::Down => None,
+                lifecycle::State::Warming if first_frame || !wanted => Some(lifecycle::Event::WarmReady),
+                lifecycle::State::Warming => None,
+                lifecycle::State::Up if !wanted => Some(lifecycle::Event::LastWindowClosed),
+                lifecycle::State::Up => None,
+                lifecycle::State::Linger { .. } if wanted => Some(lifecycle::Event::WindowWanted),
+                lifecycle::State::Linger { until } => {
+                    // The stack that start-up built for a window nobody ever wanted goes at once
+                    let tick_at = if self.ever_wanted { now } else { until };
+                    Some(lifecycle::Event::Tick { held }).filter(|_| tick_at >= until)
+                }
+            };
+            let Some(event) = event else { break };
+            let before = self.lifecycle;
+            let tick_now = if matches!(event, lifecycle::Event::Tick { .. }) && !self.ever_wanted {
+                // The linger of a window never wanted counts as over
+                lifecycle::wake_at(before).unwrap_or(now).max(now)
+            } else {
+                now
+            };
+            let (state, actions) = lifecycle::step_with(before, event, tick_now, cfg.linger);
+            self.lifecycle = state;
+            let unchanged = state == before && actions.is_empty();
+            for action in actions {
+                self.run_action(action, event_loop)?;
+                // A window opened by the action is drawn next
+                if let Some(window_id) = self.window_id_from_viewport_id(ViewportId::ROOT) {
+                    result = EventResult::RepaintNext(window_id);
+                }
+            }
+            if state != before {
+                self.publish_state();
+            }
+            if unchanged {
+                break;
+            }
+        }
+        Ok(result)
+    }
+
     fn egui_ctx(&self) -> Option<&egui::Context> {
         self.running.as_ref().map(|r| &r.integration.egui_ctx)
     }
@@ -435,6 +836,14 @@ impl WinitApp for WgpuWinitApp<'_> {
     fn save_and_destroy(&mut self) {
         if let Some(mut running) = self.running.take() {
             running.save_and_destroy();
+        // ShareX K7-09: an app that is Down ends too, with the same calls
+        } else if let Some(mut down) = self.down.take() {
+            down.integration.egui_ctx.on_exit();
+            down.integration.save(down.app.as_mut(), None);
+            #[cfg(feature = "glow")]
+            down.app.on_exit(None);
+            #[cfg(not(feature = "glow"))]
+            down.app.on_exit();
         }
     }
 
@@ -541,6 +950,9 @@ impl WinitApp for WgpuWinitApp<'_> {
 
         if let Some(running) = &mut self.running {
             Ok(running.on_window_event(window_id, &event))
+        // ShareX K7-09: a window of the dropped stack may still report (`Destroyed`, a focus change): nothing ends
+        } else if self.down.is_some() {
+            Ok(EventResult::Wait)
         } else {
             // running is removed to get ready for exiting
             Ok(EventResult::Exit)
@@ -622,7 +1034,9 @@ impl WgpuWinitRunning<'_> {
             integration,
             shared,
             pending_deltas,
+            lifecycle_on,
         } = self;
+        let lifecycle_on = *lifecycle_on;
 
         let mut frame_timer = crate::stopwatch::Stopwatch::new();
         frame_timer.start();
@@ -861,7 +1275,12 @@ impl WgpuWinitRunning<'_> {
                 }
             }
 
-            integration.post_rendering(window);
+            // ShareX K7-09: with the lifecycle on, a root window nobody wants on screen (the parent of a toast) stays hidden
+            if lifecycle_on && !app.ui_shows_root() {
+                integration.keep_hidden_after_first_frame();
+            } else {
+                integration.post_rendering(window);
+            }
 
             vsync_secs
         } else {

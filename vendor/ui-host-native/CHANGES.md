@@ -5,3 +5,17 @@
   its repaint times in it instead of a `HashMap` (`request`, `take_due`, `pull_earlier`, `next`); nothing else in the loop changed.
 - K7-08: formatted with the repository's `rustfmt.toml` (`cargo fmt --all` reaches this crate because `crates/ui-host` depends on
   it by path). Only whitespace.
+- K7-09: `src/lifecycle.rs` is new (the pure `step(state, event, now)` of the UI stack: Down, Warming, Up, Linger; tests in
+  `crates/ui-host/tests/lifecycle.rs`).
+- K7-09: `src/epi.rs`: `NativeOptions::ui_lifecycle` (`UiLifecycle { linger, observer, gpu_created }`, `None` keeps eframe's
+  behaviour: the root window and the GPU live as long as the process); the `App` trait gets default methods `ui_wanted`,
+  `ui_shows_root`, `ui_held`, `ui_released(ctx, wake)`, `ui_built(ctx)`; `LoopWaker` is the handle a thread holds to reach the loop
+  while no context exists.
+- K7-09: `src/native/wgpu_integration.rs`: `init_run_state` is split (`build_ui`, `install_repaint_callback`, `loop_waker`), and the
+  app has `bring_up` (a new egui context, new window, new GPU), `tear_down` (windows, `Painter::destroy`, surfaces, device, queue,
+  adapter, instance and the context are dropped; a bare context and a window-less integration stay, so the app's logic still
+  runs), `lifecycle()` (reads `ui_wanted`/`ui_held`, runs `step`) and `run_down_logic` (one logic pass without a window).
+- K7-09: `src/native/run.rs`: `UserEvent::Wake { when }` (a wake from a thread while Down, or a delayed one while Up), a due Down tick,
+  and the lifecycle look at the start of `check_redraw_requests`; `src/native/epi_integration.rs`: `EpiIntegration::new` takes
+  `Option<&Arc<Window>>`; `src/native/winit_integration.rs`: the `WinitApp` trait gets default `lifecycle`, `is_down`,
+  `run_down_logic`, `lifecycle_wake`.

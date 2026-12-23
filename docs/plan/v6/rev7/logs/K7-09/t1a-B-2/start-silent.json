@@ -1,0 +1,102 @@
+{
+  "commit": "B",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "Finder",
+        "cpu_percent": 41.5,
+        "pid": 513
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 26.7,
+        "pid": 0
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 24.3,
+        "pid": 200
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 12.7,
+        "pid": 669
+      },
+      {
+        "command": "Google Chrome He",
+        "cpu_percent": 11.8,
+        "pid": 68323
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 1,
+    "uptime": "13:45  up 2 days,  5:58, 2 users, load averages: 10.53 9.03 11.11"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "T3a": 206.72725,
+    "T3f": 0.2,
+    "cpu_5s_ms": 200.0,
+    "mark_ms": 206.72725
+  },
+  "median": {
+    "T3a": 205.42375,
+    "T3f": 0.18,
+    "cpu_5s_ms": 180.0,
+    "mark_ms": 205.42375
+  },
+  "min": {
+    "T3a": 197.765917,
+    "T3f": 0.17,
+    "cpu_5s_ms": 170.0,
+    "mark_ms": 197.765917
+  },
+  "notes": [
+    "one start before the runs was discarded: the first launch of a new binary is slow"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T3a": 205.42375,
+    "T3f": 0.18,
+    "cpu_5s_ms": 180.0,
+    "mark_ms": 205.42375
+  },
+  "p95": {
+    "T3a": 206.72725,
+    "T3f": 0.2,
+    "cpu_5s_ms": 200.0,
+    "mark_ms": 206.72725
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 205.42375,
+        "T3f": 0.2,
+        "cpu_5s_ms": 200.0,
+        "mark_ms": 205.42375
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 197.765917,
+        "T3f": 0.17,
+        "cpu_5s_ms": 170.0,
+        "mark_ms": 197.765917
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 206.72725,
+        "T3f": 0.18,
+        "cpu_5s_ms": 180.0,
+        "mark_ms": 206.72725
+      }
+    }
+  ],
+  "scenario": "start-silent"
+}

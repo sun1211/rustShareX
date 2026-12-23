@@ -1,0 +1,6 @@
+A k708own +12 s phys_footprint_bytes=40731608 total=11 onscreen=0
+B k709own +12 s phys_footprint_bytes=26231720 total=0 onscreen=0
+A k708own +12 s phys_footprint_bytes=40715224 total=11 onscreen=0
+B k709own +12 s phys_footprint_bytes=26198976 total=0 onscreen=0
+A k708own +12 s phys_footprint_bytes=40485848 total=11 onscreen=0
+B k709own +12 s phys_footprint_bytes=25936808 total=0 onscreen=0

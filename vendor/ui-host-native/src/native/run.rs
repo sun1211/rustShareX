@@ -90,6 +90,9 @@ struct WinitAppWrapper<T: WinitApp> {
     /// Windows we asked to redraw, and when to give up waiting for their `RedrawRequested`.
     windows_redraw_deadlines: HashMap<WindowId, Instant>,
 
+    /// ShareX K7-09: when `App::logic` runs next while the UI stack is Down and no window exists to ask for it.
+    down_tick: Option<Instant>,
+
     winit_app: T,
     return_result: Result<(), crate::Error>,
     run_and_return: bool,
@@ -100,6 +103,7 @@ impl<T: WinitApp> WinitAppWrapper<T> {
         Self {
             windows_next_repaint_times: crate::plan::Plan::default(),
             windows_redraw_deadlines: HashMap::default(),
+            down_tick: None,
             winit_app,
             return_result: Ok(()),
             run_and_return,
@@ -188,7 +192,26 @@ impl<T: WinitApp> WinitAppWrapper<T> {
         self.check_redraw_requests(event_loop);
     }
 
+    /// ShareX K7-09: lets the lifecycle move the UI stack, then runs the logic of the app if the stack is Down and a tick is due.
+    fn run_lifecycle(&mut self, event_loop: &ActiveEventLoop) {
+        // What the app wants decides: a window opens, a linger starts or ends
+        let result = self.winit_app.lifecycle(event_loop);
+        // Only a change goes back through `handle_event_result`, or this would call itself for ever
+        if !matches!(result, Ok(EventResult::Wait)) {
+            self.handle_event_result(event_loop, result);
+        }
+        // No window exists to ask for a pass while Down, so the loop runs it when a thread or a timer asked
+        if self.winit_app.is_down() && self.down_tick.is_some_and(|at| at <= Instant::now()) {
+            self.down_tick = None;
+            let result = self.winit_app.run_down_logic(event_loop);
+            self.handle_event_result(event_loop, result);
+        }
+    }
+
     fn check_redraw_requests(&mut self, event_loop: &ActiveEventLoop) {
+        // The stack first, then the windows it left
+        self.run_lifecycle(event_loop);
+
         let now = Instant::now();
 
         let mut invisible_window_ids = Vec::new();
@@ -270,9 +293,13 @@ impl<T: WinitApp> WinitAppWrapper<T> {
         // `ControlFlow::Poll` set earlier was never undone once the last timed
         // repaint had been consumed, leaving the loop spinning.
         // See https://github.com/emilk/egui/issues/8326.
+        let lifecycle_wake = self.winit_app.lifecycle_wake();
         let next_repaint_time = core::iter::chain(
-            self.windows_next_repaint_times.next().as_ref(),
-            self.windows_redraw_deadlines.values(),
+            core::iter::chain(
+                self.windows_next_repaint_times.next().as_ref(),
+                self.windows_redraw_deadlines.values(),
+            ),
+            core::iter::chain(self.down_tick.as_ref(), lifecycle_wake.as_ref()),
         )
         .min()
         .copied();
@@ -330,12 +357,28 @@ impl<T: WinitApp> ApplicationHandler<UserEvent> for WinitAppWrapper<T> {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
         profiling::function_scope!(match &event {
             UserEvent::RequestRepaint { .. } => "UserEvent::RequestRepaint",
+            UserEvent::Wake { .. } => "UserEvent::Wake",
             #[cfg(feature = "accesskit")]
             UserEvent::AccessKitActionRequest(_) => "UserEvent::AccessKitActionRequest",
         });
 
         event_loop_context::with_event_loop_context(event_loop, move || {
             let event_result = match event {
+                // ShareX K7-09: while Down no window exists, so a repaint request of the dropped context, like a wake of a
+                // thread, asks for the next pass of the app's logic at its time
+                UserEvent::RequestRepaint { when, .. } | UserEvent::Wake { when }
+                    if self.winit_app.is_down() =>
+                {
+                    self.down_tick = Some(self.down_tick.map_or(when, |at| at.min(when)));
+                    Ok(EventResult::Wait)
+                }
+                // ShareX K7-09: a wake of a thread while a window exists is a repaint of the root window
+                UserEvent::Wake { when } => Ok(self
+                    .winit_app
+                    .window_id_from_viewport_id(egui::ViewportId::ROOT)
+                    .map_or(EventResult::Wait, |window_id| {
+                        EventResult::RepaintAt(window_id, when)
+                    })),
                 UserEvent::RequestRepaint {
                     when,
                     cumulative_pass_nr,

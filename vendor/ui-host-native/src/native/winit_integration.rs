@@ -87,6 +87,13 @@ pub enum UserEvent {
         cumulative_pass_nr: u64,
     },
 
+    /// ShareX K7-09: a thread asks for a pass of `App::logic` at `when` without holding a context ([`crate::LoopWaker`]); it
+    /// reaches the loop in every state of the UI stack, the Down state included.
+    Wake {
+        /// When to run it.
+        when: Instant,
+    },
+
     /// A request related to [`accesskit`](https://accesskit.dev/).
     #[cfg(feature = "accesskit")]
     AccessKitActionRequest(accesskit_winit::Event),
@@ -137,6 +144,26 @@ pub trait WinitApp {
 
     #[cfg(feature = "accesskit")]
     fn on_accesskit_event(&mut self, event: accesskit_winit::Event) -> crate::Result<EventResult>;
+
+    /// ShareX K7-09: looks at what the app wants and moves the UI stack (Down, Warming, Up, Linger) accordingly.
+    fn lifecycle(&mut self, _event_loop: &ActiveEventLoop) -> crate::Result<EventResult> {
+        Ok(EventResult::Wait)
+    }
+
+    /// ShareX K7-09: whether the UI stack is Down: no window, no GPU, no egui context of the UI.
+    fn is_down(&self) -> bool {
+        false
+    }
+
+    /// ShareX K7-09: runs `App::logic` with no window (the state Down).
+    fn run_down_logic(&mut self, _event_loop: &ActiveEventLoop) -> crate::Result<EventResult> {
+        Ok(EventResult::Wait)
+    }
+
+    /// ShareX K7-09: when the loop must look at the lifecycle again (the end of a linger).
+    fn lifecycle_wake(&self) -> Option<Instant> {
+        None
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

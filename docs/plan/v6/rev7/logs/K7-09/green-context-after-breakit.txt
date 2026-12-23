@@ -1,0 +1,13 @@
+   Compiling sx-ui-host-native v0.37.0 (/Users/tam/data/ai/shareX_Rust/vendor/ui-host-native)
+   Compiling sx-ui-host v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-host)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4m 36s
+     Running tests/e2e/ui_lifecycle.rs (target/e2e/build/sharex-desktop/4fbcc7a4eaf2679f/out/ui_lifecycle-4fbcc7a4eaf2679f)
+
+running 2 tests
+test a_tray_only_app_holds_no_ui_object ... ok
+test open_then_close_ends_in_down_after_the_linger ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 4.22s
+
+exit 0

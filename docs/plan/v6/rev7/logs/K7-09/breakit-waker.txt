@@ -1,0 +1,4 @@
+test a_retargeted_waker_reaches_only_its_new_target ... FAILED
+thread 'a_retargeted_waker_reaches_only_its_new_target' (21074082) panicked at crates/ui-kit/tests/waker.rs:119:5:
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `--test waker`

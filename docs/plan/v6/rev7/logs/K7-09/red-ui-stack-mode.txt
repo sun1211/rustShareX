@@ -1,0 +1,8 @@
+error[E0425]: cannot find function `ui_stack_mode` in this scope
+   --> xtask/src/e2e.rs:699:20
+    |
+699 |         assert_eq!(ui_stack_mode(&own, "app_lifecycle"), Some("always"));
+    |                    ^^^^^^^^^^^^^ not found in this scope
+--
+error[E0425]: cannot find function `ui_stack_mode` in this scope
+   --> xtask/src/e2e.rs:700:20

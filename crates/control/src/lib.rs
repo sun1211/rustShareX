@@ -9,6 +9,7 @@ pub mod config;
 pub mod counters;
 pub mod engine;
 pub mod router;
+pub mod ui_state;
 pub mod wire;
 
 pub use bridge::UiBridge;

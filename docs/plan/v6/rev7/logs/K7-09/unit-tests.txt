@@ -1,0 +1,773 @@
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-kit)
+   Compiling sx-shell v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/shell)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.77s
+     Running unittests src/lib.rs (target/debug/build/sx-control/fc51fd296b731737/out/sx_control-fc51fd296b731737)
+
+running 11 tests
+test config::tests::a_missing_or_bad_value_disables_it ... ok
+test config::tests::both_variables_enable_the_listener ... ok
+test tests::base64_matches_the_rfc_4648_vectors ... ok
+test bridge::tests::window_state_of_the_main_window_says_where_it_is ... ok
+test router::tests::the_extension_answers_fake_methods_before_they_are_unsupported ... ok
+test router::tests::the_extension_answers_its_methods_only ... ok
+test tests::png_has_the_signature ... ok
+test bridge::tests::a_window_gets_one_focus_event_when_it_is_first_shown_and_again_when_it_is_reopened ... ok
+test bridge::tests::the_tree_of_a_closed_viewport_is_forgotten ... ok
+test bridge::tests::a_focus_command_never_leaves_the_pass_but_the_other_commands_do ... ok
+test bridge::tests::the_ui_is_not_settled_before_the_root_window_ended_its_first_pass ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/app_counters.rs (target/debug/build/sx-control/c9e5b34b31ef224c/out/app_counters-c9e5b34b31ef224c)
+
+running 1 test
+test app_counters_lists_every_registered_name_at_zero ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/channel.rs (target/debug/build/sx-control/a2753b6c3f3272b7/out/channel-a2753b6c3f3272b7)
+
+running 17 tests
+test base64_helper_is_public_for_the_client ... ok
+test a_first_request_other_than_auth_closes_the_connection ... ok
+test a_wrong_token_closes_the_connection ... ok
+test a_line_of_exactly_one_mib_is_accepted_as_a_line ... ok
+test bad_json_and_unknown_methods_give_errors_and_keep_the_channel ... ok
+test a_line_over_one_mib_is_refused_and_the_channel_stays_alive ... ok
+test quit_calls_the_app_and_unbuilt_fakes_say_so ... ok
+test engine_calls_run_on_the_ui_thread_and_come_back ... ok
+test clicking_an_unknown_id_names_it ... ok
+test without_a_token_nothing_listens ... ok
+test ui_inspect_lists_widgets_by_stable_id ... ok
+test clicking_by_id_and_by_text_reaches_the_widget ... ok
+test clicking_a_button_below_the_fold_scrolls_to_it_and_reaches_it ... ok
+test an_idle_connection_is_closed ... ok
+test settle_times_out_and_lists_what_is_busy ... ok
+test typing_goes_to_the_focused_field ... ok
+test hovering_and_blurring_queue_input_without_clicking ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.07s
+
+     Running tests/ui_state.rs (target/debug/build/sx-control/7fe396a5e41ff823/out/ui_state-7fe396a5e41ff823)
+
+running 3 tests
+test a_router_without_a_lifecycle_reports_up ... ok
+test ui_state_answers_in_every_state_and_other_ui_methods_say_ui_down ... ok
+test settle_does_not_wait_for_a_ui_that_is_down ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running unittests src/lib.rs (target/debug/build/sx-e2e-client/adba274d825edc84/out/sx_e2e_client-adba274d825edc84)
+
+running 19 tests
+test custom_uploaders::tests::ids_are_the_root_and_the_name ... ok
+test destinations::tests::word_drops_the_underscore_and_lowercases ... ok
+test parity::tests::bounds_come_from_the_tree ... ok
+test destinations::tests::text_of_prefers_the_value ... ok
+test png::tests::crop_keeps_the_asked_pixels_and_clips_at_the_edge ... ok
+test destinations::tests::query_value_decodes_escapes_and_finds_by_name ... ok
+test client::tests::ui_p_1_04_a_screenshot_reply_needs_its_scale ... ok
+test png::tests::crop_outside_the_picture_is_an_error ... ok
+test screens::tests::texts_in_reads_labels_and_values ... ok
+test screens::tests::top_of_is_none_without_bounds ... ok
+test service_hosts::tests::decode_uri_component_keeps_a_malformed_escape ... ok
+test service_hosts::tests::decoded_request_turns_plus_into_space_before_decoding ... ok
+test service_hosts::tests::has_arg_finds_a_query_parameter_or_a_form_field ... ok
+test service_hosts::tests::iso8601_writes_known_instants ... ok
+test service_hosts::tests::multipart_file_name_reads_the_part_header ... ok
+test session::tests::only_the_named_windows_may_keep_the_start_busy ... ok
+test custom_uploaders::tests::saved_list_reads_the_list_of_the_file ... ok
+test service_hosts::tests::check_sequence_demands_order_and_headers ... ok
+test session::tests::parallel_first_uses_launch_one_session ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/client.rs (target/debug/build/sx-e2e-client/bc1c08eb19e907a4/out/client-bc1c08eb19e907a4)
+
+running 10 tests
+test screens_name_roots_and_list_ids ... ok
+test base64_round_trips_every_length ... ok
+test png_pixels_and_fixture_colours ... ok
+test channel_tolerance_is_8_inclusive ... ok
+test identical_pictures_do_not_differ_and_sizes_decide_first ... ok
+test screenshot_files_finds_images_in_nested_folders_only ... ok
+test baseline_flow_missing_same_differs_and_update ... ok
+test mock_host_records_scripts_sequences_and_resets ... ok
+test wait_for_returns_the_value_or_times_out ... ok
+test client_authenticates_calls_and_reports_errors ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running unittests src/lib.rs (target/debug/build/sx-shell/493e80b27b2e98f4/out/sx_shell-493e80b27b2e98f4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/app_windows.rs (target/debug/build/sx-shell/06e4b8b71cf642a4/out/app_windows-06e4b8b71cf642a4)
+
+running 12 tests
+test locked_startup_states_show_the_original_reason_and_the_texts_are_per_os ... ok
+test the_brand_column_has_the_mark_the_versions_the_update_card_and_the_pinned_copyright ... ok
+test the_sections_column_has_the_team_in_a_row_and_the_links_in_a_list ... ok
+test the_hero_panel_has_the_mark_and_three_cards_where_the_old_picture_has_them ... ok
+test about_shows_versions_copyright_and_sections_and_links_open ... ok
+test a_locked_state_from_the_host_is_shown_with_its_reason_and_cannot_be_toggled ... ok
+test a_short_window_scrolls_the_sections_column_to_the_links ... ok
+test the_settings_rows_and_the_button_sit_where_the_old_picture_has_them ... ok
+test the_swatches_share_a_row_and_the_colour_input_wraps_under_them ... ok
+test update_probe_maps_to_panel_states_and_the_link_offers_the_update ... ok
+test checking_shows_a_progress_bar_failure_a_message_and_the_policy_hides_the_panel ... ok
+test start_screen_saves_choices_follows_system_switches_and_closes ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/areas.rs (target/debug/build/sx-shell/a759c8754f2885fc/out/areas-a759c8754f2885fc)
+
+running 16 tests
+test determinism_turns_animations_off_and_fixes_the_scale ... ok
+test command_failure_becomes_one_toast_without_detail ... ok
+test a_pending_timer_asks_for_a_repaint_at_its_deadline ... ok
+test idle_shell_draws_no_frames ... ok
+test shell_catalog_does_not_clash_with_the_kernel_one ... ok
+test drawn_menu_reports_the_picked_command ... ok
+test shortcut_text_parses ... ok
+test progress_repaints_only_while_active ... ok
+test menu_is_built_from_command_metadata ... ok
+test progress_takes_the_latest_value_from_any_thread ... ok
+test shortcut_runs_the_command ... ok
+test toast_wakes_the_shell_only_until_it_expires ... ok
+test toast_expires_and_can_be_dismissed ... ok
+test copy_text_intent_is_remembered ... ok
+test restart_intent_quits_and_asks_for_a_relaunch ... ok
+test disabled_command_shows_its_reason ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/dialogs.rs (target/debug/build/sx-shell/fc0af09bcc90cc06/out/dialogs-fc0af09bcc90cc06)
+
+running 18 tests
+test error_actions_in_order ... ok
+test message_box_keeps_line_breaks ... ok
+test input_box_custom_title_message_labels ... ok
+test abort_retry_ignore_ignores_escape ... ok
+test message_box_escape_answers_cancel_else_no_else_ok ... ok
+test message_box_returns_pressed_button_and_focuses_default ... ok
+test output_box_copy_close_escape ... ok
+test handled_error_window ... ok
+test output_box_default_title ... ok
+test parser_select_columns_and_choice ... ok
+test needs_force_prompts_then_runs_forced ... ok
+test prompts_queue_in_order ... ok
+test prompt_intent_opens_dialog_viewport ... ok
+test select_box_choice_focus_escape ... ok
+test message_box_icons_and_caption ... ok
+test input_box_ok_enter_cancel_escape ... ok
+test unhandled_error_window ... ok
+test message_box_shows_every_button_set_in_order ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/prompt_anatomy.rs (target/debug/build/sx-shell/d992cedf434dda34/out/prompt_anatomy-d992cedf434dda34)
+
+running 9 tests
+test the_output_text_is_inset_16_px_inside_the_body ... ok
+test the_email_window_stacks_labelled_fields_as_the_old_app_does ... ok
+test the_trust_window_lists_the_facts_in_the_old_grid ... ok
+test the_parser_select_has_the_head_and_the_columns_of_the_old_app ... ok
+test the_error_window_has_the_head_message_row_and_details_box_of_the_old_app ... ok
+test the_trust_window_shows_previously_trusted_only_with_a_pinned_key ... ok
+test the_youtube_window_stacks_labelled_fields_and_shows_the_visibility ... ok
+test the_youtube_ok_returns_the_visibility_the_select_shows ... ok
+test the_dialogs_have_the_head_and_footer_of_the_old_app ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/registry.rs (target/debug/build/sx-shell/3c8df1cf8c882383/out/registry-3c8df1cf8c882383)
+
+running 14 tests
+test the_authorization_window_is_a_kind_with_its_root_and_width ... ok
+test search_string_picks_the_kind ... ok
+test the_custom_uploader_settings_window_is_a_kind_with_its_root_class_and_size ... ok
+test the_destination_settings_window_is_a_kind_with_its_root_and_size ... ok
+test open_windows_and_overlays_are_never_released ... ok
+test the_response_window_and_the_remote_storage_browser_open_at_their_designed_sizes ... ok
+test bounds_export_and_import ... ok
+test window_is_created_lazily_and_released_when_idle ... ok
+test duplicate_registration_is_rejected ... ok
+test there_are_87_kinds_with_unique_ids ... ok
+test unknown_window_declarations_are_reported ... ok
+test registered_main_content_replaces_the_placeholder ... ok
+test content_closes_itself_with_an_intent ... ok
+test hidden_window_never_draws ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/release.rs (target/debug/build/sx-shell/7df0ce1bca405d89/out/release-7df0ce1bca405d89)
+
+running 3 tests
+test the_shell_wakes_up_when_a_closed_window_is_due ... ok
+test a_window_closed_for_60_s_is_told_to_release ... ok
+test a_window_opened_again_in_time_is_not_released ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/repaint.rs (target/debug/build/sx-shell/4e3e7f6c295e20fd/out/repaint-4e3e7f6c295e20fd)
+
+running 3 tests
+test an_unknown_fraction_pulses_and_a_known_one_does_not ... ok
+test progress_asks_every_100_ms_and_stops_when_it_ends ... ok
+test an_idle_shell_requests_no_repaint ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/shell.rs (target/debug/build/sx-shell/47d05607f2345ede/out/shell-47d05607f2345ede)
+
+running 3 tests
+test main_viewport_is_open_with_its_root_id ... ok
+test command_posted_from_another_thread_changes_the_view ... ok
+test idle_shell_does_not_ask_for_more_frames ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/texture_memory.rs (target/debug/build/sx-shell/7730cf2f73f028d9/out/texture_memory-7730cf2f73f028d9)
+
+running 1 test
+test the_shell_sets_reduce_texture_memory_on_its_context ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/window_background.rs (target/debug/build/sx-shell/3b0682b92bc4f7df/out/window_background-3b0682b92bc4f7df)
+
+running 3 tests
+test the_main_window_placeholder_is_painted_on_the_theme_background ... ok
+test every_window_is_filled_with_the_theme_background_from_corner_to_corner ... ok
+test the_content_of_every_window_sits_on_the_theme_background ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/window_close.rs (target/debug/build/sx-shell/5687ef438ed30c04/out/window_close-5687ef438ed30c04)
+
+running 2 tests
+test the_shell_leaves_a_window_the_store_keeps_open_to_its_content ... ok
+test the_close_button_closes_a_window_the_user_opened ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/window_sizes.rs (target/debug/build/sx-shell/f74661788518494c/out/window_sizes-f74661788518494c)
+
+running 64 tests
+test auto_capture_opens_460_by_530 ... ok
+test before_upload_opens_900_by_560_with_minimum_720_by_460 ... ok
+test after_capture_opens_1040_by_680_with_minimum_820_by_540 ... ok
+test after_upload_opens_940_by_580_with_minimum_760_by_460 ... ok
+test background_remover_opens_1080_by_720_with_minimum_760_by_520 ... ok
+test about_opens_920_by_540_with_minimum_650_by_500 ... ok
+test analyze_image_opens_1000_by_650_with_minimum_820_by_560 ... ok
+test application_settings_opens_950_by_720_with_minimum_950_by_600 ... ok
+test custom_uploader_settings_opens_1120_by_760_with_minimum_900_by_620 ... ok
+test directory_indexer_opens_980_by_680_with_minimum_820_by_580 ... ok
+test clipboard_viewer_opens_900_by_580_with_minimum_720_by_460 ... ok
+test destination_settings_opens_1100_by_760_with_minimum_880_by_620 ... ok
+test clipboard_upload_opens_620_by_500_with_minimum_480_by_380 ... ok
+test borderless_window_opens_580_wide ... ok
+test file_exists_opens_580_wide ... ok
+test gif_maker_opens_1120_by_650_with_minimum_900_by_560 ... ok
+test gif_trimmer_opens_900_by_720_with_minimum_760_by_620 ... ok
+test hotkey_settings_opens_680_by_600_with_minimum_620_by_480 ... ok
+test image_converter_opens_1180_by_740_with_minimum_960_by_740 ... ok
+test history_opens_1300_by_700_with_minimum_850_by_560 ... ok
+test image_comparer_opens_1180_by_760_with_minimum_900_by_600 ... ok
+test hash_checker_opens_700_wide ... ok
+test image_combiner_opens_980_by_650_with_minimum_820_by_560 ... ok
+test icon_converter_opens_860_by_570_with_minimum_720_by_500 ... ok
+test image_effects_opens_1180_by_760_with_minimum_1040_by_620 ... ok
+test image_resizer_opens_1180_by_650_with_minimum_960_by_560 ... ok
+test image_splitter_opens_680_wide ... ok
+test image_thumbnailer_opens_900_by_590_with_minimum_760_by_520 ... ok
+test image_history_opens_1100_by_720_with_minimum_720_by_500 ... ok
+test metadata_opens_900_by_650_with_minimum_700_by_500 ... ok
+test inspect_window_opens_940_by_650_with_minimum_800_by_540 ... ok
+test image_watermark_opens_1220_by_930_with_minimum_1000_by_930 ... ok
+test network_monitor_opens_1080_by_760_with_minimum_840_by_620 ... ok
+test print_options_opens_470_wide ... ok
+test ocr_opens_940_by_680_with_minimum_780_by_680 ... ok
+test pin_startup_opens_560_wide ... ok
+test recording_options_opens_940_by_720_with_minimum_760_by_620 ... ok
+test remote_storage_opens_1000_by_650_with_minimum_760_by_480 ... ok
+test pin_options_opens_760_by_560_with_minimum_700_by_520 ... ok
+test qr_code_opens_940_by_610_with_minimum_760_by_520 ... ok
+test text_upload_opens_680_by_560_with_minimum_480_by_380 ... ok
+test task_settings_opens_950_by_720_with_minimum_950_by_600 ... ok
+test scrolling_capture_opens_900_by_650_with_minimum_620_by_440 ... ok
+test response_opens_820_by_600_with_minimum_620_by_440 ... ok
+test the_main_window_default_size_is_900_by_720 ... ok
+test the_actions_toolbar_editor_opens_620_by_570_with_minimum_520_by_430 ... ok
+test the_color_picker_opens_790_wide_with_minimum_width_760 ... ok
+test the_authorization_window_opens_500_wide ... ok
+test the_downloader_opens_560_by_310 ... ok
+test the_debug_log_opens_850_by_600_with_minimum_600_by_420 ... ok
+test the_start_screen_opens_1000_by_720_with_minimum_840_by_580 ... ok
+test the_quick_task_editor_opens_760_by_640_with_minimum_620_by_500 ... ok
+test the_message_box_opens_480_wide_with_minimum_width_360 ... ok
+test the_large_file_warning_opens_440_wide_with_minimum_width_360 ... ok
+test the_update_message_opens_400_wide ... ok
+test ui_f_1_05_the_select_dialog_opens_480_by_360 ... ok
+test video_converter_opens_850_by_600_with_minimum_700_by_600 ... ok
+test the_ffmpeg_missing_prompt_opens_520_by_320_in_its_own_window ... ok
+test url_upload_opens_620_wide ... ok
+test video_player_opens_960_by_600_with_minimum_540_by_320 ... ok
+test video_thumbnailer_opens_900_by_820_with_minimum_760_by_820 ... ok
+test video_trimmer_opens_900_by_720_with_minimum_760_by_620 ... ok
+test ui_s_01_00_the_common_dialogs_open_at_the_old_sizes ... ok
+test ui_p_4_01_the_windows_open_at_the_ts_default_size ... ok
+
+test result: ok. 64 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running unittests src/lib.rs (target/debug/build/sx-shell-core/2ff8ea69836da4b3/out/sx_shell_core-2ff8ea69836da4b3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/app_core.rs (target/debug/build/sx-shell-core/1433d1b532adbc6c/out/app_core-1433d1b532adbc6c)
+
+running 5 tests
+test a_silent_start_hides_after_the_second_frame_once ... ok
+test the_first_close_gives_the_hint_and_hides_when_its_window_is_open ... ok
+test asking_for_the_main_window_twice_emits_one_want_window ... ok
+test a_left_click_waits_out_the_double_click_interval_and_a_second_click_replaces_it ... ok
+test the_overlay_is_asked_for_once_per_change ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/core.rs (target/debug/build/sx-shell-core/1e816e77336839ae/out/core-1e816e77336839ae)
+
+running 3 tests
+test a_task_that_finishes_with_the_ui_down_queues_one_toast_request ... ok
+test wanting_a_window_emits_one_request_and_closing_it_starts_the_idle_clock ... ok
+test a_job_runs_to_completion_with_no_ui ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/release_all.rs (target/debug/build/sx-shell-core/34a7176d1bc15f98/out/release_all-34a7176d1bc15f98)
+
+running 1 test
+test release_all_forgets_every_window_and_a_show_creates_it_again ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/sx-ui-host/7db286c61982d2be/out/sx_ui_host-7db286c61982d2be)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/lifecycle.rs (target/debug/build/sx-ui-host/9efe9a40f1f06b14/out/lifecycle-9efe9a40f1f06b14)
+
+running 5 tests
+test a_shorter_linger_moves_every_deadline ... ok
+test the_other_pairs_are_decided_too ... ok
+test the_rows_of_the_card ... ok
+test only_the_linger_asks_to_be_woken ... ok
+test the_wire_names_follow_the_state ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/plan.rs (target/debug/build/sx-ui-host/4be7021865775a5c/out/plan-4be7021865775a5c)
+
+running 3 tests
+test a_second_window_does_not_redraw_the_first ... ok
+test plan_wake_table ... ok
+test a_window_keeps_its_earliest_request ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/sx-ui-kit/a905918d1d6313ab/out/sx_ui_kit-a905918d1d6313ab)
+
+running 163 tests
+test fonts::tests::bundled_set_is_the_adr_0013_set ... ok
+test a11y::tests::valid_ids_are_accepted ... ok
+test a11y::tests::make_id_normalises ... ok
+test a11y::tests::invalid_ids_are_rejected ... ok
+test fonts::tests::os_hint_and_modifier_labels ... ok
+test fonts::tests::a_weight_without_a_face_maps_to_the_nearest ... ok
+test gradient::tests::colours_interpolate_in_srgb ... ok
+test gradient::tests::t_runs_along_the_135_degree_line ... ok
+test fonts::tests::stacks_put_bundled_faces_in_the_right_place ... ok
+test gradient::tests::the_mesh_runs_from_start_to_end_with_a_soft_edge ... ok
+test gradient::tests::render_fill_chooses_mesh_or_rect ... ok
+test fonts::tests::default_egui_fonts_lack_arabic ... ok
+test icons::tests::generated_icons_are_up_to_date ... ok
+test fonts::tests::every_script_has_glyphs ... ok
+test icons::tests::names_are_unique_and_match_the_enum ... ok
+test icons::tests::variant_names ... ok
+test shadow::tests::a_frame_shadow_keeps_the_visible_extent ... ok
+test shadow::tests::a_negative_spread_shrinks_the_shadow ... ok
+test icons::tests::tintable_svg_has_no_current_color ... ok
+test shadow::tests::the_light_theme_uses_its_own_shadows ... ok
+test theme::accent::tests::accent_end_is_ninety_percent_per_channel ... ok
+test theme::accent::tests::accent_foreground_follows_the_contrast_rule ... ok
+test theme::accent::tests::derived_shades_use_the_design_percentages ... ok
+test theme::accent::tests::wcag_reference_values ... ok
+test theme::tests::apply_sets_visuals_text_styles_and_spacing ... ok
+test theme::tests::dimensions_match_the_design_file ... ok
+test fonts::tests::arabic_text_is_shaped_not_just_mapped ... ok
+test theme::tests::no_colour_failed_to_parse ... ok
+test theme::tests::palettes_match_the_design_file ... ok
+test theme::tests::parser_edge_cases ... ok
+test theme::tests::generated_theme_is_up_to_date ... ok
+test theme::tests::shadows_match_the_design_file ... ok
+test theme::tests::text_styles_carry_the_weight_of_their_token ... ok
+test theme::tests::type_scale_matches_the_design_file ... ok
+test widgets::buttons::tests::a_plain_label_gets_only_the_padding ... ok
+test widgets::buttons::tests::the_parts_follow_each_other_with_the_button_gap ... ok
+test widgets::buttons::tests::the_small_button_has_its_own_metrics ... ok
+test widgets::canvas_tests::checkerboard_alternates_and_is_clipped ... ok
+test widgets::canvas_tests::image_lands_at_offset_and_zoom ... ok
+test widgets::canvas_tests::canvas_publishes_its_id_and_fills_the_space ... ok
+test widgets::confirm::tests::cancel_answers_only_when_it_is_set ... ok
+test widgets::confirm::tests::the_focus_goes_to_the_named_button_on_open_only ... ok
+test widgets::grid_list::tests::the_cells_of_a_row_are_where_the_electron_picture_has_them ... ok
+test widgets::input::tests::delta_follows_the_pressed_keys ... ok
+test fonts::tests::the_system_face_draws_the_weights_too ... ok
+test fonts::tests::heavier_weights_draw_wider_text ... ok
+test theme::tests::apply_makes_the_weight_families_usable ... ok
+test icons::tests::named_icons_cover_the_extra_lucide_glyphs ... ok
+test widgets::canvas_tests::the_picture_lands_on_whole_device_pixels ... ok
+test widgets::kit_tests::autocomplete_suggests_and_picks ... ok
+test widgets::kit_tests::context_menu_opens_and_picks ... ok
+test widgets::kit_tests::capsule_separator_and_switch_row ... ok
+test widgets::kit_tests::icon_button_disabled ... ok
+test widgets::kit_tests::color_input_parses_hex ... ok
+test widgets::kit_tests::icon_button_role_name_id_click_and_keyboard ... ok
+test widgets::kit_tests::dialog_click ... ok
+test icons::tests::every_icon_rasterises_to_visible_pixels ... ok
+test widgets::kit_tests::dialog_keyboard ... ok
+test widgets::kit_tests::dialog_roles ... ok
+test widgets::kit_tests::menu_default_command_holds_the_focus_and_dividers_are_nine_pixels ... ok
+test widgets::kit_tests::icon_button_tooltip_has_shortcut ... ok
+test widgets::kit_tests::menu_click ... ok
+test widgets::kit_tests::number_field_arrow_keys ... ok
+test widgets::kit_tests::number_field_disabled ... ok
+test icons::tests::bundled_icons_mirror_the_design_folder ... ok
+test widgets::kit_tests::list_rows_with_a_detail_are_two_lines_high_and_read_both_lines ... ok
+test widgets::kit_tests::menu_keyboard ... ok
+test widgets::kit_tests::number_field_publishes_range ... ok
+test widgets::kit_tests::menu_roles_and_state ... ok
+test widgets::kit_tests::number_field_nan ... ok
+test widgets::kit_tests::number_field_commit_clamps_and_reverts ... ok
+test widgets::kit_tests::number_field_reports_a_spinner_step_as_changed ... ok
+test widgets::kit_tests::number_field_keeps_typed_text_while_the_window_is_unfocused ... ok
+test widgets::kit_tests::password_field_hides_value ... ok
+test widgets::kit_tests::number_field_spinner_buttons ... ok
+test widgets::kit_tests::select_disabled_empty_and_stale ... ok
+test widgets::kit_tests::radio_group_roles_and_click ... ok
+test widgets::kit_tests::select_keyboard ... ok
+test widgets::kit_tests::single_radio ... ok
+test widgets::kit_tests::radio_group_arrow_keys ... ok
+test widgets::kit_tests::slider_disabled_and_nan ... ok
+test widgets::kit_tests::select_disabled_option_is_not_picked ... ok
+test widgets::kit_tests::slider_publishes_value ... ok
+test widgets::kit_tests::tabs_empty_and_stale ... ok
+test widgets::kit_tests::slider_drag ... ok
+test widgets::kit_tests::slider_reports_a_key_move_as_changed ... ok
+test widgets::kit_tests::tabs_roles_and_click ... ok
+test widgets::kit_tests::text_field_disabled ... ok
+test widgets::kit_tests::select_reports_a_new_choice_as_changed ... ok
+test widgets::kit_tests::tabs_keyboard ... ok
+test widgets::logic_tests::clamp_number_cases ... ok
+test widgets::logic_tests::commit_number_cases ... ok
+test widgets::logic_tests::cycle_index_cases ... ok
+test widgets::logic_tests::find_by_prefix_cases ... ok
+test widgets::logic_tests::decimals_and_formatting ... ok
+test widgets::logic_tests::filter_suggestions_cases ... ok
+test widgets::logic_tests::slider_math ... ok
+test widgets::logic_tests::hex_colors ... ok
+test widgets::logic_tests::parse_number_cases ... ok
+test widgets::logic_tests::step_enabled_cases ... ok
+test widgets::logic_tests::step_index_cases ... ok
+test widgets::logic_tests::step_number_cases ... ok
+test widgets::logic_tests::tooltip_text_cases ... ok
+test widgets::overlay_card::tests::head_and_foot_have_the_design_heights ... ok
+test widgets::overlay_card::tests::the_body_cap_follows_the_window_height ... ok
+test widgets::overlay_card::tests::tiles_follow_their_tone ... ok
+test widgets::kit_tests::slider_keyboard ... ok
+test widgets::ported_tests::accent_foreground_and_default ... ok
+test widgets::pickers_tests::swatch_row_picks_a_colour ... ok
+test widgets::ported_tests::clamp_number_cases ... ok
+test widgets::ported_tests::hint_text_sources ... ok
+test widgets::ported_tests::next_index_edges ... ok
+test widgets::ported_tests::place_hint_cases ... ok
+test widgets::ported_tests::progress_fraction_clamps ... ok
+test widgets::kit_tests::select_opens_and_picks ... ok
+test widgets::ported_tests::split_hint_cases ... ok
+test widgets::kit_tests::text_field_types ... ok
+test widgets::ported_tests::toolbar_click_and_disabled ... ok
+test widgets::ported_tests::tooltip_text_joins_label_and_shortcut ... ok
+test widgets::kit_tests::virtual_list_draws_only_visible_rows ... ok
+test widgets::ported_tests::trap_wraps_at_both_ends ... ok
+test widgets::ported_tests::tree_selection_and_filter ... ok
+test widgets::pickers_tests::choice_grid_reports_the_clicked_cell ... ok
+test widgets::segmented::tests::the_icon_and_the_label_are_centred_together ... ok
+test widgets::segmented::tests::three_segments_share_a_400_px_frame ... ok
+test widgets::ported_tests::text_area_read_only_keeps_text ... ok
+test widgets::tests::active_button_is_the_accent_gradient ... ok
+test widgets::tests::button_sizes_follow_the_kit ... ok
+test widgets::tests::danger_button_is_red_with_white_text ... ok
+test widgets::tests::checkbox_box_look ... ok
+test widgets::tests::button_has_author_id_label_and_clicks ... ok
+test widgets::tests::default_button_states ... ok
+test widgets::tests::disabled_is_forty_percent ... ok
+test widgets::ported_tests::list_box_click_and_arrows ... ok
+test widgets::tests::ghost_buttons_fill_only_on_hover ... ok
+test widgets::tests::empty_label_button ... ok
+test widgets::pickers_tests::color_panel_reports_recent_picks ... ok
+test widgets::tests::checkbox_label_gap_is_ten ... ok
+test widgets::tests::disabled_toggle_keeps_value ... ok
+test widgets::tests::progress_math_edges ... ok
+test widgets::tests::progress_bar_values ... ok
+test widgets::tests::radio_ring_and_dot ... ok
+test widgets::tests::plain_button_has_fourteen_pixel_padding ... ok
+test widgets::tests::subtle_button ... ok
+test widgets::tests::switch_track_look ... ok
+test widgets::tests::task_buttons ... ok
+test widgets::tests::the_danger_button_has_the_red_tints_of_the_css ... ok
+test widgets::tests::tiles_have_the_design_radius_and_glyph ... ok
+test widgets::tests::tinted_danger_button ... ok
+test widgets::tests::toggle_geometry_follows_the_kit ... ok
+test widgets::tests::toggle_look_follows_state_and_mode ... ok
+test widgets::tests::toolbar_tool_button ... ok
+test widgets::ported_tests::settings_navigation_filters ... ok
+test widgets::tests::disabled_button_ignores_clicks ... ok
+test widgets::tests::small_button_width_counts_the_border ... ok
+test widgets::tool_frame::tests::the_panes_have_the_old_widths_and_paddings ... ok
+test widgets::tests::overlay_card_escape_cancels ... ok
+test widgets::tool_frame::tests::a_choice_is_a_radio_group ... ok
+test widgets::tool_frame::tests::a_wide_rows_controls_are_8_apart_and_its_slider_row_is_one_line ... ok
+test widgets::tests::toggle_roles_and_state ... ok
+test widgets::tool_frame::tests::a_row_stacks_in_a_narrow_card_only ... ok
+test widgets::tests::overlay_card_close_button_reports_close ... ok
+test widgets::kit_tests::text_field_edge_texts ... ok
+
+test result: ok. 163 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/dialog_parity.rs (target/debug/build/sx-ui-kit/55fce50a7964c28e/out/dialog_parity-55fce50a7964c28e)
+
+running 12 tests
+test a_tall_card_without_a_footer_is_not_cut_short ... ok
+test the_card_has_the_strong_border_and_the_large_shadow ... ok
+test the_popup_has_twelve_pixels_of_room_and_the_medium_shadow ... ok
+test the_head_and_the_answers_follow_the_card_geometry ... ok
+test the_card_node_has_the_rectangle_of_the_card ... ok
+test a_long_subtitle_wraps_and_the_head_grows_with_it ... ok
+test tab_wraps_inside_the_card ... ok
+test a_dismiss_proof_card_ignores_escape_and_the_scrim ... ok
+test escape_answers_the_cancel_button ... ok
+test the_named_button_has_the_focus_and_enter_presses_it ... ok
+test without_a_named_button_the_card_has_the_focus_and_enter_does_nothing ... ok
+test the_scrim_cancels_and_the_card_does_not ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/dialog_window.rs (target/debug/build/sx-ui-kit/442e2f6083917746/out/dialog_window-442e2f6083917746)
+
+running 11 tests
+test a_head_without_a_tile_starts_its_text_at_the_left_padding ... ok
+test a_dialog_without_a_head_starts_its_body_at_the_top ... ok
+test a_four_line_head_with_an_empty_body_keeps_the_footer_inside_the_window ... ok
+test a_dialog_without_a_footer_paints_no_band_and_no_buttons ... ok
+test escape_cancels_only_a_dismissable_dialog ... ok
+test a_long_head_text_wraps_and_pushes_the_body_down ... ok
+test the_default_button_has_the_focus_but_no_ring_until_a_key_is_pressed ... ok
+test the_footer_is_pinned_to_the_bottom_and_its_buttons_end_20_px_from_the_right ... ok
+test a_head_with_a_subtitle_is_as_tall_as_the_tile ... ok
+test the_head_is_68_px_with_the_tile_and_the_title_and_the_body_follows_it ... ok
+test a_tall_body_scrolls_and_the_footer_stays_in_the_window ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/empty_block.rs (target/debug/build/sx-ui-kit/3393df4fd42707bc/out/empty_block-3393df4fd42707bc)
+
+running 2 tests
+test a_block_without_a_hint_ends_under_its_title ... ok
+test the_empty_block_has_the_kit_padding_gaps_and_glyph_size ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/fonts.rs (target/debug/build/sx-ui-kit/587e9c6c2ca0b6e2/out/fonts-587e9c6c2ca0b6e2)
+
+running 1 test
+test the_system_font_is_not_copied_to_the_heap ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/kit_parity.rs (target/debug/build/sx-ui-kit/cdbb3924566744a5/out/kit_parity-cdbb3924566744a5)
+
+running 68 tests
+test a_card_can_have_its_own_padding ... ok
+test a_capsule_is_22_px_high_with_9_px_padding ... ok
+test a_capsule_with_an_icon_has_the_glyph_6_px_before_the_text ... ok
+test a_card_has_16_px_of_padding_and_8_px_corners ... ok
+test a_big_button_has_the_tile_the_title_the_line_and_the_key_cap_of_the_old_card ... ok
+test a_card_keeps_its_rows_12_px_apart ... ok
+test a_banner_has_the_tone_border_fill_and_an_18_px_icon ... ok
+test a_card_heading_has_an_18_px_icon_a_15_px_title_and_the_old_spacing ... ok
+test a_checkbox_row_is_18_px_high ... ok
+test a_disabled_number_field_keeps_its_border_and_takes_the_disabled_fill ... ok
+test a_colour_input_is_one_picker_frame_with_the_swatch_the_hex_and_a_chevron ... ok
+test a_flush_mono_list_has_rows_on_its_border_and_words_in_monospace ... ok
+test a_checked_checkbox_has_no_ring_around_the_accent_fill ... ok
+test a_checked_checkbox_paints_a_tick_in_the_accent_ink_and_no_dot ... ok
+test a_filling_text_area_has_the_grip_and_it_resizes ... ok
+test a_field_puts_its_label_6_px_above_the_control_and_its_hint_6_px_under_it ... ok
+test a_full_width_button_centres_its_label ... ok
+test a_drop_zone_has_a_dashed_border_a_28_px_icon_and_centred_text ... ok
+test a_list_box_has_the_inset_frame_the_padding_and_the_row_gap ... ok
+test a_list_row_is_34_px_high_with_10_px_padding ... ok
+test a_mono_box_has_the_inset_look ... ok
+test a_number_field_centres_its_number ... ok
+test a_menu_row_is_30_px_high_and_the_hovered_row_has_the_accent_gradient ... ok
+test a_mono_fields_placeholder_is_monospace ... ok
+test a_number_field_draws_its_unit_inside_the_frame_before_the_spin_column ... ok
+test a_kv_grid_has_a_180_px_label_column_a_14_px_gap_and_6_px_rows ... ok
+test a_number_field_is_34_px_high ... ok
+test a_mono_field_has_12_px_monospace_text_in_the_plain_frame ... ok
+test a_number_fields_spin_buttons_sit_inside_its_frame ... ok
+test a_scroll_area_does_not_fade_its_edge ... ok
+test a_row_card_has_twelve_px_of_padding_and_its_parts_twelve_px_apart ... ok
+test a_number_field_prints_the_shortest_form_of_its_value ... ok
+test a_progress_bar_is_a_pressed_track_with_a_gradient_fill ... ok
+test a_slider_has_a_pressed_track_a_gradient_fill_and_a_white_thumb ... ok
+test a_short_text_area_is_as_high_as_it_is_told ... ok
+test a_filling_list_takes_the_room_it_is_given ... ok
+test a_navigation_row_with_an_icon_paints_it_inside_the_row ... ok
+test a_number_field_keeps_its_typed_text_when_another_field_is_clicked ... ok
+test a_select_and_a_button_are_34_px_high_with_their_text_centred ... ok
+test a_segmented_control_ignores_the_arrow_keys ... ok
+test a_status_bar_can_start_with_an_icon ... ok
+test a_success_badge_is_green_ink_on_a_light_green_pill ... ok
+test a_text_area_has_the_padding_and_the_line_of_the_old_textarea ... ok
+test a_text_area_shows_a_resize_grip_in_its_bottom_right_corner ... ok
+test a_text_area_is_at_least_80_high ... ok
+test a_status_bar_is_32_px_high_with_a_top_line_and_12_px_text ... ok
+test a_text_field_centres_its_text ... ok
+test a_text_field_is_34_px_high ... ok
+test a_text_area_frame_is_exactly_as_wide_as_asked ... ok
+test a_select_pads_its_text_and_cuts_a_long_one_with_an_ellipsis ... ok
+test an_unchecked_checkbox_is_a_16_px_empty_box ... ok
+test a_tree_child_row_has_the_vertical_guide_line ... ok
+test the_classic_scroll_bar_track_has_a_line_at_each_side ... ok
+test the_accent_and_outline_pills_have_their_own_look ... ok
+test the_classic_scroll_bar_has_a_15_px_track_and_an_8_px_handle ... ok
+test field_frames_are_filled_with_the_control_background ... ok
+test a_switch_rows_long_label_wraps ... ok
+test dragging_the_grip_resizes_the_text_area_down_to_its_rows ... ok
+test the_selected_list_row_has_the_tint_and_a_3_px_accent_bar ... ok
+test the_settings_page_shows_its_scroll_bar_when_the_content_overflows ... ok
+test the_toolbar_band_is_its_row_the_padding_and_the_line ... ok
+test the_label_roles_use_the_weights_of_the_design ... ok
+test the_primary_big_button_is_the_accent_card_with_a_white_tile ... ok
+test settings_navigation_rows_have_the_electron_heights_gaps_and_indent ... ok
+test the_settings_navigation_scrolls_and_shows_its_scroll_bar ... ok
+test option_cards_follow_the_design_grid ... ok
+test the_settings_navigation_rows_are_regular ... ok
+test the_navigation_column_scrolls_as_a_whole_with_a_10_px_gap_under_the_search_box ... ok
+
+test result: ok. 68 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/region_frame.rs (target/debug/build/sx-ui-kit/9bd8ab94bf7c8905/out/region_frame-9bd8ab94bf7c8905)
+
+running 1 test
+test the_region_frame_is_dashed_on_all_four_sides ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/repaint.rs (target/debug/build/sx-ui-kit/e8e8f2bab59cd1fc/out/repaint-e8e8f2bab59cd1fc)
+
+running 6 tests
+test an_animation_wants_a_frame_after_its_period ... ok
+test an_indeterminate_progress_bar_asks_for_its_sweep ... ok
+test a_pass_that_asks_for_nothing_wants_no_frame ... ok
+test a_determinate_progress_bar_asks_for_no_frame ... ok
+test a_deadline_wants_one_frame_then_and_the_earlier_ask_wins ... ok
+test an_intent_or_a_change_wants_the_next_frame ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/select_popup.rs (target/debug/build/sx-ui-kit/c441e3259aacc7e6/out/select_popup-c441e3259aacc7e6)
+
+running 2 tests
+test a_select_popup_scrolls_inside_the_window_height_minus_two_space_8 ... ok
+test a_select_with_40_options_opens_a_popup_that_fits_the_window ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/thumb.rs (target/debug/build/sx-ui-kit/8b6ea3e83b0bafd0/out/thumb-8b6ea3e83b0bafd0)
+
+running 5 tests
+test a_decoded_picture_costs_four_bytes_a_pixel ... ok
+test forget_owner_drops_only_that_windows_entries ... ok
+test asking_for_an_entry_again_protects_it ... ok
+test over_the_budget_the_oldest_entry_is_evicted_and_forgotten ... ok
+test the_cache_of_a_context_is_one_shared_cache ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/viewport.rs (target/debug/build/sx-ui-kit/45e93617eff9a057/out/viewport-45e93617eff9a057)
+
+running 3 tests
+test a_window_that_does_not_exist_is_created_hidden_and_drawn_by_the_next_pass ... ok
+test a_window_made_before_its_content_is_kept_hidden_until_the_content_pass_shows_it ... ok
+test an_embedded_viewport_is_drawn_at_once ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/waker.rs (target/debug/build/sx-ui-kit/5060c70d845b53c5/out/waker-5060c70d845b53c5)
+
+running 6 tests
+test a_wake_reaches_the_ui_and_a_delayed_wake_carries_its_delay ... ok
+test a_retargeted_waker_reaches_only_its_new_target ... ok
+test wake_and_want_raises_one_ui_request ... ok
+test the_waker_works_as_the_set_waker_closure_of_the_features ... ok
+test wake_after_the_context_is_gone_does_nothing_and_does_not_panic ... ok
+test a_wake_raises_a_repaint_request_on_a_real_context ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_control
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_e2e_client
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_shell
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_shell_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_ui_host
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_ui_kit
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

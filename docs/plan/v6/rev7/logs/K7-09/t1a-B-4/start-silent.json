@@ -1,0 +1,102 @@
+{
+  "commit": "B",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "Finder",
+        "cpu_percent": 49.6,
+        "pid": 513
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 22.6,
+        "pid": 200
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 14.2,
+        "pid": 668
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 14.1,
+        "pid": 669
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 11.8,
+        "pid": 0
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 1,
+    "uptime": "13:46  up 2 days,  5:59, 2 users, load averages: 7.13 8.33 10.74"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "T3a": 229.095375,
+    "T3f": 0.19,
+    "cpu_5s_ms": 190.0,
+    "mark_ms": 229.095375
+  },
+  "median": {
+    "T3a": 211.398958,
+    "T3f": 0.18,
+    "cpu_5s_ms": 180.0,
+    "mark_ms": 211.398958
+  },
+  "min": {
+    "T3a": 204.346334,
+    "T3f": 0.17,
+    "cpu_5s_ms": 170.0,
+    "mark_ms": 204.346334
+  },
+  "notes": [
+    "one start before the runs was discarded: the first launch of a new binary is slow"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T3a": 211.398958,
+    "T3f": 0.18,
+    "cpu_5s_ms": 180.0,
+    "mark_ms": 211.398958
+  },
+  "p95": {
+    "T3a": 229.095375,
+    "T3f": 0.19,
+    "cpu_5s_ms": 190.0,
+    "mark_ms": 229.095375
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 211.398958,
+        "T3f": 0.17,
+        "cpu_5s_ms": 170.0,
+        "mark_ms": 211.398958
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 229.095375,
+        "T3f": 0.19,
+        "cpu_5s_ms": 190.0,
+        "mark_ms": 229.095375
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 204.346334,
+        "T3f": 0.18,
+        "cpu_5s_ms": 180.0,
+        "mark_ms": 204.346334
+      }
+    }
+  ],
+  "scenario": "start-silent"
+}

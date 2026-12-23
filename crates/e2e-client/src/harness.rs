@@ -24,6 +24,51 @@ pub fn wait_for<T>(timeout: Duration, label: &str, mut read: impl FnMut() -> Opt
     }
 }
 
+/// The physical footprint of the process in MiB: the `Footprint: 50 MB` of `footprint -p <pid>`.
+pub fn footprint_mib(pid: u32) -> Result<f64, String> {
+    let out = std::process::Command::new("footprint")
+        .args(["-p", &pid.to_string()])
+        .output()
+        .map_err(|e| format!("cannot run footprint: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    // The headline names the total and its unit
+    let rest = text
+        .lines()
+        .find_map(|line| line.split("Footprint:").nth(1))
+        .ok_or(format!("footprint printed no total: {text}"))?;
+    let mut words = rest.split_whitespace();
+    let number: f64 = words
+        .next()
+        .and_then(|n| n.parse().ok())
+        .ok_or(format!("no number in `{rest}`"))?;
+    // `footprint` prints KB, MB or GB
+    match words.next() {
+        Some("KB") => Ok(number / 1024.0),
+        Some("MB") => Ok(number),
+        Some("GB") => Ok(number * 1024.0),
+        other => Err(format!("unknown unit {other:?} in `{rest}`")),
+    }
+}
+
+/// The category lines of `footprint -p <pid>` (what kind of memory the process holds), for the report of a run: the table under
+/// the headline, one row per category with its dirty size.
+pub fn footprint_categories(pid: u32) -> String {
+    let out = std::process::Command::new("footprint")
+        .args(["-p", &pid.to_string()])
+        .output();
+    let text = out
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    // The rows follow the `Dirty Clean ...` header; the first ten are the biggest
+    text.lines()
+        .skip_while(|line| !line.contains("Category"))
+        .skip(2)
+        .take(10)
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// The app's own reading of the macOS Input Monitoring grant (the checklist row `permission:input-monitoring`, filled by the
 /// start-up `permissions.refresh` from the same `CGPreflightListenEventAccess` call the mouse hook makes): true when it is
 /// granted, false when it is missing or cannot be verified.

@@ -105,6 +105,81 @@ pub fn gpu_options() -> ui_host::egui_wgpu::WgpuConfiguration {
     }
 }
 
+/// How long the UI stack outlives the last window (plan v7 decision D-16).
+#[cfg(feature = "host-own")]
+const UI_LINGER: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Turns the lifecycle of the UI stack on for the own host. The e2e build keeps the stack Up with `SHAREX_E2E_UI=always`, so
+/// every suite that is not about the lifecycle keeps its windows, and shortens the linger with `SHAREX_UI_LINGER_MS`. Returns
+/// the options and, in the e2e build, the cell `ui.state` reads (the release build has no control channel).
+#[cfg(feature = "host-own")]
+fn with_ui_lifecycle(
+    mut native: ui_host::NativeOptions,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> (ui_host::NativeOptions, UiStateHandle) {
+    // The cell starts as the lifecycle starts: the stack is being built
+    #[cfg(feature = "e2e")]
+    let cell = Arc::new(sx_control::ui_state::UiStateCell::new(
+        sx_control::ui_state::UiState::Warming,
+    ));
+    #[cfg(not(feature = "e2e"))]
+    let cell = ();
+    #[cfg(feature = "e2e")]
+    // `always` keeps the stack for the life of the process, as eframe does: the suites that do not test the lifecycle ask for it
+    if env("SHAREX_E2E_UI").as_deref() == Some("always") {
+        cell.set(sx_control::ui_state::UiState::Up);
+        // The options go back as they are
+        return (native, cell);
+    }
+    // The e2e build may shorten the linger; the release build never reads the variable
+    #[cfg(feature = "e2e")]
+    let linger = env("SHAREX_UI_LINGER_MS")
+        .and_then(|value| value.parse::<u64>().ok())
+        .map_or(UI_LINGER, std::time::Duration::from_millis);
+    #[cfg(not(feature = "e2e"))]
+    let linger = {
+        // Only the e2e build reads the environment
+        let _ = env;
+        UI_LINGER
+    };
+    // The state goes to the control channel's cell by its name
+    #[cfg(feature = "e2e")]
+    let observer: Option<Arc<dyn Fn(&'static str) + Send + Sync>> = {
+        let observer_cell = Arc::clone(&cell);
+        Some(Arc::new(move |name| {
+            // One arm per name the loop publishes
+            observer_cell.set(match name {
+                "down" => sx_control::ui_state::UiState::Down,
+                "warming" => sx_control::ui_state::UiState::Warming,
+                "linger" => sx_control::ui_state::UiState::Linger,
+                _ => sx_control::ui_state::UiState::Up,
+            });
+        }))
+    };
+    // The release build has nobody to tell
+    #[cfg(not(feature = "e2e"))]
+    let observer = None;
+    // The e2e counter `gpu_surface_created` counts the devices the loop creates
+    #[cfg(feature = "e2e")]
+    let gpu_created: Option<Arc<dyn Fn() + Send + Sync>> =
+        Some(Arc::new(|| counters::bump("gpu_surface_created")));
+    #[cfg(not(feature = "e2e"))]
+    let gpu_created = None;
+    native.ui_lifecycle = Some(ui_host::UiLifecycle {
+        linger,
+        observer,
+        gpu_created,
+    });
+    (native, cell)
+}
+
+/// What the control channel reads the state of the UI stack from: the cell of the e2e build, nothing in a release build.
+#[cfg(all(feature = "host-own", feature = "e2e"))]
+type UiStateHandle = Arc<sx_control::ui_state::UiStateCell>;
+/// What the control channel reads the state of the UI stack from: the cell of the e2e build, nothing in a release build.
+#[cfg(all(feature = "host-own", not(feature = "e2e")))]
+type UiStateHandle = ();
+
 /// Runs the app until it quits and returns the process exit code. `args` excludes the program name.
 pub fn run(args: &[String]) -> i32 {
     // The perf trace starts here, so every mark is the time since the app began
@@ -507,6 +582,13 @@ fn show(
     // The shell is built inside the window loop; its quit handle comes back here to tell a restart from a quit
     let quit_handle: Arc<std::sync::Mutex<Option<sx_shell::QuitIntent>>> = Arc::default();
     let quit_slot = Arc::clone(&quit_handle);
+    // The lifecycle of the UI stack (plan v7 card K7-09): on with the own host, off with eframe
+    #[cfg(feature = "host-own")]
+    #[cfg_attr(not(feature = "e2e"), allow(unused_variables))]
+    let (native, ui_state_for_control) = with_ui_lifecycle(native, &|key: &str| std::env::var(key).ok());
+    // With eframe the stack never goes down: the control channel always reads Up
+    #[cfg(all(feature = "e2e", not(feature = "host-own")))]
+    let ui_state_for_control: Arc<sx_control::ui_state::UiStateCell> = Arc::default();
     let result = ui_host::run_native(
         "ShareX",
         native,
@@ -761,6 +843,8 @@ fn show(
             #[cfg(feature = "e2e")]
             let hook = e2e::start(
                 ctx,
+                waker.clone(),
+                ui_state_for_control,
                 shell.quit_intent(),
                 &app_log,
                 e2e::TrayProbe {

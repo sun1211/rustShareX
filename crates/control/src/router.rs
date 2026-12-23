@@ -7,6 +7,7 @@
 use crate::bridge::UiBridge;
 use crate::counters;
 use crate::engine::EngineQueue;
+use crate::ui_state::{UI_DOWN, UiStateCell};
 use crate::wire::Handler;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -24,6 +25,8 @@ pub struct Router {
     engine: Arc<EngineQueue>,
     quit: Arc<dyn Fn(bool) + Send + Sync>,
     extension: Option<Extension>,
+    /// Where the UI stack is; an app with no lifecycle stays Up.
+    ui_state: Arc<UiStateCell>,
 }
 
 impl Router {
@@ -34,7 +37,15 @@ impl Router {
             engine,
             quit,
             extension: None,
+            ui_state: Arc::new(UiStateCell::default()),
         }
+    }
+
+    /// Lets the lifecycle of the UI stack drive `ui.state` and the `ui_down` answer (plan v7 card K7-09).
+    #[must_use]
+    pub fn with_ui_state(mut self, cell: Arc<UiStateCell>) -> Self {
+        self.ui_state = cell;
+        self
     }
 
     /// Lets the app answer the methods of its own groups (the tray menu), after the built-in groups.
@@ -51,8 +62,12 @@ impl Router {
         // Retry until idle or out of time
         loop {
             let mut busy = self.engine.busy()?;
-            // The UI counts as busy until its repaint delays are long and no input is queued
-            if !self.ui.settle(Duration::from_millis(50)) {
+            // A UI stack that is Down has no window, so it is idle by definition; otherwise the UI counts as busy until its
+            // repaint delays are long and no input is queued
+            let ui_idle = self.ui_state.get() == crate::ui_state::UiState::Down
+                || self.ui.settle(Duration::from_millis(50));
+            // A busy UI is named in the error
+            if !ui_idle {
                 // Name the windows that keep repainting, so a stuck dialog is visible in the error
                 let windows = self.ui.busy_viewports();
                 // No named window: the root UI itself
@@ -76,6 +91,14 @@ impl Router {
 
 impl Handler for Router {
     fn call(&self, method: &str, params: &Value) -> Result<Value, String> {
+        // `ui.state` always answers: it is how a test learns where the stack is
+        if method == "ui.state" {
+            return Ok(json!({ "state": self.ui_state.get().name() }));
+        }
+        // The rest of `ui.*` needs a window, and a stack that is Down has none
+        if method.starts_with("ui.") && self.ui_state.get() == crate::ui_state::UiState::Down {
+            return Err(UI_DOWN.to_owned());
+        }
         // The `ui.*` group has its own implementation
         if let Some(answer) = self.ui.call(method, params) {
             return answer;

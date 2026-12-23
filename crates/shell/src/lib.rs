@@ -79,18 +79,9 @@ impl Shell {
     ) -> Result<Self, PoolError> {
         // The waker is how a post from any thread becomes a frame; the shell keeps it, not the context
         let waker = UiWaker::from_context(ctx);
-        // A picture shown keeps only its texture: egui forgets the file's bytes and the decoded pixels once the texture exists
-        // (plan v6 card L1 (5); `ThumbCache` forgets the texture itself when the picture is evicted)
-        ctx.options_mut(|options| options.reduce_texture_memory = true);
         // Theme, icons and fonts once, at start-up
-        // Fonts first: `Theme::apply` installs the bundled faces when none were installed
-        sx_ui_kit::fonts::install_for_app(ctx, mapper);
         let theme = Theme::new(Mode::Dark, Accent::default_accent());
-        theme.apply(ctx);
-        sx_ui_kit::icons::install(ctx);
-        // The E2E build fixes scale and animation so screenshots repeat
-        #[cfg(feature = "e2e")]
-        determinism::apply(ctx);
+        Self::install_on(ctx, &theme, mapper);
         // Kernel and shell catalogs share one translator; the clash test in tests/areas.rs guards the bundled files
         let mut i18n = I18n::new();
         // Each bundled catalog is added under its own feature name
@@ -109,6 +100,52 @@ impl Shell {
             first_frame_hook: None,
             first_drawn: HashSet::new(),
         })
+    }
+
+    /// What every new context needs once: fonts, the theme, the icons, and the settings of the E2E build.
+    fn install_on(ctx: &Context, theme: &Theme, mapper: &dyn FileMapper) {
+        // A picture shown keeps only its texture (plan v6 card L1 (5))
+        ctx.options_mut(|options| options.reduce_texture_memory = true);
+        // Fonts first: `Theme::apply` installs the bundled faces when none were installed
+        sx_ui_kit::fonts::install_for_app(ctx, mapper);
+        theme.apply(ctx);
+        sx_ui_kit::icons::install(ctx);
+        // The E2E build fixes scale and animation so screenshots repeat
+        #[cfg(feature = "e2e")]
+        determinism::apply(ctx);
+    }
+
+    /// The UI stack goes Down (plan v7 card K7-09): every window's content drops what its pictures hold in `ctx`, the registry
+    /// forgets the native windows, and every waker is aimed at `wake`, the loop, so that a thread still reaches the logic when
+    /// no context exists. The thumbnails live in the context and go with it.
+    pub fn release_ui(&mut self, ctx: &Context, wake: &sx_ui_kit::waker::Target) {
+        // Each window that had a native window lets go of its pictures while the context that holds them is still there
+        for kind in self.core.release_all_windows() {
+            self.windows.release(kind, ctx);
+        }
+        // The context is about to go: nothing may keep it alive
+        self.waker.retarget(Arc::clone(wake));
+    }
+
+    /// The UI stack was built again (plan v7 card K7-09): the new context gets the fonts, theme and icons, the wakers repaint it,
+    /// and the main window, the root, exists again.
+    pub fn rebuild_ui(&mut self, ctx: &Context, mapper: &dyn FileMapper) {
+        Self::install_on(ctx, &self.theme, mapper);
+        self.core.show_main_again();
+        self.waker.retarget_context(ctx);
+    }
+
+    /// Whether a window other than the main one is wanted: one is open (the editor, a dialog, a toast), or the core asked for a
+    /// toast or dialog window that no pass has drawn yet. Either wants the UI stack.
+    #[must_use]
+    pub fn other_window_wanted(&self) -> bool {
+        // An open window, or a request for a parked one that waits for a pass
+        self.core
+            .viewports()
+            .open()
+            .iter()
+            .any(|kind| *kind != ViewportKind::Main)
+            || self.parked_waits_for_a_pass()
     }
 
     /// Switches every window to the dark or the light palette (the accent stays); the mode already shown changes nothing.

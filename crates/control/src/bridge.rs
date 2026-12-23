@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Name of the root viewport in the protocol.
@@ -51,7 +51,7 @@ type Nodes = Vec<(accesskit::NodeId, accesskit::Node)>;
 /// State shared between control threads and the UI thread.
 #[derive(Default)]
 struct Shared {
-    ctx: OnceLock<egui::Context>,
+    ctx: Mutex<Option<egui::Context>>,
     inject: Mutex<Vec<Inject>>,
     tree: Mutex<HashMap<egui::ViewportId, Nodes>>,
     // The node each viewport's latest pass gave the keyboard focus
@@ -387,8 +387,31 @@ impl UiBridge {
             shared: Arc::clone(&self.shared),
             running: Vec::new(),
         });
-        // A second install keeps the first context
-        let _ = self.shared.ctx.set(ctx.clone());
+        // The newest context is the one the control calls reach: a UI stack built again has a new one (plan v7 card K7-09)
+        if let Ok(mut slot) = self.shared.ctx.lock() {
+            *slot = Some(ctx.clone());
+        }
+    }
+
+    /// The UI stack goes Down: the bridge lets go of its context so the context can be dropped, and forgets the trees and
+    /// window facts of the windows that are gone.
+    pub fn release(&self) {
+        // The context goes first: a control call that arrives now answers "ui not ready"
+        if let Ok(mut slot) = self.shared.ctx.lock() {
+            *slot = None;
+        }
+        // Then the trees of the windows that are gone
+        if let Ok(mut tree) = self.shared.tree.lock() {
+            tree.clear();
+        }
+        // The focus of a window that is gone points at nothing
+        if let Ok(mut focus) = self.shared.focus.lock() {
+            focus.clear();
+        }
+        // The OS titles and sizes were read from windows that no longer exist
+        if let Ok(mut windows) = self.shared.windows.lock() {
+            windows.clear();
+        }
     }
 
     /// Gives a window its protocol name (the `ViewportKind::id` of the shell).
@@ -419,8 +442,9 @@ impl UiBridge {
     fn ctx(&self) -> Result<egui::Context, String> {
         self.shared
             .ctx
-            .get()
-            .cloned()
+            .lock()
+            .ok()
+            .and_then(|slot| slot.clone())
             .ok_or_else(|| "ui not ready".to_owned())
     }
 

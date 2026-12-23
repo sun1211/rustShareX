@@ -228,6 +228,16 @@ impl ShellCore {
         &self.viewports
     }
 
+    /// The UI stack goes Down: the registry forgets every native window and returns their kinds (plan v7 card K7-09).
+    pub fn release_all_windows(&mut self) -> Vec<ViewportKind> {
+        self.viewports.release_all()
+    }
+
+    /// The UI stack is built again: the root window, which is the main window, exists again.
+    pub fn show_main_again(&mut self) {
+        self.viewports.show(ViewportKind::Main);
+    }
+
     /// The clock the core runs on.
     pub fn now(&self) -> Duration {
         self.clock.now()

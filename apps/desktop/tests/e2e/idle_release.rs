@@ -9,10 +9,11 @@
 
 use serde_json::{Value, json};
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
 use sx_e2e_client::editor::{click_ed, ids, open_editor, wait_closed, write_png};
-use sx_e2e_client::harness::{screenshot_files, trigger_job, wait_for, when_idle};
+use sx_e2e_client::harness::{
+    footprint_categories, footprint_mib, screenshot_files, trigger_job, wait_for, when_idle,
+};
 use sx_e2e_client::session::{Session, SessionOptions};
 
 /// The plan's capture mix of §1.1 as (width, height, captures): 15 of 1080p, 15 of 4K, 5 of 5760 x 2160 (35 in all).
@@ -60,49 +61,6 @@ fn write_layout(dir: &Path) -> Result<(), String> {
     }
     let text = serde_json::to_string_pretty(&json!({ "displays": displays })).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("layout.json"), text).map_err(|e| e.to_string())
-}
-
-/// The physical footprint of the process in MiB: the `Footprint: 50 MB` of `footprint -p <pid>`.
-fn footprint_mib(pid: u32) -> Result<f64, String> {
-    let out = Command::new("footprint")
-        .args(["-p", &pid.to_string()])
-        .output()
-        .map_err(|e| format!("cannot run footprint: {e}"))?;
-    let text = String::from_utf8_lossy(&out.stdout).into_owned();
-    // The headline names the total and its unit
-    let rest = text
-        .lines()
-        .find_map(|line| line.split("Footprint:").nth(1))
-        .ok_or(format!("footprint printed no total: {text}"))?;
-    let mut words = rest.split_whitespace();
-    let number: f64 = words
-        .next()
-        .and_then(|n| n.parse().ok())
-        .ok_or(format!("no number in `{rest}`"))?;
-    // `footprint` prints KB, MB or GB
-    match words.next() {
-        Some("KB") => Ok(number / 1024.0),
-        Some("MB") => Ok(number),
-        Some("GB") => Ok(number * 1024.0),
-        other => Err(format!("unknown unit {other:?} in `{rest}`")),
-    }
-}
-
-/// The category lines of `footprint -p <pid>` (what kind of memory the process holds), for the report of a run: the table under
-/// the headline, one row per category with its dirty size.
-fn footprint_categories(pid: u32) -> String {
-    let out = Command::new("footprint").args(["-p", &pid.to_string()]).output();
-    let text = out
-        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-        .unwrap_or_default();
-    // The rows follow the `Dirty Clean ...` header; the first ten are the biggest
-    text.lines()
-        .skip_while(|line| !line.contains("Category"))
-        .skip(2)
-        .take(10)
-        .map(str::trim)
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 /// Runs `counts[i]` captures of display `i`, each to its end before the next starts; they only save their file.

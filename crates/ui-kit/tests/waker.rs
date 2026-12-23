@@ -99,3 +99,27 @@ fn the_waker_works_as_the_set_waker_closure_of_the_features() {
     handle.join().expect("the waking thread must not panic");
     assert_eq!(now.load(Ordering::SeqCst), 1);
 }
+
+/// Covers: [K7-09] a clone of the waker made before the UI stack went Down reaches the new target after `retarget`, and the old
+/// target is not called any more: a thread keeps its waker for the life of the process.
+#[test]
+fn a_retargeted_waker_reaches_only_its_new_target() {
+    let (waker, first, _later) = counting();
+    // The clone that a worker thread holds
+    let held_by_a_thread = waker.clone();
+    held_by_a_thread.wake();
+    assert_eq!(first.load(Ordering::SeqCst), 1);
+    // The stack goes Down and comes up again: every clone is aimed at the new target
+    let second = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&second);
+    waker.retarget(Arc::new(move |_| {
+        seen.fetch_add(1, Ordering::SeqCst);
+    }));
+    held_by_a_thread.wake();
+    assert_eq!(second.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        first.load(Ordering::SeqCst),
+        1,
+        "the old target was called after retarget"
+    );
+}

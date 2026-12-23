@@ -1,0 +1,27 @@
+   Compiling sx-ui-host-native v0.37.0 (/Users/tam/data/ai/shareX_Rust/vendor/ui-host-native)
+   Compiling sx-ui-host v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-host)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4m 43s
+     Running tests/e2e/ui_lifecycle.rs (target/e2e/build/sharex-desktop/4fbcc7a4eaf2679f/out/ui_lifecycle-4fbcc7a4eaf2679f)
+
+running 2 tests
+test a_tray_only_app_holds_no_ui_object ... 
+thread 'a_tray_only_app_holds_no_ui_object' (20506250) panicked at apps/desktop/tests/e2e/ui_lifecycle.rs:133:6:
+called `Result::unwrap()` on an `Err` value: "1 egui context(s) are alive while the UI stack is Down"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test open_then_close_ends_in_down_after_the_linger ... 
+thread 'open_then_close_ends_in_down_after_the_linger' (20506481) panicked at apps/desktop/tests/e2e/ui_lifecycle.rs:180:6:
+called `Result::unwrap()` on an `Err` value: "2 egui contexts are alive while the stack is Up, wanted 1"
+FAILED
+
+failures:
+
+failures:
+    a_tray_only_app_holds_no_ui_object
+    open_then_close_ends_in_down_after_the_linger
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 5 filtered out; finished in 2.73s
+
+error: test failed, to rerun pass `-p sharex-desktop --test ui_lifecycle`
+exit 101

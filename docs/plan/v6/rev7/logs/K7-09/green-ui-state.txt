@@ -1,0 +1,5 @@
+test a_router_without_a_lifecycle_reports_up ... ok
+test ui_state_answers_in_every_state_and_other_ui_methods_say_ui_down ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

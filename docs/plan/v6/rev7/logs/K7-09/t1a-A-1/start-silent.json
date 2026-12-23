@@ -1,0 +1,102 @@
+{
+  "commit": "A",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "Finder",
+        "cpu_percent": 65.6,
+        "pid": 513
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 23.0,
+        "pid": 200
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 17.0,
+        "pid": 0
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 12.7,
+        "pid": 669
+      },
+      {
+        "command": "fseventsd",
+        "cpu_percent": 6.1,
+        "pid": 130
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 1,
+    "uptime": "13:45  up 2 days,  5:57, 2 users, load averages: 8.96 8.64 11.02"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "T3a": 299.515125,
+    "T3f": 0.35,
+    "cpu_5s_ms": 350.0,
+    "mark_ms": 299.515125
+  },
+  "median": {
+    "T3a": 275.832875,
+    "T3f": 0.34,
+    "cpu_5s_ms": 340.0,
+    "mark_ms": 275.832875
+  },
+  "min": {
+    "T3a": 247.036334,
+    "T3f": 0.34,
+    "cpu_5s_ms": 340.0,
+    "mark_ms": 247.036334
+  },
+  "notes": [
+    "one start before the runs was discarded: the first launch of a new binary is slow"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T3a": 275.832875,
+    "T3f": 0.34,
+    "cpu_5s_ms": 340.0,
+    "mark_ms": 275.832875
+  },
+  "p95": {
+    "T3a": 299.515125,
+    "T3f": 0.35,
+    "cpu_5s_ms": 350.0,
+    "mark_ms": 299.515125
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 299.515125,
+        "T3f": 0.35,
+        "cpu_5s_ms": 350.0,
+        "mark_ms": 299.515125
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 247.036334,
+        "T3f": 0.34,
+        "cpu_5s_ms": 340.0,
+        "mark_ms": 247.036334
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 275.832875,
+        "T3f": 0.34,
+        "cpu_5s_ms": 340.0,
+        "mark_ms": 275.832875
+      }
+    }
+  ],
+  "scenario": "start-silent"
+}

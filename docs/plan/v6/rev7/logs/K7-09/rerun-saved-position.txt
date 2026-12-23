@@ -1,0 +1,6 @@
+test main_window_opens_at_the_saved_size_and_position ... FAILED
+saved position: the window is at (80, 140), expected (120, 140) (two points of rounding allowed)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 54 filtered out; finished in 1.17s
+test main_window_opens_at_the_saved_size_and_position ... FAILED
+saved position: the window is at (80, 140), expected (120, 140) (two points of rounding allowed)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 54 filtered out; finished in 0.65s

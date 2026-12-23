@@ -43,6 +43,10 @@ pub type WindowBuilderHook = Box<dyn FnOnce(egui::ViewportBuilder) -> egui::View
 
 type DynError = Box<dyn core::error::Error + Send + Sync>;
 
+/// How any thread asks the event loop for a pass of [`App::logic`] without holding an `egui::Context`: `None` asks for it
+/// now, `Some(delay)` after the delay. It works while the UI stack is Down, when no context of the UI exists (ShareX K7-09).
+pub type LoopWaker = std::sync::Arc<dyn Fn(Option<core::time::Duration>) + Send + Sync>;
+
 /// This is how your app is created.
 ///
 /// You can use the [`CreationContext`] to setup egui, restore state, setup OpenGL things, etc.
@@ -280,6 +284,44 @@ pub trait App {
     ///
     /// This function does not return a value. Any changes to the input should be made directly to `_raw_input`.
     fn raw_input_hook(&mut self, _ctx: &egui::Context, _raw_input: &mut egui::RawInput) {}
+
+    /// ShareX K7-09: whether any window is wanted now (the main window, a dialog, a toast, an overlay). While none is, and the
+    /// lifecycle of [`NativeOptions::ui_lifecycle`] is on, the loop lets the UI stack linger and then goes Down.
+    fn ui_wanted(&self) -> bool {
+        true
+    }
+
+    /// ShareX K7-09: whether the root window is to be shown once its first frame is out (the main window is wanted). A window
+    /// that is only the parent of a toast stays hidden.
+    fn ui_shows_root(&self) -> bool {
+        true
+    }
+
+    /// ShareX K7-09: whether something that must not be lost is open (an editor with unsaved work): the stack stays.
+    fn ui_held(&self) -> bool {
+        false
+    }
+
+    /// ShareX K7-09: the UI stack goes Down. `ctx` is the context that is about to be dropped: drop what holds its textures,
+    /// forget the thumbnails, stop every waker from reaching it and use `wake` instead, so that a thread still reaches
+    /// [`App::logic`] while no context of the UI exists.
+    fn ui_released(&mut self, _ctx: &egui::Context, _wake: &LoopWaker) {}
+
+    /// ShareX K7-09: the UI stack was built again with the new context `ctx`: fonts, theme and icons are installed on it here,
+    /// and the wakers aim at it again.
+    fn ui_built(&mut self, _ctx: &egui::Context) {}
+}
+
+/// The lifecycle of the UI stack (ShareX K7-09), see [`NativeOptions::ui_lifecycle`].
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone)]
+pub struct UiLifecycle {
+    /// How long the stack outlives the last window.
+    pub linger: core::time::Duration,
+    /// Told the name of the state (`down`, `warming`, `up`, `linger`) at every change, for `ui.state` of the control channel.
+    pub observer: Option<std::sync::Arc<dyn Fn(&'static str) + Send + Sync>>,
+    /// Told when the GPU device is created (the first surface of a stack does it), for the e2e counter `gpu_surface_created`.
+    pub gpu_created: Option<std::sync::Arc<dyn Fn() + Send + Sync>>,
 }
 
 /// Options controlling the behavior of a native window.
@@ -343,6 +385,10 @@ pub struct NativeOptions {
     /// When `true`, [`winit::platform::run_on_demand::EventLoopExtRunOnDemand`] is used.
     /// When `false`, [`winit::event_loop::EventLoop::run`] is used.
     pub run_and_return: bool,
+
+    /// ShareX K7-09: `Some` lets the loop take the UI stack down (no window, no GPU, no egui context) while the app wants no
+    /// window, and build it again when it does; `None` keeps the stack for the life of the process, as eframe does.
+    pub ui_lifecycle: Option<UiLifecycle>,
 
     /// Hook into the building of an event loop before it is run.
     ///
@@ -453,6 +499,8 @@ impl Clone for NativeOptions {
 
             persistence_path: self.persistence_path.clone(),
 
+            ui_lifecycle: self.ui_lifecycle.clone(),
+
             #[cfg(target_os = "android")]
             android_app: self.android_app.clone(),
 
@@ -475,6 +523,8 @@ impl Default for NativeOptions {
             renderer: Renderer::default(),
 
             run_and_return: true,
+
+            ui_lifecycle: None,
 
             #[cfg(any(feature = "glow", feature = "wgpu_no_default_features"))]
             event_loop_builder: None,

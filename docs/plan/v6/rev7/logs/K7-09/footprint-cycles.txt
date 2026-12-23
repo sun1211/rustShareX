@@ -1,0 +1,56 @@
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.95s
+     Running tests/e2e/ui_lifecycle.rs (target/e2e/build/sharex-desktop/4fbcc7a4eaf2679f/out/ui_lifecycle-4fbcc7a4eaf2679f)
+
+running 1 test
+test the_footprint_after_down_returns_near_the_start ... S0 categories:
+15 MB        0 B          0 B         11    Malloc Small
+1723 KB        0 B          0 B       1004    __DATA_DIRTY
+1565 KB        0 B          0 B       1024    __DATA
+1312 KB        0 B        64 KB         37    Untagged
+1264 KB        0 B          0 B       1070    __DATA_CONST
+896 KB        0 B          0 B         12    Malloc Metadata
+673 KB        0 B          0 B          1    page table
+447 KB        0 B          0 B        552    __AUTH
+432 KB        0 B          0 B         26    Stack
+224 KB        0 B          0 B          1    Malloc Tiny
+Up categories:
+21 MB        0 B      1152 KB         21    Malloc Small
+3888 KB        0 B          0 B         43    Untagged
+1851 KB        0 B          0 B       1004    __DATA_DIRTY
+1696 KB        0 B          0 B          5    Owned physical footprint (unmapped) (graphics)
+1693 KB        0 B          0 B       1024    __DATA
+1264 KB        0 B          0 B       1070    __DATA_CONST
+1072 KB        0 B          0 B          3    CG Image
+992 KB        0 B          0 B         12    Malloc Metadata
+736 KB        0 B       912 KB         49    IOAccelerator (graphics)
+673 KB        0 B          0 B          1    page table
+After categories:
+21 MB        0 B      1152 KB         21    Malloc Small
+2464 KB        0 B       352 KB         37    Untagged
+1851 KB        0 B          0 B       1004    __DATA_DIRTY
+1693 KB        0 B          0 B       1024    __DATA
+1264 KB        0 B          0 B       1070    __DATA_CONST
+1072 KB        0 B          0 B          3    CG Image
+992 KB        0 B          0 B         12    Malloc Metadata
+673 KB        0 B          0 B          1    page table
+527 KB        0 B          0 B        552    __AUTH
+400 KB        0 B          0 B         20    Stack
+footprint MiB: S0 24.0, Up 37.0, 30 s after Down 34.0
+cycle 2: Up 37.0, 20 s after Down 34.0
+cycle 3: Up 38.0, 20 s after Down 33.0
+
+thread 'the_footprint_after_down_returns_near_the_start' (20148045) panicked at apps/desktop/tests/e2e/ui_lifecycle.rs:296:6:
+called `Result::unwrap()` on an `Err` value: "30 s after Down the footprint is 34.0 MiB, S0 was 24.0: more than 6 MiB above"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    the_footprint_after_down_returns_near_the_start
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 81.18s
+
+error: test failed, to rerun pass `-p sharex-desktop --test ui_lifecycle`
+exit 101

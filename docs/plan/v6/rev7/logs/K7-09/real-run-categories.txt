@@ -1,0 +1,46 @@
+=== S0 phys_footprint_bytes=26035112
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+  16 MB        0 B          0 B         13    Malloc Small
+1739 KB        0 B          0 B       1004    __DATA_DIRTY
+1549 KB        0 B          0 B       1024    __DATA
+1312 KB        0 B        64 KB         33    Untagged
+1168 KB        0 B          0 B       1070    __DATA_CONST
+ 928 KB        0 B          0 B         12    Malloc Metadata
+ 641 KB        0 B          0 B          1    page table
+ 447 KB        0 B          0 B        552    __AUTH
+ 320 KB        0 B        32 KB         20    Stack
+ 272 KB        0 B          0 B          1    Malloc Tiny
+ 224 KB        0 B          0 B          1    Dispatch Continuations
+ 211 KB        0 B          0 B       2729    unused dyld shared cache area
+ 128 KB        0 B          0 B          1    Accelerate Framework
+ 112 KB        0 B          0 B          4    __TPRO_CONST
+  80 KB        0 B          0 B          4    IOAccelerator (graphics)
+  64 KB        0 B          0 B          2    IOAccelerator
+  48 KB        0 B          0 B          3    CoreAnimation
+  48 KB        0 B          0 B          3    IOKit
+  37 KB        0 B          0 B          1    __OBJC_RW
+  32 KB        0 B          0 B          1    Activity Tracing
+=== +70 s phys_footprint_bytes=38912960
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+  24 MB        0 B          0 B         21    Malloc Small
+2576 KB        0 B       352 KB         42    Untagged
+1951 KB        0 B          0 B       1009    __DATA_DIRTY
+1756 KB        0 B          0 B       1030    __DATA
+1184 KB        0 B          0 B       1076    __DATA_CONST
+1072 KB        0 B          0 B          3    CG Image
+ 992 KB        0 B          0 B         12    Malloc Metadata
+ 657 KB        0 B          0 B          1    page table
+ 640 KB        0 B          0 B         42    CoreAnimation
+ 591 KB        0 B          0 B        557    __AUTH
+ 384 KB        0 B          0 B          4    IOAccelerator (graphics)
+ 320 KB        0 B          0 B         18    Stack
+ 304 KB        0 B          0 B          5    CoreUI Image Data
+ 272 KB        0 B          0 B          1    Malloc Tiny
+ 256 KB        0 B          0 B          2    Accelerate Framework
+ 225 KB        0 B          0 B       2721    unused dyld shared cache area
+ 208 KB        0 B        32 KB          1    Dispatch Continuations
+ 112 KB        0 B          0 B          4    __TPRO_CONST
+  64 KB        0 B          0 B          2    IOAccelerator
+  48 KB        0 B          0 B          3    CoreGraphics

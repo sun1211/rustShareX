@@ -1,0 +1,102 @@
+{
+  "commit": "A",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "Finder",
+        "cpu_percent": 49.5,
+        "pid": 513
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 27.7,
+        "pid": 200
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 16.7,
+        "pid": 0
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 12.4,
+        "pid": 669
+      },
+      {
+        "command": "Code Helper",
+        "cpu_percent": 3.7,
+        "pid": 574
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 1,
+    "uptime": "13:46  up 2 days,  5:58, 2 users, load averages: 8.08 8.58 10.88"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "T3a": 237.852792,
+    "T3f": 0.36,
+    "cpu_5s_ms": 360.0,
+    "mark_ms": 237.852792
+  },
+  "median": {
+    "T3a": 222.953167,
+    "T3f": 0.33,
+    "cpu_5s_ms": 330.0,
+    "mark_ms": 222.953167
+  },
+  "min": {
+    "T3a": 191.526583,
+    "T3f": 0.33,
+    "cpu_5s_ms": 330.0,
+    "mark_ms": 191.526583
+  },
+  "notes": [
+    "one start before the runs was discarded: the first launch of a new binary is slow"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T3a": 222.953167,
+    "T3f": 0.33,
+    "cpu_5s_ms": 330.0,
+    "mark_ms": 222.953167
+  },
+  "p95": {
+    "T3a": 237.852792,
+    "T3f": 0.36,
+    "cpu_5s_ms": 360.0,
+    "mark_ms": 237.852792
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 237.852792,
+        "T3f": 0.36,
+        "cpu_5s_ms": 360.0,
+        "mark_ms": 237.852792
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 191.526583,
+        "T3f": 0.33,
+        "cpu_5s_ms": 330.0,
+        "mark_ms": 191.526583
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 222.953167,
+        "T3f": 0.33,
+        "cpu_5s_ms": 330.0,
+        "mark_ms": 222.953167
+      }
+    }
+  ],
+  "scenario": "start-silent"
+}

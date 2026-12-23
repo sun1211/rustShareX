@@ -1,0 +1,12 @@
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.05s
+
+     Running tests/resource.rs (/Users/tam/data/ai/shareX_Rust/target/debug/build/xtask/08da731f59043554/out/resource-08da731f59043554)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s
+
+     Running tests/resource_quiet.rs (/Users/tam/data/ai/shareX_Rust/target/debug/build/xtask/e0d5ffaa56173e83/out/resource_quiet-e0d5ffaa56173e83)
+
+running 0 tests
+
