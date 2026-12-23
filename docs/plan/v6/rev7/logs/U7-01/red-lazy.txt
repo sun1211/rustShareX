@@ -1,0 +1,12 @@
+error[E0599]: no method named `register_lazy` found for mutable reference `&mut WindowRegistry` in the current scope
+  --> crates/shell/tests/lazy_content.rs:51:10
+   |
+49 |     shell(&mut h)
+50 |         .windows_mut()
+51 |         .register_lazy(ViewportKind::Viewer, move || {
+--
+error[E0599]: no method named `register_lazy` found for mutable reference `&mut WindowRegistry` in the current scope
+  --> crates/shell/tests/lazy_content.rs:97:10
+   |
+95 |     shell
+96 |         .windows_mut()

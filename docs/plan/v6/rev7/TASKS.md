@@ -17,10 +17,10 @@ Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by 
 | BLOCKED | 0 | 3 | 0 | 1 |
 | DONE | 12 | 22 | 9 | 9 |
 | DROPPED | 0 | 1 | 2 | 0 |
-| NOT STARTED | 25 | 24 | 21 | 12 |
+| NOT STARTED | 25 | 24 | 21 | 11 |
 | NOT VERIFIED | 2 | 1 | 0 | 0 |
 | PARKED | 0 | 1 | 0 | 0 |
-| PARTIAL | 24 | 8 | 1 | 10 |
+| PARTIAL | 24 | 8 | 1 | 11 |
 | **Total** | 63 | 60 | 33 | 32 |
 
 ---
@@ -238,7 +238,7 @@ Columns as in Part B. `req` names the `RQ-*` ids of plan section 2. The order of
 | K7-07 | ShellCore/AppCore split (cont. U-12, U-13) | RQ-01, RQ-13, RQ-21 | Phase A checkpoint | PARTIAL | 2/5 | – | step 1 was done by v6 B2 (`bd4c7eef`); step 2 `ShowOverlay`/`HideOverlay` added; step 3 partly: `AppCore` in `sx-shell-core` owns show/hide, tray clicks, close hint, silent start, overlay wish (5 core tests + 2 wiring tests, red first, 2 break-its: `boundaries` red for egui, not `layers`); step 4 only the bounds/theme decisions ctx-free; NOT done: the pumps and capture requests in `DesktopApp::logic`, the `AppUi` split, `BoundsWatcher` into the core; 6 window suites 124 results green, real run wake 28.4 ms, T3e 88.2 ms, winlist identical; 14-suite parity and `--visual` NOT VERIFIED; evidence `logs/K7-07/`, REPORT.md K7-07 | D-06 fixed | – | – |
 | K7-08 | Own loop ui-host (cont. U-14 … U-17) | RQ-08, RQ-10, RQ-21 | K7-07 | PARTIAL | 3/4 | – | `vendor/ui-host-native` = a copy of eframe 0.37.0 + F7-01 (renamed, repaint table = `plan::Plan`), `crates/ui-host` (L4) re-exports it, `apps/desktop` feature `host-own`, `xtask e2e --host own`; plan tests red first + 2 break-its, host-flag test red first; ladder on host own: app_lifecycle 55, shell_main_window 12, settings_window 9, editor_window 3, capture_overlay 31, capture_hotkey 1, shell_toast 3, recording_bar 10, scrolling 6 green (first run 2 load flakes, rerun/wired run green); release host-own 42,553,936 B, winlist identical; NOT VERIFIED: `--visual --host own`, full suite, loop-level break-it, timing (machine load 38-161), RR-7; evidence `logs/K7-08/`, REPORT.md K7-08 | – | – |
 | K7-09 | Lifecycle, teardown, ui.state (cont. R-02, U-18, U-19) | RQ-01, RQ-12, RQ-13, RQ-20 | K7-08 | PARTIAL | 3/5 | – | `ui.state` + `ui_down` (3 control tests red first, break-it red), pure `step` (5 tests, break-it red), teardown/bring-up in the fork loop, shell `release_ui`/`rebuild_ui`; e2e `ui_lifecycle` on host own: 6 passed, 1 ignored; context-leak break-it red; release host-own tray footprint 40.6 → 26.1 MB (−14.5), wake 76 ms, hotkey 84 ms; **FAIL: footprint 70 s after the first window 40.8/41.4 MB vs S0 25.8 + 6 (GPU and context came back, Malloc Small +8 MB stays; D-15 for this criterion)**; NOT DONE: step 4 pre-warm hints, `ui_held` dirty probe; the saved-position case failed once on a one-display machine (display state, 3/3 green with two displays); evidence `logs/K7-09/`, `evidence/K7-09-real-run.sh`, REPORT.md K7-09 | – | – |
-| U7-01 | Main window family | RQ-04, RQ-11–13 | K7-09 | NOT STARTED | 0/3 | – | – | – | – |
+| U7-01 | Main window family | RQ-04, RQ-11–13 | K7-09 | PARTIAL | 2/3 | – | `register_lazy` + `observe_contents` in the shell registry, Main registered lazily (2 tests red first, break-it red, e2e built-once-per-Up case green); History/ImageHistory reverted to eager: their content keeps the followed wish (`seen_seq`), a rebuilt content would reopen a closed window (history suites 9 + 10 failed with it, green after the revert); NOT DONE: bounds in core, real runs (C7-01); evidence `logs/U7-01/`, REPORT.md U7-01 | – | – |
 | U7-02 | Settings and tool windows | RQ-08, RQ-21 | K7-09 | NOT STARTED | 0/3 | – | – | – | – |
 | U7-03 | Editor family | RQ-03, RQ-05 | K7-09, K7-02 | NOT STARTED | 0/3 | – | – | – | – |
 | U7-04 | Overlay from Down | RQ-14, RQ-20 | K7-09, F7-02, K7-01 | NOT STARTED | 0/3 | – | – | – | – |

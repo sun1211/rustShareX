@@ -295,16 +295,27 @@ pub fn install_main_window_with(
         // One catalog per feature
         shell.i18n_mut().add_lazy_resource("en", feature, ftl);
     }
-    // The window content draws the Main viewport
-    if let Err(error) = shell.windows_mut().register(
-        ViewportKind::Main,
+    // The e2e counters of the contents the shell builds and drops (row U7-01)
+    #[cfg(feature = "e2e")]
+    shell.windows_mut().observe_contents(|_kind, built| {
+        // One counter per direction
+        crate::counters::bump(if built {
+            "window_contents_built"
+        } else {
+            "window_contents_dropped"
+        });
+    });
+    // The window content draws the Main viewport; it is built when the window first needs it and dropped at its release
+    let main_capabilities = capabilities.clone();
+    // A duplicate registration is a wiring bug; say so
+    if let Err(error) = shell.windows_mut().register_lazy(ViewportKind::Main, move || {
         Box::new(MainWindow::with_parts(HostParts {
-            capabilities: capabilities.clone(),
+            capabilities: main_capabilities.clone(),
             hotkeys: Some(Box::new(hotkey_tips_source)),
             catalog: destination_catalog(),
-            files: Some(files),
-        })),
-    ) {
+            files: Some(files.clone()),
+        }))
+    }) {
         log.info(&format!("main window content: {error}"));
     }
     install_state_windows(shell, log, targets);
@@ -665,6 +676,8 @@ fn install_state_windows(shell: &mut Shell, log: &Logger, targets: &MenuTargets)
                 )),
             ),
         ];
+        // The history windows keep the request they followed in their own content, so they are built at start and not lazily:
+        // a content built anew would follow an old request again (row U7-01)
         // One registration per history window
         for (kind, content) in windows {
             // A duplicate registration is a wiring bug; say so

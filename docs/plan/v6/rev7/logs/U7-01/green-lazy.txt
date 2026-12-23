@@ -1,0 +1,16 @@
+warning: variable does not need to be mutable
+  --> crates/shell/tests/lazy_content.rs:99:9
+   |
+99 |     let mut shell = shell(&mut h);
+   |         ----^^^^^
+--
+warning: `sx-shell` (test "lazy_content") generated 1 warning (run `cargo fix --test "lazy_content" -p sx-shell` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.48s
+     Running tests/lazy_content.rs (/Users/tam/data/ai/shareX_Rust/target/debug/build/sx-shell/99db629b96e1b2a2/out/lazy_content-99db629b96e1b2a2)
+
+running 2 tests
+test a_second_content_for_a_kind_is_refused_whether_lazy_or_not ... ok
+test a_window_content_is_built_once_per_up_and_dropped_at_down ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

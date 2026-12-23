@@ -270,6 +270,70 @@ fn reopening_in_linger_costs_no_gpu_creation() {
 }
 
 #[cfg(feature = "host-own")]
+static CONTENT: FileSession = OnceLock::new();
+
+/// The counters `window_contents_built` and `window_contents_dropped`.
+#[cfg(feature = "host-own")]
+fn content_counters(s: &mut sx_e2e_client::session::Session) -> Result<(u64, u64), String> {
+    let counters = app_counters(&mut s.client)?;
+    let read = |name: &str| {
+        counters
+            .get(name)
+            .copied()
+            .ok_or_else(|| format!("`{name}` is not listed"))
+    };
+    Ok((read("window_contents_built")?, read("window_contents_dropped")?))
+}
+
+/// Covers: [U7-01] the content of the main window is built once while the stack is Up, however many frames draw it, and is dropped
+/// when the stack goes Down: what was built equals what was dropped, in Down and again after a second opening.
+#[cfg(feature = "host-own")]
+#[test]
+fn a_window_content_is_built_once_per_up_and_dropped_at_down() {
+    run_test(&CONTENT, &lifecycle_options(), "ui_lifecycle", "content", |s| {
+        when_idle(&mut s.client)?;
+        wait_state(s, "down", Duration::from_secs(10))?;
+        // The start-up frame may have built the content once; in Down nothing is alive
+        let (built0, dropped0) = content_counters(s)?;
+        // In Down every content that was built was dropped
+        if built0 != dropped0 {
+            // Fail with both counts
+            return Err(format!(
+                "in Down {built0} contents were built and {dropped0} dropped"
+            ));
+        }
+        // Two openings, each followed by the return to Down
+        for opening in 1..=2u64 {
+            s.client
+                .call("tray.click", serde_json::json!({ "button": "double-click" }))?;
+            wait_state(s, "up", Duration::from_secs(10))?;
+            // Many frames draw the window while it is open
+            std::thread::sleep(Duration::from_millis(200));
+            let (built, dropped) = content_counters(s)?;
+            // One content per Up, and the one of the last Down is gone
+            if built != built0 + opening || dropped != dropped0 + opening - 1 {
+                return Err(format!(
+                    "opening {opening}: built {built} (wanted {}), dropped {dropped} (wanted {})",
+                    built0 + opening,
+                    dropped0 + opening - 1
+                ));
+            }
+            s.client.call("window.close", serde_json::json!({}))?;
+            wait_state(s, "down", Duration::from_secs(10))?;
+            let (built, dropped) = content_counters(s)?;
+            // What the Up built, the Down dropped
+            if built != dropped {
+                return Err(format!(
+                    "after opening {opening} in Down: built {built}, dropped {dropped}"
+                ));
+            }
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[cfg(feature = "host-own")]
 static CAPTURE: FileSession = OnceLock::new();
 
 /// Covers: [K7-09] [RQ-20] a capture is never lost because the UI is Down: the file is saved and the history has its row while

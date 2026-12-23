@@ -1,0 +1,6 @@
+test a_window_content_is_built_once_per_up_and_dropped_at_down ... FAILED
+---- a_window_content_is_built_once_per_up_and_dropped_at_down stdout ----
+thread 'a_window_content_is_built_once_per_up_and_dropped_at_down' (21115222) panicked at crates/shell/tests/lazy_content.rs:58:5:
+assertion `left == right` failed: built at registration
+    a_window_content_is_built_once_per_up_and_dropped_at_down
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s

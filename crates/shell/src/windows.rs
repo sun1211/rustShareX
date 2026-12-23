@@ -7,7 +7,9 @@
 use crate::intents::Intents;
 use crate::kinds::ViewportKind;
 use eframe::egui::{Context, Ui, ViewportBuilder};
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 use sx_contracts::contrib::viewport::ViewportDecl;
 use sx_kernel::i18n::I18n;
 use sx_kernel::{ReadView, Registry};
@@ -61,10 +63,92 @@ pub struct DuplicateWindow {
     pub kind: ViewportKind,
 }
 
+/// Tells that the content of a window kind was built (`true`) or dropped (`false`): the e2e counters of the app read it.
+pub type ContentObserver = Rc<dyn Fn(ViewportKind, bool)>;
+
+/// What a lazy content reports its building and its dropping to; set by [`WindowRegistry::observe_contents`] after the contents
+/// were registered, so the cell is shared.
+type SharedObserver = Rc<RefCell<Option<ContentObserver>>>;
+
+/// A content that is built by its factory when its window first needs it, and dropped when the window is released (plan v7
+/// card U7-01): a window nobody has opened since the UI stack went Down costs nothing, and a closed one gives back what it
+/// built while it was open.
+struct LazyContent {
+    kind: ViewportKind,
+    factory: Box<dyn Fn() -> Box<dyn WindowContent>>,
+    built: RefCell<Option<Box<dyn WindowContent>>>,
+    observer: SharedObserver,
+}
+
+impl LazyContent {
+    /// Builds the content if there is none, and tells the observer.
+    fn ensure(&self) {
+        // One content per window life
+        if self.built.borrow().is_some() {
+            return;
+        }
+        *self.built.borrow_mut() = Some((self.factory)());
+        // The observer is told after the content exists
+        if let Some(observer) = self.observer.borrow().as_ref() {
+            observer(self.kind, true);
+        }
+    }
+}
+
+impl WindowContent for LazyContent {
+    fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
+        self.ensure();
+        // The content exists after `ensure`
+        if let Some(content) = self.built.get_mut() {
+            content.show(ui, cx);
+        }
+    }
+
+    /// An unbuilt content has no wish: a lazy content is for windows that only the user's own open and close requests move.
+    fn wants_open(&self, view: &ReadView) -> Option<bool> {
+        self.built
+            .borrow()
+            .as_ref()
+            .and_then(|content| content.wants_open(view))
+    }
+
+    fn configure(&self, builder: ViewportBuilder) -> ViewportBuilder {
+        // The OS window is about to be made for this content, so it is needed now
+        self.ensure();
+        match self.built.borrow().as_ref() {
+            Some(content) => content.configure(builder),
+            None => builder,
+        }
+    }
+
+    fn configure_with(&self, builder: ViewportBuilder, view: &ReadView) -> ViewportBuilder {
+        // The OS window is about to be made for this content, so it is needed now
+        self.ensure();
+        match self.built.borrow().as_ref() {
+            Some(content) => content.configure_with(builder, view),
+            None => builder,
+        }
+    }
+
+    /// The pictures go first, then the content itself: the next opening builds a new one.
+    fn on_release(&mut self, ctx: &Context) {
+        // Only a built content has something to drop
+        if let Some(mut content) = self.built.get_mut().take() {
+            content.on_release(ctx);
+            drop(content);
+            // The observer is told after the content is gone
+            if let Some(observer) = self.observer.borrow().as_ref() {
+                observer(self.kind, false);
+            }
+        }
+    }
+}
+
 /// The contents by window kind.
 #[derive(Default)]
 pub struct WindowRegistry {
     contents: HashMap<ViewportKind, Box<dyn WindowContent>>,
+    observer: SharedObserver,
 }
 
 impl WindowRegistry {
@@ -80,6 +164,32 @@ impl WindowRegistry {
         }
         self.contents.insert(kind, content);
         Ok(())
+    }
+
+    /// Registers the content of `kind` by its factory (plan v7 card U7-01): the factory runs when the window first needs its
+    /// content, and again after the content was dropped by a release. A second registration for the same kind is an error.
+    ///
+    /// Only for a content that keeps nothing the next one needs: an unbuilt content has no wish (`wants_open` is `None`), and a
+    /// content that remembers which request it followed (the history windows) would follow an old one again once built anew.
+    pub fn register_lazy(
+        &mut self,
+        kind: ViewportKind,
+        factory: impl Fn() -> Box<dyn WindowContent> + 'static,
+    ) -> Result<(), DuplicateWindow> {
+        self.register(
+            kind,
+            Box::new(LazyContent {
+                kind,
+                factory: Box::new(factory),
+                built: RefCell::new(None),
+                observer: Rc::clone(&self.observer),
+            }),
+        )
+    }
+
+    /// Tells `observer` every time a lazy content is built (`true`) or dropped (`false`).
+    pub fn observe_contents(&mut self, observer: impl Fn(ViewportKind, bool) + 'static) {
+        *self.observer.borrow_mut() = Some(Rc::new(observer));
     }
 
     /// Whether `kind` has content.
