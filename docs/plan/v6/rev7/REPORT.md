@@ -891,3 +891,24 @@ The card's break-it "park again → red" is this comparison; the e2e case does n
 **NOT VERIFIED.** The real run (release build, a real FFmpeg, a 10 s recording from the tray, wait past the 60 s Linger, check the file with a player): it records the owner's screen and needs Screen Recording permission and the Linger wait; command for the owner: `HOME=<empty dir> target/release/sharex-desktop`, tray menu "Screen recording", stop after 10 s, `ffprobe <file>` after waiting 70 s. The scrolling capture has no lifecycle case of its own (the unit test covers its window kind; the suite runs green with the lifecycle).
 
 **Verdict: PARTIAL.** The rule "a recording keeps the stack up" is tested at both levels with a break-it that goes red; the real recording is not run.
+
+## I7-01 · Lifecycle soak (2026-12-23) — PARTIAL: the three short e2e cases pass and bite; the one-hour release run is deferred to C7-01
+
+**Criteria (card, with the v6 B9 spec it points to):** 50 cycles, no growth, no thread or file-descriptor leak; tests `fifty_open_close_cycles_grow_at_most_2_mb` (footprint after cycle 2 vs cycle 50, linger 0, thread and descriptor counts equal to cycle 2), `ten_cycles_with_a_4k_editor_open_each_time` (cycle 10 ≤ cycle 2 + 3 MB), `quit_while_warming_exits_cleanly` (no hang, exit code 0, nothing left); break-it "skip `ThumbCache::clear`"; real run: release 50 × (RR-6, 5 s, RR-7, 70 s), footprint at cycles 2, 10, 50 (about one hour); drift > 2 MB: find the owner (vmmap diff cycle 2 vs 50), one fix attempt, else record FAIL.
+
+**Built (tests only, `apps/desktop/tests/e2e/ui_lifecycle.rs`, own host).**
+- `fifty_open_close_cycles_grow_at_most_2_mb`: linger 0; per cycle tray double-click → Up → main window drawn → `window.close` → Down; after cycle 2 and after cycle 50 the footprint (`footprint -p`), the thread count (`ps -M`) and the descriptor count (`lsof -p`); no window alive after cycle 50.
+- `ten_cycles_with_a_4k_editor_open_each_time`: a 3840x2160 PNG opened with `editor.open` from Down and closed with `editor.close`, ten times, linger 0; cycle 10 against cycle 2, limit 3 MiB.
+- `quit_while_warming_exits_cleanly`: tray double-click then `app.quit` at once; exit code 0 within 20 s and `ps -p` lists no process for the pid afterwards.
+
+**Result:** ui_lifecycle 12 passed, 1 ignored (the K7-09 footprint case) (`ui-lifecycle-4.txt`).
+
+**Break-it.** `ThumbCache` lives in the egui context data, which Down already drops, so there is no `ThumbCache::clear` call to skip; the red check is a leak injected at every Down in `Shell::release_ui`: (1) `mem::forget(vec![1u8; 1 << 20])`: the soak stayed GREEN (`breakit-leak-attempt1-green.txt`), because the compiler removes an unused allocation; that run proves nothing. (2) `black_box(Box::leak(vec![0xA5u8; 1 << 20]…))`: soak FAILED "the footprint grew from 37.0 MiB after cycle 2 to 87.0 MiB after cycle 50 (limit 2 MiB)" (`breakit-leak-ui-lifecycle.txt`). (3) one leaked thread plus the 1 MiB leak per Down: soak FAILED "threads and descriptors were (19, 46) after cycle 2 and (67, 46) after cycle 50", the 4K editor case FAILED "the footprint grew from 167.0 MiB after cycle 2 to 176.0 MiB after cycle 10 (limit 3 MiB)" (`breakit-thread-ui-lifecycle.txt`). The code was restored with `cmp` each time. `quit_while_warming_exits_cleanly` passed the first time and has no break-it (a quit that hangs cannot be injected without breaking every case); it is a check that has not been seen to fail.
+
+**Deviation from the spec, recorded.** The spec says the thread count after cycle 50 equals that of cycle 2. It does not hold without any leak: the first run read 17 then 16 threads, the second 16 then 17 (`ui-lifecycle-2.txt`, `ui-lifecycle-3.txt`; descriptors 46/46 and 45/45). The test allows two more threads than at cycle 2 (a leak of one thread per cycle adds 48, shown by the break-it) and keeps the descriptor count exact. The spec's `lsof` check for leftover IOSurface descriptors after the quit is impossible for a process that has ended; the test checks that no process is left for the pid instead.
+
+**Passed values not recorded:** a passing run prints no footprints (the failing runs show 37.0 MiB at cycle 2 for the soak and 167.0 MiB for the 4K editor case, both with the injected leak).
+
+**NOT DONE / NOT VERIFIED.** The release run of 50 cycles with footprint at cycles 2, 10 and 50 (about one hour; owner decision: long runs go to C7-01): `$HOME/sharex-v7-bins/xtask-P705 resource --scenario soak-real …` is the closest existing scenario; a "RR-6, 5 s, RR-7, 70 s" cycle script does not exist yet. The vmmap diff for a drift is not needed (no drift seen). Thread and descriptor counts were not measured on a release build.
+
+**Verdict: PARTIAL.** The e2e cases of the card pass and each one that can be made to fail was seen failing; the release run is not done.

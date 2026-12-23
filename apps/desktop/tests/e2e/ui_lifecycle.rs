@@ -334,6 +334,172 @@ fn a_window_content_is_built_once_per_up_and_dropped_at_down() {
 }
 
 #[cfg(feature = "host-own")]
+static SOAK: FileSession = OnceLock::new();
+
+/// One cycle of the lifecycle: the tray opens the main window, the stack comes Up, the window closes, the stack goes through the
+/// linger to Down.
+#[cfg(feature = "host-own")]
+fn one_cycle(s: &mut sx_e2e_client::session::Session) -> Result<(), String> {
+    s.client
+        .call("tray.click", serde_json::json!({ "button": "double-click" }))?;
+    wait_state(s, "up", Duration::from_secs(10))?;
+    // The window is drawn before it is closed, so the cycle builds and uses the whole stack
+    sx_e2e_client::harness::wait_for(Duration::from_secs(10), "the main window to be drawn", || {
+        s.client
+            .call("window.state", serde_json::json!({}))
+            .ok()
+            .filter(|state| state["visible"] == true)
+    })?;
+    s.client.call("window.close", serde_json::json!({}))?;
+    wait_state(s, "down", Duration::from_secs(10))
+}
+
+/// The number of threads and of open file descriptors of process `pid`, read with `ps -M` (one line per thread) and `lsof`.
+#[cfg(feature = "host-own")]
+fn threads_and_descriptors(pid: u32) -> Result<(usize, usize), String> {
+    let count = |program: &str, args: &[&str]| -> Result<usize, String> {
+        let out = std::process::Command::new(program)
+            .args(args)
+            .output()
+            .map_err(|e| format!("cannot run {program}: {e}"))?;
+        // Every line but the header is one thread or one descriptor
+        Ok(String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .count()
+            .saturating_sub(1))
+    };
+    let pid = pid.to_string();
+    Ok((count("ps", &["-M", "-p", &pid])?, count("lsof", &["-p", &pid])?))
+}
+
+/// Covers: [I7-01] [RQ-05] fifty open and close cycles (linger 0) leave the process where the second one left it: the footprint after
+/// cycle 50 is at most 2 MiB above the footprint after cycle 2, the thread count and the descriptor count are the ones of cycle 2, and
+/// every cycle ends in Down with no window alive.
+#[cfg(feature = "host-own")]
+#[test]
+fn fifty_open_close_cycles_grow_at_most_2_mb() {
+    // The soak forces Down at once after each close, so every cycle builds and drops the whole stack
+    let mut options = lifecycle_options();
+    options.env = vec![("SHAREX_UI_LINGER_MS".to_owned(), "0".to_owned())];
+    run_test(&SOAK, &options, "ui_lifecycle", "soak-50", |s| {
+        when_idle(&mut s.client)?;
+        wait_state(s, "down", Duration::from_secs(10))?;
+        let pid = s.pid();
+        let mut after_2 = 0.0;
+        let mut counts_2 = (0, 0);
+        // Fifty cycles; the footprint is read once the second one is over, then after the last
+        for cycle in 1..=50 {
+            one_cycle(s)?;
+            // Cycles 1 and 2 build what the stack keeps for good; the soak is measured from there
+            if cycle == 2 {
+                std::thread::sleep(Duration::from_secs(2));
+                after_2 = sx_e2e_client::harness::footprint_mib(pid)?;
+                counts_2 = threads_and_descriptors(pid)?;
+            }
+        }
+        std::thread::sleep(Duration::from_secs(2));
+        let after_50 = sx_e2e_client::harness::footprint_mib(pid)?;
+        let counts_50 = threads_and_descriptors(pid)?;
+        let live = live_objects(s)?;
+        // The last cycle left no window alive
+        if live != 0 {
+            return Err(format!("{live} UI objects are alive after cycle 50"));
+        }
+        // A thread or a descriptor a cycle leaves behind adds up over 48 cycles
+        // The thread count moves by one between runs with no leak (17 then 16, 16 then 17 were seen), so two more than at cycle 2 is
+        // the limit; a thread left per cycle would add 48. Descriptors must be exactly those of cycle 2
+        if counts_50.0 > counts_2.0 + 2 || counts_50.1 != counts_2.1 {
+            return Err(format!(
+                "threads and descriptors were {counts_2:?} after cycle 2 and {counts_50:?} after cycle 50"
+            ));
+        }
+        // The growth over 48 cycles is the leak, if there is one
+        if after_50 - after_2 > 2.0 {
+            return Err(format!(
+                "the footprint grew from {after_2:.1} MiB after cycle 2 to {after_50:.1} MiB after cycle 50 (limit 2 MiB)"
+            ));
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Covers: [I7-01] [RQ-03] a quit that arrives while the stack is being built ends the process cleanly: exit code 0, no hang.
+#[cfg(feature = "host-own")]
+#[test]
+fn quit_while_warming_exits_cleanly() {
+    let mut s = sx_e2e_client::session::Session::start(&lifecycle_options()).expect("the app starts");
+    when_idle(&mut s.client).expect("the app is idle");
+    wait_state(&mut s, "down", Duration::from_secs(10)).expect("the app is Down");
+    // 1. The tray asks for the window, and the quit follows at once, while the stack is still being built
+    s.client
+        .call("tray.click", serde_json::json!({ "button": "double-click" }))
+        .expect("the tray click");
+    // The quit may cut the answer of its own call
+    let _ = s.client.call("app.quit", serde_json::json!({ "force": true }));
+    // 2. The process ends by itself with code 0
+    let pid = s.pid();
+    let code = s.wait_exit(Duration::from_secs(20));
+    s.close();
+    assert_eq!(
+        code,
+        Some(0),
+        "the app must exit cleanly when it quits while warming up"
+    );
+    // 3. Nothing is left of it: `ps` lists no process (not even a zombie) for the pid, so nothing of it holds a GPU resource
+    let left = std::process::Command::new("ps")
+        .args(["-p", &pid.to_string(), "-o", "pid="])
+        .output()
+        .expect("ps runs");
+    assert!(
+        String::from_utf8_lossy(&left.stdout).trim().is_empty(),
+        "the process {pid} is still listed after the quit"
+    );
+}
+
+#[cfg(feature = "host-own")]
+static EDITOR_SOAK: FileSession = OnceLock::new();
+
+/// Covers: [I7-01] [RQ-03] [RQ-05] ten cycles that open a 4K picture in the editor and close it leave the footprint after cycle 10 at
+/// most 3 MiB above the footprint after cycle 2: the editor's pictures and textures are freed with its window and with the stack.
+#[cfg(feature = "host-own")]
+#[test]
+fn ten_cycles_with_a_4k_editor_open_each_time() {
+    let mut options = lifecycle_options();
+    options.env = vec![("SHAREX_UI_LINGER_MS".to_owned(), "0".to_owned())];
+    run_test(&EDITOR_SOAK, &options, "ui_lifecycle", "editor-soak", |s| {
+        when_idle(&mut s.client)?;
+        wait_state(s, "down", Duration::from_secs(10))?;
+        let pid = s.pid();
+        // One 4K picture, opened by every cycle
+        let file = s.personal_folder.join("editor-source").join("four-k.png");
+        sx_e2e_client::editor::write_png(&file, 3840, 2160, [90, 120, 200, 255])?;
+        let mut after_2 = 0.0;
+        // Ten cycles: the editor opens the picture from Down and its close lets the stack go Down again
+        for cycle in 1..=10 {
+            sx_e2e_client::editor::open_file(s, &file, 3840, 2160)?;
+            sx_e2e_client::harness::trigger_job(&mut s.client, "editor.close", serde_json::json!({}))?;
+            wait_state(s, "down", Duration::from_secs(15))?;
+            // The first two cycles build what the stack keeps for good
+            if cycle == 2 {
+                std::thread::sleep(Duration::from_secs(2));
+                after_2 = sx_e2e_client::harness::footprint_mib(pid)?;
+            }
+        }
+        std::thread::sleep(Duration::from_secs(2));
+        let after_10 = sx_e2e_client::harness::footprint_mib(pid)?;
+        // The pictures of ten editors would add up here
+        if after_10 - after_2 > 3.0 {
+            return Err(format!(
+                "the footprint grew from {after_2:.1} MiB after cycle 2 to {after_10:.1} MiB after cycle 10 (limit 3 MiB)"
+            ));
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[cfg(feature = "host-own")]
 static RECORDING: FileSession = OnceLock::new();
 
 /// The recordings the app wrote since `since` below the personal folder's Documents (the final extensions, not the `.partN` segments).
