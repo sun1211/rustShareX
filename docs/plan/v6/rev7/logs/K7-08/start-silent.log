@@ -1,0 +1,8 @@
+xtask: quiet check: try 1 of 1: load: 10:27  up 2 days,  2:39, 2 users, load averages: 18.94 13.65 29.04; busiest: kernel_task (pid 0) 44.3 %, bare (pid 91021) 24.3 %, WindowServer (pid 200) 24.0 %, Google Chrome He (pid 55499) 22.3 %, fseventsd (pid 130) 20.7 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: start-silent on /Users/tam/sharex-v7-bins/sharex-desktop-k708own (5 run(s))
+[start-silent] run 1: mark `tray_ready` after 437 ms, cpu to +5 s 450 ms
+[start-silent] run 2: mark `tray_ready` after 894 ms, cpu to +5 s 640 ms
+[start-silent] run 3: mark `tray_ready` after 738 ms, cpu to +5 s 450 ms
+[start-silent] run 4: mark `tray_ready` after 589 ms, cpu to +5 s 550 ms
+[start-silent] run 5: mark `tray_ready` after 523 ms, cpu to +5 s 580 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/K7-08/start-silent.json

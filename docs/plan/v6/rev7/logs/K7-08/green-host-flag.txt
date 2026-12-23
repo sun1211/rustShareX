@@ -1,0 +1,2 @@
+test e2e::tests::the_host_flag_picks_the_frame_loop ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.04s

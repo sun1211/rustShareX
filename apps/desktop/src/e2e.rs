@@ -19,7 +19,9 @@ use sx_shell::{QuitIntent, ViewportKind};
 /// `activate_ignoring_other_apps`), which takes the keyboard from the developer's own app on every test launch. The tests
 /// drive the app over the control channel, so it never needs the OS focus; its windows still open on screen.
 #[cfg(target_os = "macos")]
-pub fn launch_without_activation(mut options: eframe::NativeOptions) -> eframe::NativeOptions {
+pub fn launch_without_activation(
+    mut options: crate::ui_host::NativeOptions,
+) -> crate::ui_host::NativeOptions {
     use winit::platform::macos::EventLoopBuilderExtMacOS as _;
     // eframe hands the event loop builder to this hook before it builds the loop
     options.event_loop_builder = Some(Box::new(|builder| {

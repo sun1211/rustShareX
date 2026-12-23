@@ -6566,6 +6566,7 @@ dependencies = [
  "sx-shell-core",
  "sx-stitching",
  "sx-tools-data",
+ "sx-ui-host",
  "sx-ui-kit",
  "sx-uploaders",
  "winit",
@@ -8025,6 +8026,48 @@ dependencies = [
  "sx-raster",
  "sx-test-support",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "sx-ui-host"
+version = "0.0.0"
+dependencies = [
+ "egui",
+ "sx-ui-host-native",
+]
+
+[[package]]
+name = "sx-ui-host-native"
+version = "0.37.0"
+dependencies = [
+ "ahash",
+ "bytemuck",
+ "document-features",
+ "egui",
+ "egui-wgpu",
+ "egui-winit",
+ "egui_glow",
+ "glutin",
+ "glutin-winit",
+ "image",
+ "js-sys",
+ "log",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "parking_lot",
+ "percent-encoding",
+ "pollster",
+ "profiling",
+ "raw-window-handle",
+ "send_wrapper",
+ "static_assertions",
+ "wasm-bindgen",
+ "web-sys",
+ "web-time",
+ "wgpu",
+ "windows-sys 0.61.2",
+ "winit",
 ]
 
 [[package]]

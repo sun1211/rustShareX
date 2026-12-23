@@ -1,0 +1,4 @@
+test a_second_window_does_not_redraw_the_first ... ok
+test plan_wake_table ... ok
+test a_window_keeps_its_earliest_request ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

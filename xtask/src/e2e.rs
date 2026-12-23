@@ -285,6 +285,15 @@ pub struct Options {
     pub update_baselines: bool,
     /// `--quiet`: run only the quiet-only cases, after the quiet check (row N-28).
     pub quiet: bool,
+    /// `--host own`: build and run the app with the frame loop of this repository (`host-own`, plan v7 card K7-08) instead of
+    /// eframe's.
+    pub host_own: bool,
+}
+
+/// The cargo features of the e2e app: the control channel, and the new frame loop when `--host own` asked for it.
+pub fn cargo_features(options: &Options) -> &'static str {
+    // One feature list per host
+    if options.host_own { "e2e,host-own" } else { "e2e" }
 }
 
 /// Reads the arguments of `cargo xtask e2e`.
@@ -302,10 +311,20 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
             "--visual" => options.visual = true,
             "--update-baselines" => options.update_baselines = true,
             "--quiet" => options.quiet = true,
+            "--host" => {
+                let name = rest.next().ok_or("--host needs a name (eframe or own)")?;
+                // Only the two frame loops there are
+                options.host_own = match name.as_str() {
+                    "own" => true,
+                    "eframe" => false,
+                    // Any other name is refused with the choices
+                    other => return Err(format!("unknown host {other}: use eframe or own")),
+                };
+            }
             other => {
                 // An unknown flag is an error with the usage line
                 return Err(format!(
-                    "unknown argument {other}\nusage: cargo xtask e2e [--suite <name>]... [--visual] [--update-baselines] [--quiet]"
+                    "unknown argument {other}\nusage: cargo xtask e2e [--suite <name>]... [--visual] [--update-baselines] [--quiet] [--host eframe|own]"
                 ));
             }
         }
@@ -462,7 +481,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         crate::resource::quiet::record_load(&crate::resource::sample::MacSampler, "e2e --quiet", &uptime);
     }
     // 1. One e2e build; the profile keeps debug assertions (architect §18)
-    println!("$ cargo build --profile e2e -p sharex-desktop --features e2e");
+    let features = cargo_features(&options);
+    println!("$ cargo build --profile e2e -p sharex-desktop --features {features}");
     let built = Command::new("cargo")
         .args([
             "build",
@@ -471,7 +491,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "-p",
             "sharex-desktop",
             "--features",
-            "e2e",
+            features,
         ])
         .status()
         .map_err(|e| format!("cannot start cargo: {e}"))?;
@@ -506,7 +526,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             vec!["--test-threads=1".to_owned()]
         };
         println!(
-            "$ cargo test --profile e2e -p sharex-desktop --features e2e --test {suite} -- {}",
+            "$ cargo test --profile e2e -p sharex-desktop --features {features} --test {suite} -- {}",
             tail.join(" ")
         );
         let mut command = Command::new("cargo");
@@ -518,7 +538,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 "-p",
                 "sharex-desktop",
                 "--features",
-                "e2e",
+                features,
                 "--test",
                 suite,
                 "--",
@@ -557,12 +577,21 @@ pub fn run(args: &[String]) -> Result<(), String> {
         serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
-    std::fs::write(REPORT, report).map_err(|e| e.to_string())?;
-    println!(
-        "xtask e2e: {} suite(s), {} result(s), report {REPORT} updated",
-        suites.len(),
-        all.len()
-    );
+    // The report has one result per OS: a run on the new host would overwrite the eframe rows (the host column is card C7-02)
+    if options.host_own {
+        println!(
+            "xtask e2e: {} suite(s), {} result(s) on host own, report {REPORT} not changed (results in target/e2e/results.json)",
+            suites.len(),
+            all.len()
+        );
+    } else {
+        std::fs::write(REPORT, report).map_err(|e| e.to_string())?;
+        println!(
+            "xtask e2e: {} suite(s), {} result(s), report {REPORT} updated",
+            suites.len(),
+            all.len()
+        );
+    }
     // 4. Any failing suite fails the command, after the report and results are written
     if failed.is_empty() {
         Ok(())
@@ -639,6 +668,25 @@ mod tests {
         assert_eq!(civil_date(0), "1970-01-01");
         assert_eq!(civil_date(19_782), "2024-02-29");
         assert_eq!(civil_date(20_783), "2026-11-26");
+    }
+
+    /// Covers: plan v7 card K7-08 step d: `--host own` builds the app with the frame loop of this repository (`host-own`);
+    /// `--host eframe` is the default; any other host, or no name, is an error.
+    #[test]
+    fn the_host_flag_picks_the_frame_loop() {
+        let parse = |args: &[&str]| parse_args(&args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>());
+        // The default is eframe's loop, with the plain e2e feature
+        assert!(!parse(&[]).unwrap().host_own);
+        assert_eq!(cargo_features(&parse(&[]).unwrap()), "e2e");
+        // `--host own` asks for the new loop
+        let own = parse(&["--host", "own", "--suite", "app_lifecycle"]).unwrap();
+        assert!(own.host_own);
+        assert_eq!(cargo_features(&own), "e2e,host-own");
+        // `--host eframe` is the default said out loud
+        assert!(!parse(&["--host", "eframe"]).unwrap().host_own);
+        // A host nobody knows, or none, is refused
+        assert!(parse(&["--host", "gtk"]).is_err());
+        assert!(parse(&["--host"]).is_err());
     }
 
     #[test]

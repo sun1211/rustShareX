@@ -1779,7 +1779,7 @@ fn hide_window(ctx: &Context) {
     crate::e2e::note_main_window_visible(false);
 }
 
-impl eframe::App for DesktopApp {
+impl crate::ui_host::App for DesktopApp {
     fn on_exit(&mut self) {
         // The settings edited in the last half second are still waiting for their debounced save: the close sequence writes every
         // document now (original `SettingManager.SaveAllSettings`), or the edit would be lost
@@ -1790,7 +1790,7 @@ impl eframe::App for DesktopApp {
         }
     }
 
-    fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+    fn logic(&mut self, ctx: &Context, _frame: &mut crate::ui_host::Frame) {
         // A toast window open before this frame's logic was drawn by the last frame, so it exists
         let hint_window_open = self.shell.viewports().is_open(ViewportKind::Toast);
         self.shell.logic(ctx);
@@ -1872,7 +1872,7 @@ impl eframe::App for DesktopApp {
         }
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut crate::ui_host::Frame) {
         self.shell.ui(ui);
         // The first pass that drew the main window since it was shown
         if self.first_frame_pending {

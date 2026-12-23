@@ -1,0 +1,118 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e,host-own
+   Compiling sx-ui-host-native v0.37.0 (/Users/tam/data/ai/shareX_Rust/vendor/ui-host-native)
+   Compiling sx-ui-host v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-host)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 11m 25s
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test app_lifecycle -- --test-threads=1
+
+running 55 tests
+test a_file_named_on_the_command_line_is_uploaded_when_the_app_starts ... ok
+test a_file_named_with_auto_close_on_the_command_line_is_uploaded_then_the_app_ends_with_code_zero ... ok
+test a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms ... FAILED
+test a_region_capture_writes_the_six_capture_marks_in_order ... ok
+test a_second_launch_forwards_to_the_first_instance_and_exits_with_zero ... ok
+test a_second_launch_with_an_uploader_file_over_a_hidden_main_window_asks_its_question_and_the_app_keeps_running ... ok
+test a_second_launch_with_arguments_leaves_a_hidden_main_window_hidden ... ok
+test a_second_launch_without_arguments_puts_the_tray_icon_back_and_one_with_arguments_does_not ... ok
+test a_second_launch_without_arguments_shows_a_hidden_main_window ... ok
+test a_second_launch_writes_launch_received_and_the_window_first_frame_follows ... ok
+test a_silent_start_writes_the_start_marks_in_order ... ok
+test app_counters_answers_after_a_silent_start ... ok
+test auto_close_ends_the_app_with_code_zero_once_the_upload_is_done ... ok
+test auto_close_still_ends_the_app_when_the_upload_fails ... ok
+test auto_close_with_two_uploads_ends_only_after_the_second_has_reached_the_host ... ok
+test auto_close_without_any_task_keeps_the_app_running ... ok
+test both_overlay_windows_of_two_displays_are_made_while_the_screen_is_still_being_grabbed ... ok
+test exit_saves_the_settings_synchronously_even_though_the_debounced_save_has_not_run_yet ... ok
+test main_window_broken_settings_give_the_default_bounds_and_the_app_runs ... ok
+test main_window_ignores_saved_bounds_when_both_remember_settings_are_off_and_writes_nothing ... ok
+test main_window_opens_at_the_saved_size_and_position ... ok
+test main_window_resize_is_written_once_at_the_end_and_the_next_start_opens_at_that_size ... FAILED
+test main_window_saved_position_on_no_display_is_dropped_for_the_default_position ... ok
+test main_window_saved_width_below_the_minimum_is_raised_to_760 ... ok
+test main_window_with_only_the_position_remembered_keeps_the_default_size ... ok
+test main_window_with_only_the_size_remembered_does_not_use_the_saved_position ... ok
+test multi_starts_an_independent_instance_next_to_a_running_one ... ok
+test personal_folder_cfg_beside_the_exe_beats_the_cfg_in_the_default_folder ... ok
+test personal_folder_cfg_expands_the_mydocuments_variable ... ok
+test personal_folder_cfg_in_the_default_folder_names_the_folder ... ok
+test personal_folder_change_is_refused_in_the_sandbox ... ok
+test personal_folder_change_is_refused_with_a_portable_file ... ok
+test personal_folder_change_is_refused_with_the_personal_path_policy ... ok
+test personal_folder_change_is_refused_with_the_portable_flag ... ok
+test personal_folder_changed_in_settings_is_used_after_a_restart_and_changing_it_back_works ... ok
+test personal_folder_chosen_in_the_folder_dialog_is_stored_and_the_dialog_says_to_restart ... ok
+test personal_folder_default_is_documents_sharex ... ok
+test personal_folder_empty_cfg_is_ignored ... ok
+test personal_folder_named_by_the_environment_alone_is_still_used_over_every_rule ... ok
+test personal_folder_policy_beats_both_cfg_files ... ok
+test personal_folder_portable_file_uses_the_exe_folder_over_policy_and_cfg ... ok
+test personal_folder_portable_flag_uses_the_exe_folder_over_policy_and_cfg ... ok
+test personal_folder_relative_cfg_path_resolves_against_the_exe_folder ... ok
+test personal_folder_sandbox_wins_over_every_other_rule_and_creates_nothing ... ok
+test personal_folder_that_cannot_be_created_falls_back_to_the_default_with_a_notice ... ok
+test restart_now_relaunches_with_silent_and_leaves_the_running_app ... ok
+test sandbox_creates_no_files_and_nothing_is_written_to_the_settings_folder ... ok
+test silent_with_the_tray_icon_off_still_shows_the_main_window ... ok
+test the_first_instance_runs_the_arguments_of_a_second_launch ... ok
+test the_open_buttons_of_the_paths_page_open_the_personal_and_the_screenshots_folder ... ok
+test the_overlay_and_the_toast_write_their_first_frame_marks ... ok
+test the_overlay_window_is_made_while_the_screen_is_still_being_grabbed ... ok
+test the_silent_run_setting_keeps_the_main_window_closed_at_start ... ok
+test without_auto_close_the_app_keeps_running_after_the_upload ... ok
+test without_the_perf_variable_nothing_is_written ... ok
+
+failures:
+
+---- a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms stdout ----
+hotkey_pressed to hotkey_received with the main window hidden: 11.1 ms
+
+thread 'a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms' (18628793) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:2401:5:
+the press took 11.1 ms to reach the kernel with the main window hidden; the limit is 10 ms: ["[perf] +0.0ms main_entered", "[perf] +16.2ms kernel_ready", "[perf] +491.7ms tray_ready", "[perf] +492.2ms ui_ready", "[perf] +2896.0ms hotkey_pressed", "[perf] +2907.1ms hotkey_received", "[perf] +2924.1ms grab_started", "[perf] +2924.2ms grab_done", "[perf] +2941.6ms overlay_window_created", "[perf] +2982.9ms overlay_first_frame"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- main_window_resize_is_written_once_at_the_end_and_the_next_start_opens_at_that_size stdout ----
+
+thread 'main_window_resize_is_written_once_at_the_end_and_the_next_start_opens_at_that_size' (18641386) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:1912:5:
+assertion `left == right` failed: writes of the drag
+  left: 2
+ right: 1
+
+
+failures:
+    a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms
+    main_window_resize_is_written_once_at_the_end_and_the_next_start_opens_at_that_size
+
+test result: FAILED. 53 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 165.77s
+
+   Compiling sx-ui-host-native v0.37.0 (/Users/tam/data/ai/shareX_Rust/vendor/ui-host-native)
+   Compiling sx-ui-host v0.0.0 (/Users/tam/data/ai/shareX_Rust/crates/ui-host)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 13m 36s
+     Running tests/e2e/app_lifecycle.rs (target/e2e/build/sharex-desktop/dcb499daf11430e2/out/app_lifecycle-dcb499daf11430e2)
+error: test failed, to rerun pass `-p sharex-desktop --test app_lifecycle`
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test shell_main_window -- --test-threads=1
+
+running 12 tests
+test a_capture_while_the_main_window_is_hidden_to_the_tray_saves_the_file_and_the_app_keeps_running ... ok
+test a_toast_raised_while_the_main_window_is_hidden_to_the_tray_shows_and_the_app_keeps_running ... ok
+test f_app_20_fs_19_11_s_shell_01_w1_closing_hides_to_the_tray_the_first_time_with_the_toast ... ok
+test fs_19_02_fs_19_10_s_shell_03_o1_s_shell_03_c01_tools_opens_the_grid_by_category_edit_mode_hides_a_tool_and_finish_editing_keeps_it_hidden ... ok
+test fs_19_09_upload_disabled_gates_upload_after_upload_tasks_destinations_destination_settings_and_custom_uploader_settings_the_rest_stays_enabled ... ok
+test s_shell_01_c01_the_theme_toggle_switches_the_theme_the_pin_toggles_always_on_top_on_the_native_window ... ok
+test s_shell_01_c05_c11_s_shell_01_k01_tiles_have_title_picture_and_selection_ctrl_and_shift_click_select ... ok
+test s_shell_01_c13_s_shell_01_s01_the_empty_state_lists_the_configured_hotkeys_with_their_status ... ok
+test s_shell_01_m01_m28_the_context_menu_of_an_image_file_lists_the_applicable_entries_in_order_the_background_menu_clears ... ok
+test s_shell_01_o1_s_shell_01_w1_opens_900_720_at_least_760_wide_resizable_titled_sharex ... ok
+test s_shell_02_c07_an_after_capture_checkbox_is_saved_to_the_default_task_settings ... ok
+test s_shell_02_o1_s_shell_02_c01_c18_the_navigation_lists_every_entry_submenus_open_with_their_items ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.53s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 28.48s
+     Running tests/e2e/shell_main_window.rs (target/e2e/build/sharex-desktop/fc371f45622fba8b/out/shell_main_window-fc371f45622fba8b)
+xtask e2e: 2 suite(s), 67 result(s) on host own, report apps/desktop/tests/e2e/E2E-REPORT.md not changed (results in target/e2e/results.json)
+xtask e2e: failing suite(s): app_lifecycle
+exit 1

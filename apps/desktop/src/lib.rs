@@ -3,6 +3,13 @@
 //! Original: `Program.Main`. Ported from: `$TS apps/desktop/src/main/index.ts`. [`run`] follows §9.1: logging, flags,
 //! single instance, personal folder, platform, kernel and catalog, start-up commands, tray, main window, clean quit.
 
+/// The frame loop the app runs on: eframe's, or with `--features host-own` the loop of this repository (plan v7 card K7-08).
+/// Both have the same names (`App`, `Frame`, `NativeOptions`, `run_native`, `egui_wgpu`).
+#[cfg(not(feature = "host-own"))]
+pub use eframe as ui_host;
+#[cfg(feature = "host-own")]
+pub use sx_ui_host::native as ui_host;
+
 pub mod app;
 pub mod app_host;
 pub mod auto_capture_host;
@@ -88,13 +95,13 @@ fn folder_policies(env: &dyn Fn(&str) -> Option<String>) -> sx_config::paths::Po
 /// The GPU options of eframe (plan v6 card G1): the surface keeps one frame queued instead of two (one drawable less per window;
 /// egui-wgpu raises it to two itself while a window is resized), and the device keeps the texture side of eframe's own setup, 8192,
 /// which limits the glyph atlas (a 16,384 atlas is never allocated).
-pub fn gpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
-    eframe::egui_wgpu::WgpuConfiguration {
-        surface: eframe::egui_wgpu::SurfaceConfig {
+pub fn gpu_options() -> ui_host::egui_wgpu::WgpuConfiguration {
+    ui_host::egui_wgpu::WgpuConfiguration {
+        surface: ui_host::egui_wgpu::SurfaceConfig {
             desired_maximum_frame_latency: Some(1),
-            ..eframe::egui_wgpu::SurfaceConfig::HIGH_THROUGHPUT
+            ..ui_host::egui_wgpu::SurfaceConfig::HIGH_THROUGHPUT
         },
-        ..eframe::egui_wgpu::WgpuConfiguration::default()
+        ..ui_host::egui_wgpu::WgpuConfiguration::default()
     }
 }
 
@@ -485,7 +492,7 @@ fn show(
     if let (Some(x), Some(y)) = (start.x, start.y) {
         viewport = viewport.with_position([x as f32, y as f32]);
     }
-    let native = eframe::NativeOptions {
+    let native = ui_host::NativeOptions {
         viewport,
         // eframe's centring would override a position given above, so it applies only without one
         centered: start.x.is_none() || start.y.is_none(),
@@ -500,7 +507,7 @@ fn show(
     // The shell is built inside the window loop; its quit handle comes back here to tell a restart from a quit
     let quit_handle: Arc<std::sync::Mutex<Option<sx_shell::QuitIntent>>> = Arc::default();
     let quit_slot = Arc::clone(&quit_handle);
-    let result = eframe::run_native(
+    let result = ui_host::run_native(
         "ShareX",
         native,
         Box::new(move |cc| {

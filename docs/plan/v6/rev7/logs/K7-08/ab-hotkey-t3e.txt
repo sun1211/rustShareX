@@ -1,0 +1,4 @@
+A-r1 hotkey T3e_1display (ms, sorted): 51.1 51.8 60.8 67.3 136.3 172.8 
+A-r2 hotkey T3e_1display (ms, sorted): 46.9 65.8 71.9 193.6 257.3 528.2 
+B-r1 hotkey T3e_1display (ms, sorted): 49.4 62.1 94.6 134.8 172.0 265.3 
+B-r2 hotkey T3e_1display (ms, sorted): 58.6 135.2 138.7 150.8 156.7 159.6 

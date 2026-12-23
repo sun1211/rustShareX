@@ -1,0 +1,16 @@
+[package]
+name = "sx-ui-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The frame loop of the app without eframe: winit + egui-winit + egui-wgpu (plan v7 card K7-08)."
+
+[dependencies]
+egui = { version = "0.37", default-features = false }
+# The loop itself: a copy of eframe's native path that this repository owns (vendor/ui-host-native/README.md)
+# The same features the app asks of eframe (workspace Cargo.toml)
+sx-ui-host-native = { path = "../../vendor/ui-host-native", version = "0.37.0", default-features = false, features = ["wgpu", "accesskit", "default_fonts", "wayland", "x11"] }
+
+[lints]
+workspace = true

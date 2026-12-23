@@ -216,7 +216,7 @@ Where each block lives on disk: **Appendix A**.
 | L1 | `crates/platform` (traits + native + fakes), `libs/*` | L0 (libs: L0 and the libs of their §5.4 row; platform: L0 and `libs/geometry`) |
 | L2 | `crates/kernel` | L0, L1 platform traits |
 | L3 | `features/*` (behaviour part), `crates/shell-core` (the shell without a UI toolkit: job pump, intents, toast/dialog/progress models, window state, quit; no `egui`, `eframe`, `winit`, `wgpu`) | L0, L1, L2 |
-| L4 | `crates/ui-kit`, `crates/shell`, feature `ui` modules, `crates/control` | L0–L3, `egui`/`eframe` |
+| L4 | `crates/ui-kit`, `crates/shell`, `crates/ui-host` (the frame loop behind `--features host-own`, plan v7 card K7-08), feature `ui` modules, `crates/control` | L0–L3, `egui`/`eframe`, `winit`, `wgpu` |
 | L5 | `apps/desktop`, `apps/cli`, `apps/native-host` | anything allowed by Appendix A.12 |
 
 ### 5.2 Rules (checked by `cargo xtask layers` / `boundaries` in CI)
@@ -1096,7 +1096,7 @@ different list; the second column maps them.
 shareX/  (branch rust_migrate)
 ├─ Cargo.toml  rust-toolchain.toml  clippy.toml  rustfmt.toml  deny.toml  .cargo/config.toml
 ├─ CLAUDE.md  AGENTS.md  LICENSE (GPL-3.0)  NOTICE
-├─ crates/      contracts · platform · kernel · ui-kit · shell-core · shell · control · e2e-client · test-support
+├─ crates/      contracts · platform · kernel · ui-kit · shell-core · shell · ui-host · control · e2e-client · test-support
 ├─ libs/        pure capability libraries (A.5)
 ├─ features/    catalog · core/* · domain/* (A.7)
 ├─ apps/        desktop · cli · native-host

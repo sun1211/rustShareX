@@ -1,0 +1,4 @@
+test a_second_window_does_not_redraw_the_first ... FAILED
+  left: Poll
+ right: WaitUntil(Instant { tv_sec: 180971, tv_nsec: 19585416 })
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

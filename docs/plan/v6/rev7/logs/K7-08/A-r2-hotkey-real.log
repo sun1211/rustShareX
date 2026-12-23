@@ -1,0 +1,9 @@
+xtask: quiet check: try 1 of 1: load: 10:37  up 2 days,  2:49, 2 users, load averages: 70.38 78.34 56.28; busiest: Finder (pid 513) 55.7 %, diagnosticd (pid 65015) 36.7 %, diskimagesiod (pid 11574) 36.2 %, kernel_task (pid 0) 33.6 %, diagnosticd (pid 8091) 31.7 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: hotkey-real on /Users/tam/sharex-v7-bins/sharex-desktop-k707 (6 run(s))
+[hotkey-real] press 1: pressed→received 12.8, received→grab 25.8, grab 407.1, done→window -334.5, window→frame 417.0: T3e_1display 528.2 ms
+[hotkey-real] press 2: pressed→received 0.4, received→grab 1.8, grab 53.3, done→window -43.9, window→frame 54.2: T3e_1display 65.8 ms
+[hotkey-real] press 3: pressed→received 0.5, received→grab 1.7, grab 33.9, done→window -24.4, window→frame 35.2: T3e_1display 46.9 ms
+[hotkey-real] press 4: pressed→received 0.6, received→grab 2.4, grab 59.4, done→window -47.5, window→frame 57.0: T3e_1display 71.9 ms
+[hotkey-real] press 5: pressed→received 0.8, received→grab 17.8, grab 156.1, done→window -142.4, window→frame 161.3: T3e_1display 193.6 ms
+[hotkey-real] press 6: pressed→received 3.1, received→grab 5.7, grab 236.6, done→window -229.1, window→frame 241.0: T3e_1display 257.3 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/K7-08-ab/A-r2/hotkey-real.json

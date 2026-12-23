@@ -1,0 +1,4 @@
+test a_window_keeps_its_earliest_request ... FAILED
+  left: WaitUntil(Instant { tv_sec: 180972, tv_nsec: 702381833 })
+ right: WaitUntil(Instant { tv_sec: 180972, tv_nsec: 552381833 })
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s

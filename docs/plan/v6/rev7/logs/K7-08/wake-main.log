@@ -1,0 +1,8 @@
+xtask: quiet check: try 1 of 1: load: 10:27  up 2 days,  2:40, 2 users, load averages: 34.91 18.59 30.16; busiest: kernel_task (pid 0) 167.9 %, bare (pid 91022) 88.2 %, bare (pid 91021) 84.3 %, Finder (pid 513) 33.3 %, WindowServer (pid 200) 23.7 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: wake-main on /Users/tam/sharex-v7-bins/sharex-desktop-k708own (5 run(s))
+[wake-main] run 1: second launch exit Some(0) after 31 ms, first frame after 50 ms
+[wake-main] run 2: second launch exit Some(0) after 24 ms, first frame after 43 ms
+[wake-main] run 3: second launch exit Some(0) after 47 ms, first frame after 69 ms
+[wake-main] run 4: second launch exit Some(0) after 32 ms, first frame after 50 ms
+[wake-main] run 5: second launch exit Some(0) after 66 ms, first frame after 84 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/K7-08/wake-main.json

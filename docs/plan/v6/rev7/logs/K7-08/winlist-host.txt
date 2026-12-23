@@ -1,0 +1,4 @@
+k707 before wake: onscreen layer=0 size=1000x752 name="start-screen";total=9 onscreen=1; | after wake: onscreen layer=0 size=1000x752 name="start-screen";onscreen layer=0 size=900x752 name="ShareX";total=9 onscreen=2;
+k708own before wake: onscreen layer=0 size=1000x752 name="start-screen";total=9 onscreen=1; | after wake: onscreen layer=0 size=1000x752 name="start-screen";onscreen layer=0 size=900x752 name="ShareX";total=9 onscreen=2;
+k707 before wake: onscreen layer=0 size=1000x752 name="start-screen";total=9 onscreen=1; | after wake: onscreen layer=0 size=1000x752 name="start-screen";onscreen layer=0 size=900x752 name="ShareX";total=9 onscreen=2;
+k708own before wake: onscreen layer=0 size=1000x752 name="start-screen";total=9 onscreen=1; | after wake: onscreen layer=0 size=1000x752 name="start-screen";onscreen layer=0 size=900x752 name="ShareX";total=9 onscreen=2;

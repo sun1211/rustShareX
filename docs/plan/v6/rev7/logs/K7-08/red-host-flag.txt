@@ -1,0 +1,8 @@
+error[E0609]: no field `host_own` on type `e2e::Options`
+   --> xtask/src/e2e.rs:650:38
+    |
+650 |         assert!(!parse(&[]).unwrap().host_own);
+    |                                      ^^^^^^^^ unknown field
+--
+error[E0425]: cannot find function `cargo_features` in this scope
+   --> xtask/src/e2e.rs:651:20
