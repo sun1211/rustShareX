@@ -17,10 +17,10 @@ Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by 
 | BLOCKED | 0 | 3 | 0 | 2 |
 | DONE | 12 | 22 | 9 | 9 |
 | DROPPED | 0 | 1 | 2 | 0 |
-| NOT STARTED | 25 | 24 | 21 | 3 |
+| NOT STARTED | 25 | 24 | 21 | 2 |
 | NOT VERIFIED | 2 | 1 | 0 | 0 |
 | PARKED | 0 | 1 | 0 | 0 |
-| PARTIAL | 24 | 8 | 1 | 18 |
+| PARTIAL | 24 | 8 | 1 | 19 |
 | **Total** | 63 | 60 | 33 | 32 |
 
 ---
@@ -248,7 +248,7 @@ Columns as in Part B. `req` names the `RQ-*` ids of plan section 2. The order of
 | I7-02 | E2E flows from Down | RQ-20, RQ-14, RQ-03 | I7-01 | PARTIAL | 1/3 | – | e2e `flows_from_down::a_capture_survives_a_teardown_mid_pipeline` (stack Down under an in-flight upload; file bytes inside the uploaded body, URL on the clipboard, history row; break-it `tasks.stop_all` at Down red); xtask runs the suite with the real lifecycle (test red first); NOT DONE: hotkey leg, toast and editor-from-toast legs, other teardown points, `soak-real` from Down (C7-01); evidence `logs/I7-02/`, REPORT.md I7-02 | – | – |
 | I7-03 | host-own default, eframe out | RQ-16, RQ-21 | I7-02 | BLOCKED | 0/3 | – | BLOCKED: plan decision D-15 (fallback: keep `host-own` behind its feature, skip I7-03); K7-09 footprint criterion fails (+15 MB after the first window, release) and the own host has no full-suite/visual run; `cargo tree -p sharex-desktop \| grep eframe` is not empty; nothing built; evidence `logs/I7-03/`, REPORT.md I7-03 | – | – |
 | C7-01 | Final measurement | RQ-01 … RQ-19 | I7-03 | PARTIAL | 1/2 | – | short set ×2 on both final binaries (`b399feac` sources), loaded: T3a, T4a, T4b FAIL, T3c/T3e/T4d ok; `resource --check` verbatim in REPORT | `logs/C7-01/`; `docs/review/app-resource-final-release-macos.md` | long set (idle, soak, peak, window cycles, `idle_frames`, `idle_release`) NOT VERIFIED by owner decision; no quiet-machine number; 12 gates without a number |
-| C7-02 | Full suites and docs | RQ-21, RQ-22 | C7-01 | NOT STARTED | 0/2 | – | – | – | – |
+| C7-02 | Full suites and docs | RQ-21, RQ-22 | C7-01 | PARTIAL | 2/2 | – | docs, ADR 0024, E2E own-host section (red first, 177 rows 0 fail) DONE; BLOCKED: `cargo xtask ci` green twice, run 2 fails `visual_editor` (7) and `visual_capture` `s_cap_01` on this machine, same 7 fail at checkpoint `7a4d8243`; the other 3 failing suites passed on retry | `logs/C7-02/`, REPORT C7-02 | owner: `cargo xtask ci; echo $?` twice on a one-display machine |
 | C7-03 | Final report, sign-off files | all | C7-02 | NOT STARTED | 0/1 | – | – | – | – |
 
 ### Mapping of the open rev6 Phase 3 rows (plan section 10.2, corrected against the real titles by P7-01)

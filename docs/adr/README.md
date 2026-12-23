@@ -38,3 +38,4 @@ ADR is drafted by its spike and accepted by the owner before the cards that depe
 | 0021 | Password cipher of settings backups (`aes-gcm`, `scrypt`, format of `$TS`) | plan 08 Q2 | Proposed | R-17 |
 | 0022 | Platform trait for the macOS menu bar and Dock menu (`AppMenus`) | plan 08 Q6 | Proposed | R-19 |
 | 0023 | A run's effective task settings travel with its task | v4/03 FR-21 | Proposed | FR-21 |
+| 0024 | The UI stack exists only while a window is wanted (`host-own`) | plan v6 design B, v7 K7-08/K7-09 | Accepted (feature), default unchanged by D-15 | K7-09 |

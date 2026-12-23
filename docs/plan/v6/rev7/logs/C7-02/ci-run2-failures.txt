@@ -1,0 +1,25 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+test s_com_02_o1_c01_c02_asks_with_the_default_value_selected_ok_sends_the_typed_value_cancel_ends_the_upload ... FAILED
+test s_com_02_the_default_value_is_selected_so_typing_replaces_it ... FAILED
+test s_com_03_c01_c02_shows_the_text_read_only_copy_all_puts_it_on_the_clipboard ... FAILED
+error: test failed, to rerun pass `-p sharex-desktop --test common_windows`
+test holds_the_picture_the_wheel_over_the_stage_steps_to_the_next_picture_of_the_folder ... FAILED
+error: test failed, to rerun pass `-p sharex-desktop --test cov_d_toast_viewer`
+test s_ed_02 ... FAILED
+test s_ed_07 ... FAILED
+test s_ed_07a ... FAILED
+test s_set_02c ... FAILED
+error: test failed, to rerun pass `-p sharex-desktop --test layout_parity`
+test s_cap_01_region_capture_overlay ... FAILED
+error: test failed, to rerun pass `-p sharex-desktop --test visual_capture`
+test s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation ... FAILED
+test s_ed_02_start_screen_and_s_ed_03_new_image ... FAILED
+test s_ed_07_effect_parameter_dialog ... FAILED
+test s_ed_08_toolbar_customization ... FAILED
+test s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation ... FAILED
+test s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options ... FAILED
+test s_view_01_the_image_viewer_on_a_grey_picture ... FAILED
+error: test failed, to rerun pass `-p sharex-desktop --test visual_editor`
+xtask e2e: 144 suite(s), 1084 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask ci: failing suite(s): common_windows, cov_d_toast_viewer, layout_parity, visual_capture, visual_editor
+exit 1

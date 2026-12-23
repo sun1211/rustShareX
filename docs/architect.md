@@ -141,6 +141,11 @@ configured.
 
 ---
 
+**The UI stack is on demand (ADR 0024, `host-own` build).** The desktop process is the tray, the kernel and the job workers; the
+UI stack (OS windows, GPU surface and device, the egui context) exists only while a window is wanted. `ui.state` reports its
+state (`down`, `warming`, `up`, `linger`); work never waits for it: a capture that ends while it is Down is saved and recorded,
+and its toast brings it Up.
+
 ## 4. Building blocks
 
 ```
@@ -956,17 +961,42 @@ Logging uses `tracing`; one redacting layer runs before every sink and keeps onl
 | Memory over long runs | Blobs released when unreferenced; thumbnail cache bounded (named limit); overlay textures dropped after `OVERLAY_RELEASE_MS` idle (lesson of issue 005) |
 | Start-up | Only core features work at start; history DB, update check, file types and cleanup are jobs or timers |
 
-**Budgets (Proposed; measured by spike RS8 on the `$TS` reference machines and enforced by `cargo xtask budget`):**
+**Budgets (plan v6 §1.2, confirmed by decision D2 of that plan; enforced by `cargo xtask resource --check` against `xtask/budgets/resource.toml`).**
+The old single line "idle memory after start < 80 MB" is replaced by one row per state and metric. S0 is the tray with no window,
+S0′ the tray after a session, S1 the main window open. "Down" is the UI stack of ADR 0024 (`host-own` build). Windows and Linux are
+**not measured**: a gate that needs them says NOT VERIFIED (owner) in the card that owns it; the numbers below are macOS (Apple M1).
+
+| ID | Metric | State | Hard gate | Goal | macOS, final release binary (C7-01, `loaded`) |
+|---|---|---|---|---|---|
+| T1a | physical footprint | S0, +30 s to +5 min | ≤ 40 MB | < 30 MB | not measured by C7-01; `own` 25.9 to 26.2 MB (K7-09, one reading), `eframe` 36 to 41 MB (K7-06) |
+| T1b | footprint at +5 s | S0 | ≤ 60 MB | ≤ 40 MB | not measured by C7-01 |
+| T1c | footprint after the session | S0′ | ≤ S0 + 3 MB | ≤ S0 + 1 MB | not measured by C7-01; `own` +15 MB after the first window (K7-09) |
+| T1d | footprint, main window open | S1, 1× / Retina | ≤ 55 / 70 MB | ≤ 45 / 60 MB | not measured by C7-01 |
+| T1e | growth over 50 window cycles | Down ↔ Up | ≤ +2 MB | 0 | e2e build: ≤ +2 MiB (I7-01); release not measured |
+| T2a | CPU time over 5 min | S0 | ≤ 0.05 % | ≤ 0.01 % | not measured by C7-01 |
+| T2b | interrupt wake-ups per second | S0, real launch | ≤ 1 | ≤ 0.2 | not measured by C7-01 |
+| T2c | egui frames in 5 s | S1, no input | 0 | 0 | e2e `idle_frames` (U7-05) |
+| T2d | threads | S0 | ≤ 12 | ≤ 9 | not measured by C7-01 |
+| T3a | start → tray ready | `-silent` | ≤ 200 ms | ≤ 120 ms | 221 to 231 ms (**fails**, loaded) |
+| T3b | start → main window first frame | windowed start | ≤ 300 ms | ≤ 200 ms | 251 to 261 ms |
+| T3c | idle → active, UI Down | second launch | ≤ 200 ms | ≤ 150 ms | 29 to 53 ms |
+| T3d | idle → active, UI Up (linger) | second launch | ≤ 100 ms | ≤ 50 ms | not measured by C7-01 |
+| T3e | hotkey → overlay first frame | 2 displays | ≤ 150 ms | ≤ 100 ms | 89 to 103 ms |
+| T3f | start CPU, to +5 s | `-silent` | ≤ 0.30 s | ≤ 0.15 s | 0.18 to 0.29 s |
+| T4a | stripped binary | – | ≤ 38 MB | ≤ 30 MB | 42.55 MB (**fails**) |
+| T4b | compressed binary | – | ≤ 17 MB gzip / ≤ 11 MB xz | ≤ 14 / ≤ 9 MB | 21.55 / 14.86 MB (**fails**) |
+| T4c | `.app` on disk | – | ≤ binary + 2 MB | – | needs the packaging card (R9-11) |
+| T4d | no size regression | CI | ratchet | – | ok |
+
+The source of the macOS column is `docs/review/app-resource-final-release-macos.md`; the gates that are not measured there are
+listed with their commands. Budgets that are not resource gates keep their rows:
 
 | Metric | `$TS` v1.1.0 measured | Rust target |
 |---|---|---|
-| Start → tray ready (Windows) | ~1 s to main window (issue 002) | < 400 ms |
-| Idle memory after start (macOS footprint) | ~240 MB | < 80 MB |
+| Start → tray ready (Windows) | ~1 s to main window (issue 002) | < 400 ms (NOT VERIFIED: no Windows run yet; T3a is the macOS gate) |
 | Memory 5 min after a 4K heavy session | ~1 GB before fix, ~440 MB after | < idle + 30 MB |
-| Hotkey → overlay (2 displays) | < 150 ms target | < 150 ms |
 | 4K region → clipboard | < 500 ms target | < 300 ms |
 | Editor pointer move, 4K, 50 annotations | 7–332 ms before fix | < 8 ms |
-| Idle CPU | 0.1 % | ≈ 0 % |
 | Installer size | Electron + Chromium | < 40 MB (FFmpeg downloaded separately) |
 
 **Resource budgets in CI (plan v6 card X1).** `xtask/budgets/resource.toml` has one row per gate of plan v6 §1.2, and each row carries a `scope`. The `resource` job of `.github/workflows/bench.yml` runs on a pull request that touches `crates/**` or `apps/**`, builds the release binary, runs the `size` and `idle-real` scenarios and then `cargo xtask resource --check --scope ci`. Only the rows of scope `ci` (footprints, wake-ups, frames, threads and the size ratchet `T4d`: numbers that do not depend on the speed of the machine) can fail the job; the three absolute size rows (`T4a`, `T4b-gzip`, `T4b-xz`) are `local` by the owner's decision of 2026-12-19, so that a binary that is still above its target does not turn every pull request red, and the size guard of the job is the ratchet, which is inactive until a person sets it; the rows of scope `local` (latency, CPU share, CPU time) only warn there and are judged by `cargo xtask resource --check` on the owner's machine, which enforces every row. A budget changes only in a commit that says why; the size ratchet moves down only (`--update-ratchet`, run by a person after accepting a build). **Quiet environment only (row N-27, owner answer S5 of 2026-12-19).** Every `cargo xtask resource` scenario except `size` (which reads a file) first reads `top` for 3 s and counts only when no other process uses more than 5 % of a CPU; otherwise it measures nothing, writes no results file, prints `NOT VERIFIED` with the busy processes and the command to run in a quiet environment, and exits with code 3 (a pass is 0, a broken gate is 1). The check runs once, before the first run of the scenario. A row without a measurement prints `skip … not measured` in `--check`.
@@ -996,11 +1026,14 @@ Logging uses `tracing`; one redacting layer runs before every sink and keeps onl
 |---|---|---|
 | Desktop release (`sharex`) | Kernel, features, UI, native platform | Control channel, fakes, test hooks |
 | Desktop e2e (`sharex` with `--features e2e`) | Release + control channel + fakes selectable by `SHAREX_E2E_*` + test determinism | — |
+| Desktop release with `--features host-own` | Release + the own frame loop (`crates/ui-host`, UI stack on demand, ADR 0024) instead of eframe's | eframe's loop (eframe stays the default build, plan v7 D-15) |
 | CLI (`sharex-cli`) | Kernel, features without `ui`, native platform without UI traits | egui, shell, control channel |
 | Native host (`sharex-native-host`) | Framing + single-instance client | Kernel, UI |
 | Test kernel | Kernel, selected features, fake platform | UI, native platform |
 
 The behaviour code is identical in all variants; only composition differs.
+
+Perf marks (decision D1 of plan v6, §15) are compiled into every variant and stay off unless `SHAREX_PERF=1`: there is no separate `perf` variant.
 
 ---
 

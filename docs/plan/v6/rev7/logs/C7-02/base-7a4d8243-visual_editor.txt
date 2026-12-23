@@ -1,0 +1,17 @@
+test s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation ... FAILED
+test s_ed_02_start_screen_and_s_ed_03_new_image ... FAILED
+test s_ed_05_insert_image_s_ed_06_emoji_picker ... ok
+test s_ed_07_effect_parameter_dialog ... FAILED
+test s_ed_08_toolbar_customization ... FAILED
+test s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation ... FAILED
+test s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options ... FAILED
+test s_view_01_the_image_viewer_on_a_grey_picture ... FAILED
+s-ed-04 (dark) differs from its baseline in 0.22% of pixels
+s-ed-03 (dark) differs from its baseline in 0.25% of pixels
+s-ed-07a (dark) differs from its baseline in 0.36% of pixels
+s-ed-08 (dark) differs from its baseline in 0.81% of pixels
+s-fx-01 (dark) differs from its baseline in 100.00% of pixels
+s-pin-02 (dark) differs from its baseline in 100.00% of pixels
+s-view-01 (dark) differs from its baseline in 100.00% of pixels
+test result: FAILED. 1 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 65.54s
+exit 1

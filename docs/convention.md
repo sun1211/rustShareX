@@ -188,6 +188,19 @@ architect §5 and Appendix A.12 are the rules. Enforcement:
   differences are data passed in (`Os`, capability tables). `#[cfg(target_os)]` appears only in `crates/platform` and
   `apps/*` composition.
 
+### 7.0 Resource rules of the UI (plan v6 X2 and v7 C7-02; checked by `cargo xtask resource-rules`)
+
+1. **No stored `egui::Context`.** A context is cloneable and keeps the whole UI stack alive; code that has to wake the UI from
+   another thread holds a `UiWaker` (`crates/ui-kit/src/waker.rs`), which the host can aim at a new loop or detach when the
+   stack goes Down. A stored context is a leak by construction (`no-stored-context`).
+2. **Repaint only for a reason.** `request_repaint()` without a reason or a delay keeps an idle app drawing; use the reasoned
+   helpers of `sx_ui_kit::repaint` (`no-bare-repaint`).
+3. **Pictures reach egui only as thumbnails.** No `file://` URI is handed to egui (it decodes the picture at full size); a
+   picture goes through `ThumbCache` at the size it is drawn (`no-file-uri`), and pixel buffers are shared, not copied with
+   `.to_vec()` (`no-large-vec-clone`).
+4. **No polling loops.** Code that runs while the app is idle blocks on its event; a constant wait under one second needs an
+   allow-list entry with a reason (`idle-audit`).
+
 ### 7.1 Inline comments: explain the code where it happens
 
 A doc comment says what an item is for. Inside functions, short comments say what each logical step does and, when

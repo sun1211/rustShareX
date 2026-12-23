@@ -1,0 +1,2 @@
+crates/shell/src/windows.rs:136: [ui-rule] in `on_release`: if arm has more than one statement: use a render_* helper
+xtask ci: 1 ui-rule violation(s)

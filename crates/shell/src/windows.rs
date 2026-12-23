@@ -133,13 +133,20 @@ impl WindowContent for LazyContent {
     /// The pictures go first, then the content itself: the next opening builds a new one.
     fn on_release(&mut self, ctx: &Context) {
         // Only a built content has something to drop
-        if let Some(mut content) = self.built.get_mut().take() {
-            content.on_release(ctx);
-            drop(content);
-            // The observer is told after the content is gone
-            if let Some(observer) = self.observer.borrow().as_ref() {
-                observer(self.kind, false);
-            }
+        if let Some(content) = self.built.get_mut().take() {
+            self.release_built(content, ctx);
+        }
+    }
+}
+
+impl LazyContent {
+    /// Gives the pictures back, drops the content and then tells the observer that it is gone.
+    fn release_built(&self, mut content: Box<dyn WindowContent>, ctx: &Context) {
+        content.on_release(ctx);
+        drop(content);
+        // The observer is told after the content is gone
+        if let Some(observer) = self.observer.borrow().as_ref() {
+            observer(self.kind, false);
         }
     }
 }
