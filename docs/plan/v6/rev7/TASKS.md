@@ -17,10 +17,10 @@ Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by 
 | BLOCKED | 0 | 3 | 0 | 1 |
 | DONE | 12 | 22 | 9 | 9 |
 | DROPPED | 0 | 1 | 2 | 0 |
-| NOT STARTED | 25 | 24 | 21 | 8 |
+| NOT STARTED | 25 | 24 | 21 | 7 |
 | NOT VERIFIED | 2 | 1 | 0 | 0 |
 | PARKED | 0 | 1 | 0 | 0 |
-| PARTIAL | 24 | 8 | 1 | 14 |
+| PARTIAL | 24 | 8 | 1 | 15 |
 | **Total** | 63 | 60 | 33 | 32 |
 
 ---
@@ -243,7 +243,7 @@ Columns as in Part B. `req` names the `RQ-*` ids of plan section 2. The order of
 | U7-03 | Editor family | RQ-03, RQ-05 | K7-09, K7-02 | NOT STARTED | 0/3 | – | nothing built or run for this card. Recorded: `EditorWindow::on_release` exists (L5) and the Down teardown calls it; `editor_window` 3 green with the real lifecycle; K7-02 measured Skia caches 0 B and relief 0 B, the held memory is macOS font-parser blocks (D14); the 4K ten-cycle case and the 5-cycle release run go to C7-01; REPORT.md U7-03 | – | – |
 | U7-04 | Overlay from Down | RQ-14, RQ-20 | K7-09, F7-02, K7-01 | PARTIAL | 2/4 | – | T3e from Down on rung 0: 98.2/83.2/80.6/83.8/85.6 ms (median 84, target 150; K7-08 binary 42-52 ms), so rungs 1-2 do not run; e2e `a_region_capture_from_down_shows_the_overlay_and_returns_to_down` green, break-it (overlay not wanted) red; `capture_overlay` 31 + `capture_hotkey` 1 green with the lifecycle; NOT DONE: step 1 pre-warm hint (nothing sends `PrewarmHint`), ten presses, two-display T3e; evidence `logs/U7-04/`, `logs/K7-09/hotkey-*.log`, REPORT.md U7-04 | – | – |
 | U7-05 | Toast/dialog not parked (cont. U-05) | RQ-08, RQ-03 | K7-09 | PARTIAL | 1/3 | – | toast window destroyed at expiry: registry delay 0 for the Toast class (unit test red→green) and the toast no longer parked; real run: with the toast parked `toast on=false` stays listed after expiry, with the final code it is gone; ladder 10 suites 164 results 0 failed; dialog un-parked broke `quit_on_the_error_window_closes_the_app` twice → dialog parked again; occlusion (`idle_frames` covered case: 20 of 40 passes still the main window's, stays ignored) and relief not built; evidence `logs/U7-05/`, `evidence/U7-05-real-run.sh`, REPORT.md U7-05 | – | – |
-| U7-06 | Recording bar and scrolling | RQ-20, RQ-21 | K7-09 | NOT STARTED | 0/3 | – | – | – | – |
+| U7-06 | Recording bar and scrolling | RQ-20, RQ-21 | K7-09 | PARTIAL | 2/3 | – | unit `a_recording_keeps_the_ui_up` (red with `other_window_wanted` ignoring open windows) and e2e `ui_lifecycle::a_recording_keeps_the_ui_up` (fake FFmpeg, 2 s past a 300 ms linger the state is `up`, Stop leaves the file, then Down; break-it red); own host with the lifecycle: `recording_bar` 10, `scrolling` 6, `ui_lifecycle` 9 (+1 ignored); NOT VERIFIED: the real 10 s recording on a release build (needs Screen Recording permission), no scrolling-specific lifecycle case; evidence `logs/U7-06/`, REPORT.md U7-06 | – | – |
 | I7-01 | Lifecycle soak | RQ-05, RQ-03 | U7-01 … U7-06 | NOT STARTED | 0/3 | – | – | – | – |
 | I7-02 | E2E flows from Down | RQ-20, RQ-14, RQ-03 | I7-01 | NOT STARTED | 0/3 | – | – | – | – |
 | I7-03 | host-own default, eframe out | RQ-16, RQ-21 | I7-02 | NOT STARTED | 0/3 | – | – | – | – |

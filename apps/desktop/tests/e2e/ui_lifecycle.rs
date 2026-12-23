@@ -334,6 +334,115 @@ fn a_window_content_is_built_once_per_up_and_dropped_at_down() {
 }
 
 #[cfg(feature = "host-own")]
+static RECORDING: FileSession = OnceLock::new();
+
+/// The recordings the app wrote since `since` below the personal folder's Documents (the final extensions, not the `.partN` segments).
+#[cfg(feature = "host-own")]
+fn recorded_files(personal: &std::path::Path, since: std::time::SystemTime) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    let mut pending = vec![personal.join("Documents")];
+    // Walk every folder; the recordings are collected
+    while let Some(folder) = pending.pop() {
+        // An unreadable folder is skipped
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        // Each entry is a file or a sub-folder
+        for entry in entries.flatten() {
+            let path = entry.path();
+            // A sub-folder is walked later
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let extension = path.extension().and_then(|e| e.to_str()).map(str::to_lowercase);
+            let written = entry
+                .metadata()
+                .is_ok_and(|m| m.modified().is_ok_and(|t| t >= since) && m.len() > 0);
+            // Only a non-empty file of this run with the extension of a recording counts
+            if written && matches!(extension.as_deref(), Some("mp4" | "gif" | "webm" | "mkv")) {
+                found.push(path);
+            }
+        }
+    }
+    found
+}
+
+/// Covers: [U7-06] [RQ-20] a recording keeps the UI stack up: with a linger of 300 ms the stack is still Up two seconds into the
+/// recording and the bar answers; Stop leaves the recorded file and the stack goes Down after it.
+#[cfg(feature = "host-own")]
+#[test]
+fn a_recording_keeps_the_ui_up() {
+    use sx_e2e_client::harness::{trigger_job, wait_for};
+    // The one-display fixture is the screen, so a locked Mac still has a display to record
+    let layout = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts/single")
+        .canonicalize()
+        .expect("the fixture folder exists");
+    let fake_ffmpeg = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/fake-ffmpeg/ffmpeg")
+        .canonicalize()
+        .expect("run `cargo xtask fixtures build-fake-ffmpeg` first");
+    let mut options = lifecycle_options();
+    options.env.push((
+        "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+        layout.to_string_lossy().into_owned(),
+    ));
+    run_test(&RECORDING, &options, "ui_lifecycle", "recording", |s| {
+        when_idle(&mut s.client)?;
+        wait_state(s, "down", Duration::from_secs(10))?;
+        let since = std::time::SystemTime::now();
+        // 1. A recording of a fixed region with the fake FFmpeg, started from Down
+        trigger_job(
+            &mut s.client,
+            "recording.screen_custom_region",
+            serde_json::json!({ "settings": {
+                "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile",
+                "CaptureSettings": {
+                    "CaptureCustomRegion": { "X": 0, "Y": 0, "Width": 200, "Height": 120 },
+                    "FFmpegOptions": { "OverrideCLIPath": true, "CLIPath": fake_ffmpeg.to_string_lossy() }
+                }
+            } }),
+        )?;
+        // 2. The bar is drawn and the recording runs
+        wait_for(
+            Duration::from_secs(20),
+            "the recording bar says Recording",
+            || {
+                let tree = s.client.inspect("recorder-bar").ok()?;
+                tree["nodes"]
+                    .as_array()?
+                    .iter()
+                    .find(|n| {
+                        n["id"].as_str() == Some("rec-state") && n["label"].as_str() == Some("Recording")
+                    })
+                    .map(|_| ())
+            },
+        )?;
+        // 3. Two seconds are many lingers of 300 ms: the stack must still be Up and the bar must still answer
+        std::thread::sleep(Duration::from_secs(2));
+        let state = ui_state(s)?;
+        // Anything but Up here means the lifecycle began to take the stack down under a recording
+        if state != "up" {
+            return Err(format!("the UI stack is `{state}` two seconds into a recording"));
+        }
+        s.client.inspect("recorder-bar")?;
+        // 4. Stop leaves the recorded file, and with nothing wanted any more the stack goes Down
+        s.client.call(
+            "ui.clickId",
+            serde_json::json!({ "id": "rec-stop", "viewport": "recorder-bar" }),
+        )?;
+        let personal = s.personal_folder.clone();
+        wait_for(Duration::from_secs(20), "the recorded file", || {
+            Some(recorded_files(&personal, since)).filter(|files| !files.is_empty())
+        })?;
+        wait_state(s, "down", Duration::from_secs(15))?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[cfg(feature = "host-own")]
 static OVERLAY: FileSession = OnceLock::new();
 
 /// Covers: [U7-04] a region capture that starts while the stack is Down builds it, shows the overlay of the display and, once the

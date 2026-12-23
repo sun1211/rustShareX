@@ -1,0 +1,6 @@
+test a_recording_keeps_the_ui_up ... FAILED
+
+--
+thread 'a_recording_keeps_the_ui_up' (21600141) panicked at crates/shell/tests/wanted.rs:44:9:
+RecorderBar is open and not wanted
+--

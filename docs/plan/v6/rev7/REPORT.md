@@ -875,3 +875,19 @@ The card's break-it "park again → red" is this comparison; the e2e case does n
 **Not done.** The dialog un-parked; step 2 occlusion; step 3 relief at expiry (K7-02: `malloc_zone_pressure_relief` returns 0 B); the capture → toast real run through a real capture (the toast was raised by the job `notifications.show`); side-by-side files for OS-4 (D-14, produced later); `--host own` ladder for `shell_toast` (own host with the lifecycle: `shell_toast` 3 green in U7-02, the new case was run on the eframe host only).
 
 **Verdict: PARTIAL.** Toast windows are not parked and are destroyed at expiry (real run, red-first tests, break-it by real-run comparison); the dialog, occlusion and relief are not done.
+
+## U7-06 · Recording bar and scrolling keep the UI up (2026-12-23) — PARTIAL: tested with the fake FFmpeg, the real 10 s recording is NOT VERIFIED
+
+**Criteria (card):** no teardown while a recording or a scrolling capture is active; step 1 an active recording or scrolling counts as a wanted window, step 2 parity; tests `ui_lifecycle::a_recording_keeps_the_ui_up`, the `recording_bar` and `scrolling` suites; break-it "ignore wanted → red"; real run on a release build: record 10 s from the tray, wait past the Linger, the file is complete, playable, size > 0; ladder `--suite recording_bar --suite scrolling --host own`; "parity break → D-15".
+
+**Built.** Nothing new in the product code: since K7-09 the lifecycle counts an open window other than Main as wanted (`Shell::other_window_wanted`), and the recorder bar and the scrolling window are open windows while a recording or a scrolling capture runs (`ViewportKind::RecorderBar`, `ScrollingCapture`). This card adds the tests that pin it.
+
+**Tests, with the break-it.**
+- Unit `crates/shell/tests/wanted.rs::a_recording_keeps_the_ui_up` (new file): a harness shell with both windows registered; with only Main nothing is wanted; each of the two opened is wanted, closed again it is not. It passed the first time (the code existed, `green-wanted.txt`). Break-it: `other_window_wanted` made to ignore open windows → FAILED "RecorderBar is open and not wanted" (`breakit-wanted.txt`), restored with `cmp`, green again.
+- e2e `ui_lifecycle::a_recording_keeps_the_ui_up` (own host): a silent tray start with a linger of 300 ms, state Down, a recording of a fixed region started with `recording.screen_custom_region` and the fake FFmpeg, the bar says `Recording`, two seconds later (about seven lingers) `ui.state` is `up` and the bar still answers, Stop leaves a non-empty recorded file, the state returns to Down. Green: ui_lifecycle 9 passed 1 ignored (`ui-lifecycle-green.txt`). Break-it, the same change in `other_window_wanted`: the case FAILED "Timed out waiting for the recording bar says Recording" (`breakit-ui-lifecycle.txt`; the lazy-catalog case that needs an open window failed with it, the other seven cases did not), restored with `cmp`, green again in the next run.
+
+**Ladder** (`e2e-own-lifecycle.txt`, own host, real lifecycle, after the restore): `recording_bar` 10 passed, `scrolling` 6 passed, `ui_lifecycle` 9 passed 1 ignored (the K7-09 footprint case). 26 results, 0 failed. Earlier in the same run family (U7-02): the same two suites 10 and 6.
+
+**NOT VERIFIED.** The real run (release build, a real FFmpeg, a 10 s recording from the tray, wait past the 60 s Linger, check the file with a player): it records the owner's screen and needs Screen Recording permission and the Linger wait; command for the owner: `HOME=<empty dir> target/release/sharex-desktop`, tray menu "Screen recording", stop after 10 s, `ffprobe <file>` after waiting 70 s. The scrolling capture has no lifecycle case of its own (the unit test covers its window kind; the suite runs green with the lifecycle).
+
+**Verdict: PARTIAL.** The rule "a recording keeps the stack up" is tested at both levels with a break-it that goes red; the real recording is not run.
