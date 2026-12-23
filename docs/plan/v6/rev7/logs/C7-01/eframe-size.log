@@ -1,0 +1,3 @@
+xtask resource: size on /Users/tam/sharex-v7-bins/sharex-desktop-c701-eframe (1 run(s))
+[size] /Users/tam/sharex-v7-bins/sharex-desktop-c701-eframe: 42553968 B (42.55 MB), gzip -9 21548488 B, xz -9e 14862916 B
+xtask resource: wrote /Users/tam/sharex-v7-runs/c701/eframe/size.json

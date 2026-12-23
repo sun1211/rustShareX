@@ -1,0 +1,21 @@
+skip  T1a: not measured
+skip  T1b: not measured
+skip  T1c: not measured
+skip  T1d: not measured
+skip  T1e: not measured
+skip  T2a: not measured
+skip  T2b: not measured
+skip  T2c: not measured
+skip  T2d: not measured
+FAIL  T3a: 226.70 ms is above the hard gate 200 ms (scenario start-silent; min 217.00 / median 226.70 / max 241.76; loaded)
+warn  T3b: 254.84 ms is above the goal 200 ms (scenario start-window; min 236.85 / median 254.84 / max 343.38; loaded)
+ok    T3c: 29.22 ms (scenario wake-main; min 25.96 / median 29.22 / max 40.23; loaded)
+skip  T3d: not measured
+ok    T3e: 89.00 ms (scenario hotkey-real; min 85.10 / median 89.00 / max 96.60; loaded)
+warn  T3f: 0.29 s is above the goal 0.15 s (scenario start-silent; min 0.28 / median 0.29 / max 0.35; loaded)
+FAIL  T4a: 42.55 MB is above the hard gate 38 MB (scenario size; min 42.55 / median 42.55 / max 42.55)
+FAIL  T4b-gzip: 21.55 MB is above the hard gate 17 MB (scenario size; min 21.55 / median 21.55 / max 21.55)
+FAIL  T4b-xz: 14.86 MB is above the hard gate 11 MB (scenario size; min 14.86 / median 14.86 / max 14.86)
+skip  T4c: not measured
+ok    T4d: 42.55 MB (scenario size; min 42.55 / median 42.55 / max 42.55)
+xtask resource: a hard gate or a ratchet is broken (lines marked FAIL above)

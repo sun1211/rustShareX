@@ -1,0 +1,13 @@
+xtask: quiet check: try 1 of 1: load: 21:32  up 2 days, 13:44, 2 users, load averages: 4.89 5.65 5.41; busiest: Finder (pid 513) 46.6 %, WindowServer (pid 200) 31.7 %, rustc (pid 88545) 29.4 %, kernel_task (pid 0) 14.6 %, Code Helper (Ren (pid 668) 12.2 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: wake-main on /Users/tam/sharex-v7-bins/sharex-desktop-c701-eframe (10 run(s))
+[wake-main] run 1: second launch exit Some(0) after 53 ms, first frame after 63 ms
+[wake-main] run 2: second launch exit Some(0) after 19 ms, first frame after 35 ms
+[wake-main] run 3: second launch exit Some(0) after 12 ms, first frame after 29 ms
+[wake-main] run 4: second launch exit Some(0) after 15 ms, first frame after 37 ms
+[wake-main] run 5: second launch exit Some(0) after 30 ms, first frame after 48 ms
+[wake-main] run 6: second launch exit Some(0) after 13 ms, first frame after 23 ms
+[wake-main] run 7: second launch exit Some(0) after 15 ms, first frame after 31 ms
+[wake-main] run 8: second launch exit Some(0) after 27 ms, first frame after 29 ms
+[wake-main] run 9: second launch exit Some(0) after 21 ms, first frame after 39 ms
+[wake-main] run 10: second launch exit Some(0) after 15 ms, first frame after 33 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/c701/eframe/wake-main.json

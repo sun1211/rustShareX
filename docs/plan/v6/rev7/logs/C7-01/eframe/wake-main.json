@@ -1,0 +1,165 @@
+{
+  "commit": "c701eframe",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "Finder",
+        "cpu_percent": 46.6,
+        "pid": 513
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 31.7,
+        "pid": 200
+      },
+      {
+        "command": "rustc",
+        "cpu_percent": 29.4,
+        "pid": 88545
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 14.6,
+        "pid": 0
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 12.2,
+        "pid": 668
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 1,
+    "uptime": "21:32  up 2 days, 13:44, 2 users, load averages: 4.89 5.65 5.41"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "T3c": 62.68749999999999,
+    "second_launch_exit_code": 0.0,
+    "second_launch_ms": 53.179583,
+    "wake_to_first_frame_ms": 62.68749999999999
+  },
+  "median": {
+    "T3c": 32.834375,
+    "second_launch_exit_code": 0.0,
+    "second_launch_ms": 15.265167,
+    "wake_to_first_frame_ms": 32.834375
+  },
+  "min": {
+    "T3c": 23.214833,
+    "second_launch_exit_code": 0.0,
+    "second_launch_ms": 11.540042,
+    "wake_to_first_frame_ms": 23.214833
+  },
+  "notes": [
+    "state measured: tray only, the main window never opened (the app today has no Down or linger state; the linger variant arrives with design B)"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T3c": 32.834375,
+    "second_launch_exit_code": 0.0,
+    "second_launch_ms": 15.265167,
+    "wake_to_first_frame_ms": 32.834375
+  },
+  "p95": {
+    "T3c": 62.68749999999999,
+    "second_launch_exit_code": 0.0,
+    "second_launch_ms": 53.179583,
+    "wake_to_first_frame_ms": 62.68749999999999
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3c": 62.68749999999999,
+        "second_launch_exit_code": 0.0,
+        "second_launch_ms": 53.179583,
+        "wake_to_first_frame_ms": 62.68749999999999
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3c": 35.422625,
+        "second_launch_exit_code": 0.0,
+        "second_launch_ms": 19.130833,
+        "wake_to_first_frame_ms": 35.422625
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3c": 29.259875,
+        "second_launch_exit_code": 0.0,
+        "second_launch_ms": 11.540042,
+        "wake_to_first_frame_ms": 29.259875
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3c": 36.669292,
+        "second_launch_exit_code": 0.0,
+        "second_launch_ms": 14.802042,
+        "wake_to_first_frame_ms": 36.669292
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3c": 48.1495,
+        "second_launch_exit_code": 0.0,
+        "second_launch_ms": 29.951166,
+        "wake_to_first_frame_ms": 48.1495
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3c": 23.214833,
+        "second_launch_exit_code": 0.0,
+        "second_launch_ms": 12.767292,
+        "wake_to_first_frame_ms": 23.214833
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3c": 30.816,
+        "second_launch_exit_code": 0.0,
+        "second_launch_ms": 15.265167,
+        "wake_to_first_frame_ms": 30.816
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3c": 29.170417,
+        "second_launch_exit_code": 0.0,
+        "second_launch_ms": 26.650625,
+        "wake_to_first_frame_ms": 29.170417
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3c": 39.280167,
+        "second_launch_exit_code": 0.0,
+        "second_launch_ms": 20.524875,
+        "wake_to_first_frame_ms": 39.280167
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3c": 32.834375,
+        "second_launch_exit_code": 0.0,
+        "second_launch_ms": 14.985375,
+        "wake_to_first_frame_ms": 32.834375
+      }
+    }
+  ],
+  "scenario": "wake-main"
+}

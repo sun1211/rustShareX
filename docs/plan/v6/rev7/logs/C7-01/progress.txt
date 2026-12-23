@@ -1,0 +1,21 @@
+=== own size x1 21:25:26
+exit 0 21:25:47
+=== own start-silent x10 21:25:47
+exit 0 21:26:45
+=== own start-window x10 21:26:45
+exit 0 21:27:44
+=== own wake-main x10 21:27:44
+exit 0 21:29:30
+=== own hotkey-real x10 21:29:30
+exit 1 21:29:46
+=== eframe size x1 21:29:46
+exit 0 21:30:05
+=== eframe start-silent x10 21:30:05
+exit 0 21:31:03
+=== eframe start-window x10 21:31:03
+exit 0 21:32:02
+=== eframe wake-main x10 21:32:02
+exit 0 21:33:48
+=== eframe hotkey-real x10 21:33:48
+exit 1 21:34:05
+ALL DONE 21:34:05

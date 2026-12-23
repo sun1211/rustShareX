@@ -1,0 +1,150 @@
+{
+  "commit": "c701eframe",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "Finder",
+        "cpu_percent": 62.3,
+        "pid": 513
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 31.0,
+        "pid": 200
+      },
+      {
+        "command": "rustdoc",
+        "cpu_percent": 28.5,
+        "pid": 6924
+      },
+      {
+        "command": "Google Chrome He",
+        "cpu_percent": 13.3,
+        "pid": 10919
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 12.3,
+        "pid": 0
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 1,
+    "uptime": "21:46  up 2 days, 13:58, 2 users, load averages: 4.78 5.40 5.25"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "T3b": 343.381541,
+    "cpu_5s_ms": 390.0,
+    "mark_ms": 343.381541
+  },
+  "median": {
+    "T3b": 254.84225,
+    "cpu_5s_ms": 290.0,
+    "mark_ms": 254.84225
+  },
+  "min": {
+    "T3b": 236.852917,
+    "cpu_5s_ms": 290.0,
+    "mark_ms": 236.852917
+  },
+  "notes": [
+    "one start before the runs was discarded: the first launch of a new binary is slow"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T3b": 254.84225,
+    "cpu_5s_ms": 290.0,
+    "mark_ms": 254.84225
+  },
+  "p95": {
+    "T3b": 343.381541,
+    "cpu_5s_ms": 390.0,
+    "mark_ms": 343.381541
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 238.933916,
+        "cpu_5s_ms": 290.0,
+        "mark_ms": 238.933916
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 254.84225,
+        "cpu_5s_ms": 300.0,
+        "mark_ms": 254.84225
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 236.852917,
+        "cpu_5s_ms": 290.0,
+        "mark_ms": 236.852917
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 256.94404199999997,
+        "cpu_5s_ms": 290.0,
+        "mark_ms": 256.94404199999997
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 249.718125,
+        "cpu_5s_ms": 290.0,
+        "mark_ms": 249.718125
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 254.096541,
+        "cpu_5s_ms": 290.0,
+        "mark_ms": 254.096541
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 269.36679200000003,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": 269.36679200000003
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 255.055125,
+        "cpu_5s_ms": 300.0,
+        "mark_ms": 255.055125
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 255.789709,
+        "cpu_5s_ms": 290.0,
+        "mark_ms": 255.789709
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 343.381541,
+        "cpu_5s_ms": 390.0,
+        "mark_ms": 343.381541
+      }
+    }
+  ],
+  "scenario": "start-window"
+}

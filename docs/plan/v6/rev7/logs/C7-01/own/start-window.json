@@ -1,0 +1,150 @@
+{
+  "commit": "c701own",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "Finder",
+        "cpu_percent": 51.0,
+        "pid": 513
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 29.6,
+        "pid": 200
+      },
+      {
+        "command": "Google Chrome He",
+        "cpu_percent": 14.3,
+        "pid": 10919
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 12.1,
+        "pid": 0
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 12.0,
+        "pid": 668
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 1,
+    "uptime": "21:26  up 2 days, 13:39, 2 users, load averages: 5.14 4.96 4.96"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "T3b": 379.32325,
+    "cpu_5s_ms": 400.0,
+    "mark_ms": 379.32325
+  },
+  "median": {
+    "T3b": 261.08933299999995,
+    "cpu_5s_ms": 310.0,
+    "mark_ms": 261.08933299999995
+  },
+  "min": {
+    "T3b": 251.483875,
+    "cpu_5s_ms": 300.0,
+    "mark_ms": 251.483875
+  },
+  "notes": [
+    "one start before the runs was discarded: the first launch of a new binary is slow"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T3b": 261.08933299999995,
+    "cpu_5s_ms": 310.0,
+    "mark_ms": 261.08933299999995
+  },
+  "p95": {
+    "T3b": 379.32325,
+    "cpu_5s_ms": 400.0,
+    "mark_ms": 379.32325
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 280.118208,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": 280.118208
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 306.427167,
+        "cpu_5s_ms": 340.0,
+        "mark_ms": 306.427167
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 258.803458,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": 258.803458
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 261.08933299999995,
+        "cpu_5s_ms": 300.0,
+        "mark_ms": 261.08933299999995
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 266.039916,
+        "cpu_5s_ms": 320.0,
+        "mark_ms": 266.039916
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 251.483875,
+        "cpu_5s_ms": 300.0,
+        "mark_ms": 251.483875
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 256.969333,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": 256.969333
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 259.891667,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": 259.891667
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 262.190834,
+        "cpu_5s_ms": 310.0,
+        "mark_ms": 262.190834
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3b": 379.32325,
+        "cpu_5s_ms": 400.0,
+        "mark_ms": 379.32325
+      }
+    }
+  ],
+  "scenario": "start-window"
+}

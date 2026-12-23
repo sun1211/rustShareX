@@ -936,3 +936,19 @@ The card's break-it "park again → red" is this comparison; the e2e case does n
 **Status.** The plan calls this "DONE, skipped by D-15". The product requirement of the card (the new host is the only host, eframe gone) is not met, so it is recorded here as BLOCKED with the reason, not as DONE: a reader of this ledger must not take the row to mean the host was switched. Both hosts run the suites: the default eframe host (every suite) and `--host own` (the ones named in K7-09 to I7-02).
 
 **Open for the owner.** Whether to accept +15 MB at the first window (AppKit menu-bar objects that stay after the stack is dropped) and switch the default anyway, or to look at the accessory activation policy while Down (K7-09 addendum); until then eframe stays.
+
+## C7-01 · Final measurement (2026-12-23) — PARTIAL: short set ×2 on both final binaries, loaded; long set NOT VERIFIED (owner decision)
+
+**Criteria (card):** every gate on the final release binary, quiet (D-03), bytes, 3 runs (10 latency), second pass within ±10 %; `docs/review/app-resource-final-release-macos.md` with baseline, Phase A result, final result, PASS/FAIL/NOT VERIFIED/loaded, owning card per FAIL; `cargo xtask resource --check`; a FAIL is recorded with what is left.
+
+**What ran.** Release builds of `b399feac`, default (eframe, 42,553,968 B) and `--features host-own` (42,570,544 B); `xtask-P705 resource` scenarios `size` ×1, `start-silent` ×10, `start-window` ×10, `wake-main` ×10, `hotkey-real` ×10, twice (pass 1 and pass 2) on each binary (about 10 min per pass, both binaries); D-03 pre-check `--quiet-wait 0 --quiet-window 3`: the machine was not quiet (Finder 48 to 63 %, load 4.8 to 6.8) so every result is flagged `loaded`. The scope (short only) is the owner's decision "not take long time testing at the moment like idle testing … we can re-verify all after all", confirmed again for this card with the question "Short runs now, long runs later".
+
+**Result (medians, pass 1 / pass 2).** `resource --check` verbatim for `own` pass 2 (`logs/C7-01/check-own-pass2.txt`): `FAIL T3a: 230.44 ms is above the hard gate 200 ms … loaded`, `warn T3b: 260.78 ms … goal 200 ms`, `ok T3c: 50.89 ms`, `ok T3e: 99.30 ms`, `warn T3f: 0.19 s`, `FAIL T4a: 42.57 MB … hard gate 38 MB`, `FAIL T4b-gzip: 21.56 MB … 17 MB`, `FAIL T4b-xz: 14.87 MB … 11 MB`, `ok T4d`; and for `eframe`: T3a 221.5 / 226.7 (FAIL), T3b 251.2 / 254.8, T3c 32.8 / 29.2, T3e 93.9 / 89.0, T3f 0.28 / 0.29, T4a 42.55 (FAIL), gzip 21.55 (FAIL), xz 14.86 (FAIL). Why this supports the verdict: the checks print the number, the gate and `loaded` for every line, and exit non-zero on the FAIL lines.
+
+**Second pass.** 11 of 12 pairs within ±10 %; `eframe` T3c 32.8 → 29.2 (11.0 %), 120 ms under its hard gate.
+
+**Not done / NOT VERIFIED:** T1a-T1e, T2a-T2d, T3d, T4c (12 gates without a number): `idle-real`, `idle-window`, `soak-real`, `peak-real` ×3, `idle_frames`, `idle_release`, the release 50-cycle run; commands in the review report §3. No quiet-machine number exists for any gate.
+
+**Finding:** on `host-own` the `hotkey-real` harness restarted the app after every press (10 of 10 in both passes: "another app was frontmost after a press"), on `eframe` 1 and 0 times: the own-host overlay does not become the frontmost app. Not investigated; recorded for D-15 parity.
+
+**No leftovers:** `find $HOME/sharex-v7-runs -type f ( -name '*.jpg' -o -name '*.png' )` = 0; no `sharex-desktop-c701-*` process. Evidence `docs/plan/v6/rev7/logs/C7-01/`, report `docs/review/app-resource-final-release-macos.md`.

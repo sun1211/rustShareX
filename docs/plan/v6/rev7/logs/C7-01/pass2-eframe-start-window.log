@@ -1,0 +1,13 @@
+xtask: quiet check: try 1 of 1: load: 21:46  up 2 days, 13:58, 2 users, load averages: 4.78 5.40 5.25; busiest: Finder (pid 513) 62.3 %, WindowServer (pid 200) 31.0 %, rustdoc (pid 6924) 28.5 %, Google Chrome He (pid 10919) 13.3 %, kernel_task (pid 0) 12.3 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: start-window on /Users/tam/sharex-v7-bins/sharex-desktop-c701-eframe (10 run(s))
+[start-window] run 1: mark `main_window_first_frame` after 239 ms, cpu to +5 s 290 ms
+[start-window] run 2: mark `main_window_first_frame` after 255 ms, cpu to +5 s 300 ms
+[start-window] run 3: mark `main_window_first_frame` after 237 ms, cpu to +5 s 290 ms
+[start-window] run 4: mark `main_window_first_frame` after 257 ms, cpu to +5 s 290 ms
+[start-window] run 5: mark `main_window_first_frame` after 250 ms, cpu to +5 s 290 ms
+[start-window] run 6: mark `main_window_first_frame` after 254 ms, cpu to +5 s 290 ms
+[start-window] run 7: mark `main_window_first_frame` after 269 ms, cpu to +5 s 310 ms
+[start-window] run 8: mark `main_window_first_frame` after 255 ms, cpu to +5 s 300 ms
+[start-window] run 9: mark `main_window_first_frame` after 256 ms, cpu to +5 s 290 ms
+[start-window] run 10: mark `main_window_first_frame` after 343 ms, cpu to +5 s 390 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/c701/pass2/eframe/start-window.json

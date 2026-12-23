@@ -1,0 +1,13 @@
+xtask: quiet check: try 1 of 1: load: 21:30  up 2 days, 13:42, 2 users, load averages: 5.21 5.88 5.44; busiest: Finder (pid 513) 51.1 %, rustc (pid 85599) 25.6 %, rustc (pid 85600) 20.1 %, WindowServer (pid 200) 14.5 %, Code Helper (Ren (pid 668) 12.0 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: start-silent on /Users/tam/sharex-v7-bins/sharex-desktop-c701-eframe (10 run(s))
+[start-silent] run 1: mark `tray_ready` after 222 ms, cpu to +5 s 280 ms
+[start-silent] run 2: mark `tray_ready` after 229 ms, cpu to +5 s 300 ms
+[start-silent] run 3: mark `tray_ready` after 218 ms, cpu to +5 s 290 ms
+[start-silent] run 4: mark `tray_ready` after 282 ms, cpu to +5 s 390 ms
+[start-silent] run 5: mark `tray_ready` after 228 ms, cpu to +5 s 280 ms
+[start-silent] run 6: mark `tray_ready` after 218 ms, cpu to +5 s 280 ms
+[start-silent] run 7: mark `tray_ready` after 215 ms, cpu to +5 s 280 ms
+[start-silent] run 8: mark `tray_ready` after 221 ms, cpu to +5 s 280 ms
+[start-silent] run 9: mark `tray_ready` after 257 ms, cpu to +5 s 290 ms
+[start-silent] run 10: mark `tray_ready` after 227 ms, cpu to +5 s 290 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/c701/eframe/start-silent.json

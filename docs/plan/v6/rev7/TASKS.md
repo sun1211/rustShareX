@@ -17,10 +17,10 @@ Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by 
 | BLOCKED | 0 | 3 | 0 | 2 |
 | DONE | 12 | 22 | 9 | 9 |
 | DROPPED | 0 | 1 | 2 | 0 |
-| NOT STARTED | 25 | 24 | 21 | 4 |
+| NOT STARTED | 25 | 24 | 21 | 3 |
 | NOT VERIFIED | 2 | 1 | 0 | 0 |
 | PARKED | 0 | 1 | 0 | 0 |
-| PARTIAL | 24 | 8 | 1 | 17 |
+| PARTIAL | 24 | 8 | 1 | 18 |
 | **Total** | 63 | 60 | 33 | 32 |
 
 ---
@@ -247,7 +247,7 @@ Columns as in Part B. `req` names the `RQ-*` ids of plan section 2. The order of
 | I7-01 | Lifecycle soak | RQ-05, RQ-03 | U7-01 … U7-06 | PARTIAL | 2/3 | – | e2e `fifty_open_close_cycles_grow_at_most_2_mb` (footprint, threads, descriptors; break-it leak: 37.0 → 87.0 MiB and threads 19 → 67 red), `ten_cycles_with_a_4k_editor_open_each_time` (break-it red: 167.0 → 176.0 MiB), `quit_while_warming_exits_cleanly` (exit 0, no process left; no break-it); ui_lifecycle 12 passed 1 ignored; deviation: threads allowed +2 (the count moves ±1 without a leak), no `lsof` of an ended process; NOT DONE: the release 50-cycle run (~1 h, C7-01); evidence `logs/I7-01/`, REPORT.md I7-01 | – | – |
 | I7-02 | E2E flows from Down | RQ-20, RQ-14, RQ-03 | I7-01 | PARTIAL | 1/3 | – | e2e `flows_from_down::a_capture_survives_a_teardown_mid_pipeline` (stack Down under an in-flight upload; file bytes inside the uploaded body, URL on the clipboard, history row; break-it `tasks.stop_all` at Down red); xtask runs the suite with the real lifecycle (test red first); NOT DONE: hotkey leg, toast and editor-from-toast legs, other teardown points, `soak-real` from Down (C7-01); evidence `logs/I7-02/`, REPORT.md I7-02 | – | – |
 | I7-03 | host-own default, eframe out | RQ-16, RQ-21 | I7-02 | BLOCKED | 0/3 | – | BLOCKED: plan decision D-15 (fallback: keep `host-own` behind its feature, skip I7-03); K7-09 footprint criterion fails (+15 MB after the first window, release) and the own host has no full-suite/visual run; `cargo tree -p sharex-desktop \| grep eframe` is not empty; nothing built; evidence `logs/I7-03/`, REPORT.md I7-03 | – | – |
-| C7-01 | Final measurement | RQ-01 … RQ-19 | I7-03 | NOT STARTED | 0/2 | – | – | – | – |
+| C7-01 | Final measurement | RQ-01 … RQ-19 | I7-03 | PARTIAL | 1/2 | – | short set ×2 on both final binaries (`b399feac` sources), loaded: T3a, T4a, T4b FAIL, T3c/T3e/T4d ok; `resource --check` verbatim in REPORT | `logs/C7-01/`; `docs/review/app-resource-final-release-macos.md` | long set (idle, soak, peak, window cycles, `idle_frames`, `idle_release`) NOT VERIFIED by owner decision; no quiet-machine number; 12 gates without a number |
 | C7-02 | Full suites and docs | RQ-21, RQ-22 | C7-01 | NOT STARTED | 0/2 | – | – | – | – |
 | C7-03 | Final report, sign-off files | all | C7-02 | NOT STARTED | 0/1 | – | – | – | – |
 
