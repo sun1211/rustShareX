@@ -97,8 +97,49 @@ pub fn emoji_summary(query: &str, group: &str, count: usize) -> String {
     }
 }
 
-/// The colour pictures: `sequence<TAB>svg` rows, one per catalog entry (Noto Emoji, `data/LICENSE-noto-emoji.txt`).
-const PICTURES: &str = include_str!("../data/emoji-noto.tsv");
+/// The colour pictures: `sequence<TAB>svg` rows, one per catalog entry (Noto Emoji, `data/LICENSE-noto-emoji.txt`), deflated by
+/// `build.rs` (8.99 MB of text, about 2.2 MB stored; card K7-06).
+const PICTURES_DEFLATED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/emoji-noto.tsv.z"));
+
+/// The table inflated, once, the first time a picture is asked for; a start of the app does not touch it.
+static PICTURES: OnceLock<String> = OnceLock::new();
+
+/// The inflated table. A blob that does not inflate leaves it empty (no emoji then has a picture): `build.rs` made the blob from
+/// the file, and the test that compares the two fails first.
+fn pictures() -> &'static str {
+    PICTURES.get_or_init(|| inflate(PICTURES_DEFLATED).unwrap_or_default())
+}
+
+/// Inflates a blob of `build.rs`: the size of the text (four bytes, little endian), then the deflated text. The buffer has its
+/// final size from the start, so the text is written once; a buffer that grows by doubling copies it about twice over and
+/// leaves twice its size resident.
+fn inflate(blob: &[u8]) -> Option<String> {
+    use miniz_oxide::inflate::TINFLStatus;
+    use miniz_oxide::inflate::core::{DecompressorOxide, decompress, inflate_flags};
+    // The size, then the stream
+    let (size, packed) = blob.split_first_chunk::<4>()?;
+    let mut text = vec![0u8; u32::from_le_bytes(*size) as usize];
+    let mut state = Box::new(DecompressorOxide::new());
+    // The whole stream in one call, into the whole buffer (a raw deflate stream: no header)
+    let (status, _read, written) = decompress(
+        &mut state,
+        packed,
+        &mut text,
+        0,
+        inflate_flags::TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF,
+    );
+    // Only a finished stream that filled the buffer counts
+    if status != TINFLStatus::Done || written != text.len() {
+        return None;
+    }
+    String::from_utf8(text).ok()
+}
+
+/// Whether the pictures table has been inflated yet (it is by the first [`emoji_svg`] or [`render_emoji_image`]).
+#[must_use]
+pub fn pictures_loaded() -> bool {
+    PICTURES.get().is_some()
+}
 
 /// The side of the picture an emoji annotation holds (`$TS` `canvasEmojiPainter(text, 160)`).
 pub const PICTURE_SIDE: u32 = 160;
@@ -114,7 +155,7 @@ pub fn emoji_svg(sequence: &str) -> Option<&'static str> {
     static INDEX: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
     // Indexed on first use
     let index = INDEX.get_or_init(|| {
-        PICTURES
+        pictures()
             .lines()
             .filter_map(|line| line.split_once('\t'))
             .collect()

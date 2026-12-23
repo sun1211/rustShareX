@@ -1,0 +1,4 @@
+test nothing_is_decoded_at_start ... FAILED
+thread 'nothing_is_decoded_at_start' (17226544) panicked at features/domain/editor/tests/emoji_lazy.rs:24:5:
+the catalog inflated the pictures
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s

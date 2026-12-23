@@ -1,0 +1,35 @@
+=== idle-real round 1 A 06:30:04
+xtask: quiet check: try 1 of 1: load: 6:30  up 1 day, 22:42, 2 users, load averages: 5.63 5.90 6.32; busiest: Finder (pid 513) 54.7 %, WindowServer (pid 200) 36.4 %, PerfPowerService (pid 13445) 21.0 
+[idle-real run 1] +5s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 107.2 MB, cpu 470 ms, threads 14, fds 44
+[idle-real run 1] +15s: footprint 38.0 MB, Malloc Large 0.0 MB, rss 105.5 MB, cpu 510 ms, threads 10, fds 44
+[idle-real run 1] +30s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 93.8 MB, cpu 510 ms, threads 10, fds 44
+[idle-real run 1] +60s: footprint 38.0 MB, Malloc Large 0.0 MB, rss 93.8 MB, cpu 510 ms, threads 9, fds 44
+[idle-real run 1] +90s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 94.3 MB, cpu 520 ms, threads 9, fds 44
+[idle-real run 1] +end: footprint 39.0 MB, Malloc Large 0.0 MB, rss 54.6 MB, cpu 590 ms, threads 7, fds 44
+=== idle-real round 1 B 06:36:39
+xtask: quiet check: try 1 of 1: load: 6:36  up 1 day, 22:49, 2 users, load averages: 4.44 4.73 5.58; busiest: Finder (pid 513) 46.6 %, WindowServer (pid 200) 33.0 %, kernel_task (pid 0) 25.2 %, Code H
+[idle-real run 1] +5s: footprint 36.0 MB, Malloc Large 0.0 MB, rss 102.6 MB, cpu 390 ms, threads 14, fds 44
+[idle-real run 1] +15s: footprint 36.0 MB, Malloc Large 0.0 MB, rss 95.8 MB, cpu 390 ms, threads 10, fds 44
+[idle-real run 1] +30s: footprint 36.0 MB, Malloc Large 0.0 MB, rss 81.3 MB, cpu 390 ms, threads 10, fds 44
+[idle-real run 1] +60s: footprint 36.0 MB, Malloc Large 0.0 MB, rss 81.3 MB, cpu 390 ms, threads 9, fds 44
+[idle-real run 1] +90s: footprint 36.0 MB, Malloc Large 0.0 MB, rss 82.3 MB, cpu 400 ms, threads 9, fds 44
+[idle-real run 1] +end: footprint 36.0 MB, Malloc Large 0.0 MB, rss 68.4 MB, cpu 410 ms, threads 8, fds 44
+=== idle-real round 2 A 06:43:15
+xtask: quiet check: try 1 of 1: load: 6:43  up 1 day, 22:55, 2 users, load averages: 5.61 5.09 5.40; busiest: Finder (pid 513) 54.2 %, gitext (pid 69537) 40.3 %, WindowServer (pid 200) 30.1 %, Google 
+[idle-real run 1] +5s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 107.5 MB, cpu 360 ms, threads 14, fds 44
+[idle-real run 1] +15s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 98.2 MB, cpu 360 ms, threads 10, fds 44
+[idle-real run 1] +30s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 94.7 MB, cpu 360 ms, threads 10, fds 44
+[idle-real run 1] +60s: footprint 38.0 MB, Malloc Large 0.0 MB, rss 93.0 MB, cpu 390 ms, threads 9, fds 44
+[idle-real run 1] +90s: footprint 38.0 MB, Malloc Large 0.0 MB, rss 93.0 MB, cpu 520 ms, threads 9, fds 44
+[idle-real run 1] +end: footprint 38.0 MB, Malloc Large 0.0 MB, rss 70.5 MB, cpu 640 ms, threads 7, fds 44
+=== idle-real round 2 B 06:49:50
+xtask: quiet check: try 1 of 1: load: 6:49  up 1 day, 23:02, 2 users, load averages: 4.19 4.46 4.95; busiest: Finder (pid 513) 55.1 %, kernel_task (pid 0) 33.0 %, WindowServer (pid 200) 26.1 %, Code H
+[idle-real run 1] +5s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 91.6 MB, cpu 420 ms, threads 14, fds 45
+[idle-real run 1] +15s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 91.4 MB, cpu 420 ms, threads 9, fds 45
+[idle-real run 1] +30s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 91.3 MB, cpu 420 ms, threads 9, fds 45
+[idle-real run 1] +60s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 75.4 MB, cpu 420 ms, threads 8, fds 45
+[idle-real run 1] +90s: footprint 41.0 MB, Malloc Large 0.0 MB, rss 79.3 MB, cpu 440 ms, threads 9, fds 45
+[idle-real run 1] +end: footprint 40.0 MB, Malloc Large 0.0 MB, rss 51.9 MB, cpu 440 ms, threads 8, fds 45
+=== idle-real round 3 A 06:56:27
+xtask: quiet check: try 1 of 1: load: 6:56  up 1 day, 23:09, 2 users, load averages: 91.77 29.66 14.23; busiest: WindowServer (pid 200) 54.7 %, kernel_task (pid 0) 44.9 %, node (pid 1203) 44.1 %, Find
+[idle-real run 1] +5s: footprint 39.0 MB, Malloc Large 0.0 MB, rss 92.5 MB, cpu 450 ms, threads 14, fds 44

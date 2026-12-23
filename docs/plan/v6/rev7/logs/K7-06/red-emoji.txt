@@ -1,0 +1,9 @@
+error[E0432]: unresolved import `sx_feature_editor::emoji::pictures_loaded`
+ --> features/domain/editor/tests/emoji_lazy.rs:9:78
+  |
+9 | use sx_feature_editor::emoji::{emoji_summary, emoji_svg, emoji_text, groups, pictures_loaded, search_emoji};
+  |                                                                              ^^^^^^^^^^^^^^^ no `pictures_loaded` in `emoji`
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `sx-feature-editor` (test "emoji_lazy") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...

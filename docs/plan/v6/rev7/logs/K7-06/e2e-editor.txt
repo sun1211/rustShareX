@@ -1,0 +1,100 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e
+   Compiling miniz_oxide v0.8.9
+   Compiling sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+   Compiling sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5m 14s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test cov_e_editor_panels -- --test-threads=1
+
+running 11 tests
+test an_effect_with_parameters_opens_the_dialog_with_its_controls_over_a_modal_scrim_a_click_on_the_scrim_cancels ... ok
+test auto_crop_the_tolerance_slider_is_in_the_dialog_apply_crops_the_uniform_border ... ok
+test browse_shows_the_chosen_picture_s_path ... ok
+test lists_the_groups_right_click_adds_removes_a_favourite_and_removes_a_recent_entry ... ok
+test move_down_puts_a_tool_below_its_successor_the_last_row_s_button_is_disabled ... ok
+test resize_canvas_the_side_fields_and_the_colour_grow_the_canvas ... ok
+test resize_image_keep_ratio_ties_height_to_width_off_decouples_them_cancel_changes_nothing ... ok
+test rotate_custom_angle_the_angle_and_the_resize_to_fit_switch_decide_the_new_size ... ok
+test the_emoji_summary_follows_the_search_and_the_group_the_insert_dialog_closes_with_its_x ... ok
+test the_manipulations_panel_of_the_old_design_is_not_mounted_operations_run_from_the_effects_browser ... ok
+test with_no_recent_files_the_hint_shows_the_x_closes_the_editor ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 43.65s
+
+   Compiling sx-feature-editor v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/domain/editor)
+   Compiling sx-catalog v0.0.0 (/Users/tam/data/ai/shareX_Rust/features/catalog)
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4m 24s
+     Running tests/e2e/cov_e_editor_panels.rs (target/e2e/build/sharex-desktop/12118bb2855d7f57/out/cov_e_editor_panels-12118bb2855d7f57)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test editor_pickers -- --test-threads=1
+
+running 1 test
+test the_emoji_tool_picks_a_glyph_from_the_catalog_and_the_cursor_tool_places_a_cursor_picture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.28s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.78s
+     Running tests/e2e/editor_pickers.rs (target/e2e/build/sharex-desktop/d58a6dc6b5cd5fdc/out/editor_pickers-d58a6dc6b5cd5fdc)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test editor_start_and_dialogs -- --test-threads=1
+
+running 21 tests
+test a_dirty_editor_asks_before_closing_cancel_stays_no_closes_without_saving ... ok
+test a_picture_dropped_on_an_open_editor_asks_where_to_put_it ... ok
+test a_picture_dropped_on_the_start_screen_opens_without_binding_its_file ... ok
+test a_recent_file_that_no_longer_exists_shows_the_original_s_status_and_leaves_the_list ... ok
+test a_transparent_new_image_is_fully_transparent ... ok
+test an_empty_box_disables_load_a_non_web_url_a_404_and_a_non_picture_answer_show_the_original_s_messages ... ok
+test exit_on_the_start_screen_closes_the_editor ... ok
+test lists_every_emoji_narrows_by_group_shows_the_empty_state_for_no_match_and_cancel_places_nothing ... ok
+test new_opens_the_new_image_dialog_cancel_returns_to_the_start_screen_ok_creates_a_solid_picture_of_the_chosen_size ... ok
+test open_loads_the_chosen_file_a_cancelled_dialog_keeps_the_start_screen_the_file_is_listed_under_recent_next_time ... ok
+test paste_without_a_picture_shows_the_status_with_a_picture_it_loads_it ... ok
+test pin_opens_a_pinned_window_with_the_picture_print_opens_the_print_options ... ok
+test save_without_a_path_writes_the_name_pattern_into_the_screenshots_folder_save_as_writes_the_chosen_jpeg_copy_fills_the_clipboard ... ok
+test the_image_tool_asks_where_to_put_the_picture_centre_keeps_the_canvas_below_and_right_grow_it ... ok
+test the_url_box_is_prefilled_from_a_clipboard_url_load_downloads_and_opens_the_picture_cancel_hides_the_box ... ok
+test upload_runs_an_image_task_that_sends_the_picture_to_the_image_destination ... ignored, B-30: the editor's Upload only logs until the upload feature (lane C, R7-*) runs an image task to the image destination
+test with_autocloseeditorontask_a_task_action_closes_the_editor_with_autocopyimagetoclipboard_the_loaded_picture_is_copied ... ok
+test with_showexitconfirmation_off_a_dirty_editor_closes_at_once ... ok
+test with_showinsertimagedialog_off_dropped_pictures_go_to_the_centre_without_asking ... ok
+test with_showinsertimagedialog_off_the_picture_goes_to_the_centre_without_asking ... ok
+test yes_saves_the_picture_then_closes ... ok
+
+test result: ok. 20 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 36.45s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 10.82s
+     Running tests/e2e/editor_start_and_dialogs.rs (target/e2e/build/sharex-desktop/bf6d4f665468a87c/out/editor_start_and_dialogs-bf6d4f665468a87c)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test editor_window -- --test-threads=1
+
+running 3 tests
+test cancel_stops_the_task_nothing_is_saved ... ok
+test draw_a_rectangle_continue_the_saved_file_contains_the_annotation ... ok
+test the_same_round_trip_with_a_jpeg_plan_continue_hands_the_pixels_over_the_host_encodes_them_once_as_jpeg_and_the_annotation_is_in_the_file ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.83s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 20.02s
+     Running tests/e2e/editor_window.rs (target/e2e/build/sharex-desktop/025176710b9a2fc2/out/editor_window-025176710b9a2fc2)
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test visual_editor -- --test-threads=1
+
+running 8 tests
+test s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation ... ok
+test s_ed_02_start_screen_and_s_ed_03_new_image ... ok
+test s_ed_05_insert_image_s_ed_06_emoji_picker ... ok
+test s_ed_07_effect_parameter_dialog ... ok
+test s_ed_08_toolbar_customization ... ok
+test s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation ... ok
+test s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options ... ok
+test s_view_01_the_image_viewer_on_a_grey_picture ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 60.69s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.68s
+     Running tests/e2e/visual_editor.rs (target/e2e/build/sharex-desktop/8580ba21d1b0bf5b/out/visual_editor-8580ba21d1b0bf5b)
+xtask e2e: 5 suite(s), 44 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+exit 0

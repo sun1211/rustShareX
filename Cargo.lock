@@ -7209,6 +7209,7 @@ version = "0.0.0"
 dependencies = [
  "egui",
  "egui_kittest",
+ "miniz_oxide 0.8.9",
  "resvg",
  "serde",
  "serde_json",

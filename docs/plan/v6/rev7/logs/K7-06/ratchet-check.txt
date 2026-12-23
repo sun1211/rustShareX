@@ -1,0 +1,1 @@
+ok    T4d: 42.54 MB (scenario size; min 42.54 / median 42.54 / max 42.54)

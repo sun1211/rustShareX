@@ -1,0 +1,5 @@
+K7-06 editor open, picker never used: phys_footprint_bytes=61490112
+K7-06 picker open (all cells drawn): phys_footprint_bytes=73450456
+K7-06 picker closed, 5 s: phys_footprint_bytes=74335192
+K7-06 picker closed, 45 s: phys_footprint_bytes=78693336
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 52.81s

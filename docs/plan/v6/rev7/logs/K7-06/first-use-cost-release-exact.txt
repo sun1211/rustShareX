@@ -1,0 +1,6 @@
+K7-06 first emoji_svg: 21.17 ms (3705 B); second: 0.0004 ms (5082 B); rss 6496 KB -> 17552 KB (+11056 KB)
+K7-06 first emoji_svg: 19.26 ms (3705 B); second: 0.0006 ms (5082 B); rss 6496 KB -> 17552 KB (+11056 KB)
+K7-06 first emoji_svg: 19.85 ms (3705 B); second: 0.0005 ms (5082 B); rss 6480 KB -> 17536 KB (+11056 KB)
+K7-06 first emoji_svg: 19.75 ms (3705 B); second: 0.0004 ms (5082 B); rss 6448 KB -> 17504 KB (+11056 KB)
+K7-06 first emoji_svg: 20.28 ms (3705 B); second: 0.0005 ms (5082 B); rss 6480 KB -> 17536 KB (+11056 KB)
+K7-06 first emoji_svg: 20.01 ms (3705 B); second: 0.0010 ms (5082 B); rss 6464 KB -> 17520 KB (+11056 KB)

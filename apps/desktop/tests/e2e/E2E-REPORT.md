@@ -1859,18 +1859,18 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s ed 01 editor with a rectangle s ed 04 exit confirmation | | | fail | not run | not run | 2026-12-22 |
-| s ed 02 start screen and s ed 03 new image | | | fail | not run | not run | 2026-12-22 |
+| s ed 01 editor with a rectangle s ed 04 exit confirmation | | | pass | not run | not run | 2026-12-22 |
+| s ed 02 start screen and s ed 03 new image | | | pass | not run | not run | 2026-12-22 |
 | s ed 05 insert image and s ed 06 emoji picker | | | not run | not run | not run | |
-| s ed 07 effect parameter dialog | | | fail | not run | not run | 2026-12-22 |
-| s ed 08 toolbar customization | | | fail | not run | not run | 2026-12-22 |
+| s ed 07 effect parameter dialog | | | pass | not run | not run | 2026-12-22 |
+| s ed 08 toolbar customization | | | pass | not run | not run | 2026-12-22 |
 | the image viewer on a grey picture | | | not run | not run | not run | |
 | the startup window a pinned picture and its options | | | not run | not run | not run | |
 | the window with one effect the packager and the clear confirmation | | | not run | not run | not run | |
 | s ed 05 insert image s ed 06 emoji picker | | | pass | not run | not run | 2026-12-22 |
-| s fx 01 the window s fx 02 the packager s fx 03 the clear confirmation | | | fail | not run | not run | 2026-12-22 |
-| s pin 01 startup s pin 02 pinned picture s pin 03 options | | | fail | not run | not run | 2026-12-22 |
-| s view 01 the image viewer on a grey picture | | | fail | not run | not run | 2026-12-22 |
+| s fx 01 the window s fx 02 the packager s fx 03 the clear confirmation | | | pass | not run | not run | 2026-12-22 |
+| s pin 01 startup s pin 02 pinned picture s pin 03 options | | | pass | not run | not run | 2026-12-22 |
+| s view 01 the image viewer on a grey picture | | | pass | not run | not run | 2026-12-22 |
 
 ## visual-history  (Rust: apps/desktop/tests/e2e/visual_history.rs · card R7-17 · $TS: apps/desktop/e2e/visual-history.test.ts)
 
