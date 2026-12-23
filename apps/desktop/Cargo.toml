@@ -76,6 +76,7 @@ sx-beautify = { path = "../../libs/beautify", version = "0.0.0" }
 sx-codecs = { path = "../../libs/codecs", version = "0.0.0" }
 sx-sharex-json = { path = "../../libs/sharex-json", version = "0.0.0" }
 sx-shell = { path = "../../crates/shell", version = "0.0.0" }
+sx-shell-core = { path = "../../crates/shell-core", version = "0.0.0" }
 # The UiWaker (card B1): how threads wake the UI without holding an egui context
 sx-ui-kit = { path = "../../crates/ui-kit", version = "0.0.0" }
 

@@ -17,10 +17,10 @@ Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by 
 | BLOCKED | 0 | 3 | 0 | 1 |
 | DONE | 12 | 22 | 9 | 9 |
 | DROPPED | 0 | 1 | 2 | 0 |
-| NOT STARTED | 25 | 24 | 21 | 15 |
+| NOT STARTED | 25 | 24 | 21 | 14 |
 | NOT VERIFIED | 2 | 1 | 0 | 0 |
 | PARKED | 0 | 1 | 0 | 0 |
-| PARTIAL | 24 | 8 | 1 | 7 |
+| PARTIAL | 24 | 8 | 1 | 8 |
 | **Total** | 63 | 60 | 33 | 32 |
 
 ---
@@ -235,7 +235,7 @@ Columns as in Part B. `req` names the `RQ-*` ids of plan section 2. The order of
 | K7-04 | Start-up overlap, Metal only | RQ-10, RQ-11, RQ-15 | P7-02, P7-03 | PARTIAL | 1/3 | – | steps 1–4 done, no gain, nothing kept (card fallback): the app work before `run_native` is 8.4 ms and the composition 0.9 ms warm (16.8 ms cold), 177 of 225 ms sit inside eframe before the creator; A/B 3×10 `start-silent` T3a median A 235.1 / Metal 235.1 / Metal+thread 230.2 ms, `start-window` T3b 281.4 / 280.4 / 291.9 ms, CPU 5 s 310 ms in all; two tests red first (Metal backends, mark order), reverted with the code | `logs/K7-04/`, `evidence/K7-04-ab-start.sh`, `evidence/K7-04-summary.py`, `evidence/K7-04-not-adopted.diff`; REPORT.md section K7-04 | K7-05 |
 | K7-05 | Binary diet without D3/D13 | RQ-16, RQ-17, RQ-19 | P7-06 | PARTIAL | 1/3 | – | (a) `opt-level = "s"` for russh, rustls, lettre, rxing, naga, zip, sx-uploaders kept: 49,950,256 → 49,389,904 B (−0.56 MB, gzip −0.23, xz −0.11), start-silent T3a pooled 233.8 → 238.7 ms (no regression shown); the image codecs add only 0.07 MB, left out. (b) egui default fonts off −0.68 MB raw, −0.37 MB with Hack kept (screens use monospace) → not kept; (c) duplicates ≤ 0.17 MB each → not kept; (d) Skia features BLOCKED (no prebuilt, ninja missing; no PDF/ICU code linked). Ratchet 49.885 → 49.39, break-it red; app_lifecycle 54/55 (known one-display case), pipeline_flows 8/8, `--visual` identical to baseline (8 fail on both); budget noisy, 5 % rule NOT VERIFIED. 9.0 MB of `__const` is the emoji table (K7-06) | `logs/K7-05/`, `evidence/K7-05-ab-start.sh`; REPORT.md section K7-05 | K7-06 |
 | K7-06 | Emoji table compressed | RQ-16 | K7-05 | DONE | 3/3 | – | `build.rs` deflates `emoji-noto.tsv` (8.99 MB → 2.19 MB), the first `emoji_svg` inflates it into an exact-size buffer: stripped binary 49,389,904 → 42,537,424 B (−6.85 MB, gzip −0.05, xz +0.39), ratchet T4d 42.538; first use 19.3–21.2 ms median 19.9 (release, loaded), +11 MB heap after the first use (T1c exposure, open point); tests red first (`pictures_loaded` missing) and two break-its red; editor crate 196 passed, 5 editor e2e suites 44 ok; evidence `logs/K7-06/`, REPORT.md K7-06 | D-04 fixed | – | – |
-| K7-07 | ShellCore/AppCore split (cont. U-12, U-13) | RQ-01, RQ-13, RQ-21 | Phase A checkpoint | NOT STARTED | 0/5 | – | D-06 fixed | – | – |
+| K7-07 | ShellCore/AppCore split (cont. U-12, U-13) | RQ-01, RQ-13, RQ-21 | Phase A checkpoint | PARTIAL | 2/5 | – | step 1 was done by v6 B2 (`bd4c7eef`); step 2 `ShowOverlay`/`HideOverlay` added; step 3 partly: `AppCore` in `sx-shell-core` owns show/hide, tray clicks, close hint, silent start, overlay wish (5 core tests + 2 wiring tests, red first, 2 break-its: `boundaries` red for egui, not `layers`); step 4 only the bounds/theme decisions ctx-free; NOT done: the pumps and capture requests in `DesktopApp::logic`, the `AppUi` split, `BoundsWatcher` into the core; 6 window suites 124 results green, real run wake 28.4 ms, T3e 88.2 ms, winlist identical; 14-suite parity and `--visual` NOT VERIFIED; evidence `logs/K7-07/`, REPORT.md K7-07 | D-06 fixed | – | – |
 | K7-08 | Own loop ui-host (cont. U-14 … U-17) | RQ-08, RQ-10, RQ-21 | K7-07 | NOT STARTED | 0/5 | – | – | – | – |
 | K7-09 | Lifecycle, teardown, ui.state (cont. R-02, U-18, U-19) | RQ-01, RQ-12, RQ-13, RQ-20 | K7-08 | NOT STARTED | 0/5 | – | – | – | – |
 | U7-01 | Main window family | RQ-04, RQ-11–13 | K7-09 | NOT STARTED | 0/3 | – | – | – | – |

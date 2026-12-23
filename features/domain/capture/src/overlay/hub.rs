@@ -125,6 +125,13 @@ impl OverlayHub {
             .and_then(|a| a.as_ref().map(|a| a.session.clone()))
     }
 
+    /// Whether the overlay windows are wanted: a grab is in progress or a request is shown (plan v7 card K7-07). It clones
+    /// nothing, so the frame can ask it every time.
+    pub fn is_wanted(&self) -> bool {
+        // Either one keeps the windows; a poisoned lock is no request
+        self.active.lock().is_ok_and(|a| a.is_some()) || self.pending.lock().is_ok_and(|p| p.is_some())
+    }
+
     /// The windows to create now, before their pictures exist (`RegionSelector::open`), if a grab is in progress.
     pub fn pending(&self) -> Option<Vec<OverlaySpec>> {
         self.pending.lock().ok().and_then(|p| p.clone())

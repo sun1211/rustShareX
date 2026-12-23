@@ -7,7 +7,6 @@ use crate::launch_router::{LaunchRouter, Taken};
 use crate::logging::Logger;
 use crate::shell_jobs::AppJob;
 use eframe::egui::{self, Context, ViewportCommand};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use sx_contracts::capabilities::PlatformFeature;
@@ -41,9 +40,8 @@ use sx_feature_workflows::WORKFLOWS_EN;
 use sx_feature_workflows::ui::{HotkeySettingsWindow, TaskSettingsWindow};
 use sx_kernel::{Dispatcher, Request};
 use sx_menu_model::{
-    Capabilities, CatalogEntry, CloseAction, CloseSettings, DestinationKind, LeftClick, MenuAction,
-    MenuContext, TrayClicks, TrayIconOptions, TraySettings, apply_settings, average_progress,
-    build_tray_menu, plan_main_window_close, render_tray_icon,
+    Capabilities, CatalogEntry, CloseSettings, DestinationKind, MenuAction, MenuContext, TrayIconOptions,
+    TraySettings, apply_settings, average_progress, build_tray_menu, render_tray_icon,
 };
 use sx_platform::app_menus::AppMenus;
 use sx_platform::launcher::Launcher;
@@ -54,58 +52,18 @@ use sx_shell::prompts::{
     MessageBoxButtons, MessageBoxIcon, MessageBoxRequest, PromptAnswer, PromptId, PromptKind,
 };
 use sx_shell::{QuitIntent, Shell, ViewportKind};
+use sx_shell_core::UiRequest;
+use sx_shell_core::app_core::{AppCore, ClickStep, CloseStep, HintStep, SilentStep, TrayClick};
 use sx_ui_kit::waker::UiWaker;
-
-/// The OS double-click interval the tray waits for a second click (the original asks the OS; 500 ms is its default).
-const DOUBLE_CLICK_MS: u32 = 500;
 
 /// Tray menu id: show the main window.
 pub const MENU_SHOW: &str = "show";
 /// Tray menu id: quit.
 pub const MENU_QUIT: &str = "quit";
 
-/// Requests other threads make of the UI thread besides quitting, and what the app tells them back: whether the main
-/// window is on screen.
-#[derive(Clone, Default)]
-pub struct ShowIntent {
-    requested: Arc<AtomicBool>,
-    // A second launch without arguments asks for the tray icon to be put back (`$TS` `planSecondLaunch` `refreshTray`)
-    tray_refresh: Arc<AtomicBool>,
-    // Kept current by the app on every show and hide; the single-instance receiver (another thread) reads it
-    visible: Arc<AtomicBool>,
-}
-
-impl ShowIntent {
-    /// Asks for the main window to be shown and focused.
-    pub fn request(&self) {
-        self.requested.store(true, Ordering::SeqCst);
-    }
-
-    /// Takes the request (true once per request).
-    pub fn take(&self) -> bool {
-        self.requested.swap(false, Ordering::SeqCst)
-    }
-
-    /// Asks for the tray icon to be put back.
-    pub fn request_tray_refresh(&self) {
-        self.tray_refresh.store(true, Ordering::SeqCst);
-    }
-
-    /// Takes the tray refresh request (true once per request).
-    pub fn take_tray_refresh(&self) -> bool {
-        self.tray_refresh.swap(false, Ordering::SeqCst)
-    }
-
-    /// Records whether the main window is on screen.
-    fn note_visible(&self, visible: bool) {
-        self.visible.store(visible, Ordering::SeqCst);
-    }
-
-    /// Whether the main window is on screen.
-    pub fn is_visible(&self) -> bool {
-        self.visible.load(Ordering::SeqCst)
-    }
-}
+/// What other threads ask of the UI thread besides quitting, and what the app tells them back: whether the main window is on
+/// screen. It lives in the app core (plan v7 card K7-07); the desktop keeps the name.
+pub use sx_shell_core::app_core::ShowIntent;
 
 /// Whether a second launch shows and focuses the main window.
 // Ported: $TS packages/core/src/services/app-service.ts `planSecondLaunch` (`activateWindow`; `refreshTray` is `ShowIntent::request_tray_refresh`)
@@ -844,9 +802,6 @@ pub fn dock_icon() -> egui::IconData {
     }
 }
 
-/// How long the first close waits for the hint's window before the main window hides without it.
-const HINT_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
-
 /// A function run every frame with the dispatcher.
 pub type FrameHook = Box<dyn FnMut(&mut Dispatcher)>;
 
@@ -864,13 +819,12 @@ struct OpenedQuestion {
 /// What `eframe` runs.
 pub struct DesktopApp {
     shell: Shell,
-    show: ShowIntent,
+    // The window and tray policy with no UI toolkit (plan v7 card K7-07): this struct executes what it asks for
+    core: AppCore,
     tray: NativeTray,
     // Kept alive: dropping it removes the icon
     host: Option<TrayHost>,
     log: Arc<Logger>,
-    // `-silent`: hide once eframe has shown the window after its first frame
-    hide_after_first_frame: bool,
     // The next pass that draws the main window is its first frame since it was shown (the perf mark)
     first_frame_pending: bool,
     // Run on the UI thread after the shell's pump, every frame (the control channel answers its calls here)
@@ -893,8 +847,10 @@ pub struct DesktopApp {
     // Where text the windows copied goes besides the OS clipboard, and the last text already sent there
     copy_sink: Option<CopySink>,
     forwarded: Option<String>,
-    // The region overlay windows, drawn while a capture waits for a selection
+    // The region overlay windows, drawn while the core has asked for them (`ShowOverlay`) and once more after `HideOverlay`
     overlay: Option<OverlayWindows>,
+    overlay_shown: bool,
+    overlay_closing: bool,
     // The uploaders of the Destinations lists, and the menu settings the tray menu was last built from
     catalog: Vec<CatalogEntry>,
     menu_settings: serde_json::Value,
@@ -905,11 +861,6 @@ pub struct DesktopApp {
     // How many second launches without arguments put the icon back (the snapshot carries it)
     tray_refreshes: u32,
     observer: TrayObserver,
-    // The left-click state machine, and when the double-click wait started
-    clicks: TrayClicks,
-    click_started: Option<std::time::Instant>,
-    // When the first close asked for the hint: the main window hides once the hint's window is open
-    hide_after_hint: Option<std::time::Instant>,
     // The command lines (this launch's and forwarded ones) that the next frame runs
     launches: LaunchQueue,
     // The questions about opened `.sxcu` files that wait for an answer
@@ -942,16 +893,17 @@ impl DesktopApp {
         launches: LaunchQueue,
     ) -> Self {
         let has_host = host.is_some();
-        // Without a tray the window is the only way in, so a silent start keeps it: it is on screen unless it hides itself
-        show.note_visible(!(silent && has_host));
         Self {
             shell,
-            show,
+            // Without a tray the window is the only way in, so a silent start keeps it: it is on screen unless it hides itself
+            core: AppCore::new(
+                show,
+                Arc::new(sx_kernel::scheduler::SystemClock::new()),
+                silent && has_host,
+            ),
             tray,
             host,
             log,
-            // Without a tray the window is the only way in, so a silent start keeps it
-            hide_after_first_frame: silent && has_host,
             // A silent start hides its window after the first pass, which is not a frame the user sees
             first_frame_pending: !(silent && has_host),
             frame_hooks: Vec::new(),
@@ -969,15 +921,14 @@ impl DesktopApp {
             copy_sink: None,
             forwarded: None,
             overlay: None,
+            overlay_shown: false,
+            overlay_closing: false,
             catalog: destination_catalog(),
             menu_settings: serde_json::Value::Null,
             tray_recent: Vec::new(),
             tray_shown: None,
             tray_refreshes: 0,
             observer: TrayObserver::default(),
-            clicks: TrayClicks::default(),
-            click_started: None,
-            hide_after_hint: None,
             launches,
             opened: Vec::new(),
             effect_imports: None,
@@ -1001,8 +952,13 @@ impl DesktopApp {
 
     /// R-07: stores the main window's position and size once it has been moved or resized and has settled, as far as
     /// `RememberMainFormPosition` and `RememberMainFormSize` ask for. Nothing is stored while the window is minimised,
-    /// maximised, full screen or hidden in the tray, and a drag stores once at its end, not once per frame.
-    fn remember_main_bounds(&mut self, ctx: &Context) {
+    /// maximised, full screen or hidden in the tray, and a drag stores once at its end, not once per frame. `current` is the
+    /// rectangle the UI read this frame (see [`main_window_bounds`]); the answer is how soon a frame is wanted, so the quiet
+    /// period can end without input. It needs no window, so a test can drive it on a headless app.
+    pub fn remember_main_bounds(
+        &mut self,
+        current: Option<sx_menu_model::Bounds>,
+    ) -> Option<std::time::Duration> {
         // The two switches live in the application settings; before the first load there is nothing to follow
         let saved = {
             let view = self.shell.dispatcher().view();
@@ -1010,39 +966,17 @@ impl DesktopApp {
                 .map(|docs| crate::main_bounds::saved_bounds(&docs.application))
         };
         // The settings are not loaded yet: there is nothing to follow
-        let Some(saved) = saved else {
-            // The next frame looks again
-            return;
-        };
+        let saved = saved?;
         // With both switches off the watcher stays asleep and nothing is ever written
         if !saved.remember_position && !saved.remember_size {
             // Nothing to store
-            return;
+            return None;
         }
-        // The rectangle of the main window: outer position, inner size (as `$TS` `getBounds` and `getContentSize`)
-        let current = ctx.input(|input| {
-            let info = input.viewport();
-            // Such a rectangle is not where the user put the window
-            let parked =
-                info.minimized == Some(true) || info.maximized == Some(true) || info.fullscreen == Some(true);
-            // A parked window has no rectangle worth remembering
-            if parked {
-                // No rectangle this frame
-                return None;
-            }
-            let (outer, inner) = (info.outer_rect?, info.inner_rect?);
-            Some(sx_menu_model::Bounds {
-                x: f64::from(outer.min.x),
-                y: f64::from(outer.min.y),
-                width: f64::from(inner.width()),
-                height: f64::from(inner.height()),
-            })
-        });
         // One arm per answer of the watcher
         match self.bounds_watcher.observe(std::time::Instant::now(), current) {
-            crate::main_bounds::Watch::Idle => {}
+            crate::main_bounds::Watch::Idle => None,
             // A frame is wanted when the quiet period would be over
-            crate::main_bounds::Watch::Wait(delay) => ctx.request_repaint_after(delay),
+            crate::main_bounds::Watch::Wait(delay) => Some(delay),
             crate::main_bounds::Watch::Store(bounds) => {
                 let remembered =
                     sx_menu_model::bounds_to_remember(&bounds, saved.remember_position, saved.remember_size);
@@ -1054,6 +988,7 @@ impl DesktopApp {
                     // A refused edit leaves the document as it was; the window simply stays where it is
                     let _ = self.shell.dispatcher().dispatch(request);
                 }
+                None
             }
         }
     }
@@ -1093,7 +1028,7 @@ impl DesktopApp {
         for job in jobs {
             // One arm per job the queue can hold
             match job {
-                AppJob::OpenMainWindow => self.show.request(),
+                AppJob::OpenMainWindow => self.core.show_intent().request(),
                 AppJob::Exit => self.request_exit(),
                 // The icon's host pops the menu up below, on this thread
                 AppJob::ToggleTrayMenu => {
@@ -1454,11 +1389,11 @@ impl DesktopApp {
     }
 
     /// Follows the settings: the theme, the tray menu, the icon switches and the progress ring.
-    fn follow_settings(&mut self, ctx: &Context) {
+    fn follow_settings(&mut self, system_dark: bool) {
         let view = self.shell.dispatcher().view();
         let settings = menu_settings_of(&view);
         // 1. The theme toggle writes ThemeOptions; every window restyles from the shell's mode
-        let dark = is_dark_theme(Some(&settings), ctx.system_theme() == Some(egui::Theme::Dark));
+        let dark = is_dark_theme(Some(&settings), system_dark);
         self.shell.set_dark(dark);
         // The accent colour of the same options (the default accent when none is chosen)
         self.shell.set_accent(accent_rgb_of(Some(&settings)));
@@ -1525,13 +1460,16 @@ impl DesktopApp {
         self.picks = picks;
     }
 
-    /// Runs the tray rows chosen since the last frame.
-    fn run_tray_picks(&mut self, ctx: &Context) {
+    /// Runs the tray rows chosen since the last frame. Answers how soon the UI has to look again (a click waits for a possible
+    /// second one); it needs no window, so a test can drive it on a headless app.
+    pub fn run_tray_picks(&mut self) -> Option<std::time::Duration> {
+        let mut wake: Option<std::time::Duration> = None;
         // Visit each chosen row
         for id in self.picks.take() {
             // A click on the icon runs the action its setting names
             if id.starts_with('@') {
-                self.run_tray_click(ctx, &id);
+                // The nearest of the waits the clicks of this frame asked for
+                wake = wake.into_iter().chain(self.run_tray_click(&id)).min();
                 continue;
             }
             // A row of the tray, or of the menu bar and the Dock menu (their own rows have ids of their own); rows without an
@@ -1546,7 +1484,7 @@ impl DesktopApp {
             };
             // Show, Exit and the Help links are the app's own; the rest become intents
             if action == MenuAction::ShowMainWindow {
-                self.show.request();
+                self.core.show_intent().request();
             } else if action == MenuAction::Exit {
                 self.request_exit();
             } else if let MenuAction::OpenLink { link } = &action {
@@ -1558,6 +1496,7 @@ impl DesktopApp {
                 }
             }
         }
+        wake
     }
 
     /// The jobs bound to the tray clicks by the settings (`TrayLeftClickAction`, `TrayLeftDoubleClickAction`,
@@ -1577,41 +1516,40 @@ impl DesktopApp {
         }
     }
 
-    /// Runs a tray click: left clicks wait out the double-click interval when a double-click action is set.
-    fn run_tray_click(&mut self, ctx: &Context, id: &str) {
+    /// Runs a tray click: left clicks wait out the double-click interval when a double-click action is set. Answers how long the
+    /// UI waits before it looks again.
+    fn run_tray_click(&mut self, id: &str) -> Option<std::time::Duration> {
         let settings = self.tray_settings();
-        // One arm per click the sink queues
-        match id {
-            PICK_CLICK => match self.clicks.left(&settings, DOUBLE_CLICK_MS) {
-                // No double-click action: act at once
-                LeftClick::Run(job) => self.run_tray_job(job),
-                // The single click waits for a possible second click
-                LeftClick::Wait { ms } => {
-                    self.click_started = Some(std::time::Instant::now());
-                    ctx.request_repaint_after(std::time::Duration::from_millis(u64::from(ms)));
-                }
-            },
-            PICK_DOUBLE_CLICK => {
-                // The OS reports the double click after two clicks; the second one already ran the double action
-                self.click_started = None;
-                let _ = self.clicks.timer_elapsed();
-                self.run_tray_job(settings.left_double_click);
+        // One arm per click the sink queues; the core decides what each one means
+        let click = match id {
+            PICK_CLICK => TrayClick::Left,
+            PICK_DOUBLE_CLICK => TrayClick::Double,
+            PICK_MIDDLE_CLICK => TrayClick::Middle,
+            // Any other id is no click: nothing to do
+            _ => return None,
+        };
+        let step = self.core.click(click, &settings);
+        self.carry_out(step)
+    }
+
+    /// Does what a click step leaves for the app: runs the job, or answers how long to wait.
+    fn carry_out(&mut self, step: ClickStep) -> Option<std::time::Duration> {
+        // One arm per step
+        match step {
+            ClickStep::Job(job) => {
+                self.run_tray_job(job);
+                None
             }
-            PICK_MIDDLE_CLICK => self.run_tray_job(self.clicks.middle(&settings)),
-            _ => {}
+            ClickStep::Wait(wait) => Some(wait),
+            ClickStep::Nothing => None,
         }
     }
 
-    /// The close button of the main window: with a tray icon the window hides to it, the first time with a hint and the
-    /// flag that remembers it was given; with no tray icon, or while the app quits, the close goes on (flow 19 section 2).
+    /// The close button of the main window: the core decides (hide to the tray, the first time with a hint and the flag that
+    /// remembers it was given; with no tray icon, or while the app quits, the close goes on; flow 19 section 2), this executes.
     fn close_main_window(&mut self, ctx: &Context) {
-        // A first close is still waiting for its hint to open: the window stays until then
-        if self.hide_after_hint.is_some() {
-            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
-            return;
-        }
         let settings = menu_settings_of(&self.shell.dispatcher().view());
-        let plan = plan_main_window_close(&CloseSettings {
+        let close = CloseSettings {
             show_tray: self.tray.visible(),
             // An absent flag is the original's default: the hint has not been shown
             first_time_minimize_to_tray: settings
@@ -1620,20 +1558,22 @@ impl DesktopApp {
                 .unwrap_or(true),
             exiting: self.shell.quit_intent().is_requested(),
             tray_available: self.host.is_some(),
-        });
-        // Only a hide is done here; any other plan lets the close through
-        if plan.action != CloseAction::Hide {
-            return;
+        };
+        // One arm per answer; a hide is a `CloseWindow(Main)` request that `run_requests` executes
+        match self.core.close_requested(&close) {
+            CloseStep::Pass | CloseStep::Hidden => {}
+            // A first close is still waiting for its hint to open: the window stays until then
+            CloseStep::Cancel => ctx.send_viewport_cmd(ViewportCommand::CancelClose),
+            CloseStep::Hint {
+                clear_first_time_flag,
+            } => self.give_tray_hint(ctx, clear_first_time_flag),
         }
-        // Without the hint the window hides at once
-        if !plan.show_tray_hint {
-            self.hide_main_window(ctx);
-            return;
-        }
-        // The one-time hint, 8 s, with no buttons. Its window is made while the main window is still shown: eframe cannot
-        // make a new window once the main one is hidden, so the main window hides when the toast is on screen
+    }
+
+    /// The one-time hint, 8 s, with no buttons. Its window is made while the main window is still shown: eframe cannot make a
+    /// new window once the main one is hidden, so the main window hides when the toast is on screen.
+    fn give_tray_hint(&mut self, ctx: &Context, clear_first_time_flag: bool) {
         ctx.send_viewport_cmd(ViewportCommand::CancelClose);
-        self.hide_after_hint = Some(std::time::Instant::now());
         self.shell.push_intent(run_intent(
             "notifications.show_tip",
             &serde_json::json!({
@@ -1647,7 +1587,7 @@ impl DesktopApp {
             }),
         ));
         // The hint is given once: the flag stays cleared from now on
-        if plan.clear_first_time_flag {
+        if clear_first_time_flag {
             self.shell.push_intent(run_intent(
                 "settings.set",
                 &serde_json::json!({ "section": "application", "path": "FirstTimeMinimizeToTray", "value": false }),
@@ -1655,11 +1595,9 @@ impl DesktopApp {
         }
     }
 
-    /// Hides the main window to the tray and tells the capture it is not on screen.
+    /// Hides the main window to the tray and tells the capture it is not on screen (the core already noted it off screen).
     fn hide_main_window(&mut self, ctx: &Context) {
         self.log.info("main window: hidden to tray");
-        // The receiver of a second launch reads this
-        self.show.note_visible(false);
         // The capture must know the window is not on screen
         if let Some((bridge, _, _)) = &self.capture {
             bridge.set_visible(false);
@@ -1667,54 +1605,68 @@ impl DesktopApp {
         hide_window(ctx);
     }
 
-    /// Hides the main window once the first-close hint has its window, or after [`HINT_WAIT`] when it never gets one.
-    fn finish_hint_wait(&mut self, ctx: &Context, hint_window_open: bool) {
-        // No first close is waiting
-        let Some(started) = self.hide_after_hint else {
-            return;
-        };
-        // The hint is on screen, or it is not coming: the window hides now
-        if hint_window_open || started.elapsed() >= HINT_WAIT {
-            self.hide_after_hint = None;
-            self.hide_main_window(ctx);
-            // Nothing more to wait for
-            return;
+    /// Shows and focuses the main window, and tells the capture and the tray menu it is on screen again.
+    fn show_main_window(&mut self, ctx: &Context) {
+        self.log.info("main window: show");
+        show_window(ctx);
+        // The pass that draws it next is the frame the user sees first
+        self.first_frame_pending = true;
+        // The user sees the window again: the capture queue and the menu lists follow
+        // (a `show` of a hidden window is when the visible flag flips)
+        if let Some((bridge, _, _)) = &self.capture {
+            bridge.set_visible(true);
         }
-        // Look again soon; the toast window opens within a frame or two
-        ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        self.refresh_tray_menu();
+    }
+
+    /// Every request the core has for the UI now, in the order it decided them. A headless app (a test) reads them here; the
+    /// frame executes them in [`Self::run_requests`].
+    pub fn take_window_requests(&mut self) -> Vec<UiRequest> {
+        let overlay_wanted = self.overlay.as_ref().is_some_and(OverlayWindows::is_wanted);
+        self.core.take_requests(overlay_wanted)
+    }
+
+    /// Executes the requests of the core: the main window shown or hidden, the overlay windows wanted or not.
+    fn run_requests(&mut self, ctx: &Context) {
+        // Visit each request in the order the core decided it
+        for request in self.take_window_requests() {
+            // One arm per request, each one call
+            match request {
+                UiRequest::WantWindow(ViewportKind::Main) => self.show_main_window(ctx),
+                UiRequest::CloseWindow(ViewportKind::Main) => self.hide_main_window(ctx),
+                UiRequest::ShowOverlay => self.overlay_shown = true,
+                // The windows are drawn once more, so the last ones close
+                UiRequest::HideOverlay => {
+                    self.overlay_shown = false;
+                    self.overlay_closing = true;
+                }
+                // The other windows and the quit are the shell's own
+                UiRequest::WantWindow(_) | UiRequest::CloseWindow(_) | UiRequest::Quit => {}
+            }
+        }
+    }
+
+    /// Hides the main window once the first-close hint has its window, or after two seconds when it never gets one.
+    fn finish_hint_wait(&mut self, ctx: &Context, hint_window_open: bool) {
+        // One arm per step; the hide itself is a request
+        match self.core.hint_wait(hint_window_open) {
+            HintStep::None | HintStep::Hide => {}
+            // Look again soon; the toast window opens within a frame or two
+            HintStep::Again(wait) => ctx.request_repaint_after(wait),
+        }
     }
 
     /// Runs the single-click job once the double-click wait has passed without a second click.
     fn finish_click_wait(&mut self, ctx: &Context) {
-        // No waiting click, nothing to finish
-        let Some(started) = self.click_started else {
-            return;
-        };
-        let wait = std::time::Duration::from_millis(u64::from(DOUBLE_CLICK_MS));
+        let step = self.core.click_wait();
         // Still inside the interval: look again when it ends
-        if started.elapsed() < wait {
-            ctx.request_repaint_after(wait.saturating_sub(started.elapsed()));
-            return;
-        }
-        self.click_started = None;
-        // The single action runs unless a second click used it up
-        if let Some(job) = self.clicks.timer_elapsed() {
-            self.run_tray_job(job);
+        if let Some(wait) = self.carry_out(step) {
+            ctx.request_repaint_after(wait);
         }
     }
 
-    /// Runs a job named by a tray click: showing the main window is the window's own, `None` does nothing.
+    /// Runs a job named by a tray click (never `None` and never the main window's own: the core took those).
     fn run_tray_job(&mut self, job: sx_contracts::jobs::JobKind) {
-        use sx_contracts::jobs::JobKind;
-        // `None` does nothing
-        if matches!(job, JobKind::None) {
-            return;
-        }
-        // Showing the main window is the window's own business, not a job
-        if matches!(job, JobKind::OpenMainWindow) {
-            self.show.request();
-            return;
-        }
         // A click on the tray icon runs the job itself (Index folder asks for a folder), not the menu entry that opens a window
         self.shell.push_intent(run_intent(
             "jobs.run",
@@ -1732,22 +1684,48 @@ impl DesktopApp {
         &mut self.shell
     }
 
-    /// Hides the window on the second frame; asks for that frame first.
+    /// Hides the window on the second frame; asks for that frame first. The core counts the frames and answers when.
     fn hide_silent_start(&mut self, ctx: &Context) {
-        // The first frame has run: eframe shows the window after it, so hide on the next one
-        if self.shell.frames() < 2 {
-            sx_ui_kit::repaint::for_change(ctx);
-            return;
+        // One arm per step
+        match self.core.silent_start(self.shell.frames()) {
+            SilentStep::Done => {}
+            // The first frame has not run yet: eframe shows the window after it, so hide on the next one
+            SilentStep::Again => sx_ui_kit::repaint::for_change(ctx),
+            SilentStep::Hide => self.hide_window_silently(ctx),
         }
-        self.hide_after_first_frame = false;
+    }
+
+    /// The silent start's hide: log, hide, tell the control channel.
+    fn hide_window_silently(&mut self, ctx: &Context) {
         self.log.info("main window: silent start, hidden");
-        // The receiver of a second launch reads this
-        self.show.note_visible(false);
         ctx.send_viewport_cmd(ViewportCommand::Visible(false));
         // The control channel is told here as well, for the same reason as in `show_window`
         #[cfg(feature = "e2e")]
         crate::e2e::note_main_window_visible(false);
     }
+}
+
+/// The rectangle of the main window as the user placed it: outer position, inner size (as `$TS` `getBounds` and
+/// `getContentSize`); `None` while the window is minimised, maximised or full screen, or before the OS told it.
+fn main_window_bounds(ctx: &Context) -> Option<sx_menu_model::Bounds> {
+    ctx.input(|input| {
+        let info = input.viewport();
+        // Such a rectangle is not where the user put the window
+        let parked =
+            info.minimized == Some(true) || info.maximized == Some(true) || info.fullscreen == Some(true);
+        // A parked window has no rectangle worth remembering
+        if parked {
+            // No rectangle this frame
+            return None;
+        }
+        let (outer, inner) = (info.outer_rect?, info.inner_rect?);
+        Some(sx_menu_model::Bounds {
+            x: f64::from(outer.min.x),
+            y: f64::from(outer.min.y),
+            width: f64::from(inner.width()),
+            height: f64::from(inner.height()),
+        })
+    })
 }
 
 /// Shows and focuses the main window.
@@ -1844,19 +1822,24 @@ impl eframe::App for DesktopApp {
         // fires it, or the save waits for the next input
         self.shell.wake_for_timers(ctx);
         // eframe shows the window after its first painted frame, so a silent start hides it right after that
-        if self.hide_after_first_frame {
-            self.hide_silent_start(ctx);
-        }
+        self.hide_silent_start(ctx);
         self.forward_copies();
         // A second launch without arguments puts the tray icon back: the next look at the settings applies it again
-        if self.show.take_tray_refresh() {
+        if self.core.show_intent().take_tray_refresh() {
             self.tray_refreshes += 1;
             self.tray_shown = None;
         }
         // The theme, the tray menu and the icon follow the settings; clicks and rows chosen in the tray run
-        self.follow_settings(ctx);
-        self.remember_main_bounds(ctx);
-        self.run_tray_picks(ctx);
+        // The OS theme and the main window's rectangle are read from the UI here; what follows needs no `Context`
+        self.follow_settings(ctx.system_theme() == Some(egui::Theme::Dark));
+        // A drag that has not settled asks for the frame that ends its quiet period
+        if let Some(wait) = self.remember_main_bounds(main_window_bounds(ctx)) {
+            ctx.request_repaint_after(wait);
+        }
+        // A click that waits for a second one asks for the frame that ends the wait
+        if let Some(wait) = self.run_tray_picks() {
+            ctx.request_repaint_after(wait);
+        }
         self.run_shell_jobs();
         self.finish_click_wait(ctx);
         // What a capture on another thread asked of the window and the user
@@ -1864,26 +1847,15 @@ impl eframe::App for DesktopApp {
         if self.run_capture_requests(ctx) {
             self.refresh_tray_menu();
         }
-        // A second launch, a tray click or "Show ShareX"
-        if self.show.take() {
-            self.log.info("main window: show");
-            show_window(ctx);
-            // The pass that draws it next is the frame the user sees first
-            self.first_frame_pending = true;
-            // The receiver of a second launch reads this
-            self.show.note_visible(true);
-            // The user sees the window again: the capture queue and the menu lists follow
-            // (a `show` of a hidden window is when the visible flag flips)
-            if let Some((bridge, _, _)) = &self.capture {
-                bridge.set_visible(true);
-            }
-            self.refresh_tray_menu();
-        }
+        // A second launch, a tray click or "Show ShareX": the core asks for the window, this shows it
+        self.run_requests(ctx);
         // The close button hides to the tray (S-SHELL-01) unless the app is quitting or has no tray
         if ctx.input(|i| i.viewport().close_requested()) {
             self.close_main_window(ctx);
         }
         self.finish_hint_wait(ctx, hint_window_open);
+        // The hides the close button and the hint decided, and the overlay when a capture wants a selection
+        self.run_requests(ctx);
         // The gauge of plan card R-02: the native windows that exist (each holds a GPU surface), the root window `Main` included;
         // the state Down of design B has none. Counted only in the e2e build, so a release frame does not walk the kinds.
         #[cfg(feature = "e2e")]
@@ -1907,9 +1879,14 @@ impl eframe::App for DesktopApp {
             self.first_frame_pending = false;
             crate::perf::mark(crate::perf::MAIN_WINDOW_FIRST_FRAME);
         }
-        // The region overlay windows, while a capture waits for a selection
-        if let Some(overlay) = &mut self.overlay {
-            overlay.show(&ui.ctx().clone());
+        // The region overlay windows, while the core wants them and once more after, so the last ones close
+        // `overlay_closing` is the one extra frame that lets the last windows close
+        if self.overlay_shown || self.overlay_closing {
+            self.overlay_closing = false;
+            // The windows exist once the app wired the capture; a bare app has none
+            if let Some(overlay) = &mut self.overlay {
+                overlay.show(&ui.ctx().clone());
+            }
         }
     }
 }

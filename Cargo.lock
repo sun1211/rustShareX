@@ -6563,6 +6563,7 @@ dependencies = [
  "sx-settings-model",
  "sx-sharex-json",
  "sx-shell",
+ "sx-shell-core",
  "sx-stitching",
  "sx-tools-data",
  "sx-ui-kit",
@@ -7953,6 +7954,7 @@ dependencies = [
  "serde_json",
  "sx-contracts",
  "sx-kernel",
+ "sx-menu-model",
 ]
 
 [[package]]

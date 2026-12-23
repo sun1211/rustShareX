@@ -1,0 +1,6 @@
+test a_left_click_waits_out_the_double_click_interval_and_a_second_click_replaces_it ... ok
+test asking_for_the_main_window_twice_emits_one_want_window ... ok
+test the_first_close_gives_the_hint_and_hides_when_its_window_is_open ... ok
+test a_silent_start_hides_after_the_second_frame_once ... ok
+test the_overlay_is_asked_for_once_per_change ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

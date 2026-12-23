@@ -1,0 +1,8 @@
+xtask: quiet check: try 1 of 1: load: 7:54  up 2 days, 6 mins, 2 users, load averages: 6.17 7.35 11.54; busiest: Finder (pid 513) 48.6 %, WindowServer (pid 200) 30.9 %, kernel_task (pid 0) 15.6 %, Code Helper (Ren (pid 669) 11.7 %, mediaanalysisd (pid 29152) 11.1 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: start-silent on /Users/tam/sharex-v7-bins/sharex-desktop-k707 (5 run(s))
+[start-silent] run 1: mark `tray_ready` after 243 ms, cpu to +5 s 360 ms
+[start-silent] run 2: mark `tray_ready` after 200 ms, cpu to +5 s 330 ms
+[start-silent] run 3: mark `tray_ready` after 210 ms, cpu to +5 s 320 ms
+[start-silent] run 4: mark `tray_ready` after 234 ms, cpu to +5 s 320 ms
+[start-silent] run 5: mark `tray_ready` after 217 ms, cpu to +5 s 340 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/K7-07/start-silent.json

@@ -1,0 +1,6 @@
+warn  T3a: 217.20 ms is above the hard gate 200 ms (scenario start-silent; min 199.87 / median 217.20 / max 242.71; loaded; scope local: only a warning in this job)
+ok    T3c: 28.37 ms (scenario wake-main; min 27.26 / median 28.37 / max 41.74; loaded)
+ok    T3e: 88.20 ms (scenario hotkey-real; min 80.30 / median 88.20 / max 97.20; loaded)
+warn  T3f: 0.33 s is above the hard gate 0.3 s (scenario start-silent; min 0.32 / median 0.33 / max 0.36; loaded; scope local: only a warning in this job)
+warn  T4a: 42.55 MB is above the hard gate 38 MB (scenario size; min 42.55 / median 42.55 / max 42.55; scope local: only a warning in this job)
+ok    T4d: 42.55 MB (scenario size; min 42.55 / median 42.55 / max 42.55)

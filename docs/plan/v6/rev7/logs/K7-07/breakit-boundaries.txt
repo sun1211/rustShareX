@@ -1,0 +1,5 @@
+xtask boundaries: 4 violation(s)
+  sx-shell-core: reaches UI/window crate `eframe`
+  sx-shell-core: reaches UI/window crate `winit`
+  sx-shell-core: reaches UI/window crate `wgpu`
+  sx-shell-core: reaches UI/window crate `egui`

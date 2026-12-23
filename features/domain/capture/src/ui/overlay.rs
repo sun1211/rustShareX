@@ -102,7 +102,14 @@ impl OverlayWindows {
         }
     }
 
-    /// Draws the windows of the current request; call once per frame from the root window.
+    /// Whether the windows are wanted now (a grab is in progress or a request is shown): the app asks the UI for them once per
+    /// change and draws them only while they are.
+    pub fn is_wanted(&self) -> bool {
+        self.hub.is_wanted()
+    }
+
+    /// Draws the windows of the current request; call once per frame from the root window while they are wanted, and once more
+    /// when they no longer are, so the last ones close.
     pub fn show(&mut self, ctx: &Context) {
         // 1. No request: nothing is drawn and the frames' textures are released; a grab that has started only asks for windows
         let Some(session) = self.hub.session() else {

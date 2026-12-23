@@ -6,6 +6,7 @@
 //! asked of the UI through the [`UiSide`] a frame passes in, and what the UI has to do comes out as [`UiRequest`]s. The UI tells
 //! the core what happened with [`UiEvent`]s. `crates/shell` is the UI half and the glue that keeps eframe behaviour as it was.
 
+pub mod app_core;
 pub mod host;
 pub mod intents;
 pub mod kinds;
@@ -80,6 +81,10 @@ pub enum UiRequest {
     CloseWindow(ViewportKind),
     /// The app has to end (a quit was requested).
     Quit,
+    /// The region overlay windows have to be on screen: a capture waits for a selection (plan v7 card K7-07).
+    ShowOverlay,
+    /// The region overlay windows have to go away: the selection is over.
+    HideOverlay,
 }
 
 /// What the UI tells the core.

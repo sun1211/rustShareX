@@ -1,0 +1,120 @@
+{
+  "commit": "k707",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "Finder",
+        "cpu_percent": 48.6,
+        "pid": 513
+      },
+      {
+        "command": "WindowServer",
+        "cpu_percent": 30.9,
+        "pid": 200
+      },
+      {
+        "command": "kernel_task",
+        "cpu_percent": 15.6,
+        "pid": 0
+      },
+      {
+        "command": "Code Helper (Ren",
+        "cpu_percent": 11.7,
+        "pid": 669
+      },
+      {
+        "command": "mediaanalysisd",
+        "cpu_percent": 11.1,
+        "pid": 29152
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 1,
+    "uptime": "7:54  up 2 days, 6 mins, 2 users, load averages: 6.17 7.35 11.54"
+  },
+  "machine": "Apple M1",
+  "max": {
+    "T3a": 242.705125,
+    "T3f": 0.36,
+    "cpu_5s_ms": 360.0,
+    "mark_ms": 242.705125
+  },
+  "median": {
+    "T3a": 217.195667,
+    "T3f": 0.33,
+    "cpu_5s_ms": 330.0,
+    "mark_ms": 217.195667
+  },
+  "min": {
+    "T3a": 199.869875,
+    "T3f": 0.32,
+    "cpu_5s_ms": 320.0,
+    "mark_ms": 199.869875
+  },
+  "notes": [
+    "one start before the runs was discarded: the first launch of a new binary is slow"
+  ],
+  "os": "macOS 27.3",
+  "p50": {
+    "T3a": 217.195667,
+    "T3f": 0.33,
+    "cpu_5s_ms": 330.0,
+    "mark_ms": 217.195667
+  },
+  "p95": {
+    "T3a": 242.705125,
+    "T3f": 0.36,
+    "cpu_5s_ms": 360.0,
+    "mark_ms": 242.705125
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 242.705125,
+        "T3f": 0.36,
+        "cpu_5s_ms": 360.0,
+        "mark_ms": 242.705125
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 199.869875,
+        "T3f": 0.33,
+        "cpu_5s_ms": 330.0,
+        "mark_ms": 199.869875
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 210.355,
+        "T3f": 0.32,
+        "cpu_5s_ms": 320.0,
+        "mark_ms": 210.355
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 233.594875,
+        "T3f": 0.32,
+        "cpu_5s_ms": 320.0,
+        "mark_ms": 233.594875
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 217.195667,
+        "T3f": 0.34,
+        "cpu_5s_ms": 340.0,
+        "mark_ms": 217.195667
+      }
+    }
+  ],
+  "scenario": "start-silent"
+}

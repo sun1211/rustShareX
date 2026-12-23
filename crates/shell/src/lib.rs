@@ -504,7 +504,8 @@ fn get_visibility(request: &UiRequest) -> Option<(ViewportKind, bool)> {
     match request {
         UiRequest::WantWindow(kind) => Some((*kind, true)),
         UiRequest::CloseWindow(kind) => Some((*kind, false)),
-        UiRequest::Quit => None,
+        // The quit and the overlay are no parked window: the app executes them
+        UiRequest::Quit | UiRequest::ShowOverlay | UiRequest::HideOverlay => None,
     }
 }
 

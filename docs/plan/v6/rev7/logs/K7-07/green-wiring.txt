@@ -1,0 +1,15 @@
+test open_main_window_shows_the_window ... ok
+test exit_sharex_with_no_recording_quits ... ok
+test toggle_tray_menu_asks_the_tray_to_pop_the_menu_up_once ... ok
+test a_shell_job_of_another_feature_leaves_the_window_tray_and_exit_alone ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/wiring_core.rs (target/debug/build/sharex-desktop/fa141b5f7e933726/out/wiring_core-fa141b5f7e933726)
+
+--
+test a_single_tray_click_asks_the_ui_to_look_again_when_the_double_click_interval_ends ... ok
+test a_tray_pick_with_no_ui_emits_one_want_window ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

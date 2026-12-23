@@ -1,0 +1,6 @@
+test a_left_click_waits_out_the_double_click_interval_and_a_second_click_replaces_it ... FAILED
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test a_tray_pick_with_no_ui_emits_one_want_window ... FAILED
+  left: []
+ right: [WantWindow(Main)]
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
