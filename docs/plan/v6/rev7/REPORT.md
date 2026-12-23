@@ -827,3 +827,13 @@ The card's break-it "skip `Painter::destroy`" cannot go red: the function is emp
 **Not done, and why.** The per-window factories: the settings, permissions, notifications and tool windows (hash, OCR) answer `wants_open` from the store and keep the request they followed in their own content, exactly what stopped the history windows in U7-01 (`register_lazy` documents the rule); they need the wish moved into `ShellCore` first (K7-07 remainder). The break-it "bare `request_repaint`": the rule `no-bare-repaint` of `cargo xtask resource-rules` is enforced at 0 hits and was not broken again. The real run (RR-6 each window, `top` 60 s): owner decision, long runs go to C7-01.
 
 **Verdict: PARTIAL.** The suites the card names are green on the own host with the lifecycle on (9 + 155 results); factories, the break-it and the real run are not done.
+
+## U7-03 · Editor family (2026-12-23) — NOT STARTED as a card; nothing built, one fact recorded
+
+**Criteria (card):** textures and Skia caches freed at close and at Down; `on_release` frees the textures, the teardown purges Skia; tests `ui_lifecycle::ten_cycles_with_a_4k_editor_open_each_time` and the `idle_release` editor case; break-it "keep textures → red"; real run 5 editor cycles on release.
+
+**What I did.** No step of the card was run and no code was changed. What is already true: `EditorWindow::on_release` exists (`features/domain/editor/src/ui/window.rs:335`, plan v6 card L5) and `Shell::release_ui` calls it for every window the UI stack drops at Down (K7-09); `editor_window` is green with the real lifecycle (3 passed, U7-02 run). What K7-02 measured stays the finding: the Skia resource and font caches were 0 B at the editor's release and `malloc_zone_pressure_relief` freed 0 B in 9 of 9 calls, so a Skia purge has nothing to give; the memory an editor session keeps is macOS's font-parser blocks (+63 MB) and graphics (D14), outside our code. The card's own fallback says "residue outside our code → record, PARTIAL".
+
+**Not done, and why.** The 4K ten-cycle case and the five-cycle release run are long runs on a loaded machine (owner decision: C7-01); with K7-02's result they cannot show a gain from code in this card. Left for the owner: whether D14 (the font-parser blocks) is to be attacked at all.
+
+**Verdict: NOT STARTED** (recorded, not skipped silently). The editor's `on_release` and the Down teardown that calls it exist; the card's tests and runs were not written.
