@@ -1,0 +1,2 @@
+thread 'e2e::tests::the_lifecycle_flag_lets_every_suite_run_from_down' (21316124) panicked at xtask/src/e2e.rs:724:61:
+called `Result::unwrap()` on an `Err` value: "unknown argument --lifecycle\nusage: cargo xtask e2e [--suite <name>]... [--visual] [--update-baselines] [--quiet] [--host eframe|own]"

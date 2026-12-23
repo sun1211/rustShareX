@@ -288,13 +288,15 @@ pub struct Options {
     /// `--host own`: build and run the app with the frame loop of this repository (`host-own`, plan v7 card K7-08) instead of
     /// eframe's.
     pub host_own: bool,
+    /// `--lifecycle`: every suite runs with the real lifecycle of the UI stack (plan v7 card U7-02), not with the stack kept up.
+    pub lifecycle: bool,
 }
 
 /// What `SHAREX_E2E_UI` is for `suite` (plan v7 card K7-09): on the own host the UI stack stays up (`always`) for every suite but
 /// `ui_lifecycle`, which runs the real lifecycle, so the existing cases keep their windows; eframe has no lifecycle.
 pub fn ui_stack_mode(options: &Options, suite: &str) -> Option<&'static str> {
     // Only the own host has a stack that can go down, and only the lifecycle suite wants it to
-    (options.host_own && suite != "ui_lifecycle").then_some("always")
+    (options.host_own && !options.lifecycle && suite != "ui_lifecycle").then_some("always")
 }
 
 /// The cargo features of the e2e app: the control channel, and the new frame loop when `--host own` asked for it.
@@ -318,6 +320,7 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
             "--visual" => options.visual = true,
             "--update-baselines" => options.update_baselines = true,
             "--quiet" => options.quiet = true,
+            "--lifecycle" => options.lifecycle = true,
             "--host" => {
                 let name = rest.next().ok_or("--host needs a name (eframe or own)")?;
                 // Only the two frame loops there are
@@ -331,10 +334,14 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
             other => {
                 // An unknown flag is an error with the usage line
                 return Err(format!(
-                    "unknown argument {other}\nusage: cargo xtask e2e [--suite <name>]... [--visual] [--update-baselines] [--quiet] [--host eframe|own]"
+                    "unknown argument {other}\nusage: cargo xtask e2e [--suite <name>]... [--visual] [--update-baselines] [--quiet] [--host eframe|own] [--lifecycle]"
                 ));
             }
         }
+    }
+    // Only the own host has a lifecycle to run
+    if options.lifecycle && !options.host_own {
+        return Err("--lifecycle needs --host own".to_owned());
     }
     Ok(options)
 }
@@ -713,6 +720,21 @@ mod tests {
         assert_eq!(ui_stack_mode(&own, "ui_lifecycle"), None);
         // eframe has no lifecycle to switch
         assert_eq!(ui_stack_mode(&eframe, "app_lifecycle"), None);
+    }
+
+    /// Covers: plan v7 card U7-02 (v6 B5): `--lifecycle` runs every suite with the real lifecycle of the UI stack (no
+    /// `SHAREX_E2E_UI=always`), to see what each flow does from Down; it needs the own host, which is the one that has one.
+    #[test]
+    fn the_lifecycle_flag_lets_every_suite_run_from_down() {
+        let parse = |args: &[&str]| parse_args(&args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>());
+        // With the flag, a suite that is not about the lifecycle runs it too
+        let real = parse(&["--host", "own", "--lifecycle"]).unwrap();
+        assert_eq!(ui_stack_mode(&real, "capture_hotkey"), None);
+        // Without it the stack stays up for such a suite
+        let kept = parse(&["--host", "own"]).unwrap();
+        assert_eq!(ui_stack_mode(&kept, "capture_hotkey"), Some("always"));
+        // The eframe host has no lifecycle to ask for
+        assert!(parse(&["--lifecycle"]).is_err());
     }
 
     #[test]

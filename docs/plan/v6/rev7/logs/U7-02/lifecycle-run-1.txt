@@ -1,0 +1,338 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e,host-own
+    Finished `e2e` profile [optimized] target(s) in 0.92s
+xtask fixtures: built ./target/fake-ffmpeg/ffmpeg
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test capture_hotkey -- --test-threads=1
+
+running 1 test
+test the_fullscreen_hotkey_saves_a_file_and_lands_in_the_history ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.13s
+     Running tests/e2e/capture_hotkey.rs (target/e2e/build/sharex-desktop/9dccdcbbd73e8f87/out/capture_hotkey-9dccdcbbd73e8f87)
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test capture_overlay -- --test-threads=1
+
+running 33 tests
+test a_double_click_inside_the_selection_confirms_it ... ok
+test a_quick_drag_saves_exactly_the_dragged_rectangle ... ok
+test a_right_click_with_nothing_selected_cancels ... ok
+test a_right_press_while_creating_cancels_only_the_creation ... ok
+test a_tiny_drag_on_a_window_captures_the_window ... ok
+test active_monitor_mode_shows_one_overlay ... ignored, the e2e fakes have no controllable cursor position: owner B-13 follow-up, NOT-VERIFIED.md
+test adjust_mode_moves_the_selection_and_enter_saves_it ... ok
+test an_annotation_drawn_in_the_overlay_is_flattened_into_the_saved_file ... ok
+test an_overlay_made_for_a_capture_is_gone_after_it ... ok
+test arrow_keys_warp_the_cursor ... ok
+test ctrl_moves_the_selection_while_it_is_created ... ok
+test delete_and_escape_clear_then_cancel ... ok
+test dragging_a_resize_node_changes_the_size ... ok
+test keys_in_the_first_500_ms_are_ignored ... ok
+test last_region_repeats_the_last_rectangle ... ok
+test last_region_without_a_memory_opens_the_overlay ... ok
+test shift_makes_the_selection_square ... ok
+test space_captures_the_whole_virtual_screen ... ok
+test tab_selects_the_region_tool_and_ctrl_h_toggles_the_toolbar ... ok
+test the_crosshair_draws_lines_through_the_pointer ... ok
+test the_dim_strength_darkens_the_frame ... ok
+test the_info_text_expands_a_custom_format ... ok
+test the_magnifier_can_be_switched_off ... ok
+test the_middle_button_swaps_the_tool_type ... ok
+test the_overlay_appears_within_150_ms_of_the_request ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite capture_overlay`
+test the_selection_label_shows_the_size ... ok
+test the_smallest_window_wins_and_a_click_captures_it ... ok
+test the_wheel_changes_the_magnifier_pixel_count ... ok
+test tilde_captures_the_display_under_the_pointer ... ok
+test with_control_detection_off_only_the_window_is_found ... ok
+test with_window_detection_off_nothing_is_highlighted ... ok
+test x1_saves_the_whole_virtual_screen ... ok
+test x2_saves_the_clicked_display ... ok
+
+test result: ok. 31 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 77.17s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 13.09s
+     Running tests/e2e/capture_overlay.rs (target/e2e/build/sharex-desktop/6b932e30d86bc6f8/out/capture_overlay-6b932e30d86bc6f8)
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test editor_window -- --test-threads=1
+
+running 3 tests
+test cancel_stops_the_task_nothing_is_saved ... ok
+test draw_a_rectangle_continue_the_saved_file_contains_the_annotation ... ok
+test the_same_round_trip_with_a_jpeg_plan_continue_hands_the_pixels_over_the_host_encodes_them_once_as_jpeg_and_the_annotation_is_in_the_file ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.05s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 20.73s
+     Running tests/e2e/editor_window.rs (target/e2e/build/sharex-desktop/2b3bd7e3add14739/out/editor_window-2b3bd7e3add14739)
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test idle_frames -- --test-threads=1
+
+running 11 tests
+test a_task_that_waits_for_its_upload_draws_no_frames ... ok
+test a_toast_draws_frames_only_while_it_fades ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite idle_frames`
+test a_window_covered_by_another_app_draws_no_frames ... ignored, known FAIL, card U-05 is PARKED until the parked toast and dialog windows go (design B, card U-21): run it with `cargo test --profile e2e -p sharex-desktop --features e2e --test idle_frames -- --ignored --exact a_window_covered_by_another_app_draws_no_frames`
+test five_seconds_after_start_no_frame_is_drawn ... ok
+test the_idle_auto_capture_window_draws_no_frames ... ok
+test the_idle_gif_trimmer_draws_no_frames ... ok
+test the_idle_scrolling_capture_window_draws_no_frames ... ok
+test the_idle_video_converter_draws_no_frames ... ok
+test the_idle_video_thumbnailer_draws_no_frames ... ok
+test the_idle_video_trimmer_draws_no_frames ... ok
+test the_paused_network_monitor_draws_no_frames ... ok
+
+test result: ok. 9 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 68.66s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.25s
+     Running tests/e2e/idle_frames.rs (target/e2e/build/sharex-desktop/0a13539ecbc4c0a2/out/idle_frames-0a13539ecbc4c0a2)
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test layout_parity -- --test-threads=1
+
+running 155 tests
+test every_opened_id_is_an_electron_state ... ok
+test s_cap_01 ... ok
+test s_cap_02 ... ok
+test s_cap_03 ... ok
+test s_cap_04 ... ok
+test s_cap_05 ... ok
+test s_com_01 ... ok
+test s_com_02 ... ok
+test s_com_03 ... ok
+test s_com_04 ... ok
+test s_com_05 ... ok
+test s_com_06 ... ok
+test s_com_07 ... ok
+test s_com_08 ... ok
+test s_com_10 ... ok
+test s_cu_01 ... ok
+test s_cu_01a ... ok
+test s_dest_01 ... ok
+test s_dest_02 ... ok
+test s_dest_03 ... ok
+test s_dest_04 ... ok
+test s_dest_05 ... ok
+test s_dest_06 ... ok
+test s_dest_07 ... ok
+test s_ed_01 ... ok
+test s_ed_02 ... ok
+test s_ed_03 ... ok
+test s_ed_04 ... ok
+test s_ed_05 ... ok
+test s_ed_06 ... ok
+test s_ed_07 ... ok
+test s_ed_07a ... ok
+test s_ed_08 ... ok
+test s_fx_01 ... ok
+test s_fx_02 ... ok
+test s_fx_03 ... ok
+test s_hist_01 ... ok
+test s_hist_02 ... ok
+test s_new_01 ... ok
+test s_new_02 ... ok
+test s_new_03 ... ok
+test s_new_04 ... ok
+test s_new_06 ... ok
+test s_new_09 ... ok
+test s_new_10 ... ok
+test s_pin_01 ... ok
+test s_pin_02 ... ok
+test s_pin_03 ... ok
+test s_pipe_01 ... ok
+test s_pipe_02 ... ok
+test s_pipe_03 ... ok
+test s_pipe_04 ... ok
+test s_pipe_05 ... ok
+test s_pipe_06 ... ok
+test s_rec_01 ... ok
+test s_rec_02 ... ok
+test s_rec_03 ... ok
+test s_set_01 ... ok
+test s_set_01_advanced ... ok
+test s_set_01_checklist ... ok
+test s_set_01_clipboard_formats ... ok
+test s_set_01_history ... ok
+test s_set_01_integration ... ok
+test s_set_01_main_window ... ok
+test s_set_01_paths ... ok
+test s_set_01_print ... ok
+test s_set_01_proxy ... ok
+test s_set_01_settings ... ok
+test s_set_01_theme ... ok
+test s_set_01_upload ... ok
+test s_set_01a ... ok
+test s_set_02 ... ok
+test s_set_02_actions ... ok
+test s_set_02_advanced ... ok
+test s_set_02_capture ... ok
+test s_set_02_capture_ocr ... ok
+test s_set_02_capture_region ... ok
+test s_set_02_capture_screen_recorder ... ok
+test s_set_02_defaults ... ok
+test s_set_02_general ... ok
+test s_set_02_general_notifications ... ok
+test s_set_02_image ... ok
+test s_set_02_image_effects ... ok
+test s_set_02_image_thumbnail ... ok
+test s_set_02_tools ... ok
+test s_set_02_tools_image_editor ... ok
+test s_set_02_tools_mouse_highlighter ... ok
+test s_set_02_upload ... ok
+test s_set_02_upload_clipboard ... ok
+test s_set_02_upload_file_naming ... ok
+test s_set_02_upload_filters ... ok
+test s_set_02_watch_folders ... ok
+test s_set_02a ... ok
+test s_set_02b ... ok
+test s_set_02c ... ok
+test s_set_02d ... ok
+test s_set_03 ... ok
+test s_shell_01 ... ok
+test s_shell_01a ... ok
+test s_shell_02 ... ok
+test s_shell_03 ... ok
+test s_shell_05 ... ok
+test s_shell_06 ... ok
+test s_shell_07 ... ok
+test s_shell_08 ... ok
+test s_shell_09 ... ok
+test s_shell_10 ... ok
+test s_shell_11 ... ok
+test s_shell_12 ... ok
+test s_shell_13 ... ok
+test s_tool_01 ... ok
+test s_tool_02 ... ok
+test s_tool_03 ... ok
+test s_tool_04 ... ok
+test s_tool_05 ... ok
+test s_tool_06 ... ok
+test s_tool_07 ... ok
+test s_tool_08 ... ok
+test s_tool_09 ... ok
+test s_tool_10 ... ok
+test s_tool_11 ... ok
+test s_tool_12 ... ok
+test s_tool_13 ... ok
+test s_tool_14 ... ok
+test s_tool_15 ... ok
+test s_tool_16 ... ok
+test s_tool_17 ... ok
+test s_tool_18 ... ok
+test s_tool_19 ... ok
+test s_tool_20 ... ok
+test s_tool_21 ... ok
+test s_tool_22 ... ok
+test s_tool_23 ... ok
+test s_tool_24 ... ok
+test s_tool_25 ... ok
+test s_tool_26 ... ok
+test s_tool_27 ... ok
+test s_tool_28 ... ok
+test s_upl_01 ... ok
+test s_upl_02 ... ok
+test s_upl_03 ... ok
+test s_upl_04 ... ok
+test s_view_01 ... ok
+test ui_f_1_01_the_select_dialog_has_a_head_and_full_width_option_buttons ... ok
+test ui_p_1_03_a_screenshot_reply_states_its_display_scale ... ok
+test ui_p_2_01_a_window_picture_is_the_window_and_only_the_window ... ok
+test ui_p_2_02_a_window_covered_by_another_app_is_photographed_whole ... ok
+test ui_p_2_03_an_element_picture_is_the_size_of_the_element ... ok
+test ui_p_2_04_a_window_that_is_not_open_is_an_error ... ok
+test ui_p_3_01_the_workflow_task_window_opens_on_its_task_page ... ok
+test ui_p_3_02_the_strip_has_two_entries_and_the_toast_is_open ... ok
+test ui_p_3_03_the_openers_reach_the_states_of_the_old_pictures ... ok
+test ui_p_3_04_the_listener_waits_and_the_remote_listing_has_its_two_rows ... ok
+test ui_p_3_05_the_response_window_shows_the_link_of_the_finished_upload ... ok
+test ui_p_5_01_the_prompt_hooks_open_the_select_and_error_dialogs_and_return_the_answer ... ok
+
+test result: ok. 155 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 981.79s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 28.22s
+     Running tests/e2e/layout_parity.rs (target/e2e/build/sharex-desktop/126881e8e7e2d6c0/out/layout_parity-126881e8e7e2d6c0)
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test recording_bar -- --test-threads=1
+
+running 10 tests
+test a_finished_recording_follows_the_after_capture_flags_of_its_run ... ok
+test a_finished_recording_shows_the_after_capture_window_and_its_answer_decides_the_file ... ok
+test a_recording_with_the_highlighter_flag_turns_it_on_and_off ... ok
+test abort_asks_inline_cancel_keeps_recording_abort_ends_it ... ok
+test abort_removes_the_recording_and_closes_the_bar ... ok
+test controls_argv_pause_resume_and_a_joined_file ... ok
+test exit_while_recording_and_yes_aborts_the_recording_but_the_app_stays ... ok
+test exit_while_recording_asks_and_no_keeps_both_running ... ok
+test restart_records_again_from_scratch ... ok
+test stop_keeps_the_recorded_file_and_closes_the_bar ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.74s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 10.47s
+     Running tests/e2e/recording_bar.rs (target/e2e/build/sharex-desktop/5a89b2f7e43c6fc4/out/recording_bar-5a89b2f7e43c6fc4)
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test scrolling -- --test-threads=1
+
+running 6 tests
+test auto_upload_hands_the_result_to_the_image_pipeline ... ok
+test stop_brings_a_running_capture_back_to_ready ... ok
+test the_options_dialog_saves_the_options_and_they_come_back_after_a_restart ... ok
+test the_scripted_page_is_stitched_taller_than_the_region ... ok
+test the_scrolling_job_opens_the_window_with_capture_and_options ... ok
+test the_upload_button_hands_the_result_to_the_image_pipeline ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.10s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.79s
+     Running tests/e2e/scrolling.rs (target/e2e/build/sharex-desktop/cb057643dbe35971/out/scrolling-cb057643dbe35971)
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test settings_window -- --test-threads=1
+
+running 9 tests
+test a_checkbox_change_is_saved_to_the_application_config ... ok
+test a_clipboard_format_is_added_with_a_variable_and_removed ... ok
+test the_edit_quick_task_menu_button_opens_the_quick_task_editor ... ok
+test the_export_button_opens_the_backup_dialog_and_close_closes_it ... ok
+test the_image_print_settings_button_opens_the_print_options_window ... ok
+test the_import_existing_button_opens_the_wizard ... ok
+test the_integration_page_lists_the_os_integrations ... ok
+test the_thumbnail_size_editor_is_shown_and_its_value_is_saved ... ok
+test the_tray_row_opens_the_settings_window_on_the_general_page ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.89s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 8.89s
+     Running tests/e2e/settings_window.rs (target/e2e/build/sharex-desktop/c124f184a8dbaeef/out/settings_window-c124f184a8dbaeef)
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test shell_main_window -- --test-threads=1
+
+running 12 tests
+test a_capture_while_the_main_window_is_hidden_to_the_tray_saves_the_file_and_the_app_keeps_running ... ok
+test a_toast_raised_while_the_main_window_is_hidden_to_the_tray_shows_and_the_app_keeps_running ... ok
+test f_app_20_fs_19_11_s_shell_01_w1_closing_hides_to_the_tray_the_first_time_with_the_toast ... ok
+test fs_19_02_fs_19_10_s_shell_03_o1_s_shell_03_c01_tools_opens_the_grid_by_category_edit_mode_hides_a_tool_and_finish_editing_keeps_it_hidden ... ok
+test fs_19_09_upload_disabled_gates_upload_after_upload_tasks_destinations_destination_settings_and_custom_uploader_settings_the_rest_stays_enabled ... ok
+test s_shell_01_c01_the_theme_toggle_switches_the_theme_the_pin_toggles_always_on_top_on_the_native_window ... ok
+test s_shell_01_c05_c11_s_shell_01_k01_tiles_have_title_picture_and_selection_ctrl_and_shift_click_select ... ok
+test s_shell_01_c13_s_shell_01_s01_the_empty_state_lists_the_configured_hotkeys_with_their_status ... ok
+test s_shell_01_m01_m28_the_context_menu_of_an_image_file_lists_the_applicable_entries_in_order_the_background_menu_clears ... ok
+test s_shell_01_o1_s_shell_01_w1_opens_900_720_at_least_760_wide_resizable_titled_sharex ... ok
+test s_shell_02_c07_an_after_capture_checkbox_is_saved_to_the_default_task_settings ... ok
+test s_shell_02_o1_s_shell_02_c01_c18_the_navigation_lists_every_entry_submenus_open_with_their_items ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.63s
+
+    Finished `e2e` profile [optimized] target(s) in 0.33s
+     Running tests/e2e/shell_main_window.rs (target/e2e/build/sharex-desktop/fc371f45622fba8b/out/shell_main_window-fc371f45622fba8b)
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test shell_toast -- --test-threads=1
+
+running 3 tests
+test each_toast_opens_where_its_placement_names ... ok
+test ends_by_itself_after_the_duration_and_the_fade ... ok
+test the_drop_window_opens_where_its_settings_name_and_esc_closes_it ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.99s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 11.67s
+     Running tests/e2e/shell_toast.rs (target/e2e/build/sharex-desktop/5842565a7f477ab0/out/shell_toast-5842565a7f477ab0)
+xtask e2e: 10 suite(s), 243 result(s) on host own, report apps/desktop/tests/e2e/E2E-REPORT.md not changed (results in target/e2e/results.json)
+exit 0

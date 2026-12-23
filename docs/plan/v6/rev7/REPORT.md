@@ -815,3 +815,15 @@ The card's break-it "skip `Painter::destroy`" cannot go red: the function is emp
 **NOT VERIFIED.** The card's real runs (`wake-main` ×10 from Down and Linger, `idle-window` ×3: owner decision, long runs go to C7-01); the memory the main window content gives back at Down (not measured; the K7-09 retained memory is mostly AppKit objects, see K7-09).
 
 **Verdict: PARTIAL.** Main is built per Up and dropped at Down with a red-first test, a break-it and an e2e case; the history windows, step 2 and the real runs are not done.
+
+## U7-02 · Settings and tool windows on the own host (2026-12-23) — PARTIAL: parity measured under the real lifecycle, no per-window factories
+
+**Criteria (card):** 0 idle frames and parity for the settings and tool windows on `--host own`; per window a factory, `on_release` and a repaint check; tests `idle_frames` and `layout_parity` on the own host; break-it "bare `request_repaint` → red"; real run RR-6 open each, `top` 60 s.
+
+**Built.** `cargo xtask e2e --host own --lifecycle` runs every suite with the real lifecycle of the UI stack; without the flag every suite but `ui_lifecycle` runs with `SHAREX_E2E_UI=always` (K7-09). `--lifecycle` without `--host own` is an error. Test `the_lifecycle_flag_lets_every_suite_run_from_down` red first (`logs/U7-01/red-lifecycle-flag.txt`: "unknown argument --lifecycle"), then the xtask e2e tests: 13 passed.
+
+**Evidence** (`logs/U7-02/lifecycle-run-1.txt`, own host, real lifecycle, 10 suites, 243 results, 0 failed): `layout_parity` 155, `capture_overlay` 31 (2 ignored), `shell_main_window` 12, `recording_bar` 10, `idle_frames` 9 (2 ignored), `settings_window` 9, `scrolling` 6, `editor_window` 3, `shell_toast` 3, `capture_hotkey` 1. These suites start with the main window shown, so the stack is Up while they run and goes Down only where a flow ends with no window wanted; the run shows no regression with the lifecycle on, not that every flow starts from Down.
+
+**Not done, and why.** The per-window factories: the settings, permissions, notifications and tool windows (hash, OCR) answer `wants_open` from the store and keep the request they followed in their own content, exactly what stopped the history windows in U7-01 (`register_lazy` documents the rule); they need the wish moved into `ShellCore` first (K7-07 remainder). The break-it "bare `request_repaint`": the rule `no-bare-repaint` of `cargo xtask resource-rules` is enforced at 0 hits and was not broken again. The real run (RR-6 each window, `top` 60 s): owner decision, long runs go to C7-01.
+
+**Verdict: PARTIAL.** The suites the card names are green on the own host with the lifecycle on (9 + 155 results); factories, the break-it and the real run are not done.
