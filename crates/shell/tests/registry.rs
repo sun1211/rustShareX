@@ -123,6 +123,27 @@ fn window_is_created_lazily_and_released_when_idle() {
     assert!(v.show(ViewportKind::Viewer) && v.is_created(ViewportKind::Viewer));
 }
 
+/// Covers: [U7-05] [RQ-08] a toast window goes when its toast closes: it is released at the closing time, not after the idle
+/// delay of the other windows (nothing keeps a hidden toast window), and the window that stays is still kept for the delay.
+#[test]
+fn a_toast_window_is_released_when_it_closes() {
+    let mut v = Viewports::default();
+    let closed_at = Duration::from_secs(10);
+    // A toast and an ordinary window, opened and closed at the same time
+    v.show(ViewportKind::Toast);
+    v.show(ViewportKind::Viewer);
+    v.close(ViewportKind::Toast, closed_at);
+    v.close(ViewportKind::Viewer, closed_at);
+    assert_eq!(ViewportKind::Toast.class(), ViewportClass::Toast);
+    // The toast is due at once, so the frame that releases it is asked for now
+    assert_eq!(v.next_release(closed_at), Some(Duration::ZERO));
+    // The frame after the close releases the toast and only the toast
+    assert_eq!(v.release_idle(closed_at), [ViewportKind::Toast]);
+    assert!(!v.is_created(ViewportKind::Toast) && v.is_created(ViewportKind::Viewer));
+    // What waits now is the ordinary window, for the whole delay
+    assert_eq!(v.next_release(closed_at), Some(IDLE_RELEASE));
+}
+
 /// Covers: [F-APP-01] an open window is never released, and neither is a parked overlay.
 #[test]
 fn open_windows_and_overlays_are_never_released() {

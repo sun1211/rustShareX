@@ -1,0 +1,13 @@
+pid 24189
+== before a toast
+  id=105285 layer=0 size=480x252 on=false alpha=1 store=1 name="dialog"
+  id=105284 layer=0 size=900x752 on=true alpha=1 store=1 name="ShareX"
+auth {"id":1,"result":"authenticated"}
+show {"id":2,"result":{"id":1,"shown":true}}
+== while the toast shows
+  id=105290 layer=3 size=400x68 on=true alpha=1 store=1 name="toast"
+  id=105285 layer=0 size=480x252 on=false alpha=1 store=1 name="dialog"
+  id=105284 layer=0 size=900x752 on=true alpha=1 store=1 name="ShareX"
+== after it expired
+  id=105285 layer=0 size=480x252 on=false alpha=1 store=1 name="dialog"
+  id=105284 layer=0 size=900x752 on=true alpha=1 store=1 name="ShareX"

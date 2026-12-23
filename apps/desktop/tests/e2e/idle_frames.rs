@@ -328,7 +328,7 @@ fn cover(binary: &Path, outer: &[f64]) -> Result<Cover, String> {
 /// counter runs while the window is in view, stands still for 5 s while a window of another process is over it, and runs
 /// again when that window is gone (the two readings in view make the reading under the cover mean something).
 #[test]
-#[ignore = "known FAIL, card U-05 is PARKED until the parked toast and dialog windows go (design B, card U-21): run it with `cargo test --profile e2e -p sharex-desktop --features e2e --test idle_frames -- --ignored --exact a_window_covered_by_another_app_draws_no_frames`"]
+#[ignore = "known FAIL (card U7-05, 2026-12-23): the toast windows are no longer parked, the dialog still is, and the main window still draws 20 of the 40 passes in 5 s while it is occluded (step 2 of U7-05, occlusion stops redraw, is not built): run it with `cargo test --profile e2e -p sharex-desktop --features e2e --test idle_frames -- --ignored --exact a_window_covered_by_another_app_draws_no_frames`"]
 fn a_window_covered_by_another_app_draws_no_frames() {
     let occluder = build_occluder().expect("the covering window compiles");
     let outcome = run_test(&COVERED_APP, &covered_options(), "idle_frames", "covered", |s| {

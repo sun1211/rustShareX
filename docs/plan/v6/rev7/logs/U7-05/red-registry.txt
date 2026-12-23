@@ -1,0 +1,9 @@
+thread 'a_toast_window_is_released_when_it_closes' (22168517) panicked at crates/shell/tests/registry.rs:139:5:
+assertion `left == right` failed
+  left: Some(60s)
+ right: Some(0ns)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 14 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--test registry`

@@ -1,0 +1,30 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e
+    Finished `e2e` profile [optimized] target(s) in 0.69s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test common_dialogs -- --test-threads=1
+
+running 2 tests
+test an_unhandled_exception_opens_the_error_window_and_continue_keeps_the_app ... ok
+test quit_on_the_error_window_closes_the_app ... FAILED
+
+failures:
+
+---- quit_on_the_error_window_closes_the_app stdout ----
+
+thread 'quit_on_the_error_window_closes_the_app' (22418199) panicked at apps/desktop/tests/e2e/common_dialogs.rs:164:5:
+the app is still running after Quit
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    quit_on_the_error_window_closes_the_app
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.56s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4m 15s
+     Running tests/e2e/common_dialogs.rs (target/e2e/build/sharex-desktop/78bf680df3977bb2/out/common_dialogs-78bf680df3977bb2)
+error: test failed, to rerun pass `-p sharex-desktop --test common_dialogs`
+xtask e2e: 1 suite(s), 2 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask e2e: failing suite(s): common_dialogs
+exit 1

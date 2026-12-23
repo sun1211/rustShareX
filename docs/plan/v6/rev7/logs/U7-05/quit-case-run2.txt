@@ -1,0 +1,6 @@
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4m 25s
+     Running tests/e2e/common_dialogs.rs (target/e2e/build/sharex-desktop/78bf680df3977bb2/out/common_dialogs-78bf680df3977bb2)
+
+running 1 test
+test quit_on_the_error_window_closes_the_app ... exit 124

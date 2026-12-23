@@ -10,7 +10,7 @@
 use serde_json::{Value, json};
 use std::sync::OnceLock;
 use std::time::Duration;
-use sx_e2e_client::harness::{trigger_job, wait_for};
+use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::service_hosts::set_application;
 use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
@@ -57,6 +57,43 @@ fn ends_by_itself_after_the_duration_and_the_fade() {
             let slice = st["slices"]["sx_feature_notifications::state::NotificationsState"].clone();
             slice["currentId"].is_null().then_some(())
         })?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// The native windows the app holds now, read from the gauge of plan card R-02 (the main window counts).
+fn live_windows(client: &mut sx_e2e_client::client::Client) -> Result<u64, String> {
+    sx_e2e_client::harness::app_counters(client)?
+        .get("live_ui_objects")
+        .copied()
+        .ok_or_else(|| "`live_ui_objects` is not listed".to_owned())
+}
+
+/// Covers: [U7-05] [RQ-08] a toast window is created when the toast is raised and is gone once the toast has expired: before it
+/// and after it the app holds the main window and nothing else (no parked toast or dialog window).
+#[test]
+fn a_toast_window_is_gone_after_it_expires() {
+    run_test(&APP, &options(), "shell_toast", "toast gone", |s| {
+        when_idle(&mut s.client)?;
+        // 1. Before any toast only the main window exists
+        let before = live_windows(&mut s.client)?;
+        assert_eq!(
+            before, 1,
+            "windows alive before a toast: the main window is the only one wanted"
+        );
+        // 2. While the toast shows, its window exists next to the main one
+        show_toast(&mut s.client, 1.0)?;
+        wait_for(Duration::from_secs(5), "the toast window", || {
+            (live_windows(&mut s.client).ok()? == 2).then_some(())
+        })?;
+        // 3. After the timer and the fade the toast window is destroyed, not parked
+        let mut last = 0;
+        wait_for(Duration::from_secs(8), "the toast window is gone", || {
+            last = live_windows(&mut s.client).ok()?;
+            (last == 1).then_some(())
+        })
+        .map_err(|e| format!("{e}: the app still holds {last} native windows"))?;
         Ok(())
     })
     .unwrap();

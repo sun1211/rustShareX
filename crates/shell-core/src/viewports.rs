@@ -13,6 +13,16 @@ use std::time::Duration;
 /// How long a closed window keeps its native window before the shell releases it.
 pub const IDLE_RELEASE: Duration = Duration::from_secs(60);
 
+/// How long a closed window of `kind` keeps its native window: a toast keeps none (it is destroyed with its
+/// toast, plan v7 card U7-05), every other window the idle delay.
+fn release_delay(kind: ViewportKind) -> Duration {
+    // A toast window has nothing to come back to: the next toast makes a new one
+    if kind.class() == ViewportClass::Toast {
+        return Duration::ZERO;
+    }
+    IDLE_RELEASE
+}
+
 /// Where a window was last placed, in UI units.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bounds {
@@ -130,7 +140,7 @@ impl Viewports {
         // Walk every slot once; only hidden, created, non-overlay windows past the delay qualify
         for (kind, slot) in &mut self.slots {
             let idle_for = slot.hidden_since.map(|since| now.saturating_sub(since));
-            let due = idle_for.is_some_and(|d| d >= IDLE_RELEASE);
+            let due = idle_for.is_some_and(|d| d >= release_delay(*kind));
             // Overlays are never released; others only after the idle time
             if slot.created && kind.class() != ViewportClass::Overlay && due {
                 slot.created = false;
@@ -174,8 +184,8 @@ impl Viewports {
         self.slots
             .iter()
             .filter(|(kind, slot)| slot.created && kind.class() != ViewportClass::Overlay)
-            .filter_map(|(_, slot)| slot.hidden_since)
-            .map(|since| (since + IDLE_RELEASE).saturating_sub(now))
+            .filter_map(|(kind, slot)| slot.hidden_since.map(|since| (since, release_delay(*kind))))
+            .map(|(since, delay)| (since + delay).saturating_sub(now))
             .min()
     }
 

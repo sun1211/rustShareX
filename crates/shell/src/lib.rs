@@ -370,24 +370,22 @@ impl Shell {
 
     /// Whether an open parked kind still has its native window hidden, so a pass has to show it.
     fn parked_waits_for_a_pass(&self) -> bool {
-        let windows = &self.windows;
-        self.core.waits_for_ui(|kind| is_parked_kind(kind, windows))
+        self.core.waits_for_ui(is_parked_kind)
     }
 
     /// Draws every open window that has registered content in its own viewport.
     fn draw_windows(&mut self, ctx: &Context) {
         // The toast and dialog windows that changed state are shown or hidden; the closed ones are drawn parked below
-        let windows = &self.windows;
         let changes: Vec<(ViewportKind, bool)> = self
             .core
-            .take_requests_for(|kind| is_parked_kind(kind, windows))
+            .take_requests_for(is_parked_kind)
             .iter()
             .filter_map(get_visibility)
             .collect();
         let parked: Vec<ViewportKind> = ViewportKind::ALL
             .iter()
             .copied()
-            .filter(|k| is_parked_kind(*k, windows) && !self.core.viewports().is_open(*k))
+            .filter(|k| is_parked_kind(*k) && !self.core.viewports().is_open(*k))
             .collect();
         // Showing and hiding are commands to the window that exists, not a new window
         for (kind, visible) in changes {
@@ -528,11 +526,14 @@ impl Shell {
 }
 
 /// Whether the window of `kind` is created once, hidden, and only shown and hidden after that, because eframe cannot create a
-/// window while the root window is hidden: the toast kinds that have content (a task finishes in the tray) and the dialog (a
-/// second launch asks its question while the main window stays in the tray).
-fn is_parked_kind(kind: ViewportKind, windows: &WindowRegistry) -> bool {
+/// window while the root window is hidden: the dialog (a second launch asks its question while the main window stays in the
+/// tray). The toast windows are not parked since plan v7 card U7-05; the dialog is, because un-parking it broke Quit on the error
+/// window (`common_dialogs::quit_on_the_error_window_closes_the_app`, cause not found).
+fn is_parked_kind(kind: ViewportKind) -> bool {
     // The dialog has no registered content, it is drawn from the prompt queue
-    kind == ViewportKind::Dialog || (kind.class() == ViewportClass::Toast && windows.has(kind))
+    // The dialog has no registered content, it is drawn from the prompt queue; a toast window is not parked: it is created when its
+    // toast opens and destroyed when it closes (plan v7 card U7-05)
+    kind == ViewportKind::Dialog
 }
 
 /// What a window request means for the native window that exists: its kind and whether it is shown; the quit is no window.

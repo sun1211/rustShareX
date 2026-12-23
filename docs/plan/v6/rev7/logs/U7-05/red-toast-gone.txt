@@ -1,0 +1,23 @@
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 6.85s
+     Running tests/e2e/shell_toast.rs (target/e2e/build/sharex-desktop/4a5b45aca5d4dac0/out/shell_toast-4a5b45aca5d4dac0)
+
+running 1 test
+test a_toast_window_is_gone_after_it_expires ... FAILED
+
+failures:
+
+---- a_toast_window_is_gone_after_it_expires stdout ----
+
+thread 'a_toast_window_is_gone_after_it_expires' (22136828) panicked at apps/desktop/tests/e2e/shell_toast.rs:99:6:
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for the toast window is gone: the app still holds 2 native windows"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_toast_window_is_gone_after_it_expires
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 9.61s
+
+error: test failed, to rerun pass `-p sharex-desktop --test shell_toast`
+exit 101

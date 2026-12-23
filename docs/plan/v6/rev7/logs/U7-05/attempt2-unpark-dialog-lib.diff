@@ -1,0 +1,141 @@
+diff --git a/crates/shell/src/lib.rs b/crates/shell/src/lib.rs
+index 471ad5a0..5acc0398 100644
+--- a/crates/shell/src/lib.rs
++++ b/crates/shell/src/lib.rs
+@@ -40,7 +40,7 @@ use sx_kernel::jobs::PoolError;
+ use sx_kernel::scheduler::Clock;
+ use sx_platform::fs::{FileMapper, ReadingFileMapper};
+ pub use sx_shell_core::QuitIntent;
+-use sx_shell_core::{ShellCore, UiRequest};
++use sx_shell_core::ShellCore;
+ use sx_ui_kit::a11y;
+ use sx_ui_kit::theme::{Accent, Mode, Theme};
+ use sx_ui_kit::waker::UiWaker;
+@@ -139,13 +139,12 @@ impl Shell {
+     /// toast or dialog window that no pass has drawn yet. Either wants the UI stack.
+     #[must_use]
+     pub fn other_window_wanted(&self) -> bool {
+-        // An open window, or a request for a parked one that waits for a pass
++        // An open window other than the main one
+         self.core
+             .viewports()
+             .open()
+             .iter()
+             .any(|kind| *kind != ViewportKind::Main)
+-            || self.parked_waits_for_a_pass()
+     }
+ 
+     /// Switches every window to the dark or the light palette (the accent stays); the mode already shown changes nothing.
+@@ -321,10 +320,6 @@ impl Shell {
+         self.core.logic(&mut side);
+         let now = self.core.now();
+         self.schedule_repaint(ctx, now);
+-        // A hidden root window runs no ui pass, and the pass is what shows the parked toast or dialog window
+-        if self.parked_waits_for_a_pass() && ctx.input(|i| i.viewport().visible()) == Some(false) {
+-            ctx.send_viewport_cmd_to(ViewportId::ROOT, egui::ViewportCommand::RequestPaintWhileHidden);
+-        }
+         // A requested quit closes the root window, which ends the loop
+         if self.core.quit_intent().is_requested() {
+             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+@@ -368,38 +363,8 @@ impl Shell {
+         }
+     }
+ 
+-    /// Whether an open parked kind still has its native window hidden, so a pass has to show it.
+-    fn parked_waits_for_a_pass(&self) -> bool {
+-        let windows = &self.windows;
+-        self.core.waits_for_ui(|kind| is_parked_kind(kind, windows))
+-    }
+-
+     /// Draws every open window that has registered content in its own viewport.
+     fn draw_windows(&mut self, ctx: &Context) {
+-        // The toast and dialog windows that changed state are shown or hidden; the closed ones are drawn parked below
+-        let windows = &self.windows;
+-        let changes: Vec<(ViewportKind, bool)> = self
+-            .core
+-            .take_requests_for(|kind| is_parked_kind(kind, windows))
+-            .iter()
+-            .filter_map(get_visibility)
+-            .collect();
+-        let parked: Vec<ViewportKind> = ViewportKind::ALL
+-            .iter()
+-            .copied()
+-            .filter(|k| is_parked_kind(*k, windows) && !self.core.viewports().is_open(*k))
+-            .collect();
+-        // Showing and hiding are commands to the window that exists, not a new window
+-        for (kind, visible) in changes {
+-            ctx.send_viewport_cmd_to(
+-                ViewportId::from_hash_of(kind.id()),
+-                egui::ViewportCommand::Visible(visible),
+-            );
+-        }
+-        // A parked window is created here, while the root window is drawn, and stays hidden until it opens
+-        for kind in parked {
+-            render_parked_window(ctx, kind, &self.windows);
+-        }
+         let view = self.core.dispatcher_ref().view();
+         let Self {
+             theme,
+@@ -527,26 +492,7 @@ impl Shell {
+     }
+ }
+ 
+-/// Whether the window of `kind` is created once, hidden, and only shown and hidden after that, because eframe cannot create a
+-/// window while the root window is hidden: the toast kinds that have content (a task finishes in the tray) and the dialog (a
+-/// second launch asks its question while the main window stays in the tray).
+-fn is_parked_kind(kind: ViewportKind, windows: &WindowRegistry) -> bool {
+-    // The dialog has no registered content, it is drawn from the prompt queue
+-    kind == ViewportKind::Dialog || (kind.class() == ViewportClass::Toast && windows.has(kind))
+-}
+-
+-/// What a window request means for the native window that exists: its kind and whether it is shown; the quit is no window.
+-fn get_visibility(request: &UiRequest) -> Option<(ViewportKind, bool)> {
+-    // One arm per request
+-    match request {
+-        UiRequest::WantWindow(kind) => Some((*kind, true)),
+-        UiRequest::CloseWindow(kind) => Some((*kind, false)),
+-        // The quit and the overlay are no parked window: the app executes them
+-        UiRequest::Quit | UiRequest::ShowOverlay | UiRequest::HideOverlay => None,
+-    }
+-}
+-
+-/// The size of the dialog window, parked and drawn, so showing it resizes nothing.
++/// The size of the dialog window, drawn when a question opens.
+ const DIALOG_SIZE: [f32; 2] = [480.0, 220.0];
+ 
+ /// What the OS close button of `kind`'s window asks for in this pass: the window closes, unless the store keeps it open.
+@@ -578,34 +524,6 @@ fn get_prompt_size(size: Option<(u32, u32)>) -> [f32; 2] {
+     size.map_or(DIALOG_SIZE, |(width, height)| [width as f32, height as f32])
+ }
+ 
+-/// The size a parked window is created with: the dialog's own, the default of the kind otherwise.
+-fn get_parked_size(kind: ViewportKind) -> [f32; 2] {
+-    // The dialog is drawn at its own size, not the default of its kind
+-    if kind == ViewportKind::Dialog {
+-        return DIALOG_SIZE;
+-    }
+-    let (w, h) = kind.default_size();
+-    [w as f32, h as f32]
+-}
+-
+-/// Draws a toast or dialog window that is not open: the OS window exists, hidden, and shows nothing.
+-fn render_parked_window(ctx: &Context, kind: ViewportKind, windows: &WindowRegistry) {
+-    // Embedded viewports are panels inside the root, not native windows: there is no OS window to create hidden
+-    if ctx.embed_viewports() {
+-        return;
+-    }
+-    // The window is created hidden: it only appears when its toast or question opens
+-    let builder = ViewportBuilder::default()
+-        .with_title(kind.id())
+-        .with_inner_size(get_parked_size(kind))
+-        .with_visible(false);
+-    // The parked window is the one the OS keeps, so it has the minimum size of its kind from the start
+-    let builder = get_min_size_builder(builder, kind);
+-    let builder = windows.configure(kind, builder);
+-    // Nothing is drawn: a window with nothing to show asks for no repaint
+-    ctx.show_viewport_immediate(ViewportId::from_hash_of(kind.id()), builder, |_ui, _class| {});
+-}
+-
+ /// The intent a prompt event stands for.
+ fn get_prompt_intent(id: PromptId, event: PromptEvent) -> Intent {
+     // One arm per event
