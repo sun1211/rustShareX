@@ -1,0 +1,3 @@
+S0 phys_footprint_bytes=25789400         0 windows
+Down +70 s phys_footprint_bytes=37585904         9 windows
+after hiding the app +15 s phys_footprint_bytes=37585904         9 windows
