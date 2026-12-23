@@ -685,3 +685,27 @@ The first run after the build (cold file cache) shows the composition at **16.8 
 **NOT VERIFIED:** the first-use time on a quiet machine and on the `-O` of a Retina laptop (`cargo test --release -p sx-feature-editor` with a timer around the first `emoji_svg`); the footprint of the same session on the old code (needs the pre-change e2e build); Windows/Linux (same code, other inflate speed).
 
 **Verdict: DONE** — size, tests, break-its and the editor suites meet the card; the three open points above are costs it does not rule on.
+
+## Phase A result — SHORT PASS (2026-12-23)
+
+**Scope decision (owner, in the session):** "not take long time testing at the moment like idle testing, just verify within 5 minutes, continue for other, we can re-verify all after all". So this checkpoint is the short half of §11.3 on the K7-06 release binary (built from the sources of `79a1caf7`; the commit adds only tests, docs, the ratchet and the report rows after that build): `size`, `start-silent` ×10, `start-window` ×10, `wake-main` ×10, `hotkey-real` ×10 (all 2 displays, `preflight displays=2`), the check of the saved results, and one 30 s tray reading. **Not run, on purpose:** `idle-window`, `idle-real`, `soak-real`, `peak-real`, `e2e idle_frames`, `e2e --quiet idle_release`: they are the long ones and move to **C7-01 (the final measurement)**, which must run the whole §11.3 set. Script `evidence/PhaseA-run-script.sh` (I stopped it by pid after `wake-main`; `hotkey-real` was then run by hand with the same flags); results and logs in `logs/PhaseA/`. The machine was **loaded** every time (Finder 52–66 %, WindowServer ~30 %, `gitext` ~40 % of one core: the `load` block of each result), so every latency below is a "loaded" number and no gate is claimed from it.
+
+| Gap | Was (rev6) | Now (short pass, loaded) | Verdict |
+|---|---|---|---|
+| G-08 start → tray (T3a) | 227.7 ms | median **244.2**, min 211.1, p95 317.2 | NOT MET, not better (K7-04 kept nothing; K7-05 neutral); loaded |
+| G-09 start → window worst (T3b) | max 327.5 | median 266.2, max **347.6** | NOT MET (goal ≤ 300 max), loaded |
+| G-10 hotkey → overlay (T3e) | 397.6 / 389.5 ms (P-05, 2 displays) | median **91.3**, min 83.6, max 209.8 (10 presses) | gate ≤ 150 ms met on the median by the T3e definition of the harness (`ok T3e`); 1 press in 10 above 150; the P-05 figure was measured another way, so the drop is not a like-for-like claim |
+| G-11 pressed → received | 101.4 ms | 0.3–0.6 ms | MET |
+| G-12 start CPU 5 s (T3f) | 0.33 s | median **0.40**, min 0.33, p95 0.45 | NOT MET (≤ 0.30 s), loaded |
+| G-13 stripped binary (T4a) | 49.93 MB | **42.54** (K7-05 −0.56, K7-06 −6.85) | NOT MET (≤ 38; 4.54 MB left; goal 30) |
+| G-14 gzip / xz (T4b) | 21.82 / 14.58 | **21.55 / 14.86** | NOT MET (≤ 17 / ≤ 11); xz went up with K7-06 |
+| G-15 wake from Linger (T3c) | n/a | median **27.6 ms**, max 42.0 (`wake-main` ×10) | MET (≤ 100 ms) |
+| T4d size ratchet | 49.39 | 42.54 | ok |
+| G-01, G-02, G-03, G-04, G-06, G-07, G-16 | see gap table | **not re-measured** | NOT VERIFIED here → C7-01 (idle/soak/peak/idle_frames/idle_release) |
+| G-05, G-18, G-19 | no instrument / results lost / whole MB | not re-run; the instruments came with P7-05 / P7-02 / P7-03 (each card's own evidence) | closed by those cards, not re-checked here |
+
+**Tray footprint, one reading only:** `-silent`, seeded save-only config, 30 s after start: `phys_footprint_bytes=44467112` (42.4 MiB), CPU 0:00.34. One sample on a loaded machine is not a T1a result; the interleaved `idle-real` A/B of K7-06 on this binary read 36 and 41 MB at +30 s, so this reading is inside the same ±5 MB spread. It is **not** a pass or a fail of T1a (≤ 41.94 MB hard gate): NOT VERIFIED until the 3-run `idle-real` of C7-01.
+
+**Clipboard:** the listing before and after `hotkey-real` is identical (`CLIPBOARD identical`); no capture picture is kept (`find $HOME/sharex-v7-runs -name '*.jpg' -o -name '*.png'` = 0). No process of the app is left (`pgrep` = 0).
+
+**Phase B starts (D-06) whatever the numbers.** What the short pass says for Phase B: T3a/T3b/T3f and the binary size are the gaps that Phase A did not close; the plan's K7-07 → K7-09 (no root window, no eframe) and the size cards after them own those.

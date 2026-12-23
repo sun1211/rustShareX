@@ -1,0 +1,20 @@
+skip  T1a: not measured
+skip  T1b: not measured
+skip  T1c: not measured
+skip  T1d: not measured
+skip  T1e: not measured
+skip  T2a: not measured
+skip  T2b: not measured
+skip  T2c: not measured
+skip  T2d: not measured
+warn  T3a: 244.22 ms is above the hard gate 200 ms (scenario start-silent; min 211.06 / median 244.22 / max 317.19; loaded; scope local: only a warning in this job)
+warn  T3b: 266.19 ms is above the goal 200 ms (scenario start-window; min 245.59 / median 266.19 / max 347.63; loaded)
+ok    T3c: 27.64 ms (scenario wake-main; min 24.02 / median 27.64 / max 42.02; loaded)
+skip  T3d: not measured
+ok    T3e: 91.30 ms (scenario hotkey-real; min 83.60 / median 91.30 / max 209.80; loaded)
+warn  T3f: 0.40 s is above the hard gate 0.3 s (scenario start-silent; min 0.33 / median 0.40 / max 0.45; loaded; scope local: only a warning in this job)
+warn  T4a: 42.54 MB is above the hard gate 38 MB (scenario size; min 42.54 / median 42.54 / max 42.54; scope local: only a warning in this job)
+warn  T4b-gzip: 21.55 MB is above the hard gate 17 MB (scenario size; min 21.55 / median 21.55 / max 21.55; scope local: only a warning in this job)
+warn  T4b-xz: 14.86 MB is above the hard gate 11 MB (scenario size; min 14.86 / median 14.86 / max 14.86; scope local: only a warning in this job)
+skip  T4c: not measured
+ok    T4d: 42.54 MB (scenario size; min 42.54 / median 42.54 / max 42.54)

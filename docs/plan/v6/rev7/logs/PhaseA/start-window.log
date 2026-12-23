@@ -1,0 +1,13 @@
+xtask: quiet check: try 1 of 1: load: 7:12  up 1 day, 23:24, 2 users, load averages: 17.49 24.13 27.05; busiest: Finder (pid 513) 51.7 %, gitext (pid 46769) 40.0 %, WindowServer (pid 200) 29.2 %, mds (pid 155) 27.3 %, mds_stores (pid 315) 22.4 %; not quiet, the run is taken anyway and flagged loaded
+xtask resource: start-window on /Users/tam/sharex-v7-runs/PhaseA/out/sharex-desktop-phasea (10 run(s))
+[start-window] run 1: mark `main_window_first_frame` after 348 ms, cpu to +5 s 550 ms
+[start-window] run 2: mark `main_window_first_frame` after 246 ms, cpu to +5 s 380 ms
+[start-window] run 3: mark `main_window_first_frame` after 262 ms, cpu to +5 s 430 ms
+[start-window] run 4: mark `main_window_first_frame` after 272 ms, cpu to +5 s 410 ms
+[start-window] run 5: mark `main_window_first_frame` after 302 ms, cpu to +5 s 270 ms
+[start-window] run 6: mark `main_window_first_frame` after 283 ms, cpu to +5 s 440 ms
+[start-window] run 7: mark `main_window_first_frame` after 266 ms, cpu to +5 s 260 ms
+[start-window] run 8: mark `main_window_first_frame` after 277 ms, cpu to +5 s 400 ms
+[start-window] run 9: mark `main_window_first_frame` after 246 ms, cpu to +5 s 370 ms
+[start-window] run 10: mark `main_window_first_frame` after 254 ms, cpu to +5 s 420 ms
+xtask resource: wrote /Users/tam/sharex-v7-runs/PhaseA/out/start-window.json
