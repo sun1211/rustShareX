@@ -293,10 +293,12 @@ pub struct Options {
 }
 
 /// What `SHAREX_E2E_UI` is for `suite` (plan v7 card K7-09): on the own host the UI stack stays up (`always`) for every suite but
-/// `ui_lifecycle`, which runs the real lifecycle, so the existing cases keep their windows; eframe has no lifecycle.
+/// the ones about the lifecycle (`ui_lifecycle`, and `flows_from_down` of card I7-02), which run the real one, so the existing
+/// cases keep their windows; eframe has no lifecycle.
 pub fn ui_stack_mode(options: &Options, suite: &str) -> Option<&'static str> {
     // Only the own host has a stack that can go down, and only the lifecycle suite wants it to
-    (options.host_own && !options.lifecycle && suite != "ui_lifecycle").then_some("always")
+    let about_the_lifecycle = matches!(suite, "ui_lifecycle" | "flows_from_down");
+    (options.host_own && !options.lifecycle && !about_the_lifecycle).then_some("always")
 }
 
 /// The cargo features of the e2e app: the control channel, and the new frame loop when `--host own` asked for it.
@@ -718,6 +720,8 @@ mod tests {
         assert_eq!(ui_stack_mode(&own, "capture_overlay"), Some("always"));
         // The lifecycle suite runs the real lifecycle
         assert_eq!(ui_stack_mode(&own, "ui_lifecycle"), None);
+        // The flows that cross a teardown (plan v7 card I7-02) need the real lifecycle too
+        assert_eq!(ui_stack_mode(&own, "flows_from_down"), None);
         // eframe has no lifecycle to switch
         assert_eq!(ui_stack_mode(&eframe, "app_lifecycle"), None);
     }

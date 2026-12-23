@@ -1,0 +1,5 @@
+test e2e::tests::only_the_lifecycle_suite_lets_the_ui_stack_go_down ... FAILED
+thread 'e2e::tests::only_the_lifecycle_suite_lets_the_ui_stack_go_down' (23158540) panicked at xtask/src/e2e.rs:722:9:
+  left: Some("always")
+ right: None
+test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 96 filtered out; finished in 0.04s

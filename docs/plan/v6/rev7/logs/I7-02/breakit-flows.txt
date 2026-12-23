@@ -1,0 +1,30 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e,host-own
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 4m 23s
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test flows_from_down -- --test-threads=1
+
+running 1 test
+test a_capture_survives_a_teardown_mid_pipeline ... FAILED
+
+failures:
+
+---- a_capture_survives_a_teardown_mid_pipeline stdout ----
+
+thread 'a_capture_survives_a_teardown_mid_pipeline' (23200625) panicked at apps/desktop/tests/e2e/flows_from_down.rs:159:6:
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for the URL on the clipboard"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_capture_survives_a_teardown_mid_pipeline
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.05s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5m 21s
+     Running tests/e2e/flows_from_down.rs (target/e2e/build/sharex-desktop/7b5a61cf0bcfa256/out/flows_from_down-7b5a61cf0bcfa256)
+error: test failed, to rerun pass `-p sharex-desktop --test flows_from_down`
+xtask e2e: 1 suite(s), 1 result(s) on host own, report apps/desktop/tests/e2e/E2E-REPORT.md not changed (results in target/e2e/results.json)
+xtask e2e: failing suite(s): flows_from_down
+exit 1

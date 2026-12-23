@@ -1,0 +1,14 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e,host-own
+    Finished `e2e` profile [optimized] target(s) in 0.66s
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test flows_from_down -- --test-threads=1
+
+running 1 test
+test a_capture_survives_a_teardown_mid_pipeline ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.57s
+
+    Finished `e2e` profile [optimized] target(s) in 0.33s
+     Running tests/e2e/flows_from_down.rs (target/e2e/build/sharex-desktop/7b5a61cf0bcfa256/out/flows_from_down-7b5a61cf0bcfa256)
+xtask e2e: 1 suite(s), 1 result(s) on host own, report apps/desktop/tests/e2e/E2E-REPORT.md not changed (results in target/e2e/results.json)
+exit 0

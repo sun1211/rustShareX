@@ -445,6 +445,11 @@ path = "tests/e2e/ui_lifecycle.rs"
 required-features = ["e2e"]
 
 [[test]]
+name = "flows_from_down"
+path = "tests/e2e/flows_from_down.rs"
+required-features = ["e2e"]
+
+[[test]]
 name = "import_wizard"
 path = "tests/e2e/import_wizard.rs"
 required-features = ["e2e"]

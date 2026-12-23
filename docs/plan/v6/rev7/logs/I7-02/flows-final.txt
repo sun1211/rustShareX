@@ -1,0 +1,39 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+$ cargo build --profile e2e -p sharex-desktop --features e2e,host-own
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5m 18s
+xtask fixtures: built ./target/fake-ffmpeg/ffmpeg
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test flows_from_down -- --test-threads=1
+
+running 1 test
+test a_capture_survives_a_teardown_mid_pipeline ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.70s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5m 10s
+     Running tests/e2e/flows_from_down.rs (target/e2e/build/sharex-desktop/7b5a61cf0bcfa256/out/flows_from_down-7b5a61cf0bcfa256)
+$ cargo test --profile e2e -p sharex-desktop --features e2e,host-own --test ui_lifecycle -- --test-threads=1
+
+running 13 tests
+test a_capture_finishes_while_the_ui_is_down ... ok
+test a_recording_keeps_the_ui_up ... ok
+test a_region_capture_from_down_shows_the_overlay_and_returns_to_down ... ok
+test a_silent_start_leaves_the_lazy_catalogs_unparsed ... ok
+test a_tray_only_app_holds_no_ui_object ... ok
+test a_window_content_is_built_once_per_up_and_dropped_at_down ... ok
+test a_window_that_needs_a_lazy_catalog_parses_the_pending_ones ... ok
+test fifty_open_close_cycles_grow_at_most_2_mb ... ok
+test open_then_close_ends_in_down_after_the_linger ... ok
+test quit_while_warming_exits_cleanly ... ok
+test reopening_in_linger_costs_no_gpu_creation ... ok
+test ten_cycles_with_a_4k_editor_open_each_time ... ok
+test the_footprint_after_down_returns_near_the_start ... ignored, known FAIL (K7-09 D-15): +10 MiB over S0 after Down, limit 6; the retained memory is Malloc Small, not the stack
+
+test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 41.68s
+
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 12.01s
+     Running tests/e2e/ui_lifecycle.rs (target/e2e/build/sharex-desktop/4fbcc7a4eaf2679f/out/ui_lifecycle-4fbcc7a4eaf2679f)
+xtask e2e: 2 suite(s), 14 result(s) on host own, report apps/desktop/tests/e2e/E2E-REPORT.md not changed (results in target/e2e/results.json)
+exit 0
