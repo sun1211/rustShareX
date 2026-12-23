@@ -1,0 +1,23 @@
+   Compiling sharex-desktop v0.0.0 (/Users/tam/data/ai/shareX_Rust/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 5m 35s
+     Running tests/e2e/ui_lifecycle.rs (target/e2e/build/sharex-desktop/4fbcc7a4eaf2679f/out/ui_lifecycle-4fbcc7a4eaf2679f)
+
+running 1 test
+test a_region_capture_from_down_shows_the_overlay_and_returns_to_down ... FAILED
+
+failures:
+
+---- a_region_capture_from_down_shows_the_overlay_and_returns_to_down stdout ----
+
+thread 'a_region_capture_from_down_shows_the_overlay_and_returns_to_down' (21942155) panicked at apps/desktop/tests/e2e/ui_lifecycle.rs:393:6:
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for the overlay of display 1"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_region_capture_from_down_shows_the_overlay_and_returns_to_down
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 15.71s
+
+error: test failed, to rerun pass `-p sharex-desktop --test ui_lifecycle`
+exit 101

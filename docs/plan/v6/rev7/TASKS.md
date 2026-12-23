@@ -17,10 +17,10 @@ Total = 156 rev6 rows + 32 new = 188. States are counted from the rows below by 
 | BLOCKED | 0 | 3 | 0 | 1 |
 | DONE | 12 | 22 | 9 | 9 |
 | DROPPED | 0 | 1 | 2 | 0 |
-| NOT STARTED | 25 | 24 | 21 | 10 |
+| NOT STARTED | 25 | 24 | 21 | 9 |
 | NOT VERIFIED | 2 | 1 | 0 | 0 |
 | PARKED | 0 | 1 | 0 | 0 |
-| PARTIAL | 24 | 8 | 1 | 12 |
+| PARTIAL | 24 | 8 | 1 | 13 |
 | **Total** | 63 | 60 | 33 | 32 |
 
 ---
@@ -241,7 +241,7 @@ Columns as in Part B. `req` names the `RQ-*` ids of plan section 2. The order of
 | U7-01 | Main window family | RQ-04, RQ-11–13 | K7-09 | PARTIAL | 2/3 | – | `register_lazy` + `observe_contents` in the shell registry, Main registered lazily (2 tests red first, break-it red, e2e built-once-per-Up case green); History/ImageHistory reverted to eager: their content keeps the followed wish (`seen_seq`), a rebuilt content would reopen a closed window (history suites 9 + 10 failed with it, green after the revert); NOT DONE: bounds in core, real runs (C7-01); evidence `logs/U7-01/`, REPORT.md U7-01 | – | – |
 | U7-02 | Settings and tool windows | RQ-08, RQ-21 | K7-09 | PARTIAL | 1/3 | – | `xtask e2e --lifecycle` (test red first); 10 suites with the real lifecycle on host own: 243 results, 0 failed (`layout_parity` 155, `idle_frames` 9, `settings_window` 9, `capture_overlay` 31, `recording_bar` 10, `scrolling` 6, `shell_main_window` 12, `editor_window` 3, `shell_toast` 3, `capture_hotkey` 1); NOT DONE: per-window factories (contents with `wants_open` keep the followed wish, see U7-01), the repaint break-it, RR-6/`top` (C7-01); evidence `logs/U7-02/`, REPORT.md U7-02 | – | – |
 | U7-03 | Editor family | RQ-03, RQ-05 | K7-09, K7-02 | NOT STARTED | 0/3 | – | nothing built or run for this card. Recorded: `EditorWindow::on_release` exists (L5) and the Down teardown calls it; `editor_window` 3 green with the real lifecycle; K7-02 measured Skia caches 0 B and relief 0 B, the held memory is macOS font-parser blocks (D14); the 4K ten-cycle case and the 5-cycle release run go to C7-01; REPORT.md U7-03 | – | – |
-| U7-04 | Overlay from Down | RQ-14, RQ-20 | K7-09, F7-02, K7-01 | NOT STARTED | 0/3 | – | – | – | – |
+| U7-04 | Overlay from Down | RQ-14, RQ-20 | K7-09, F7-02, K7-01 | PARTIAL | 2/4 | – | T3e from Down on rung 0: 98.2/83.2/80.6/83.8/85.6 ms (median 84, target 150; K7-08 binary 42-52 ms), so rungs 1-2 do not run; e2e `a_region_capture_from_down_shows_the_overlay_and_returns_to_down` green, break-it (overlay not wanted) red; `capture_overlay` 31 + `capture_hotkey` 1 green with the lifecycle; NOT DONE: step 1 pre-warm hint (nothing sends `PrewarmHint`), ten presses, two-display T3e; evidence `logs/U7-04/`, `logs/K7-09/hotkey-*.log`, REPORT.md U7-04 | – | – |
 | U7-05 | Toast/dialog not parked (cont. U-05) | RQ-08, RQ-03 | K7-09 | NOT STARTED | 0/3 | – | – | – | – |
 | U7-06 | Recording bar and scrolling | RQ-20, RQ-21 | K7-09 | NOT STARTED | 0/3 | – | – | – | – |
 | I7-01 | Lifecycle soak | RQ-05, RQ-03 | U7-01 … U7-06 | NOT STARTED | 0/3 | – | – | – | – |

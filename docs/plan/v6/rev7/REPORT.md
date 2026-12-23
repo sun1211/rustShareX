@@ -837,3 +837,18 @@ The card's break-it "skip `Painter::destroy`" cannot go red: the function is emp
 **Not done, and why.** The 4K ten-cycle case and the five-cycle release run are long runs on a loaded machine (owner decision: C7-01); with K7-02's result they cannot show a gain from code in this card. Left for the owner: whether D14 (the font-parser blocks) is to be attacked at all.
 
 **Verdict: NOT STARTED** (recorded, not skipped silently). The editor's `on_release` and the Down teardown that calls it exist; the card's tests and runs were not written.
+
+## U7-04 · Overlay from Down (2026-12-23) — PARTIAL: T3e met from Down without a pre-warm, which was not built
+
+**Criteria (card):** the region overlay from Down, T3e ≤ 150 ms; step 1 pre-warm on the hotkey, step 2 measure rung 0, step 3 rung 1 (keep the device) if > 150, step 4 rung 2 (Linger 5 min after a capture) if still > 150; test `capture_hotkey::hotkey_from_down_shows_the_overlay`; break-it "remove pre-warm → red"; real run `hotkey-real` ×10 from Down per rung.
+
+**Measured, rung 0 (no pre-warm).** `hotkey-real` on the release host-own binary (real key injection, tray start, so the stack is Down when the key goes in), 5 presses (`logs/K7-09/hotkey-N.log`): `T3e_1display` 98.2, 83.2, 80.6, 83.8, 85.6 ms, median 83.8 ms; the K7-08 binary with its window kept: 52.3, 45.2, 42.3, 48.5, 50.5 ms. The device-and-window creation costs about 35 ms (`done→window` 23 to 35 ms). Target 150 ms: **met on rung 0**, so steps 3 and 4 do not run. Machine load 4 to 5; not the ten presses of the card, not a quiet machine.
+
+**Test (written after the measure, passes the first time because the code exists; its break-it is below).** `ui_lifecycle::a_region_capture_from_down_shows_the_overlay_and_returns_to_down` (own host): a silent tray start on the one-display fixture, state Down; the job `capture.region` that the hotkey runs; the overlay of display 1 is drawn (`s-cap-01`) and the state is not Down while it is; Escape after the 500 ms input delay; the state returns to Down and `live_ui_objects` reaches 0 (first attempt failed because the gauge is read at the next logic pass: it is now polled for 3 s, same value wanted). The test starts the job through the engine, not through the key: the press itself is what `hotkey-real` covers. Result: 8 passed, 1 ignored (`logs/U7-04/ui-lifecycle-final.txt`).
+**Break-it:** `windows_wanted` made to ignore the overlay → the case FAILED "Timed out waiting for the overlay of display 1" (`breakit-overlay-wanted.txt`), restored with `cmp`. The card's break-it "remove pre-warm" does not exist because there is no pre-warm.
+
+**Also green with the real lifecycle:** `capture_overlay` 31 (2 ignored), `capture_hotkey` 1 (U7-02 run).
+
+**Not done.** Step 1, the pre-warm hint from the hotkey sink (`Event::PrewarmHint` exists in the pure machine, nothing sends it); ten presses per rung; the F7-02 two-display T3e. The overlay's own windows were not counted separately from the gauge.
+
+**Verdict: PARTIAL.** T3e from Down is 84 ms against 150 and the overlay flow from Down is tested with a break-it; the pre-warm and the ten-press runs are not done.

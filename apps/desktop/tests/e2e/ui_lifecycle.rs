@@ -334,6 +334,66 @@ fn a_window_content_is_built_once_per_up_and_dropped_at_down() {
 }
 
 #[cfg(feature = "host-own")]
+static OVERLAY: FileSession = OnceLock::new();
+
+/// Covers: [U7-04] a region capture that starts while the stack is Down builds it, shows the overlay of the display and, once the
+/// overlay is cancelled, lets the stack return to Down with nothing left alive.
+#[cfg(feature = "host-own")]
+#[test]
+fn a_region_capture_from_down_shows_the_overlay_and_returns_to_down() {
+    // The one-display fixture is the screen of the app
+    let layout = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/display-layouts/single")
+        .canonicalize()
+        .expect("the fixture folder exists");
+    let mut options = lifecycle_options();
+    options.env.push((
+        "SHAREX_E2E_FAKE_CAPTURE".to_owned(),
+        layout.to_string_lossy().into_owned(),
+    ));
+    run_test(&OVERLAY, &options, "ui_lifecycle", "overlay", |s| {
+        when_idle(&mut s.client)?;
+        wait_state(s, "down", Duration::from_secs(10))?;
+        // 1. The job that the region hotkey runs; it only saves, so the clipboard stays untouched
+        sx_e2e_client::harness::trigger_job(
+            &mut s.client,
+            "capture.region",
+            serde_json::json!({ "settings": { "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile" } }),
+        )?;
+        // 2. The overlay of display 1 is drawn and says it is waiting for a region
+        sx_e2e_client::harness::wait_for(Duration::from_secs(15), "the overlay of display 1", || {
+            let tree = s.client.inspect("region-overlay-1").ok()?;
+            tree["nodes"]
+                .as_array()?
+                .iter()
+                .find(|node| node["id"].as_str() == Some("s-cap-01"))
+                .map(|_| ())
+        })?;
+        // The stack is not Down while the overlay is up
+        let state = ui_state(s)?;
+        // Down while an overlay is drawn would mean the stack does not know the overlay is wanted
+        if state == "down" {
+            return Err("the UI stack is Down while the overlay is on screen".to_owned());
+        }
+        // 3. Keys are ignored for 500 ms after the overlay appears; Escape then cancels it
+        std::thread::sleep(Duration::from_millis(700));
+        s.client
+            .call("ui.key", serde_json::json!({ "key": "Escape", "viewport": "region-overlay-1" }))?;
+        // 4. Nothing wants a window any more: the stack goes through the linger to Down and holds nothing
+        wait_state(s, "down", Duration::from_secs(15))?;
+        // The gauge is read at the next logic pass after Down, so it gets three seconds to show that the overlay window is gone
+        let mut last = u64::MAX;
+        sx_e2e_client::harness::wait_for(Duration::from_secs(3), "no window alive in Down (overlay included)", || {
+            last = live_objects(s).ok()?;
+            (last == 0).then_some(())
+        })
+        .map_err(|e| format!("{e}: the gauge says {last}"))?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[cfg(feature = "host-own")]
 static CAPTURE: FileSession = OnceLock::new();
 
 /// Covers: [K7-09] [RQ-20] a capture is never lost because the UI is Down: the file is saved and the history has its row while
