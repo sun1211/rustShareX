@@ -1,0 +1,4 @@
+thread 'parse::media::tests::a_file_without_a_start_has_a_length' (33528368) panicked at libs/ffmpeg/src/parse/media.rs:131:85:
+called `Option::unwrap()` on a `None` value
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 75 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p sx-ffmpeg --lib`

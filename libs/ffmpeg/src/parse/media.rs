@@ -31,10 +31,11 @@ pub fn parse_media_info(output: &str) -> Option<MediaInfo> {
     static INPUT: OnceLock<Option<regex::Regex>> = OnceLock::new();
     static VIDEO: OnceLock<Option<regex::Regex>> = OnceLock::new();
     static AUDIO: OnceLock<Option<regex::Regex>> = OnceLock::new();
-    // Matches "Duration: 00:01:02.50, start: 0.0, bitrate: 1234 kb/s" → h, m, s, centiseconds, bitrate
+    // Matches "Duration: 00:01:02.50, start: 0.0, bitrate: 1234 kb/s" → h, m, s, centiseconds, bitrate;
+    // a WAV file has no start
     let input = cached(
         &INPUT,
-        r"(?i)Duration: (\d{2}):(\d{2}):(\d{2})\.(\d{2}),.+?start: \d+\.\d+,.+?bitrate: (\d+) kb/s",
+        r"(?i)Duration: (\d{2}):(\d{2}):(\d{2})\.(\d{2})(?:,.+?start: \d+\.\d+)?,.+?bitrate: (\d+) kb/s",
     )?
     .captures(output)?;
     let num = |i: usize| {
@@ -124,6 +125,13 @@ pub fn audio_track_names(output: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// FFmpeg names no start for a WAV or AAC file. Covers: [F-RL-TL-07]
+    #[test]
+    fn a_file_without_a_start_has_a_length() {
+        let info = parse_media_info("  Duration: 00:00:04.00, bitrate: 705 kb/s\n").unwrap();
+        assert_eq!((info.duration_ms, info.bitrate_kbps), (4000, 705));
+    }
 
     /// Some codecs have no profile, so no bracket follows their name: VP8 in a WebM file and FFV1 (lines of FFmpeg 9). Covers: [F-RL-LK-01]
     #[test]

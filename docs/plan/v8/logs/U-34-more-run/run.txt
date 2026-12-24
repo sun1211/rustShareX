@@ -1,0 +1,4 @@
+window {'height': 1560.0, 'occluded': False, 'title': 'Studio', 'width': 1080.0, 'x': 0.0, 'y': 278.0}
+after two more colours ['s-stu-13-color-add', 's-stu-13-color-1', 's-stu-13-color-remove', 's-stu-13-color-0', 's-stu-13-color-3', 's-stu-13-color-2']
+no picture gradient-4-colors (macOS does not draw the covered window)
+FAILED SystemExit('timed out: the sound')

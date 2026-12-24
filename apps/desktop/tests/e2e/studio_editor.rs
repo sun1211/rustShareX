@@ -10,7 +10,7 @@ mod task_support;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::session::{FileSession, Session, run_test};
 use task_support::{discard_changes, input_file, options};
@@ -370,7 +370,17 @@ fn repaint(
     what: &str,
     act: impl FnOnce(&mut Session) -> Result<(), String>,
 ) -> Result<(), String> {
-    let old = studio(s)?["previewHash"].clone();
+    let mut old = studio(s)?["previewHash"].clone();
+    let mut since = Instant::now();
+    // A picture that is still on its way from the step before must not count
+    while since.elapsed() < Duration::from_millis(500) {
+        std::thread::sleep(Duration::from_millis(50));
+        let hash = studio(s)?["previewHash"].clone();
+        // Another one came: wait again
+        if hash != old {
+            (old, since) = (hash, Instant::now());
+        }
+    }
     act(s)?;
     // The picture is new when its hash is
     wait_for(Duration::from_secs(10), what, || {
@@ -401,6 +411,12 @@ fn every_inspector_changes_the_picture() {
             input_file(s, "inspectors.mkv.cursor.json", &clicks);
             open(s, "inspectors")?;
             seek(s, 1000)?;
+            // Without room around the recording no background is seen
+            let sides = json!({ "top": 50, "bottom": 50, "left": 50, "right": 50, "linked": true });
+            let room = json!({ "op": "setLook", "values": { "padding": sides } });
+            repaint(s, "the padding", |s| {
+                trigger_job(&mut s.client, "studio.edit", room).map(|_| ())
+            })?;
             repaint(s, "a white background", |s| click(s, "s-stu-13-background-9"))?;
             click(s, "s-stu-tool-cursor")?;
             repaint(s, "no cursor", |s| click(s, "s-stu-14-show"))?;

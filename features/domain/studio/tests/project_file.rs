@@ -519,13 +519,26 @@ fn an_added_sound_gets_its_waveform() {
     // Nothing to test without FFmpeg
     let Some(mut r) = rig("wave") else { return };
     r.open("take.mkv");
-    // The first track of the recording is a tone
-    let sound = r.folder.join("take.mkv").to_string_lossy().into_owned();
-    let op = json!({ "op": "addAudio", "path": sound, "length": 3000, "at": 1000 });
-    r.run("studio.edit", op);
+    // A WAV file of three seconds with a loud square wave: 16 bit, one channel, 8000 values a second
+    let sound = r.folder.join("beep.wav");
+    let data: Vec<u8> = (0..24_000_u32)
+        // Eight values up, eight values down
+        .flat_map(|at| (if at / 8 % 2 == 0 { 16_000_i16 } else { -16_000 }).to_le_bytes())
+        .collect();
+    let mut wav = b"RIFF".to_vec();
+    wav.extend((36 + data.len() as u32).to_le_bytes());
+    wav.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x80\x3e\0\0\x02\0\x10\0data");
+    wav.extend((data.len() as u32).to_le_bytes());
+    wav.extend(&data);
+    std::fs::write(&sound, wav).unwrap();
+    r.dialogs.answer_open(vec![sound.clone()]);
+    r.run("studio.choose_file", json!({ "for": "audio", "at": 1000 }));
+    let audio = r.state().project.unwrap().editor.audio.clone();
+    assert_eq!((audio[0].start_ms, audio[0].end_ms), (1000, 4000));
+    let sound = sound.to_string_lossy().into_owned();
     let sounds = Arc::clone(&r.hub.sounds);
     until("the waveform", || {
         let peaks = sounds.known(&sound, 0);
-        peaks.is_some_and(|peaks| peaks.len() >= 1000 && peaks[50..900].iter().all(|peak| *peak > 0.01))
+        peaks.is_some_and(|peaks| peaks.len() == 300 && peaks[5..295].iter().all(|peak| *peak > 0.4))
     });
 }
