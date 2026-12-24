@@ -7054,6 +7054,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-cursor-telemetry"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "sx-e2e-client"
 version = "0.0.0"
 dependencies = [

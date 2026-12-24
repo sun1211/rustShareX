@@ -10,7 +10,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | P-02 | Studio fixtures | setup | P-01 | fixtures/studio, MANIFEST | DONE | 1 | — | testsrc2 burns the counter: this FFmpeg has no drawtext | logs/P-02-green.txt |  |
 | P-03 | Scope labels, ADR 0024 | D1–D18 | P-01 | docs/adr, docs/flow, xtask/trace | DONE | 1 | — | ADR is 0025 and the deviation X19 (0024 and X14 were taken) | logs/P-03-{red,green,breakit,gate}.txt | owner accepts ADR 0025 |
 | P-04 | Setup proof, tools, gap evidence | setup, §6 | P-01, P-02 | TOOLS, GAPS.md | DONE | 2 | synthetic drag gives a 24x14 region | recorded through the custom region job instead | logs/P-04-run, logs/gaps | owner: answer the macOS dialog |
-| K-01 | cursor-telemetry lib | RL-REC-03/04 | P-02, P-03 | libs/cursor-telemetry | NOT STARTED | 0 | — | — | — | |
+| K-01 | cursor-telemetry lib | RL-REC-03/04 | P-02, P-03 | libs/cursor-telemetry | DONE | 1 | — | — | logs/K-01-{red,green,breakit,gate}.txt | K-02 |
 | K-02 | telemetry recorder service | RL-REC-03/04/14 | K-01 | features/domain/recording | NOT STARTED | 0 | — | — | — | |
 | K-03 | studio-model: project, session, mapping | RL-AP-01, RL-TL-02 | P-02, P-03 | libs/studio-model | NOT STARTED | 0 | — | — | — | |
 | K-04 | raw multi-track capture | RL-REC-02/04/05 | K-02, K-03 | libs/ffmpeg, recording-model, recording, fake-ffmpeg | NOT STARTED | 0 | — | — | — | |

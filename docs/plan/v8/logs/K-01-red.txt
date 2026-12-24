@@ -1,0 +1,44 @@
+   Compiling serde_core v1.0.229
+   Compiling syn v3.0.10
+   Compiling serde_json v1.0.154
+   Compiling thiserror-impl v2.0.21
+   Compiling thiserror v2.0.21
+   Compiling sx-cursor-telemetry v0.0.0 (/Users/tam/sharex-v8/libs/cursor-telemetry)
+error[E0432]: unresolved imports `sx_cursor_telemetry::CursorShape`, `sx_cursor_telemetry::Interaction`, `sx_cursor_telemetry::MAX_POINTER_SAMPLES`, `sx_cursor_telemetry::PauseClock`, `sx_cursor_telemetry::SAMPLE_INTERVAL_MS`, `sx_cursor_telemetry::Sample`, `sx_cursor_telemetry::from_json`, `sx_cursor_telemetry::map_button`, `sx_cursor_telemetry::normalize`, `sx_cursor_telemetry::telemetry_path`, `sx_cursor_telemetry::to_json`
+ --> libs/cursor-telemetry/tests/telemetry.rs:5:5
+  |
+5 |     CursorShape, Interaction, MAX_POINTER_SAMPLES, PauseClock, SAMPLE_INTERVAL_MS, Sample, from_json, map_button,
+  |     ^^^^^^^^^^^  ^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^  ^^^^^^  ^^^^^^^^^  ^^^^^^^^^^ no `map_button` in the root
+  |     |            |            |                    |           |                   |       |
+  |     |            |            |                    |           |                   |       no `from_json` in the root
+  |     |            |            |                    |           |                   no `Sample` in the root
+  |     |            |            |                    |           no `SAMPLE_INTERVAL_MS` in the root
+  |     |            |            |                    no `PauseClock` in the root
+  |     |            |            no `MAX_POINTER_SAMPLES` in the root
+  |     |            no `Interaction` in the root
+  |     no `CursorShape` in the root
+6 |     normalize, telemetry_path, to_json,
+  |     ^^^^^^^^^  ^^^^^^^^^^^^^^  ^^^^^^^
+  |     |          |
+  |     |          no `telemetry_path` in the root
+  |     no `normalize` in the root
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `sx-cursor-telemetry` (test "telemetry") due to 1 previous error
+warning: unused dependency `serde_json`
+ --> libs/cursor-telemetry/Cargo.toml:9:1
+  |
+9 | serde_json.workspace = true
+  | ^^^^^^^^^^
+  |
+  = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `serde_json`
+help: to still use for development builds, move to `dev-dependencies`
+warning: unused dependency `thiserror`
+  --> libs/cursor-telemetry/Cargo.toml:10:1
+   |
+10 | thiserror.workspace = true
+   | ^^^^^^^^^
+   |
+help: consider removing the dependency on `thiserror`
+warning: `sx-cursor-telemetry` (manifest) generated 2 warnings

@@ -46,3 +46,16 @@ One section per card: what was tested, what was assumed, what is open.
   Bare keys are not sent any more.
 - **Open:** a macOS dialog ("Visual Studio Code is requesting to bypass the system private window picker") waits for the owner.
   It covers part of the screen; recording works in spite of it.
+
+## Gates per card
+
+Each card runs `fmt`, `clippy` over the workspace, every checker, `trace --enforce`, `status`, `fixtures` and the tests of the crates it
+touches (`logs/<card>-gate.txt`). The full workspace tests and the E2E suites run at the end of each group, compared with
+`logs/baseline.txt`. This is less than the plan's "ci green per card": a full run takes about 90 minutes on this Mac and cannot be
+green on it (see above).
+
+## K-01 · Cursor telemetry library
+
+- **Tested:** 7 tests, red with an empty crate, green now; leaving out the paused time turns T-K01-4 red (3500 instead of 1500).
+- **Assumed:** when two samples have the same time, their order in the file is kept.
+- **Open:** the real app proves the clock at I-01.
