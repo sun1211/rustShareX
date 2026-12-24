@@ -353,10 +353,11 @@ Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo bui
 | every gate of `cargo xtask ci` before the E2E suites | green | `logs/C-02-gates.txt` |
 | no test channel in a normal build | green | same file |
 | `cargo test --workspace` | 5795 passed, 1 failed, 10 ignored (before v8: 5493, 0, 8) | below |
-| all 147 E2E suites | 1105 passed, 12 failed, 14 ignored (before v8: 1119, 12, 14) | `logs/checkpoint-C.txt` |
+| all 147 E2E suites | 1105 passed, 12 failed, 14 ignored (before v8: 1070, 12, 14; v8 adds 35) | `logs/checkpoint-C.txt` |
 | trace of the v8 cards | no gap except U-06, U-45, U-46, U-47 (stuck or blocked) | `cargo xtask trace --card <id>` |
 
 - **`cargo xtask ci` as a whole is not green**, and was not before v8.
+- `logs/baseline.txt` says 1119 passed: that sum also has the 49 tests of the `--lib`, `control` and `startup` step in the same log.
 - The 12 red E2E tests are red with the same messages on the code before v8, on the same display (`logs/checkpoint-C-control.txt`).
 - The red workspace test is `select_region_recognizes_again_and_cancel_changes_nothing` (OCR window). It fails now and then: 5 of 30 runs before v8,
   3 of 30 on v8. v8 does not touch that crate. Not fixed, it is not part of this plan.
