@@ -149,6 +149,14 @@ pub fn parse_stderr_time(line: &str) -> Option<u64> {
     caps.get(1).map(|m| to_ms(m.as_str()))
 }
 
+/// Start time of an input in seconds, on the clock of its device; `None` when the line names none.
+pub fn parse_input_start(line: &str) -> Option<f64> {
+    static START: OnceLock<Option<regex::Regex>> = OnceLock::new();
+    // Matches "Duration: N/A, start: 60261.533667, bitrate: N/A" → the start time
+    let caps = cached(&START, r"Duration:\s*\S+,\s*start:\s*(\d+\.\d+)")?.captures(line)?;
+    caps.get(1)?.as_str().parse().ok()
+}
+
 /// Total duration from the input banner; `None` when absent.
 pub fn parse_stderr_duration(text: &str) -> Option<u64> {
     static DURATION: OnceLock<Option<regex::Regex>> = OnceLock::new();

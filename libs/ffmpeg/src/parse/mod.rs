@@ -22,6 +22,7 @@ pub use devices::{
 };
 pub use encoders::parse_encoders;
 pub use media::{MediaInfo, parse_media_info};
+pub use progress::parse_input_start;
 pub use progress::{
     FfmpegProgress, MAX_LINE_BYTES, ProgressStreamParser, encode_percentage, parse_stderr_duration,
     parse_stderr_time,

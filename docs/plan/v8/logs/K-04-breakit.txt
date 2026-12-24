@@ -1,0 +1,16 @@
+--- amix instead of one stream per sound
+test the_age_of_the_first_frame ... ok
+test the_join_keeps_every_stream ... ok
+test the_screen_alone_has_one_output_and_no_sync ... ok
+test every_source_is_a_stream_and_the_camera_a_file ... FAILED
+test no_backend_draws_the_cursor ... ok
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p sx-ffmpeg --test studio_argv`
+--- the telemetry ignores FFmpeg's segment length
+test an_abort_leaves_nothing_behind ... ok
+test a_failure_keeps_what_was_recorded ... ok
+test a_paused_recording_becomes_one_session ... FAILED
+  left: [400.0, 700.0]
+ right: [1000.0, 2800.0]
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+error: test failed, to rerun pass `-p sx-feature-recording --test studio`

@@ -108,3 +108,31 @@ green on it (see above).
 
 - To measure FFmpeg's delay I opened avfoundation device 0, which on this Mac is the USB camera and not the screen. The camera ran four
   times for about 4 seconds. The runs wrote one scratch file, which was not viewed and is deleted. Devices are now chosen by name.
+
+## K-04 · Raw multi-track Studio capture
+
+- **Tested (argv):** no backend draws the cursor; one stream per sound and no `amix`; the camera is a second file; the join keeps every
+  stream. All classic argv tests, the 336-case oracle included, pass unchanged.
+- **Tested (recorder, scripted FFmpeg):** record, pause for 60 s, resume, stop gives one video, camera file, telemetry and manifest and
+  no leftovers; clicks at 1000 and 2800 ms land at exactly these times; an abort leaves nothing; when FFmpeg crashes in the second
+  segment the first stays on the disk. Break-it: `logs/K-04-breakit.txt`.
+- **Real run (macOS, argv by hand):** 500x300 H.264 at 30 fps with two AAC streams `system` and `mic` (`logs/K-04-run/ffprobe.txt`). With
+  the pointer over the pattern no frame has a pixel of another colour; the same recording with the cursor switched on has 189 to 219
+  (`cursor-check.txt`). The sounds came from two virtual devices, not from a microphone.
+- **Colour:** the pattern #00FF00 is recorded as (20, 255, 9) on this display, more than the +-8 the plan expected. The check compares
+  with the recorded pattern colour instead. The colour shift itself is not explained yet (display profile or matrix): see K-09.
+- **Found:** FFmpeg moves every input to time 0, so a microphone that starts 0.4 s later was 0.4 s early in the file. The inputs now follow
+  the clock of the screen (`-isync`), the screen opens last and `-ss 0` cuts what came before it. FFmpeg's first progress line comes
+  0.58 s after the first frame; the telemetry uses the start time FFmpeg prints instead.
+- **Added outside the listed files:** `uptime_ms` in the platform clock, `TelemetryRecorder::{align, discard}`, `PauseClock::set`,
+  `SessionManifest::path_for`, `features/domain/recording/src/studio.rs`.
+- **Different from the reference:** system audio on macOS is written to a raw file and added to each segment at the end, because a pipe
+  on standard input would take away the `q` that ends FFmpeg. A Studio recording that FFmpeg breaks keeps its files.
+- **Open:** the real recorder with the real mouse hook is checked in K-08 and I-01, among them clicks within one frame; the camera and the
+  macOS system audio were not recorded for real; Windows and Linux are not run.
+
+## Mistake while testing K-04
+
+- Two test recordings (8 s and 4 s) showed a part of the owner's editor window, because a second display was connected and the pattern
+  window was on the other one. Both videos and the two pictures were deleted, nothing was committed. Every test recording now goes
+  through a check that deletes it unless its border has the pattern colour.

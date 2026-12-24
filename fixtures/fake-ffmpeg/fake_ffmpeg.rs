@@ -81,15 +81,26 @@ fn main() {
         std::process::exit(if has("-encoders") { 0 } else { 1 });
     }
     let Some(output) = argv.last().cloned() else { std::process::exit(1) };
+    // A Studio recording writes the camera into a second file: every output stands behind a `-y`, except in the argv of
+    // the thumbnailer, whose only output is the last argument.
+    let mut outputs: Vec<String> = argv.windows(2).filter(|w| w[0] == "-y").map(|w| w[1].clone()).collect();
+    if !outputs.contains(&output) {
+        outputs.push(output);
+    }
+    let write_outputs = || {
+        for path in &outputs {
+            let _ = std::fs::write(path, "fake media");
+        }
+    };
     // A file input (join list or intermediate to encode) is converted at once.
     if is_file_input(&argv) {
         eprintln!("frame=   10 fps=0.0 q=0.0 size=       1kB time=00:00:00.50 bitrate=   1kbits/s");
-        let _ = std::fs::write(&output, "fake media");
+        write_outputs();
         return;
     }
     // A recording: the output exists from the start so a killed process still leaves a file, then
     // progress is printed every 100 ms until `q` arrives or `-t` runs out.
-    let _ = std::fs::write(&output, "fake media");
+    write_outputs();
     let limit = after(&argv, "-t").and_then(|s| s.parse::<f64>().ok()).map(Duration::from_secs_f64);
     // Raw PCM piped into `-i pipe:0` can contain 0x71 by chance, so it is never a command.
     let stdin_is_audio = argv.windows(2).any(|w| w[0] == "-i" && w[1] == "pipe:0");
@@ -121,7 +132,7 @@ fn main() {
             }
         };
         if quit || limit.is_some_and(|l| start.elapsed() >= l) {
-            let _ = std::fs::write(&output, "fake media");
+            write_outputs();
             return;
         }
         frame += 3;

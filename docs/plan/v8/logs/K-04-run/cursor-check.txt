@@ -1,0 +1,2 @@
+rec.mkv: 16 frames checked (every 10th), pattern colour (20, 255, 9); pixels of another colour (+-8) in a whole frame: 0 to 0
+cursor.mkv: 11 frames checked (every 10th), pattern colour (20, 255, 9); pixels of another colour (+-8) in a whole frame: 189 to 219

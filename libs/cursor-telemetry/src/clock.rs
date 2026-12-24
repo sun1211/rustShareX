@@ -34,6 +34,13 @@ impl PauseClock {
         }
     }
 
+    /// Makes `time_ms` the recording time at `now_ms`, for a recording whose real length is known better than this clock.
+    pub fn set(&mut self, now_ms: f64, time_ms: f64) {
+        // During a pause the time stands still at the moment the pause began
+        let until = self.paused_at.unwrap_or(now_ms);
+        self.started_at = until - self.paused_total - time_ms;
+    }
+
     /// True between [`Self::pause`] and [`Self::resume`].
     pub fn is_paused(&self) -> bool {
         self.paused_at.is_some()

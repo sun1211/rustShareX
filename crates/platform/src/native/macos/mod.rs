@@ -25,7 +25,7 @@ mod time_zone;
 mod wallpaper;
 mod windows;
 
-pub use time_zone::local_utc_offset_minutes;
+pub use time_zone::{local_utc_offset_minutes, uptime_ms};
 
 /// The real macOS implementation of every trait of R5-02 and R5-03.
 #[derive(Clone, Copy, Debug, Default)]

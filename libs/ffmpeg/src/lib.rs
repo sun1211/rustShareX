@@ -18,6 +18,7 @@ pub mod mix;
 pub mod options;
 pub mod parse;
 pub mod recording;
+pub mod studio;
 pub mod thumbnail;
 
 pub use builder::{ArgumentBuilder, for_cmd, split_user_args};

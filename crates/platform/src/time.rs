@@ -8,6 +8,11 @@ pub trait Clock: Send + Sync {
     fn now_ms(&self) -> u64;
     /// Local offset from UTC in minutes (positive east).
     fn utc_offset_minutes(&self) -> i32;
+    /// Milliseconds since the computer started, without sleep: the clock macOS stamps captured frames with. `None` where
+    /// capture does not use such a clock.
+    fn uptime_ms(&self) -> Option<f64> {
+        None
+    }
 }
 
 /// Random bytes.
@@ -31,6 +36,11 @@ impl Clock for SystemClock {
 
     fn utc_offset_minutes(&self) -> i32 {
         local_utc_offset_minutes()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn uptime_ms(&self) -> Option<f64> {
+        Some(crate::native::macos::uptime_ms())
     }
 }
 

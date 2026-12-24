@@ -19,6 +19,8 @@ pub enum RecordingOutput {
     Video,
     /// An animated GIF.
     Gif,
+    /// The raw files of a Studio recording (X19).
+    Studio,
 }
 
 /// The capture settings the plan reads.
@@ -138,7 +140,16 @@ pub fn plan_recording(input: &PlanInput) -> Result<RecordingPlan, PlanProblem> {
     if input.output == RecordingOutput::Gif {
         options.video_codec = "gif".to_owned();
     }
-    let two_pass = capture.two_pass_encoding || is_animated_image(&options.video_codec);
+    let studio = input.output == RecordingOutput::Studio;
+    // The Studio edits the picture frame by frame: an animated image becomes a video, sounds come as tracks
+    if studio {
+        options.audio_source = String::new();
+        // The other codecs all fit into the container
+        if is_animated_image(&options.video_codec) {
+            options.video_codec = "libx264".to_owned();
+        }
+    }
+    let two_pass = !studio && (capture.two_pass_encoding || is_animated_image(&options.video_codec));
     // GIF has its own frame rate
     let fps = if input.output == RecordingOutput::Gif {
         capture.gif_fps
@@ -182,13 +193,14 @@ pub fn plan_recording(input: &PlanInput) -> Result<RecordingPlan, PlanProblem> {
         // Nothing left of the region
         return Err(PlanProblem::EmptyRegion);
     }
-    let final_extension = output_extension(
+    let extension = output_extension(
         &options.video_source,
         &options.audio_source,
         &options.video_codec,
         &options.audio_codec,
-    )
-    .to_owned();
+    );
+    // Matroska keeps what was written when the recording is interrupted
+    let final_extension = if studio { "mkv" } else { extension }.to_owned();
     Ok(RecordingPlan {
         // The intermediate of a two-pass recording is always mp4
         extension: if two_pass {

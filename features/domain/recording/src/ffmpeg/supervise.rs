@@ -6,7 +6,8 @@
 
 use std::time::{Duration, Instant};
 use sx_contracts::cancel::{Cancel, CancelToken};
-use sx_ffmpeg::parse::{ProgressStreamParser, encode_percentage};
+use sx_ffmpeg::parse::{ProgressStreamParser, encode_percentage, parse_input_start, parse_stderr_time};
+use sx_ffmpeg::studio::FirstFrame;
 use sx_platform::error::PlatformError;
 use sx_platform::process::{OutputStream, ProcessRunner, SpawnRequest};
 
@@ -34,8 +35,8 @@ pub enum SuperviseError {
 pub struct Watch<'a> {
     /// How long FFmpeg gets to print its first progress line; `None` = unbounded.
     pub first_frame: Option<Duration>,
-    /// Called once, at the first progress line.
-    pub on_frame: &'a mut dyn FnMut(),
+    /// Called once, at the first progress line, with what FFmpeg said about the time of the first frame.
+    pub on_frame: &'a mut dyn FnMut(&FirstFrame),
 }
 
 /// True for FFmpeg's progress line (`frame=  12 ...` or `size=  256kB ...`).
@@ -107,7 +108,7 @@ pub fn run_stoppable(
     duration_ms: Option<u64>,
     on_progress: &mut dyn FnMut(f64),
 ) -> Result<Supervised, SuperviseError> {
-    let mut none = || {};
+    let mut none = |_: &FirstFrame| {};
     let watch = Watch {
         first_frame: None,
         on_frame: &mut none,
@@ -131,6 +132,7 @@ pub fn run_watched(
     } = watch;
     let began = Instant::now();
     let mut framed = false;
+    let mut first = FirstFrame::default();
     // A stop that came first starts nothing
     if cancel.is_cancelled() {
         return Err(SuperviseError::Cancelled);
@@ -178,7 +180,8 @@ pub fn run_watched(
             // The first progress line of either stream means FFmpeg is capturing
             Ok(Some(line)) if !framed && is_progress_line(&line.text) => {
                 framed = true;
-                on_frame();
+                first.encoded_ms = parse_stderr_time(&line.text).unwrap_or(0);
+                on_frame(&first);
                 // A progress block of the stdout stream still feeds the percentage
                 if line.stream == OutputStream::Stdout {
                     parser.push(&format!("{}\n", line.text));
@@ -197,8 +200,8 @@ pub fn run_watched(
                     }
                 }
             }
-            // Standard error lines are collected by `wait` into the log
-            Ok(Some(_)) => {}
+            // Standard error lines are collected by `wait` into the log; the inputs name their start time there
+            Ok(Some(line)) => first.input_start_s = parse_input_start(&line.text).or(first.input_start_s),
             // Nothing printed in time: look at the stop flag again
             Err(PlatformError::TimedOut) => {}
             // Both streams closed: the process is ending

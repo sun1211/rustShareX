@@ -290,6 +290,20 @@ impl TelemetryRecorder {
         self.wake.notify_all();
     }
 
+    /// The video is at `time_ms` now and shows `area`: known exactly when a segment of the video begins.
+    pub fn align(&self, time_ms: f64, area: Rect<Physical>) {
+        let now = now_ms(&*self.deps.clock);
+        let mut state = self.lock();
+        state.clock.set(now, time_ms);
+        state.bounds = area;
+    }
+
+    /// Ends the samples and removes them: the recording is thrown away.
+    pub fn discard(&self) {
+        self.stop();
+        let _ = self.deps.fs.delete(&self.part);
+    }
+
     /// Adds the samples that are not in the part file yet.
     fn flush(&self) -> PlatformResult<()> {
         let (lines, upto) = {

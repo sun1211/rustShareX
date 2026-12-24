@@ -7419,6 +7419,7 @@ dependencies = [
  "sx-platform",
  "sx-recording-model",
  "sx-shell",
+ "sx-studio-model",
  "sx-ui-kit",
  "sx-zip-safe",
 ]

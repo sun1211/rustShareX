@@ -10,6 +10,7 @@ pub mod ffmpeg;
 pub mod hub;
 pub mod recorder;
 pub mod settings;
+pub mod studio;
 pub mod telemetry;
 #[cfg(feature = "ui")]
 pub mod ui;

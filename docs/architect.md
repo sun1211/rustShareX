@@ -1215,7 +1215,7 @@ tests/contract/  one contract suite per trait, run against the fake and the nati
 | `pipeline-plan` | `features/pipeline`, `features/task-actions`, `features/jobs` | yes |
 | `recording-model` | `features/recording` (state machine, option model) | yes |
 | `cursor-telemetry` | `features/recording` (telemetry of Studio recordings), `features/studio` | yes |
-| `studio-model` | `features/studio` (project, timeline, session) | yes |
+| `studio-model` | `features/studio` (project, timeline, session), `features/recording` (session manifest) | yes |
 | `tools-image` | `features/tools/{image,image-comparer,icon-converter,background-removal}` | yes |
 | `tools-data` | `features/tools/{hash,indexer,qr,color-picker,analyze-image,gif-*,video-*,network-monitor,monitor-test,ruler,mouse-highlighter}` | yes |
 | `cli-args`, `native-message` | `features/cli`, `features/native-messaging` | yes |

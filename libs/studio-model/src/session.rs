@@ -62,6 +62,14 @@ impl Default for SessionManifest {
 }
 
 impl SessionManifest {
+    /// Where the manifest of a video lives: `<name>.session.json` in the same folder.
+    pub fn path_for(video: &str) -> String {
+        std::path::Path::new(video)
+            .with_extension("session.json")
+            .to_string_lossy()
+            .into_owned()
+    }
+
     /// Reads a manifest; `None` when it is not JSON, has another version or names no video.
     pub fn from_json(text: &str) -> Option<Self> {
         let manifest: Self = overlay(&serde_json::from_str::<Value>(text).ok()?);

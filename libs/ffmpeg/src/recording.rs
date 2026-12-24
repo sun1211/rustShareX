@@ -110,7 +110,12 @@ fn input_device(b: &mut ArgumentBuilder, device: &str, audio: bool) {
 }
 
 /// Adds the encoder options of the video codec (the original's switch table).
-fn video_encoder_args(b: &mut ArgumentBuilder, o: &FfmpegOptions, is_recording: bool, lossless: bool) {
+pub(crate) fn video_encoder_args(
+    b: &mut ArgumentBuilder,
+    o: &FfmpegOptions,
+    is_recording: bool,
+    lossless: bool,
+) {
     // Lossless intermediate: x264 ultrafast with QP 0 so no quality is lost before the final encode
     if lossless {
         b.add(["-preset", "ultrafast", "-tune", "zerolatency", "-qp", "0"]);
@@ -175,7 +180,7 @@ fn video_encoder_args(b: &mut ArgumentBuilder, o: &FfmpegOptions, is_recording: 
 }
 
 /// Adds the encoder options of the audio codec.
-fn audio_encoder_args(b: &mut ArgumentBuilder, o: &FfmpegOptions) {
+pub(crate) fn audio_encoder_args(b: &mut ArgumentBuilder, o: &FfmpegOptions) {
     // One argument set per audio codec
     match o.audio_codec.as_str() {
         // http://trac.ffmpeg.org/wiki/Encode/AAC; -ac 2 is required: surround sources (7.1) make the AAC encoder fail -ac 2 is required: surround sources (7.1) make the AAC encoder fail
@@ -204,7 +209,7 @@ fn audio_encoder_args(b: &mut ArgumentBuilder, o: &FfmpegOptions) {
 ///
 /// Returns the filter the captured video needs before encoding (avfoundation's crop). It is not written here: an
 /// option placed between inputs belongs to the *next* input, so the caller adds it after every input.
-fn capture_inputs(
+pub(crate) fn capture_inputs(
     b: &mut ArgumentBuilder,
     i: &RecordingArgsInput,
     o: &FfmpegOptions,
@@ -347,6 +352,20 @@ fn capture_inputs(
     None
 }
 
+/// The area with even dimensions, for every codec except animated images.
+pub(crate) fn even_area(i: &RecordingArgsInput) -> CaptureRect {
+    // Animated images take any size
+    if !is_even_size_required_for(&i.options.video_codec) {
+        return i.capture_area;
+    }
+    let (width, height) = to_even_size(i.capture_area.width, i.capture_area.height);
+    CaptureRect {
+        width,
+        height,
+        ..i.capture_area
+    }
+}
+
 /// The `-map` of the video stream: the camera overlay's output, the cropped capture, or the capture itself.
 fn get_video_map(has_camera: bool, cropped: bool) -> &'static str {
     // The overlay is the last video step when a camera is recorded
@@ -410,17 +429,7 @@ pub fn build_recording_args(i: &RecordingArgsInput) -> Option<Vec<String>> {
 
     // 2. Inputs: live devices when recording, the existing file when converting
     let mut b = ArgumentBuilder::new();
-    // Even dimensions for every codec except animated images
-    let area = if is_even_size_required_for(&o.video_codec) {
-        let (width, height) = to_even_size(i.capture_area.width, i.capture_area.height);
-        CaptureRect {
-            width,
-            height,
-            ..i.capture_area
-        }
-    } else {
-        i.capture_area
-    };
+    let area = even_area(i);
 
     // The capture's own video filter (macOS crop), filled in by the capture inputs
     let mut video_filter: Option<String> = None;
