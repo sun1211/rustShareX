@@ -13,6 +13,7 @@ pub mod codecs;
 pub mod converter;
 pub mod custom;
 pub mod decode;
+pub mod export;
 pub mod gif;
 pub mod mix;
 pub mod options;
@@ -37,6 +38,9 @@ pub use converter::{
 };
 pub use custom::{CustomCommandError, CustomCommandValues, build_custom_command_args};
 pub use decode::{DecodeRange, build_decode_args};
+pub use export::{
+    ExportArgsInput, ExportSound, SoundPiece, build_export_args, build_export_sound, tempo_chain,
+};
 pub use gif::{build_gif_palette_filter, gif_palette_args};
 pub use mix::{
     ExtraAudioInput, PCM_PIPE_ARGS, build_audio_mix_filter, effective_gain, gain_text, reads_pcm_pipe,

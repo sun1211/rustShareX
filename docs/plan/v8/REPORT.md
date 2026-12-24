@@ -183,3 +183,25 @@ green on it (see above).
   editor showed a 24 px piece of the screen, enlarged and unreadable; deleted as well.
 - Three clicks meant for the Play button went to another app's window that lay in front (near x 1023, y 965 on the main display). Clicks
   now go through a check that the window on top is mine.
+
+## K-09 · Export (frame pipe)
+
+- **Tested against a real FFmpeg:** the fixture project (4 s, then 6 s at double speed) gives 7 s, 210 frames, 320x180, 30 fps, BT.709 tags,
+  index before the pictures, sound 7 s ± 1 frame (IT-K09-3). A frame of the file is the scene of the right moment of the recording. Both
+  sound tracks are heard at their own pitch at normal and double speed, a muted clip is silent. Cancel and failure leave no file (IT-K09-4).
+- **Tested in the real app (E2E `studio_export`):** the exported file runs the file task and the fake file host receives exactly its bytes
+  (E-K09-5); cancel in the middle leaves nothing and uploads nothing.
+- **Real run (macOS, `logs/K-09-run/`):** pattern recorded with the real FFmpeg, 3.5 s; the export wrote 105 of 105 frames, H.264 500x300 30 fps
+  BT.709, and it decodes to the end without an error. Cancelled at frame 31 it ended after 0.10 s, no file and no FFmpeg left. The file task asked
+  the file manager to show each MP4. **NOT VERIFIED:** the Finder window itself: only the E2E build can export before U-41, and that build
+  records such calls. It is checked in the real run of U-41.
+- **Found by the E2E, then fixed with a test that failed first:** the first hand-over started a file task without settings, which runs no
+  after-capture task at all. The export now announces the file the way the recorder does, with the settings of the document.
+- **Found by trying the arguments:** FFmpeg 9 drops two of the three colour tags unless they are also set on the frames (`setparams`).
+- **Different from the card:** leaving out `atempo` cannot change the length, because the file is cut to the timeline; the break-it is caught by
+  the sound test and the argument test instead of the length test. The export has no button until its dialog (U-41), so it is started
+  by command.
+- **Assumed:** the MP4 stands beside the recording under its name, a number keeps an existing file; a finished export follows the default
+  task settings, not those of the workflow that recorded; x264 `medium`, CRF 20, AAC 192 kbit/s until the export settings card.
+- **Open:** the image combiner announces its file without settings too (`features/domain/tools-image/src/host.rs`, `DeliverCombined`), so its
+  after-capture tasks may not run either. Not tested and not changed: outside this plan. Windows and Linux not run.

@@ -1,0 +1,207 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.72s
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/e382840b75f5cdc1/out/sx_feature_studio-e382840b75f5cdc1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/decode.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/a05c3014a8da29d1/out/decode-a05c3014a8da29d1)
+
+running 6 tests
+test timing_of_a_1080p_recording ... ignored, timing on a generated file: set SX_1080P to its path
+
+running 1 test
+test a_file_that_is_no_video_is_refused ... ok
+test a_seek_during_play_ends_the_old_process ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.73s
+
+test a_seek_during_play_ends_the_old_process ... ok
+test a_time_past_the_end_shows_the_last_frame ... ok
+test playing_delivers_every_frame_in_order ... ok
+test the_frame_at_a_time_is_the_exact_frame ... ok
+
+test result: ok. 5 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.00s
+
+     Running tests/editor.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/8df5a24a4567bd78/out/editor-8df5a24a4567bd78)
+
+running 6 tests
+test a_seek_stays_inside_the_recording ... ok
+test what_cannot_be_opened_says_why ... ok
+test a_path_opens_the_editor_and_none_opens_home ... ok
+test a_seek_shows_the_scene_of_that_frame ... ok
+test playback_without_a_viewer_stops ... ok
+test playback_runs_in_real_time_and_stops_at_the_end ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.14s
+
+     Running tests/export.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/74a03f96dca4bdd6/out/export-74a03f96dca4bdd6)
+
+running 5 tests
+test a_failed_export_says_why ... ok
+test a_cancelled_export_leaves_no_file ... ok
+test the_sound_follows_the_clips ... ok
+test the_file_is_as_long_as_the_timeline_even_and_bt709 ... ok
+test a_frame_of_the_file_is_the_scene_at_its_time ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.75s
+
+     Running tests/export_job.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/d6aec8df21694601/out/export_job-d6aec8df21694601)
+
+running 2 tests
+test a_cancelled_export_starts_no_task ... ok
+test a_finished_export_goes_to_the_file_task ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.85s
+
+     Running tests/ui_shell.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/f909eff281b3c939/out/ui_shell-f909eff281b3c939)
+
+running 5 tests
+test times_are_minutes_seconds_and_tenths ... ok
+test the_window_comes_to_the_front_once_per_opening ... ok
+test the_editor_has_header_rail_inspector_preview_and_transport ... ok
+test space_toggles_playback_once ... ok
+test home_and_failures_show_a_message_only ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-ffmpeg/9ce86bbcfb407888/out/sx_ffmpeg-9ce86bbcfb407888)
+
+running 73 tests
+test codecs::tests::animated_images_ignore_the_audio_source ... ok
+test camera::tests::overlay_width_is_a_share_of_the_capture_width_even_and_at_least_two ... ok
+test camera::tests::the_four_corners_use_the_margin_from_the_matching_edges ... ok
+test codecs::tests::legacy_source_ids_map_to_the_platform_device ... ok
+test codecs::tests::audio_only_uses_the_audio_codec_container_else_mp4 ... ok
+test codecs::tests::change_extension_handles_both_separators_and_dots_in_folders ... ok
+test camera::tests::rectangle_keeps_the_ratio_circle_masks_the_inscribed_circle ... ok
+test builder::tests::splits_user_arguments_with_documented_quoting ... ok
+test builder::tests::builds_argv_without_splitting ... ok
+test codecs::tests::makes_sizes_even_except_for_animated_images ... ok
+test codecs::tests::video_codec_decides_the_extension ... ok
+test builder::tests::oracle_split_user_args_equal ... ok
+test builder::tests::batch_files_run_through_cmd_with_a_safe_command_line ... ok
+test converter::tests::custom_arguments_replace_the_generated_ones ... ok
+test converter::tests::clamps_quality_to_each_codec_range_and_honours_bitrate_mode ... ok
+test converter::tests::gif_uses_palettegen_and_animation_only_inputs_get_no_audio ... ok
+test converter::tests::x264_with_crf_and_aac_audio ... ok
+test converter::tests::every_codec_produces_a_command_ending_with_the_output ... ok
+test custom::tests::does_not_re_expand_tokens_inside_substituted_values ... ok
+test custom::tests::duration_has_one_decimal_with_ties_rounding_up ... ok
+test custom::tests::refuses_an_option_looking_output_path ... ok
+test gif::tests::gif_filter_uses_palettegen_and_paletteuse ... ok
+test mix::tests::gains_invalid_values_count_as_one_and_the_text_has_no_float_noise ... ok
+test mix::tests::one_audio_input_is_only_gained_several_are_summed_at_their_own_levels ... ok
+test custom::tests::tokenizes_first_then_expands_per_element_so_the_output_path_stays_whole ... ok
+test mix::tests::only_a_command_with_the_pcm_pipe_reads_stdin ... ok
+test parse::devices::tests::parses_pulse_sources_and_flags_monitors ... ok
+test parse::encoders::tests::lists_encoder_names_and_skips_the_legend ... ok
+test parse::devices::tests::parses_the_old_dshow_layout ... ok
+test parse::devices::tests::parses_the_new_dshow_layout_with_suffixes ... ok
+test parse::media::tests::every_sound_track_is_counted ... ok
+test parse::devices::tests::empty_and_hostile_listings_give_nothing ... ok
+test parse::devices::tests::parses_avfoundation ... ok
+test parse::devices::tests::resolves_the_screen_index_by_name_when_a_camera_precedes_the_screens ... ok
+test parse::progress::tests::computes_a_clamped_percentage ... ok
+test parse::progress::tests::copes_with_chunk_boundaries_mid_line ... ok
+test parse::progress::tests::emits_one_block_per_progress_line ... ok
+test parse::progress::tests::handles_crlf ... ok
+test parse::progress::tests::hostile_streams_do_not_grow_the_buffer_or_panic ... ok
+test parse::tests::js_style_number_prefixes ... ok
+test parse::media::tests::a_size_without_an_aspect_ratio_is_read_whole ... ok
+test parse::version::tests::edge_cases ... ok
+test parse::media::tests::audio_only_and_empty_inputs ... ok
+test parse::progress::tests::reads_duration_and_time_from_stderr ... ok
+test recording::tests::a_camera_overlays_the_video_and_extra_audio_follows_in_the_same_graph ... ok
+test parse::media::tests::parses_media_info ... ok
+test parse::version::tests::parses_release_and_git_versions ... ok
+test parse::media::tests::parses_media_info_with_the_stream_ids_of_ffmpeg_5 ... ok
+test recording::tests::adds_dshow_audio_before_the_video_input ... ok
+test recording::tests::animated_images_ignore_the_audio_source ... ok
+test recording::tests::apng_has_no_codec_flag_and_x264_bitrate_replaces_crf ... ok
+test recording::tests::builds_the_original_x264_command_line_as_argv ... ok
+test recording::tests::audio_only_argv_per_codec ... ok
+test recording::tests::converting_an_existing_file_ignores_extras ... ok
+test recording::tests::camera_needs_a_video_animated_images_take_no_audio_and_audio_only_mixes_without_video_map ... ok
+test recording::tests::ddagrab_uses_lavfi_hwdownload_except_for_nvenc_and_even_size ... ok
+test recording::tests::cursor_flag_duration_and_lossless_intermediates ... ok
+test recording::tests::linux_and_macos_audio_only ... ok
+test recording::tests::linux_x11grab_with_pulse_audio ... ok
+test recording::tests::lossless_gif_conversion_uses_the_palette_filter_and_single_mode_marks_it_new ... ok
+test recording::tests::macos_avfoundation_crops_to_the_region_on_that_screen ... ok
+test recording::tests::macos_maps_legacy_windows_ids_to_avfoundation_and_drops_virtual_audio_capturer ... ok
+test recording::tests::macos_writes_the_crop_after_every_input_or_inside_the_graph ... ok
+test recording::tests::never_splits_a_path_containing_spaces ... ok
+test recording::tests::returns_none_when_recording_without_any_source ... ok
+test recording::tests::sizes_are_even_except_for_animated_images ... ok
+test recording::tests::transcodes_an_existing_file_without_tune_or_realtime_deadline ... ok
+test recording::tests::system_audio_and_microphone_become_inputs_1_and_2_mixed_into_aout ... ok
+test recording::tests::the_captures_own_audio_joins_the_mix_first ... ok
+test recording::tests::uses_a_plain_dshow_video_device_with_optional_combined_audio ... ok
+test thumbnail::tests::thumbnails ... ok
+test recording::tests::without_extras_nothing_changes ... ok
+test recording::tests::video_codec_tables ... ok
+
+test result: ok. 73 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/decode_argv.rs (/Users/tam/sharex-v8-target/debug/build/sx-ffmpeg/5f85b451e8132383/out/decode_argv-5f85b451e8132383)
+
+running 1 test
+test decode_argv ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/export.rs (/Users/tam/sharex-v8-target/debug/build/sx-ffmpeg/a0ec151019038554/out/export-a0ec151019038554)
+
+running 3 tests
+test a_speed_outside_one_step_is_a_chain ... ok
+test every_piece_is_cut_sped_up_and_put_in_its_place ... ok
+test the_mp4_is_bt709_and_starts_before_it_is_loaded ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/oracle_argv.rs (/Users/tam/sharex-v8-target/debug/build/sx-ffmpeg/94950e11be0d37b7/out/oracle_argv-94950e11be0d37b7)
+
+running 1 test
+test oracle_recording_argv_equal ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/oracle_converter.rs (/Users/tam/sharex-v8-target/debug/build/sx-ffmpeg/be4e090a36fb192e/out/oracle_converter-be4e090a36fb192e)
+
+running 2 tests
+test converter_extensions_gif_and_thumbnail_argv ... ok
+test converter_argv_matches_the_recorded_cases ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/studio_argv.rs (/Users/tam/sharex-v8-target/debug/build/sx-ffmpeg/7119ea5cad0816a4/out/studio_argv-7119ea5cad0816a4)
+
+running 5 tests
+test the_join_keeps_every_stream ... ok
+test the_screen_alone_has_one_output_and_no_sync ... ok
+test the_age_of_the_first_frame ... ok
+test no_backend_draws_the_cursor ... ok
+test every_source_is_a_stream_and_the_camera_a_file ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_feature_studio
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_ffmpeg
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit 0
+
+--- E2E, 2026-12-24
+test a_cancelled_export_leaves_nothing ... ok
+test the_exported_file_is_uploaded ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.08s
+exit 0

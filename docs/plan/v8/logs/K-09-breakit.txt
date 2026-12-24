@@ -1,0 +1,28 @@
+--- no atempo for a fast clip
+assertion `left == right` failed: 440 Hz at 2.2 s: -21.2 dB
+error: 2 targets failed:
+error: test failed, to rerun pass `-p sx-feature-studio --test export`
+error: test failed, to rerun pass `-p sx-ffmpeg --test export`
+test every_piece_is_cut_sped_up_and_put_in_its_place ... FAILED
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.37s
+test the_sound_follows_the_clips ... FAILED
+--- the colour tags are not set on the frames
+color_transfer=bt709 is missing in ["codec_name=h264", "width=320", "height=180", "pix_fmt=yuv420p", "color_space=bt709", "color_transfer=unknown", "color_primaries=unknown", "r_frame_rate=30/1", "nb_
+error: 2 targets failed:
+error: test failed, to rerun pass `-p sx-feature-studio --test export`
+error: test failed, to rerun pass `-p sx-ffmpeg --test export`
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.28s
+test the_file_is_as_long_as_the_timeline_even_and_bt709 ... FAILED
+test the_mp4_is_bt709_and_starts_before_it_is_loaded ... FAILED
+--- the partial file stays
+error: 1 target failed:
+error: test failed, to rerun pass `-p sx-feature-studio --test export`
+test a_cancelled_export_leaves_no_file ... FAILED
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.02s
+--- speed is ignored when frames are picked
+error: 1 target failed:
+error: test failed, to rerun pass `-p sx-feature-studio --test export`
+test a_frame_of_the_file_is_the_scene_at_its_time ... FAILED
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.02s

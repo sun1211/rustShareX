@@ -2584,3 +2584,10 @@ The pass counter of `ui.inspect` (every viewport) stays still while nothing on s
 - The `StudioRecording` job records, the second press stops it, and the editor opens after the session is on the disk (F-RL-REC-01, S-STU-10).
 - A seek to 2.0 s shows exactly the scene of frame 60 (F-RL-AP-07, F-RL-AP-08, S-STU-12). Space plays and pauses (F-RL-AP-07).
 - Same day, `capture_overlay` 31 passed, 2 ignored; `visual_capture` 1 passed: `s_cap_01` was red before see-through windows lost their background fill.
+| a seek shows the scene of that frame | | | pass | not run | not run | 2026-12-24 |
+| space plays and pauses | | | pass | not run | not run | 2026-12-24 |
+| the job records and the editor opens on the session | | | pass | not run | not run | 2026-12-24 |
+
+## studio-export  (Rust: apps/desktop/tests/e2e/studio_export.rs · card K-09 of plan v8 · no `$TS` counterpart, X19)
+- 2 cases pass, macOS, 2026-12-24: `cargo xtask e2e --suite studio_export` = `2 passed; 0 failed; finished in 2.08s` (real FFmpeg, mock file host). Windows and Linux: not run.
+- The exported MP4 runs the file task and the file host receives exactly its bytes; a cancelled export leaves no file and uploads nothing (F-RL-EX-06).

@@ -153,6 +153,11 @@ path = "tests/e2e/studio_recording.rs"
 required-features = ["e2e"]
 
 [[test]]
+name = "studio_export"
+path = "tests/e2e/studio_export.rs"
+required-features = ["e2e"]
+
+[[test]]
 name = "recording_bar"
 path = "tests/e2e/recording_bar.rs"
 required-features = ["e2e"]

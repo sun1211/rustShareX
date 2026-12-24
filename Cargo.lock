@@ -7509,6 +7509,7 @@ dependencies = [
  "sx-feature-studio",
  "sx-ffmpeg",
  "sx-kernel",
+ "sx-pipeline-plan",
  "sx-platform",
  "sx-raster",
  "sx-shell",

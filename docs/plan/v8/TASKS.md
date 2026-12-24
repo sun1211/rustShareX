@@ -18,7 +18,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | K-06 | beautify per-side padding + blur | RL-LK-01/02 | P-01 | libs/beautify | DONE | 1 | — | — | logs/K-06-{red,green,breakit,gate,e2e}.txt, logs/K-06-run/ | K-07 |
 | K-07 | scene core | RL-EX-01, RL-LK-01..04 | K-03, K-06 | libs/studio-scene | DONE | 1 | — | — | logs/K-07-{red,green,breakit,timing,gate}.txt | K-08 |
 | K-08 | studio job + editor shell | RL-REC-01, RL-AP-07/08 | K-04, K-05, K-07 | contracts, studio, apps/desktop | DONE | 1 | — | — | logs/K-08-{red,green,breakit,gate}.txt, logs/K-08-run/ | K-09 |
-| K-09 | export pipeline | RL-EX-01/06/07/08 | K-07, K-08 | libs/ffmpeg, studio | NOT STARTED | 0 | — | — | — | |
+| K-09 | export pipeline | RL-EX-01/06/07/08 | K-07, K-08 | libs/ffmpeg, studio | DONE | 1 | — | — | logs/K-09-{red,green,breakit,gate}.txt, logs/K-09-run/ | U-01 |
 | U-01 | studio entry points | RL-REC-01 | K-08 | menu-model, hotkeys-model | NOT STARTED | 0 | — | — | — | |
 | U-02 | cursor shape per OS | RL-REC-03 | K-02 | platform, recording | NOT STARTED | 0 | — | — | — | |
 | U-03 | mark-zoom hotkey | RL-REC-06 | K-02, K-08 | recording, studio | NOT STARTED | 0 | — | — | — | |

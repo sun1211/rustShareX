@@ -1,0 +1,15 @@
+--- the tests before the code exists
+error[E0432]: unresolved imports `sx_ffmpeg::ExportArgsInput`, `sx_ffmpeg::ExportSound`, `sx_ffmpeg::SoundPiece`, `sx_ffmpeg::build_export_args`, `sx_ffmpeg::build_export_sound`, `sx_ffmpeg::tempo_chain`
+error: could not compile `sx-ffmpeg` (test "export") due to 1 previous error
+error[E0432]: unresolved import `crate::jobs`
+error: could not compile `sx-feature-studio` (lib) due to 1 previous error
+
+--- found by the E2E: the hand-over ran no after-capture task
+test a_cancelled_export_starts_no_task ... ok
+test a_finished_export_goes_to_the_file_task ... FAILED
+thread 'a_finished_export_goes_to_the_file_task' (30874344) panicked at features/domain/studio/tests/export_job.rs:128:5:
+assertion `left == right` failed
+  left: []
+ right: [(1, "/var/folders/x4/ngbm_xys5t92wmtd148t7g7c0000gn/T/sx-studio-job-54578-done/take.mp4", Some(Object {"AfterCaptureJob": String("UploadImageToHost")})), (2, "/var/folders/x4/ngbm_xys5t92wmtd148t7g7c0000gn/T/sx-studio-job-54578-done/take (2).mp4", Some(Object {"AfterCaptureJob": String("UploadImageToHost")}))]
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
+error: test failed, to rerun pass `-p sx-feature-studio --test export_job`

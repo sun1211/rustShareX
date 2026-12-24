@@ -5,8 +5,11 @@
 
 pub mod commands;
 pub mod decode;
+pub mod export;
 pub mod hub;
+pub mod jobs;
 pub mod open;
+pub mod timeline;
 #[cfg(feature = "ui")]
 pub mod ui;
 
@@ -48,6 +51,7 @@ impl Feature for Studio {
     fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
         ins.slice(false, StudioEnv::new(Arc::clone(&self.hub)))?;
         ins.slice(true, StudioState::default())?;
-        commands::install(ins)
+        commands::install(ins)?;
+        jobs::install(ins)
     }
 }

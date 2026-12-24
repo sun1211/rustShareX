@@ -81,7 +81,7 @@ pub struct StudioHub {
 }
 
 /// The even size in which the recording is decoded for `layout`: as large as it is shown, never larger than it is.
-fn decode_size(look: &FrameLook, source: (u32, u32), layout: &SceneLayout) -> (u32, u32) {
+pub(crate) fn decode_size(look: &FrameLook, source: (u32, u32), layout: &SceneLayout) -> (u32, u32) {
     let shown = f64::from(source.0) * look.crop_region.width;
     let scale = (layout.content.width / shown.max(1.0)).min(1.0);
     let side = |full: u32| ((f64::from(full) * scale / 2.0).round() as u32).max(1) * 2;

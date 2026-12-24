@@ -1,6 +1,7 @@
 //! The commands of the Studio editor (plan v8 K-08).
 
 use crate::hub::StudioHub;
+use crate::jobs::{ExportShared, ExportStatus};
 use crate::open::{display_name, read_project};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Value, json};
@@ -73,6 +74,8 @@ pub struct StudioState {
     pub tool: Tool,
     /// Length of the recording.
     pub duration_ms: u64,
+    /// Where the export is; it goes on when another recording is opened.
+    pub export: ExportStatus,
     /// The name in the header.
     #[serde(skip)]
     pub name: String,
@@ -88,6 +91,8 @@ pub struct StudioEnv {
     pub hub: Arc<StudioHub>,
     /// What the last read found, until `studio.opened` takes it.
     found: Arc<Mutex<Option<Found>>>,
+    /// The running export.
+    pub export: Arc<ExportShared>,
 }
 
 /// The result of reading a path.
@@ -106,6 +111,7 @@ impl StudioEnv {
         Self {
             hub,
             found: Arc::default(),
+            export: Arc::default(),
         }
     }
 
@@ -167,6 +173,7 @@ impl Command for Open {
             *s = StudioState {
                 opens: s.opens + 1,
                 tool: s.tool,
+                export: s.export,
                 status,
                 name,
                 ..StudioState::default()
@@ -202,7 +209,7 @@ impl Command for Open {
 }
 
 /// The FFmpeg the user chose in the settings (`FFmpegOptions.OverrideCLIPath`, `CLIPath`).
-fn chosen_ffmpeg(config: &AppConfigView) -> Option<String> {
+pub(crate) fn chosen_ffmpeg(config: &AppConfigView) -> Option<String> {
     let options = &config.ffmpeg_options;
     options
         .get("OverrideCLIPath")
@@ -351,6 +358,10 @@ pub struct Report {
     preview_ms: Option<u64>,
     /// A number that changes with any pixel of that picture.
     preview_hash: Option<String>,
+    export: ExportStatus,
+    /// Frames written and frames of the whole video.
+    export_done: u64,
+    export_total: u64,
 }
 
 /// FNV-1a over the pixels: the same picture gives the same text on every machine.
@@ -375,8 +386,10 @@ impl Command for State {
     }
 
     fn run(ctx: &mut Ctx, _p: NoParams) -> Result<Report, CommandError> {
-        let hub = Arc::clone(&ctx.read::<StudioEnv>()?.hub);
+        let env = ctx.read::<StudioEnv>()?;
+        let (hub, progress) = (Arc::clone(&env.hub), env.export.progress());
         let state = ctx.read::<StudioState>()?;
+        // The picture that the window shows now
         let preview = hub.preview();
         Ok(Report {
             status: state.status.name(),
@@ -385,6 +398,9 @@ impl Command for State {
             playing: hub.playing(),
             preview_ms: preview.as_ref().map(|p| p.time_ms),
             preview_hash: preview.map(|p| picture_hash(p.picture.data())),
+            export: state.export,
+            export_done: progress.done,
+            export_total: progress.total,
         })
     }
 }

@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
-use sx_ffmpeg::parse::parse_media_info;
+use sx_ffmpeg::parse::{count_audio_tracks, parse_media_info};
 use sx_ffmpeg::{DecodeRange, build_decode_args};
 use sx_platform::error::PlatformError;
 use sx_platform::process::{ProcessControl, ProcessRunner, SpawnRequest};
@@ -62,6 +62,7 @@ pub struct FrameSource {
     fps: f64,
     size: (u32, u32),
     duration_ms: u64,
+    sounds: usize,
     current: Arc<Mutex<Current>>,
     /// The frame used last is at the back.
     cache: Mutex<VecDeque<Arc<Frame>>>,
@@ -88,8 +89,8 @@ impl FrameSource {
             ..SpawnRequest::default()
         };
         let output = runner.spawn(request)?.wait()?;
-        let info =
-            parse_media_info(&String::from_utf8_lossy(&output.stderr)).ok_or(DecodeError::NotAVideo)?;
+        let said = String::from_utf8_lossy(&output.stderr);
+        let info = parse_media_info(&said).ok_or(DecodeError::NotAVideo)?;
         // A rate of zero would make every time frame 0
         let (Some(width), Some(height), Some(fps)) =
             (info.width, info.height, info.fps.filter(|fps| *fps > 0.0))
@@ -104,6 +105,7 @@ impl FrameSource {
             fps,
             size: (width, height),
             duration_ms: info.duration_ms,
+            sounds: count_audio_tracks(&said),
             current: Arc::default(),
             cache: Mutex::default(),
         })
@@ -122,6 +124,11 @@ impl FrameSource {
     /// Length of the file.
     pub fn duration_ms(&self) -> u64 {
         self.duration_ms
+    }
+
+    /// How many sound tracks the file has.
+    pub fn sounds(&self) -> usize {
+        self.sounds
     }
 
     /// The frame shown at `time_ms`: frame floor(time x fps), or the last one when the time is past the end.

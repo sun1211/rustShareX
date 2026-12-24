@@ -17,6 +17,7 @@ sx-beautify = { path = "../../../libs/beautify", version = "0.0.0" }
 sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
 sx-ffmpeg = { path = "../../../libs/ffmpeg", version = "0.0.0" }
 sx-kernel = { path = "../../../crates/kernel", version = "0.0.0" }
+sx-pipeline-plan = { path = "../../../libs/pipeline-plan", version = "0.0.0" }
 sx-platform = { path = "../../../crates/platform", version = "0.0.0" }
 sx-raster = { path = "../../../libs/raster", version = "0.0.0" }
 sx-studio-model = { path = "../../../libs/studio-model", version = "0.0.0" }

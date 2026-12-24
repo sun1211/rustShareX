@@ -87,9 +87,25 @@ pub fn parse_media_info(output: &str) -> Option<MediaInfo> {
     Some(info)
 }
 
+/// How many sound tracks `ffmpeg -i file` lists.
+pub fn count_audio_tracks(output: &str) -> usize {
+    output
+        .lines()
+        .filter(|line| line.trim_start().starts_with("Stream #") && line.contains(": Audio: "))
+        .count()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Covers: [F-RL-EX-08]
+    #[test]
+    fn every_sound_track_is_counted() {
+        let log = "  Stream #0:0: Video: h264, 500x300, 30 fps\n  Stream #0:1: Audio: aac (LC), 48000 Hz\n      title : a: Audio: b\n\
+                   \x20 Stream #0:2(eng): Audio: aac (LC), 48000 Hz";
+        assert_eq!((count_audio_tracks(log), count_audio_tracks("")), (2, 0));
+    }
 
     /// A picture size directly before the frame rate keeps all its digits (a recording written by the Studio).
     /// Covers: [F-RL-AP-07]
