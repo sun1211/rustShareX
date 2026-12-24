@@ -9,11 +9,12 @@ use crate::timeline_model::caption_op;
 use egui::{Key, Modifiers, Ui};
 use serde_json::{Value, json};
 use sx_studio_model::{AnnotationKind, Editor};
+use sx_ui_kit::fonts::OsHint;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::H_SM;
 use sx_ui_kit::widgets::{
-    ButtonSpec, ButtonVariant, IconButtonSpec, MenuEntry, MenuItem, MenuKind, click_menu, icon_button,
-    menu_button,
+    ButtonSpec, ButtonVariant, IconButtonSpec, MenuEntry, MenuItem, MenuKind, icon_button, menu_button,
+    small_menu,
 };
 
 /// The entries of the Add menu: id, name, glyph.
@@ -105,7 +106,7 @@ pub fn render_add(ui: &mut Ui, look: &Look<'_>, target: &AddTarget<'_>) -> Optio
         .zip(&names)
         .map(|((id, _, icon), name)| get_item((id, *icon), name))
         .collect();
-    click_menu(&button, look.theme, "s-stu-24-menu", &entries).and_then(|index| get_add(index, target))
+    small_menu(&button, look.theme, "s-stu-24-menu", &entries).and_then(|index| get_add(index, target))
 }
 
 /// The entries of the project menu: id, name, glyph, key, command and its parameters.
@@ -174,6 +175,9 @@ pub fn render_project_menu(
     };
     let button = icon_button(ui, look.theme, &spec);
     let names = PROJECT.map(|(_, key, ..)| look.i18n.tr(key));
+    // As it is printed on this keyboard
+    let command = OsHint::current().modifier_label();
+    let keys = PROJECT.map(|(.., key, _)| key.replace("CmdOrCtrl", command));
     let last: Vec<(String, String)> = recent
         .iter()
         .enumerate()
@@ -181,8 +185,8 @@ pub fn render_project_menu(
         .collect();
     let mut entries: Vec<MenuEntry<'_>> = PROJECT
         .iter()
-        .zip(&names)
-        .map(|((id, _, icon, key, command), name)| {
+        .zip(names.iter().zip(&keys))
+        .map(|((id, _, icon, _, command), (name, key))| {
             MenuEntry::Item(MenuItem {
                 id,
                 label: name,
@@ -197,7 +201,7 @@ pub fn render_project_menu(
         last.iter()
             .map(|(id, name)| get_item((id, Icon::Clapperboard), name)),
     );
-    let picked = click_menu(&button, look.theme, "s-stu-file-menu", &entries)?;
+    let picked = small_menu(&button, look.theme, "s-stu-file-menu", &entries)?;
     // The projects follow the commands
     let path = picked
         .checked_sub(PROJECT.len())
@@ -226,7 +230,7 @@ pub fn render_help(ui: &mut Ui, look: &Look<'_>) -> Option<StudioCmd> {
         get_item(("s-stu-25-docs", Icon::ExternalLink), &docs),
     ];
     // The first one is a window of the Studio, the second one a page
-    match click_menu(&button, look.theme, "s-stu-25-menu", &entries)? {
+    match small_menu(&button, look.theme, "s-stu-25-menu", &entries)? {
         0 => Some(StudioCmd::new("studio.keys_dialog", json!({ "open": true }))),
         _ => Some(StudioCmd::new("studio.docs", json!({}))),
     }

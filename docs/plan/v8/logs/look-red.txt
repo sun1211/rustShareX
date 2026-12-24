@@ -1,0 +1,68 @@
+   Compiling sx-feature-studio v0.0.0 (/Users/tam/sharex-v8/features/domain/studio)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.20s
+     Running tests/project_file.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/64fe2569bad96c0f/out/project_file-64fe2569bad96c0f)
+
+running 8 tests
+test a_countdown_moves_the_pointer_to_the_time_of_the_video ... ok
+test a_recorded_camera_is_shown ... FAILED
+test a_failed_save_is_tried_again ... ok
+test each_kind_of_file_opens_where_it_belongs ... ok
+test a_named_project_saves_itself ... ok
+test a_slow_save_is_never_overtaken ... ok
+test leaving_changes_asks_first ... ok
+test a_moved_recording_is_found_again ... ok
+
+failures:
+
+---- a_recorded_camera_is_shown stdout ----
+
+thread 'a_recorded_camera_is_shown' (32338477) panicked at features/domain/studio/tests/project_file.rs:444:5:
+assertion `left == right` failed
+  left: (false, None, 0)
+ right: (true, Some("/var/folders/x4/ngbm_xys5t92wmtd148t7g7c0000gn/T/sx-studio-camera-59578/take.webcam.mkv"), 120)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_recorded_camera_is_shown
+
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+error: test failed, to rerun pass `-p sx-feature-studio --test project_file`
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.26s
+     Running tests/ui_library.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/fe7c1ae8426967d4/out/ui_library-fe7c1ae8426967d4)
+
+running 7 tests
+test the_pictures_under_the_pointer_take_turns ... ok
+test the_cards_stand_in_a_row ... FAILED
+test the_menu_has_the_recent_projects ... ok
+test the_period_leaves_older_projects_out ... ok
+test the_project_menu_is_a_small_menu ... FAILED
+test home_shows_what_is_wanted ... ok
+test the_clips_panel_inserts_and_removes ... ok
+
+failures:
+
+---- the_cards_stand_in_a_row stdout ----
+
+thread 'the_cards_stand_in_a_row' (32339738) panicked at features/domain/studio/tests/ui_library.rs:280:5:
+assertion `left == right` failed
+  left: (128.0, 128.0)
+ right: (248.0, 368.0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- the_project_menu_is_a_small_menu stdout ----
+
+thread 'the_project_menu_is_a_small_menu' (32339743) panicked at features/domain/studio/tests/ui_library.rs:290:5:
+586
+
+
+failures:
+    the_cards_stand_in_a_row
+    the_project_menu_is_a_small_menu
+
+test result: FAILED. 5 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+error: test failed, to rerun pass `-p sx-feature-studio --test ui_library`
+error: 1 target failed:
+    `-p sx-feature-studio --test ui_library`

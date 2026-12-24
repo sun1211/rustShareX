@@ -1,0 +1,2 @@
+recent ['Baltic', 'Alps', 'Cairo']
+picture U-40-run/recent-menu.png 265773 bytes

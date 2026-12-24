@@ -1,0 +1,607 @@
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/sharex-v8/crates/ui-kit)
+   Compiling sx-shell v0.0.0 (/Users/tam/sharex-v8/crates/shell)
+   Compiling sx-feature-studio v0.0.0 (/Users/tam/sharex-v8/features/domain/studio)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.36s
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/1a681e6a946f7cc2/out/sx_feature_studio-1a681e6a946f7cc2)
+
+running 8 tests
+test ui::hud::marquee::tests::the_name_moves_once_through_in_ten_seconds ... ok
+test webcam_track::tests::the_offset_moves_the_webcam ... ok
+test hud_model::tests::a_classic_recording_leaves_the_pill_alone ... ok
+test hud_model::tests::opening_a_popover_closes_the_other ... ok
+test hud_model::tests::the_rows_follow_the_recording_and_the_pause_stops_the_time ... ok
+test hud_model::tests::the_choices_go_into_the_settings_of_the_job ... ok
+test hud_model::tests::the_camera_is_shown_only_when_it_can_be ... ok
+test ui::webcam_preview::tests::the_picture_is_cut_to_the_shape ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/controls.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/d3c649156d488221/out/controls-d3c649156d488221)
+
+running 6 tests
+test the_crop_follows_edges_numbers_and_a_fixed_shape ... ok
+test a_typed_ratio_is_two_numbers_that_are_not_too_far_apart ... ok
+test every_annotation_control_changes_one_stored_value ... ok
+test every_control_has_a_name_and_an_id_of_its_own ... ok
+test a_control_stores_what_its_name_says ... ok
+test every_control_changes_one_stored_value ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/decode.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/ed8d83ec75c126f4/out/decode-ed8d83ec75c126f4)
+
+running 6 tests
+test timing_of_a_1080p_recording ... ignored, timing on a generated file: set SX_1080P to its path
+
+running 1 test
+test a_file_that_is_no_video_is_refused ... ok
+test a_seek_during_play_ends_the_old_process ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.35s
+
+test a_seek_during_play_ends_the_old_process ... ok
+test a_time_past_the_end_shows_the_last_frame ... ok
+test playing_delivers_every_frame_in_order ... ok
+test the_frame_at_a_time_is_the_exact_frame ... ok
+
+test result: ok. 5 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.01s
+
+     Running tests/edit.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/26e7835b6b74340f/out/edit-26e7835b6b74340f)
+
+running 7 tests
+test edits_can_be_taken_back ... ok
+test the_selected_blocks_are_merged_copied_and_removed ... ok
+test a_changed_key_survives_a_restart ... ok
+test a_style_preset_goes_from_one_project_to_another ... ok
+test a_new_recording_can_open_with_its_zooms ... ok
+test a_clip_is_separated_from_its_sound ... ok
+test another_recording_is_put_into_the_timeline ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.28s
+
+     Running tests/editor.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/3cc9e4d3b5918daf/out/editor-3cc9e4d3b5918daf)
+
+running 7 tests
+test a_seek_stays_inside_the_recording ... ok
+test what_cannot_be_opened_says_why ... ok
+test a_path_opens_the_editor_and_none_opens_home ... ok
+test the_editor_begins_after_the_countdown ... ok
+test a_seek_shows_the_scene_of_that_frame ... ok
+test playback_without_a_viewer_stops ... ok
+test playback_runs_in_real_time_and_stops_at_the_end ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.66s
+
+     Running tests/export.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/fa0cc7414c1e0b2b/out/export-fa0cc7414c1e0b2b)
+
+running 11 tests
+test a_cancelled_export_leaves_no_file ... ok
+test captions_are_written_beside_the_video ... ok
+test a_failed_export_says_why ... ok
+test a_speed_region_shortens_the_file ... ok
+test a_gif_never_grows_when_it_is_made_smaller ... ok
+test a_track_is_silent_in_one_clip_only ... ok
+test a_frame_of_the_file_is_the_scene_at_its_time ... ok
+test music_is_heard_in_its_region ... ok
+test a_gif_has_the_speed_the_loop_and_the_height ... ok
+test the_file_is_as_long_as_the_timeline_even_and_bt709 ... ok
+test the_sound_follows_the_clips ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.54s
+
+     Running tests/export_job.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/2ebc459035a63d18/out/export_job-2ebc459035a63d18)
+
+running 3 tests
+test a_cancelled_export_starts_no_task ... ok
+test the_choices_of_the_dialog_reach_the_file ... ok
+test a_finished_export_goes_to_the_file_task ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.66s
+
+     Running tests/library.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/6162f0d5382ebcce/out/library-6162f0d5382ebcce)
+
+running 7 tests
+test a_changed_recording_gets_a_new_still ... ok
+test every_order_goes_both_ways ... ok
+test a_seventeenth_project_drops_the_oldest ... ok
+test undo_keeps_a_new_file_of_the_same_name ... ok
+test removed_recordings_can_be_taken_back ... ok
+test folders_are_kept ... ok
+test recent_projects_have_the_picture_of_the_preview ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+
+     Running tests/preview_export.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/15c6faf4c92db9bd/out/preview_export-15c6faf4c92db9bd)
+
+running 1 test
+test the_file_is_the_preview_at_ten_times ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.58s
+
+     Running tests/project_file.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/64fe2569bad96c0f/out/project_file-64fe2569bad96c0f)
+
+running 8 tests
+test a_countdown_moves_the_pointer_to_the_time_of_the_video ... ok
+test a_recorded_camera_is_shown ... ok
+test a_failed_save_is_tried_again ... ok
+test a_named_project_saves_itself ... ok
+test each_kind_of_file_opens_where_it_belongs ... ok
+test a_slow_save_is_never_overtaken ... ok
+test leaving_changes_asks_first ... ok
+test a_moved_recording_is_found_again ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/selection.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/d9c440b70056d1dc/out/selection-d9c440b70056d1dc)
+
+running 4 tests
+test keys_belong_to_a_text_while_it_is_written ... ok
+test tab_steps_through_the_annotations_shown_now ... ok
+test a_copy_goes_to_the_first_place_with_room ... ok
+test a_block_of_every_kind_can_be_removed ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/timeline_model.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/d0c4792df0989729/out/timeline_model-d0c4792df0989729)
+
+running 7 tests
+test everywhere_in_a_separator_is_the_time_of_the_cut ... ok
+test the_view_zooms_around_the_pointer_and_stays_inside ... ok
+test an_edge_snaps_within_eight_pixels_at_every_scale ... ok
+test an_empty_place_offers_a_new_block ... ok
+test a_moved_caption_keeps_its_length_in_the_recording ... ok
+test a_moved_block_keeps_its_length ... ok
+test what_is_held_says_what_changes ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ui_hud.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/135a4a1e62e9cfd2/out/ui_hud-135a4a1e62e9cfd2)
+
+running 9 tests
+test a_popover_grows_the_window_away_from_the_pill ... ok
+test the_place_is_stored_once_after_the_move ... ok
+test a_drag_moves_the_pill ... ok
+test the_pill_is_in_the_middle_of_its_window ... ok
+test the_countdown_popover_offers_four_lengths ... ok
+test the_idle_pill_names_the_source_and_records ... ok
+test the_recording_pill_shows_the_time_and_its_buttons ... ok
+test a_popover_fits_into_the_window ... ok
+test the_audio_popover_chooses_a_microphone ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/ui_inspectors.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/9c337a4a8a1aef80/out/ui_inspectors-9c337a4a8a1aef80)
+
+running 7 tests
+test a_control_asks_for_its_own_change ... ok
+test a_selected_block_shows_its_inspector ... ok
+test a_caption_style_brings_its_look ... ok
+test the_help_menu_leads_to_keys_and_documentation ... ok
+test the_crop_has_one_editor ... ok
+test advanced_shows_and_hides_the_tuning ... ok
+test the_add_menu_lists_every_insertion ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/ui_library.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/fe7c1ae8426967d4/out/ui_library-fe7c1ae8426967d4)
+
+running 7 tests
+test the_pictures_under_the_pointer_take_turns ... ok
+test the_cards_stand_in_a_row ... ok
+test the_period_leaves_older_projects_out ... ok
+test the_menu_has_the_recent_projects ... ok
+test the_project_menu_is_a_small_menu ... ok
+test home_shows_what_is_wanted ... ok
+test the_clips_panel_inserts_and_removes ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/ui_shell.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/cd44d19d292f2616/out/ui_shell-cd44d19d292f2616)
+
+running 7 tests
+test times_are_minutes_seconds_and_tenths ... ok
+test the_window_comes_to_the_front_once_per_opening ... ok
+test the_smaller_gif_is_told ... ok
+test space_toggles_playback_once ... ok
+test home_and_failures_show_a_message_only ... ok
+test the_editor_has_header_rail_inspector_preview_and_transport ... ok
+test the_export_dialog_shows_the_choices_of_the_format ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/ui_timeline.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/2709bbca1619b045/out/ui_timeline-2709bbca1619b045)
+
+running 5 tests
+test a_narrow_block_shows_only_its_number ... ok
+test the_axis_snaps_to_marks ... ok
+test a_click_selects_adds_or_seeks ... ok
+test a_zoom_dragged_near_a_cut_snaps_to_it ... ok
+test the_wheel_zooms_with_ctrl_and_moves_with_shift ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/waveform.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/9eb191e0af3946ac/out/waveform-9eb191e0af3946ac)
+
+running 1 test
+test a_tone_gives_a_hundred_peaks_a_second ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/whole_scene.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/5a4c880d1e0927d6/out/whole_scene-5a4c880d1e0927d6)
+
+running 1 test
+test the_file_shows_the_whole_scene_of_the_preview ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.24s
+
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-ui-kit/576f6d47da0d2478/out/sx_ui_kit-576f6d47da0d2478)
+
+running 163 tests
+test fonts::tests::bundled_set_is_the_adr_0013_set ... ok
+test a11y::tests::valid_ids_are_accepted ... ok
+test a11y::tests::invalid_ids_are_rejected ... ok
+test fonts::tests::os_hint_and_modifier_labels ... ok
+test a11y::tests::make_id_normalises ... ok
+test fonts::tests::a_weight_without_a_face_maps_to_the_nearest ... ok
+test gradient::tests::colours_interpolate_in_srgb ... ok
+test gradient::tests::t_runs_along_the_135_degree_line ... ok
+test fonts::tests::stacks_put_bundled_faces_in_the_right_place ... ok
+test gradient::tests::the_mesh_runs_from_start_to_end_with_a_soft_edge ... ok
+test gradient::tests::render_fill_chooses_mesh_or_rect ... ok
+test fonts::tests::default_egui_fonts_lack_arabic ... ok
+test fonts::tests::every_script_has_glyphs ... ok
+test icons::tests::names_are_unique_and_match_the_enum ... ok
+test icons::tests::generated_icons_are_up_to_date ... ok
+test icons::tests::variant_names ... ok
+test shadow::tests::a_frame_shadow_keeps_the_visible_extent ... ok
+test shadow::tests::a_negative_spread_shrinks_the_shadow ... ok
+test shadow::tests::the_light_theme_uses_its_own_shadows ... ok
+test icons::tests::tintable_svg_has_no_current_color ... ok
+test theme::accent::tests::accent_end_is_ninety_percent_per_channel ... ok
+test theme::accent::tests::accent_foreground_follows_the_contrast_rule ... ok
+test theme::accent::tests::derived_shades_use_the_design_percentages ... ok
+test theme::accent::tests::wcag_reference_values ... ok
+test theme::tests::apply_sets_visuals_text_styles_and_spacing ... ok
+test theme::tests::dimensions_match_the_design_file ... ok
+test fonts::tests::arabic_text_is_shaped_not_just_mapped ... ok
+test theme::tests::no_colour_failed_to_parse ... ok
+test theme::tests::palettes_match_the_design_file ... ok
+test theme::tests::parser_edge_cases ... ok
+test theme::tests::shadows_match_the_design_file ... ok
+test theme::tests::text_styles_carry_the_weight_of_their_token ... ok
+test theme::tests::type_scale_matches_the_design_file ... ok
+test widgets::buttons::tests::a_plain_label_gets_only_the_padding ... ok
+test widgets::buttons::tests::the_parts_follow_each_other_with_the_button_gap ... ok
+test widgets::buttons::tests::the_small_button_has_its_own_metrics ... ok
+test theme::tests::generated_theme_is_up_to_date ... ok
+test widgets::canvas_tests::checkerboard_alternates_and_is_clipped ... ok
+test widgets::canvas_tests::image_lands_at_offset_and_zoom ... ok
+test widgets::canvas_tests::canvas_publishes_its_id_and_fills_the_space ... ok
+test widgets::confirm::tests::cancel_answers_only_when_it_is_set ... ok
+test widgets::confirm::tests::the_focus_goes_to_the_named_button_on_open_only ... ok
+test widgets::grid_list::tests::the_cells_of_a_row_are_where_the_electron_picture_has_them ... ok
+test widgets::input::tests::delta_follows_the_pressed_keys ... ok
+test fonts::tests::heavier_weights_draw_wider_text ... ok
+test icons::tests::named_icons_cover_the_extra_lucide_glyphs ... ok
+test theme::tests::apply_makes_the_weight_families_usable ... ok
+test widgets::kit_tests::autocomplete_suggests_and_picks ... ok
+test widgets::canvas_tests::the_picture_lands_on_whole_device_pixels ... ok
+test widgets::kit_tests::color_input_parses_hex ... ok
+test fonts::tests::the_system_face_draws_the_weights_too ... ok
+test widgets::kit_tests::context_menu_opens_and_picks ... ok
+test widgets::kit_tests::icon_button_disabled ... ok
+test widgets::kit_tests::dialog_click ... ok
+test widgets::kit_tests::icon_button_role_name_id_click_and_keyboard ... ok
+test widgets::kit_tests::capsule_separator_and_switch_row ... ok
+test widgets::kit_tests::dialog_roles ... ok
+test widgets::kit_tests::dialog_keyboard ... ok
+test widgets::kit_tests::menu_click ... ok
+test widgets::kit_tests::menu_default_command_holds_the_focus_and_dividers_are_nine_pixels ... ok
+test icons::tests::every_icon_rasterises_to_visible_pixels ... ok
+test widgets::kit_tests::icon_button_tooltip_has_shortcut ... ok
+test widgets::kit_tests::number_field_disabled ... ok
+test widgets::kit_tests::list_rows_with_a_detail_are_two_lines_high_and_read_both_lines ... ok
+test widgets::kit_tests::number_field_publishes_range ... ok
+test widgets::kit_tests::number_field_nan ... ok
+test widgets::kit_tests::number_field_keeps_typed_text_while_the_window_is_unfocused ... ok
+test widgets::kit_tests::number_field_commit_clamps_and_reverts ... ok
+test widgets::kit_tests::number_field_arrow_keys ... ok
+test widgets::kit_tests::menu_roles_and_state ... ok
+test widgets::kit_tests::number_field_reports_a_spinner_step_as_changed ... ok
+test widgets::kit_tests::password_field_hides_value ... ok
+test widgets::kit_tests::number_field_spinner_buttons ... ok
+test widgets::kit_tests::menu_keyboard ... ok
+test widgets::kit_tests::select_disabled_empty_and_stale ... ok
+test widgets::kit_tests::radio_group_roles_and_click ... ok
+test widgets::kit_tests::radio_group_arrow_keys ... ok
+test widgets::kit_tests::select_disabled_option_is_not_picked ... ok
+test widgets::kit_tests::single_radio ... ok
+test widgets::kit_tests::slider_disabled_and_nan ... ok
+test widgets::kit_tests::select_keyboard ... ok
+test widgets::kit_tests::slider_publishes_value ... ok
+test widgets::kit_tests::select_reports_a_new_choice_as_changed ... ok
+test widgets::kit_tests::slider_drag ... ok
+test widgets::kit_tests::tabs_empty_and_stale ... ok
+test widgets::kit_tests::slider_reports_a_key_move_as_changed ... ok
+test widgets::kit_tests::tabs_keyboard ... ok
+test widgets::kit_tests::slider_keyboard ... ok
+test widgets::kit_tests::select_opens_and_picks ... ok
+test widgets::logic_tests::clamp_number_cases ... ok
+test widgets::logic_tests::commit_number_cases ... ok
+test widgets::logic_tests::cycle_index_cases ... ok
+test widgets::logic_tests::decimals_and_formatting ... ok
+test widgets::logic_tests::filter_suggestions_cases ... ok
+test widgets::logic_tests::find_by_prefix_cases ... ok
+test widgets::logic_tests::hex_colors ... ok
+test widgets::logic_tests::slider_math ... ok
+test widgets::logic_tests::parse_number_cases ... ok
+test widgets::logic_tests::step_enabled_cases ... ok
+test widgets::logic_tests::step_index_cases ... ok
+test widgets::logic_tests::step_number_cases ... ok
+test widgets::logic_tests::tooltip_text_cases ... ok
+test widgets::overlay_card::tests::head_and_foot_have_the_design_heights ... ok
+test widgets::overlay_card::tests::the_body_cap_follows_the_window_height ... ok
+test widgets::overlay_card::tests::tiles_follow_their_tone ... ok
+test widgets::kit_tests::text_field_disabled ... ok
+test widgets::pickers_tests::swatch_row_picks_a_colour ... ok
+test widgets::ported_tests::accent_foreground_and_default ... ok
+test widgets::ported_tests::clamp_number_cases ... ok
+test widgets::ported_tests::hint_text_sources ... ok
+test widgets::kit_tests::tabs_roles_and_click ... ok
+test widgets::ported_tests::next_index_edges ... ok
+test widgets::ported_tests::place_hint_cases ... ok
+test widgets::ported_tests::progress_fraction_clamps ... ok
+test widgets::kit_tests::text_field_types ... ok
+test widgets::ported_tests::split_hint_cases ... ok
+test widgets::pickers_tests::choice_grid_reports_the_clicked_cell ... ok
+test widgets::ported_tests::toolbar_click_and_disabled ... ok
+test widgets::ported_tests::tooltip_text_joins_label_and_shortcut ... ok
+test widgets::ported_tests::trap_wraps_at_both_ends ... ok
+test widgets::ported_tests::tree_selection_and_filter ... ok
+test widgets::segmented::tests::the_icon_and_the_label_are_centred_together ... ok
+test widgets::ported_tests::text_area_read_only_keeps_text ... ok
+test widgets::segmented::tests::three_segments_share_a_400_px_frame ... ok
+test widgets::tests::active_button_is_the_accent_gradient ... ok
+test widgets::pickers_tests::color_panel_reports_recent_picks ... ok
+test widgets::tests::button_sizes_follow_the_kit ... ok
+test widgets::tests::checkbox_box_look ... ok
+test widgets::kit_tests::virtual_list_draws_only_visible_rows ... ok
+test widgets::tests::danger_button_is_red_with_white_text ... ok
+test widgets::tests::default_button_states ... ok
+test widgets::tests::disabled_is_forty_percent ... ok
+test icons::tests::bundled_icons_mirror_the_design_folder ... ok
+test widgets::tests::empty_label_button ... ok
+test widgets::tests::button_has_author_id_label_and_clicks ... ok
+test widgets::tests::ghost_buttons_fill_only_on_hover ... ok
+test widgets::tests::disabled_button_ignores_clicks ... ok
+test widgets::tests::checkbox_label_gap_is_ten ... ok
+test widgets::ported_tests::list_box_click_and_arrows ... ok
+test widgets::tests::plain_button_has_fourteen_pixel_padding ... ok
+test widgets::tests::progress_math_edges ... ok
+test widgets::tests::radio_ring_and_dot ... ok
+test widgets::tests::progress_bar_values ... ok
+test widgets::tests::subtle_button ... ok
+test widgets::tests::switch_track_look ... ok
+test widgets::tests::task_buttons ... ok
+test widgets::tests::the_danger_button_has_the_red_tints_of_the_css ... ok
+test widgets::tests::tinted_danger_button ... ok
+test widgets::tests::tiles_have_the_design_radius_and_glyph ... ok
+test widgets::tests::toggle_geometry_follows_the_kit ... ok
+test widgets::tests::toggle_look_follows_state_and_mode ... ok
+test widgets::tests::toolbar_tool_button ... ok
+test widgets::tests::disabled_toggle_keeps_value ... ok
+test widgets::ported_tests::settings_navigation_filters ... ok
+test widgets::tests::overlay_card_escape_cancels ... ok
+test widgets::tool_frame::tests::a_choice_is_a_radio_group ... ok
+test widgets::tool_frame::tests::the_panes_have_the_old_widths_and_paddings ... ok
+test widgets::tests::small_button_width_counts_the_border ... ok
+test widgets::tests::overlay_card_close_button_reports_close ... ok
+test widgets::tests::toggle_roles_and_state ... ok
+test widgets::tool_frame::tests::a_row_stacks_in_a_narrow_card_only ... ok
+test widgets::tool_frame::tests::a_wide_rows_controls_are_8_apart_and_its_slider_row_is_one_line ... ok
+test widgets::kit_tests::text_field_edge_texts ... ok
+
+test result: ok. 163 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/dialog_parity.rs (/Users/tam/sharex-v8-target/debug/build/sx-ui-kit/2abb3bbe2b557d0e/out/dialog_parity-2abb3bbe2b557d0e)
+
+running 12 tests
+test a_tall_card_without_a_footer_is_not_cut_short ... ok
+test the_card_has_the_strong_border_and_the_large_shadow ... ok
+test the_popup_has_twelve_pixels_of_room_and_the_medium_shadow ... ok
+test the_card_node_has_the_rectangle_of_the_card ... ok
+test the_head_and_the_answers_follow_the_card_geometry ... ok
+test the_named_button_has_the_focus_and_enter_presses_it ... ok
+test a_dismiss_proof_card_ignores_escape_and_the_scrim ... ok
+test tab_wraps_inside_the_card ... ok
+test a_long_subtitle_wraps_and_the_head_grows_with_it ... ok
+test escape_answers_the_cancel_button ... ok
+test without_a_named_button_the_card_has_the_focus_and_enter_does_nothing ... ok
+test the_scrim_cancels_and_the_card_does_not ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/dialog_window.rs (/Users/tam/sharex-v8-target/debug/build/sx-ui-kit/d2f4c3fcabeb067e/out/dialog_window-d2f4c3fcabeb067e)
+
+running 11 tests
+test a_dialog_without_a_head_starts_its_body_at_the_top ... ok
+test a_head_without_a_tile_starts_its_text_at_the_left_padding ... ok
+test a_head_with_a_subtitle_is_as_tall_as_the_tile ... ok
+test a_four_line_head_with_an_empty_body_keeps_the_footer_inside_the_window ... ok
+test a_dialog_without_a_footer_paints_no_band_and_no_buttons ... ok
+test the_head_is_68_px_with_the_tile_and_the_title_and_the_body_follows_it ... ok
+test a_long_head_text_wraps_and_pushes_the_body_down ... ok
+test the_footer_is_pinned_to_the_bottom_and_its_buttons_end_20_px_from_the_right ... ok
+test the_default_button_has_the_focus_but_no_ring_until_a_key_is_pressed ... ok
+test a_tall_body_scrolls_and_the_footer_stays_in_the_window ... ok
+test escape_cancels_only_a_dismissable_dialog ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/empty_block.rs (/Users/tam/sharex-v8-target/debug/build/sx-ui-kit/740a67fcb5209f41/out/empty_block-740a67fcb5209f41)
+
+running 2 tests
+test a_block_without_a_hint_ends_under_its_title ... ok
+test the_empty_block_has_the_kit_padding_gaps_and_glyph_size ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/fonts.rs (/Users/tam/sharex-v8-target/debug/build/sx-ui-kit/acceea6e31a816c0/out/fonts-acceea6e31a816c0)
+
+running 1 test
+test the_system_font_is_not_copied_to_the_heap ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/kit_parity.rs (/Users/tam/sharex-v8-target/debug/build/sx-ui-kit/d99501074053ab08/out/kit_parity-d99501074053ab08)
+
+running 68 tests
+test a_capsule_with_an_icon_has_the_glyph_6_px_before_the_text ... ok
+test a_capsule_is_22_px_high_with_9_px_padding ... ok
+test a_card_can_have_its_own_padding ... ok
+test a_big_button_has_the_tile_the_title_the_line_and_the_key_cap_of_the_old_card ... ok
+test a_card_heading_has_an_18_px_icon_a_15_px_title_and_the_old_spacing ... ok
+test a_checkbox_row_is_18_px_high ... ok
+test a_card_keeps_its_rows_12_px_apart ... ok
+test a_checked_checkbox_paints_a_tick_in_the_accent_ink_and_no_dot ... ok
+test a_banner_has_the_tone_border_fill_and_an_18_px_icon ... ok
+test a_disabled_number_field_keeps_its_border_and_takes_the_disabled_fill ... ok
+test a_card_has_16_px_of_padding_and_8_px_corners ... ok
+test a_checked_checkbox_has_no_ring_around_the_accent_fill ... ok
+test a_full_width_button_centres_its_label ... ok
+test a_colour_input_is_one_picker_frame_with_the_swatch_the_hex_and_a_chevron ... ok
+test a_flush_mono_list_has_rows_on_its_border_and_words_in_monospace ... ok
+test a_drop_zone_has_a_dashed_border_a_28_px_icon_and_centred_text ... ok
+test a_field_puts_its_label_6_px_above_the_control_and_its_hint_6_px_under_it ... ok
+test a_filling_text_area_has_the_grip_and_it_resizes ... ok
+test a_mono_fields_placeholder_is_monospace ... ok
+test a_list_row_is_34_px_high_with_10_px_padding ... ok
+test a_mono_box_has_the_inset_look ... ok
+test a_menu_row_is_30_px_high_and_the_hovered_row_has_the_accent_gradient ... ok
+test a_kv_grid_has_a_180_px_label_column_a_14_px_gap_and_6_px_rows ... ok
+test a_number_field_draws_its_unit_inside_the_frame_before_the_spin_column ... ok
+test a_mono_field_has_12_px_monospace_text_in_the_plain_frame ... ok
+test a_number_field_centres_its_number ... ok
+test a_list_box_has_the_inset_frame_the_padding_and_the_row_gap ... ok
+test a_progress_bar_is_a_pressed_track_with_a_gradient_fill ... ok
+test a_scroll_area_does_not_fade_its_edge ... ok
+test a_number_field_is_34_px_high ... ok
+test a_number_field_prints_the_shortest_form_of_its_value ... ok
+test a_number_fields_spin_buttons_sit_inside_its_frame ... ok
+test a_segmented_control_ignores_the_arrow_keys ... ok
+test a_number_field_keeps_its_typed_text_when_another_field_is_clicked ... ok
+test a_filling_list_takes_the_room_it_is_given ... ok
+test a_row_card_has_twelve_px_of_padding_and_its_parts_twelve_px_apart ... ok
+test a_short_text_area_is_as_high_as_it_is_told ... ok
+test a_select_and_a_button_are_34_px_high_with_their_text_centred ... ok
+test a_success_badge_is_green_ink_on_a_light_green_pill ... ok
+test a_slider_has_a_pressed_track_a_gradient_fill_and_a_white_thumb ... ok
+test a_navigation_row_with_an_icon_paints_it_inside_the_row ... ok
+test a_status_bar_can_start_with_an_icon ... ok
+test a_status_bar_is_32_px_high_with_a_top_line_and_12_px_text ... ok
+test a_text_area_shows_a_resize_grip_in_its_bottom_right_corner ... ok
+test a_text_field_centres_its_text ... ok
+test a_text_field_is_34_px_high ... ok
+test a_text_area_has_the_padding_and_the_line_of_the_old_textarea ... ok
+test a_text_area_is_at_least_80_high ... ok
+test a_text_area_frame_is_exactly_as_wide_as_asked ... ok
+test an_unchecked_checkbox_is_a_16_px_empty_box ... ok
+test a_switch_rows_long_label_wraps ... ok
+test field_frames_are_filled_with_the_control_background ... ok
+test the_classic_scroll_bar_has_a_15_px_track_and_an_8_px_handle ... ok
+test the_accent_and_outline_pills_have_their_own_look ... ok
+test a_tree_child_row_has_the_vertical_guide_line ... ok
+test the_classic_scroll_bar_track_has_a_line_at_each_side ... ok
+test a_select_pads_its_text_and_cuts_a_long_one_with_an_ellipsis ... ok
+test the_primary_big_button_is_the_accent_card_with_a_white_tile ... ok
+test dragging_the_grip_resizes_the_text_area_down_to_its_rows ... ok
+test the_label_roles_use_the_weights_of_the_design ... ok
+test settings_navigation_rows_have_the_electron_heights_gaps_and_indent ... ok
+test the_settings_page_shows_its_scroll_bar_when_the_content_overflows ... ok
+test the_selected_list_row_has_the_tint_and_a_3_px_accent_bar ... ok
+test the_toolbar_band_is_its_row_the_padding_and_the_line ... ok
+test the_settings_navigation_rows_are_regular ... ok
+test the_navigation_column_scrolls_as_a_whole_with_a_10_px_gap_under_the_search_box ... ok
+test option_cards_follow_the_design_grid ... ok
+test the_settings_navigation_scrolls_and_shows_its_scroll_bar ... ok
+
+test result: ok. 68 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/region_frame.rs (/Users/tam/sharex-v8-target/debug/build/sx-ui-kit/2a5028293403cb88/out/region_frame-2a5028293403cb88)
+
+running 1 test
+test the_region_frame_is_dashed_on_all_four_sides ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/repaint.rs (/Users/tam/sharex-v8-target/debug/build/sx-ui-kit/037c7d8b64d7e4f0/out/repaint-037c7d8b64d7e4f0)
+
+running 6 tests
+test a_pass_that_asks_for_nothing_wants_no_frame ... ok
+test an_animation_wants_a_frame_after_its_period ... ok
+test an_indeterminate_progress_bar_asks_for_its_sweep ... ok
+test a_determinate_progress_bar_asks_for_no_frame ... ok
+test a_deadline_wants_one_frame_then_and_the_earlier_ask_wins ... ok
+test an_intent_or_a_change_wants_the_next_frame ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/select_popup.rs (/Users/tam/sharex-v8-target/debug/build/sx-ui-kit/988014fa158b433f/out/select_popup-988014fa158b433f)
+
+running 2 tests
+test a_select_with_40_options_opens_a_popup_that_fits_the_window ... ok
+test a_select_popup_scrolls_inside_the_window_height_minus_two_space_8 ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/shipped_pictures.rs (/Users/tam/sharex-v8-target/debug/build/sx-ui-kit/6c4ae622a89ca3cd/out/shipped_pictures-6c4ae622a89ca3cd)
+
+running 1 test
+test every_folder_with_shipped_art_has_its_licence_file ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/thumb.rs (/Users/tam/sharex-v8-target/debug/build/sx-ui-kit/de48f93a4958e2a0/out/thumb-de48f93a4958e2a0)
+
+running 5 tests
+test a_decoded_picture_costs_four_bytes_a_pixel ... ok
+test asking_for_an_entry_again_protects_it ... ok
+test over_the_budget_the_oldest_entry_is_evicted_and_forgotten ... ok
+test forget_owner_drops_only_that_windows_entries ... ok
+test the_cache_of_a_context_is_one_shared_cache ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/viewport.rs (/Users/tam/sharex-v8-target/debug/build/sx-ui-kit/b510e37197e0996e/out/viewport-b510e37197e0996e)
+
+running 3 tests
+test a_window_that_does_not_exist_is_created_hidden_and_drawn_by_the_next_pass ... ok
+test a_window_made_before_its_content_is_kept_hidden_until_the_content_pass_shows_it ... ok
+test an_embedded_viewport_is_drawn_at_once ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/waker.rs (/Users/tam/sharex-v8-target/debug/build/sx-ui-kit/92c4aae2ea55fd88/out/waker-92c4aae2ea55fd88)
+
+running 6 tests
+test wake_and_want_raises_one_ui_request ... ok
+test a_wake_reaches_the_ui_and_a_delayed_wake_carries_its_delay ... ok
+test a_retargeted_waker_reaches_only_its_new_target ... ok
+test the_waker_works_as_the_set_waker_closure_of_the_features ... ok
+test wake_after_the_context_is_gone_does_nothing_and_does_not_panic ... ok
+test a_wake_raises_a_repaint_request_on_a_real_context ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_feature_studio
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_ui_kit
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

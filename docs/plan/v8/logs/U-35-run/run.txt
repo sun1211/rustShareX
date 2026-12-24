@@ -1,0 +1,3 @@
+blocks [(500, 1001)] text Hello
+after two Backspace: blocks [(500, 1001)] text Hel
+picture U-35-run/text.png 266671 bytes

@@ -178,6 +178,13 @@ fn render_wide(ui: &Ui, look: &Look<'_>, kind: BlockKind, text: &str, place: Rec
     );
 }
 
+/// The glyph of a narrow block that has no number.
+fn render_glyph(ui: &Ui, look: &Look<'_>, kind: BlockKind, place: Rect) {
+    let glyph = Rect::from_center_size(place.center(), vec2(GLYPH, GLYPH));
+    let image = get_icon(kind).image(GLYPH);
+    image.tint(look.theme.palette().text).paint_at(ui, glyph);
+}
+
 /// The number of a narrow block.
 fn render_narrow(ui: &Ui, look: &Look<'_>, text: &str, place: Rect) {
     ui.painter().text(
@@ -189,7 +196,7 @@ fn render_narrow(ui: &Ui, look: &Look<'_>, text: &str, place: Rect) {
     );
 }
 
-/// One block; its label gives way to its number, and that to nothing, as it gets narrower.
+/// One block; its label gives way to its number or its glyph, and that to nothing, as it gets narrower.
 pub(super) fn render_block(
     ui: &Ui,
     look: &Look<'_>,
@@ -220,6 +227,8 @@ pub(super) fn render_block(
     // As much as there is room for
     if place.width() >= WIDE {
         render_wide(ui, look, block.kind, &long, place);
+    } else if place.width() >= NARROW && short.is_empty() {
+        render_glyph(ui, look, block.kind, place);
     } else if place.width() >= NARROW {
         render_narrow(ui, look, &short, place);
     }

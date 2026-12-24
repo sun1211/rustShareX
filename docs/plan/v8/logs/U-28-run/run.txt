@@ -1,0 +1,4 @@
+['s-stu-15-show', 's-stu-15-file']
+picture U-28-run/bottom-right.png 17504 bytes
+picture U-28-run/top-left.png 262969 bytes
+picture U-28-run/rectangle.png 262969 bytes

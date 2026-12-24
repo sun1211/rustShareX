@@ -1,0 +1,6 @@
+cards ['Cairo', 'Baltic', 'Alps']
+pictures beside the projects ['Alps.preview.png', 'Alps.sxstudio', 'Baltic.preview.png', 'Baltic.sxstudio', 'Cairo.preview.png', 'Cairo.sxstudio']
+picture U-43-run/home.png 116050 bytes
+folder Travel ['Baltic', 'Alps', None]
+picture U-43-run/folder.png 93548 bytes
+a click opens Baltic

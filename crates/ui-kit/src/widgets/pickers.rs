@@ -389,7 +389,27 @@ pub fn color_panel(
 
 /// A menu that opens when `target` is clicked (the editor's File menu); returns the picked entry index.
 pub fn click_menu(target: &Response, theme: &Theme, id: &str, entries: &[MenuEntry<'_>]) -> Option<usize> {
-    let shown = egui::Popup::menu(target).show(|ui| menu_list(ui, theme, id, entries));
+    show_menu(egui::Popup::menu(target), target, theme, id, entries)
+}
+
+/// The width of a [`small_menu`]: room for a name and its keys (the design asks for 200 at least).
+const SMALL_MENU: f32 = 240.0;
+
+/// The menu of [`click_menu`] with the width of a menu instead of that of a panel.
+pub fn small_menu(target: &Response, theme: &Theme, id: &str, entries: &[MenuEntry<'_>]) -> Option<usize> {
+    let popup = egui::Popup::menu(target).width(SMALL_MENU);
+    show_menu(popup, target, theme, id, entries)
+}
+
+/// Shows `popup` with the entries; returns the picked one.
+fn show_menu(
+    popup: egui::Popup<'_>,
+    target: &Response,
+    theme: &Theme,
+    id: &str,
+    entries: &[MenuEntry<'_>],
+) -> Option<usize> {
+    let shown = popup.show(|ui| menu_list(ui, theme, id, entries));
     let picked = shown.and_then(|r| r.inner);
     // A pick closes the menu
     if picked.is_some() {

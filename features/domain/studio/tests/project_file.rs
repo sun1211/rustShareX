@@ -422,3 +422,29 @@ fn a_countdown_moves_the_pointer_to_the_time_of_the_video() {
     assert_eq!(times(), [4000.0]);
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+/// A recorded camera is in the picture as soon as its session is opened, at the time it started; a session without one shows none.
+/// Covers: [F-RL-LK-11]
+#[test]
+fn a_recorded_camera_is_shown() {
+    let folder = std::env::temp_dir().join(format!("sx-studio-camera-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("take.session.json");
+    // The camera started 120 ms after the screen
+    let mut session = json!({ "version": 2, "videoFileName": "take.mkv", "timeOffsetMs": 120 });
+    let webcam = |session: &Value| {
+        std::fs::write(&path, session.to_string()).unwrap();
+        let project = sx_feature_studio::open::read_project(&NativeFileSystem, &path.to_string_lossy());
+        project.unwrap().editor.webcam
+    };
+    assert!(!webcam(&session).enabled);
+    // The same with a camera
+    session["webcamFileName"] = json!("take.webcam.mkv");
+    let shown = webcam(&session);
+    let file = folder.join("take.webcam.mkv").to_string_lossy().into_owned();
+    assert_eq!(
+        (shown.enabled, shown.source_path, shown.time_offset_ms),
+        (true, Some(file), 120)
+    );
+    std::fs::remove_dir_all(folder).unwrap();
+}

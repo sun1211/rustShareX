@@ -1,0 +1,15 @@
+picture U-38-run/captions.png 275137 bytes
+export {'captions': True} -> done 6.9 s
+files ['spoken.mkv', 'spoken.mp4', 'spoken.session.json', 'spoken.srt', 'spoken.vtt']
+1
+00:00:00,500 --> 00:00:01,800
+Welcome to the tour
+
+2
+00:00:02,200 --> 00:00:04,000
+This is the second line
+
+3
+00:00:05,000 --> 00:00:06,500
+Goodbye
+

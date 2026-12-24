@@ -266,3 +266,34 @@ fn the_clips_panel_inserts_and_removes() {
     let remove = StudioCmd::new("studio.library_remove", json!({ "videos": ["/second take.mkv"] }));
     assert_eq!(asked(&mut h), [remove]);
 }
+
+/// The place of the widget `id`.
+fn place(h: &Harness<'_, Rig>, id: &str) -> egui::Rect {
+    h.get_by(|n| n.author_id() == Some(id)).rect()
+}
+
+/// The cards of Home stand side by side, as many as there is room for. Covers: [F-RL-AP-04]
+#[test]
+fn the_cards_stand_in_a_row() {
+    let h = window(StudioStatus::Home);
+    let [first, second, third] = [0, 1, 2].map(|index| place(&h, &format!("s-stu-19-card-{index}")));
+    assert_eq!((first.top(), first.top()), (second.top(), third.top()));
+    assert!(first.right() < second.left() && second.right() < third.left());
+}
+
+/// A menu is as wide as the design's, not as a window, and names the keys the way they are printed. Covers: [F-RL-AP-02]
+#[test]
+fn the_project_menu_is_a_small_menu() {
+    let mut h = window(StudioStatus::Ready);
+    click(&mut h, "s-stu-file");
+    // An entry fills the menu
+    let width = place(&h, "s-stu-file-save").width();
+    assert!((200.0..=280.0).contains(&width), "{width}");
+    let node = h.get_by(|n| n.author_id() == Some("s-stu-file-save"));
+    let keys = node
+        .accesskit_node()
+        .data()
+        .keyboard_shortcut()
+        .map(str::to_owned);
+    assert!(!keys.unwrap_or_default().contains("CmdOrCtrl"));
+}

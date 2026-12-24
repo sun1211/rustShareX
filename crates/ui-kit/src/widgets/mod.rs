@@ -75,7 +75,7 @@ pub use overlay_card::{OverlayCardSpec, OverlayOutcome, TileTone, overlay_card, 
 pub use pickers::{
     ChoiceCell, ColorPanelOut, ColorPanelSpec, LineSample, OptionCard, PickerLead, SWATCH_SIZE, Swatch,
     choice_grid, click_menu, color_panel, framed_picker_button, option_cards, picker_button, picture_button,
-    swatch_grid, swatch_row,
+    small_menu, swatch_grid, swatch_row,
 };
 pub use segmented::{SegmentSpec, segmented_bar, segmented_choice, segmented_fit, segmented_tabs};
 pub use status_pill::{status_pill, status_tile};

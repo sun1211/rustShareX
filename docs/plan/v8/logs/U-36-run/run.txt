@@ -1,0 +1,31 @@
+rows ['s-stu-21-trimStart', 's-stu-21-playPause', 's-stu-21-reset', 's-stu-21-splitClip', 's-stu-21-close', 's-stu-21-addKeyframe', 's-stu-21-trimEnd', 's-stu-21-duplicateSelected', 's-stu-21-addZoom', 's-stu-21-addAnnotation', 's-stu-21-deleteSelected']
+picture U-36-run/before-restart.png 462405 bytes
+row K
+kept file {
+  "addAnnotation": {
+    "alt": false,
+    "ctrl": false,
+    "key": "a",
+    "shift": false
+  },
+  "addKeyframe": {
+    "alt": false,
+    "ctrl": false,
+    "key": "f",
+    "shift": false
+  },
+  "addZoom": {
+    "alt": false,
+    "ctrl": false,
+    "key": "z",
+    "shift": false
+  },
+  "deleteSelected": {
+    "alt": false,
+    "ctrl": true,
+    "key": "d",
+    "shift": false
+  },
+  "duplicateSe
+K splits after the restart [(0, 4000), (4000, 10020)]
+picture U-36-run/after-restart.png 470017 bytes

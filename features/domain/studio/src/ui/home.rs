@@ -19,7 +19,7 @@ use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{H_MD, RADIUS_MD, SPACE_4, SPACE_8, SPACE_12, SPACE_16};
 use sx_ui_kit::widgets::{
     ButtonSpec, ButtonVariant, IconButtonSpec, MenuEntry, MenuItem, MenuKind, SelectOption, SelectSpec,
-    TextFieldSpec, TextKind, button_wide, click_menu, context_menu, icon_button, select, text_field,
+    TextFieldSpec, TextKind, button_wide, context_menu, icon_button, select, small_menu, text_field,
 };
 
 /// Width of the list of folders.
@@ -483,7 +483,7 @@ fn render_card_menu(
         .zip(names)
         .map(|(id, (name, on))| get_item(id, name, MenuKind::Radio(on)))
         .collect();
-    let picked = click_menu(&button, look.theme, &format!("{id}-list"), &entries);
+    let picked = small_menu(&button, look.theme, &format!("{id}-list"), &entries);
     // The first entry takes it out of every folder
     if let Some(picked) = picked {
         out.push(get_assign(
@@ -543,21 +543,32 @@ fn render_card(
     let builder = egui::UiBuilder::new()
         .max_rect(foot)
         .layout(Layout::right_to_left(Align::Center));
-    ui.scope_builder(builder, |ui| {
-        // Only projects are in folders
-        if !entry.raw {
-            render_card_menu(ui, look, (index, entry), &data.library.shelf.folders, out);
-        }
-        ui.label(RichText::new(get_length(entry)).color(palette.text_secondary));
-        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-            let name = RichText::new(&entry.name).color(palette.text);
-            ui.add(egui::Label::new(name).truncate().selectable(false));
-        });
-    });
+    // The card has its place already: a scope would move the next card down to this line
+    render_foot(&mut ui.new_child(builder), look, data, (index, entry), out);
     // The editor opens
     if response.clicked() {
         out.push(StudioCmd::new("studio.open", json!({ "path": entry.path })));
     }
+}
+
+/// The name of a card, its length and its menu.
+fn render_foot(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    data: &HomeData<'_>,
+    (index, entry): (usize, &Entry),
+    out: &mut Vec<StudioCmd>,
+) {
+    let palette = look.theme.palette();
+    // Only projects are in folders
+    if !entry.raw {
+        render_card_menu(ui, look, (index, entry), &data.library.shelf.folders, out);
+    }
+    ui.label(RichText::new(get_length(entry)).color(palette.text_secondary));
+    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+        let name = RichText::new(&entry.name).color(palette.text);
+        ui.add(egui::Label::new(name).truncate().selectable(false));
+    });
 }
 
 /// The cards that are wanted now.

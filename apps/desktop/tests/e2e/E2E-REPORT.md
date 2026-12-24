@@ -2606,6 +2606,6 @@ The pass counter of `ui.inspect` (every viewport) stays still while nothing on s
 | the exported file is uploaded | | | pass | not run | not run | 2026-12-24 |
 | a cancelled export leaves nothing | | | pass | not run | not run | 2026-12-24 |
 | captions are exported beside the video | | | pass | not run | not run | 2026-12-24 |
-| only the second button runs the tasks | | | fail | not run | not run | 2026-12-24 |
+| only the second button runs the tasks | | | pass | not run | not run | 2026-12-24 |
 | the dialog exports a gif | | | pass | not run | not run | 2026-12-24 |
 | the exported file is uploaded | | | pass | not run | not run | 2026-12-24 |

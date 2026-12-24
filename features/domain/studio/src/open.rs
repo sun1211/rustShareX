@@ -103,6 +103,13 @@ pub fn read_project(fs: &dyn FileSystem, path: &str) -> Option<Project> {
         let manifest = SessionManifest::from_json(&text()?)?;
         let mut project = fresh(beside(path, &manifest.video_file_name));
         project.editor.frame.padding = manifest.capture_source_kind.default_padding();
+        // A recorded camera is in the picture from the start
+        if let Some(camera) = &manifest.webcam_file_name {
+            let webcam = &mut project.editor.webcam;
+            webcam.enabled = true;
+            webcam.source_path = Some(beside(path, camera));
+            webcam.time_offset_ms = manifest.time_offset_ms;
+        }
         // What ran under the countdown is not shown; the clip can still be made longer at its start
         if manifest.start_offset_ms > 0 {
             project.editor.legacy_trims.push(Trim {
