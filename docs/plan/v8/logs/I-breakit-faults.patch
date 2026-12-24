@@ -1,0 +1,70 @@
+diff --git a/features/domain/recording/src/telemetry.rs b/features/domain/recording/src/telemetry.rs
+index ce7e841c..3f62141d 100644
+--- a/features/domain/recording/src/telemetry.rs
++++ b/features/domain/recording/src/telemetry.rs
+@@ -237,7 +237,7 @@ impl TelemetryRecorder {
+             Self::sample_position(&mut state, time, cursor.map(|c| c.position), shape);
+         }
+         // The part file is written without the lock: the mouse hook must never wait for the disk
+-        if time - state.flushed_at_ms >= FLUSH_INTERVAL_MS {
++        if time - state.flushed_at_ms >= FLUSH_INTERVAL_MS * 1e9 {
+             state.flushed_at_ms = time;
+             drop(state);
+             // A full disk is reported by the video itself; the next write tries these samples again
+@@ -325,7 +325,7 @@ impl TelemetryRecorder {
+     /// Stops the recording time and the samples.
+     pub fn pause(&self) {
+         let now = now_ms(&*self.deps.clock);
+-        self.lock().clock.pause(now);
++        let _ = now;
+     }
+ 
+     /// Goes on after a pause; the time continues where it stopped.
+@@ -339,7 +339,7 @@ impl TelemetryRecorder {
+     pub fn align(&self, time_ms: f64, area: Rect<Physical>) {
+         let now = now_ms(&*self.deps.clock);
+         let mut state = self.lock();
+-        state.clock.set(now, time_ms);
++        if time_ms < 1500.0 { state.clock.set(now, time_ms); }
+         state.bounds = area;
+     }
+ 
+diff --git a/features/domain/studio/src/gif.rs b/features/domain/studio/src/gif.rs
+index 490cd10f..8cd85fb6 100644
+--- a/features/domain/studio/src/gif.rs
++++ b/features/domain/studio/src/gif.rs
+@@ -111,7 +111,7 @@ impl GifRun<'_> {
+             size: None,
+             colors: COLORS.0,
+             dither: true,
+-            looped: look.looped,
++            looped: false,
+             output: output.to_owned(),
+         };
+         self.write(&full)?;
+diff --git a/features/domain/studio/src/jobs.rs b/features/domain/studio/src/jobs.rs
+index 93d3c325..c442ac3a 100644
+--- a/features/domain/studio/src/jobs.rs
++++ b/features/domain/studio/src/jobs.rs
+@@ -347,7 +347,7 @@ impl Command for Exported {
+             .and_then(|list| list.rows.iter().map(|row| row.id.0).max());
+         let task = TaskId(ctx.read::<StudioEnv>()?.export.next_task(listed));
+         // A file task without settings runs no after-capture task, so it gets those of the settings document when it should run them
+-        let config = ctx.read::<AppConfigView>().ok().filter(|_| p.run_tasks);
++        let config = ctx.read::<AppConfigView>().ok().filter(|_| false && p.run_tasks);
+         let task_settings =
+             config.and_then(|config| config.menu_settings.get("DefaultTaskSettings").cloned());
+         // The way of every captured file: after-capture tasks, upload, history
+diff --git a/features/domain/studio/src/project.rs b/features/domain/studio/src/project.rs
+index d2a43665..4c3a1551 100644
+--- a/features/domain/studio/src/project.rs
++++ b/features/domain/studio/src/project.rs
+@@ -100,7 +100,7 @@ fn file_text(project: &Project, history: Option<Value>, source_ms: i64, path: &P
+         stored.video_path = name.to_string_lossy().into_owned();
+     }
+     stored.source_ms = source_ms;
+-    stored.history = history;
++    let _ = history; stored.history = None;
+     stored.to_json().ok()
+ }
+ 

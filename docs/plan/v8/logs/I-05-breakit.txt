@@ -1,0 +1,9 @@
+--- the undo steps are not written to the project file
+thread 'a_project_comes_back_as_it_was' (33175720) panicked at apps/desktop/tests/e2e/studio_editor.rs:785:9:
+assertion `left == right` failed
+  left: 2
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:

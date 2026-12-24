@@ -1,0 +1,9 @@
+--- one build with several faults, see the patch; this test must fail
+thread 'a_killed_recording_is_offered_and_opens' (33146197) panicked at apps/desktop/tests/e2e/studio_recording.rs:1130:9:
+assertion `left == right` failed
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_recording_is_edited_exported_and_uploaded stdout ----
+

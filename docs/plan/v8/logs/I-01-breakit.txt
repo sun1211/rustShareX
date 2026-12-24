@@ -1,0 +1,13 @@
+--- the telemetry goes on during a pause and is not aligned after it
+== sync
+countdown No countdown
+ xtask studio-sync: 7 clicks in the telemetry, 6 in the video: [682.833000025752, 2172.1560000257523, 3561.0563750257497, 4907.428916025754, 11227.80020802575, 12642.103375025748, 14106.488916025752] [2233.0, 3600.0, 4933.0, 7900.0, 9333.0, 10800.0]
+countdown 3 s
+ xtask studio-sync: click ms | picture ms | distance ms
+    4037 |       4033 |       -27.4
+    5424 |       5433 |       -14.1
+    6778 |       6767 |       -33.6
+   13240 |       9900 |     -3362.9
+   14660 |      11333 |     -3350.4
+   16051 |      12700 |     -3374.2
+worst 3374.2 ms, allowed 33.3 ms

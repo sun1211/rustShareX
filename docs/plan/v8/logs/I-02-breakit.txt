@@ -1,0 +1,9 @@
+--- one build with several faults, see the patch; this test must fail
+thread 'a_recording_is_edited_exported_and_uploaded' (33147964) panicked at apps/desktop/tests/e2e/studio_recording.rs:974:6:
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for the upload"
+
+---- a_small_gif_is_uploaded stdout ----
+
+thread 'a_small_gif_is_uploaded' (33162668) panicked at apps/desktop/tests/e2e/studio_recording.rs:1041:9:
+it does not loop
+
