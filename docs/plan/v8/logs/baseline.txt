@@ -1,0 +1,27 @@
+Baseline of v8/studio at 0a66c357 (2026-12-24), before any v8 change. macOS 27.3, one 1080x1920 display connected.
+
+BUILD    cargo build -p sharex-desktop                    PASS
+CI       cargo xtask ci                                   exit 1 (stops after the E2E step: the workspace tests did not run in it)
+           fmt, clippy, checkers, trace, status, fixtures  PASS
+           all E2E suites: 1119 passed, 12 failed, 14 ignored (sum of every "test result" line of the ci log)
+WORKSPACE cargo test --workspace --no-fail-fast           exit 0: 5493 passed, 0 failed, 8 ignored
+
+SUITE (run alone after ci)   passed failed ignored
+recording_bar                10     0      0
+recording_setup              10     0      0
+video_tools                  8      0      0
+capture_overlay              31     0      2
+app_lifecycle                54     1      0      main_window_opens_at_the_saved_size_and_position
+
+FAILING BEFORE v8 (from the ci run; not fixed here)
+app_lifecycle     main_window_opens_at_the_saved_size_and_position (x 80, expected 120)
+app_lifecycle     personal_folder_that_cannot_be_created_falls_back_to_the_default_with_a_notice (settle timed out; passed in the second run)
+custom_uploader   opens_from_the_main_navigation_at_1120_by_760_... (width 1080, expected 1120)
+history_windows   a_history_window_opens_at_its_saved_size_and_place (width 1080, expected 1300)
+visual_capture    s_cap_01_region_capture_overlay (6.78% of pixels)
+visual_editor     s_ed_01, s_ed_02/03, s_ed_07, s_ed_08, s_fx_01, s_pin_01, s_view_01 (0.22% to 100% of pixels)
+
+REAL RUN  target/debug/sharex-desktop with a throwaway profile: start-up log "6 steps ran", no error or warn line,
+          main window on screen (P-01-run/window.png).
+          Tray icon: NOT VERIFIED. The menu bar strip without (top) and with (bottom) the app shows no ShareX icon
+          (P-01-run/menubar.png); a menu bar manager hides icons on this Mac.

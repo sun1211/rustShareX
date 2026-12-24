@@ -1,0 +1,86 @@
+## 11. Ledger (copied to `TASKS.md` by P-01)
+
+Columns: id | title | req | depends on | files | state | attempts | last failure | reason | evidence | next.
+States: NOT STARTED · IN PROGRESS · DONE · PARTIAL · STUCK · BLOCKED-BY x · NEW · DEFERRED/DROPPED (owner only).
+Never delete or renumber rows. Every state change has a reason and evidence.
+
+| id | title | req | depends on | files | state | attempts | last failure | reason | evidence | next |
+|---|---|---|---|---|---|---|---|---|---|---|
+| P-01 | Worktree, branch, baseline | setup | — | docs/plan/v8 | DONE | 1 | — | base is 0a66c357 (b2975fc5 lacks the plan); 12 E2E tests fail before v8 | logs/baseline.txt, logs/P-01-run/window.png | tray icon on screen NOT VERIFIED |
+| P-02 | Studio fixtures | setup | P-01 | fixtures/studio, MANIFEST | NOT STARTED | 0 | — | — | — | |
+| P-03 | Scope labels, ADR 0024 | D1–D18 | P-01 | docs/adr, docs/flow, xtask/trace | NOT STARTED | 0 | — | — | — | |
+| P-04 | Setup proof, tools, gap evidence | setup, §6 | P-01, P-02 | TOOLS, GAPS.md | NOT STARTED | 0 | — | — | — | |
+| K-01 | cursor-telemetry lib | RL-REC-03/04 | P-02, P-03 | libs/cursor-telemetry | NOT STARTED | 0 | — | — | — | |
+| K-02 | telemetry recorder service | RL-REC-03/04/14 | K-01 | features/domain/recording | NOT STARTED | 0 | — | — | — | |
+| K-03 | studio-model: project, session, mapping | RL-AP-01, RL-TL-02 | P-02, P-03 | libs/studio-model | NOT STARTED | 0 | — | — | — | |
+| K-04 | raw multi-track capture | RL-REC-02/04/05 | K-02, K-03 | libs/ffmpeg, recording-model, recording, fake-ffmpeg | NOT STARTED | 0 | — | — | — | |
+| K-05 | frame decoder | RL-EX-01 | P-02 | libs/ffmpeg, features/domain/studio | NOT STARTED | 0 | — | — | — | |
+| K-06 | beautify per-side padding + blur | RL-LK-01/02 | P-01 | libs/beautify | NOT STARTED | 0 | — | — | — | |
+| K-07 | scene core | RL-EX-01, RL-LK-01..04 | K-03, K-06 | libs/studio-scene | NOT STARTED | 0 | — | — | — | |
+| K-08 | studio job + editor shell | RL-REC-01, RL-AP-07/08 | K-04, K-05, K-07 | contracts, studio, apps/desktop | NOT STARTED | 0 | — | — | — | |
+| K-09 | export pipeline | RL-EX-01/06/07/08 | K-07, K-08 | libs/ffmpeg, studio | NOT STARTED | 0 | — | — | — | |
+| U-01 | studio entry points | RL-REC-01 | K-08 | menu-model, hotkeys-model | NOT STARTED | 0 | — | — | — | |
+| U-02 | cursor shape per OS | RL-REC-03 | K-02 | platform, recording | NOT STARTED | 0 | — | — | — | |
+| U-03 | mark-zoom hotkey | RL-REC-06 | K-02, K-08 | recording, studio | NOT STARTED | 0 | — | — | — | |
+| U-04 | unified picker | RL-REC-08 | K-08 | capture overlay, capture-math | NOT STARTED | 0 | — | — | — | |
+| U-05 | HUD pill | RL-REC-07 | U-04 | studio ui/hud | NOT STARTED | 0 | — | — | — | |
+| U-06 | hide HUD from capture | RL-REC-09 | U-05 | platform windows, studio | NOT STARTED | 0 | — | — | — | |
+| U-07 | warm start under countdown | RL-REC-11 | K-04, U-05, U-06 | recording, studio-model | NOT STARTED | 0 | — | — | — | |
+| U-08 | missing audio toast | RL-REC-12 | K-04, U-05 | recording-model, studio | NOT STARTED | 0 | — | — | — | |
+| U-09 | floating webcam preview | RL-REC-10 | K-05, U-05 | ffmpeg, studio | NOT STARTED | 0 | — | — | — | |
+| U-10 | session persistence + recovery | RL-REC-13 | K-04, K-08 | recovery, studio, recording | NOT STARTED | 0 | — | — | — | |
+| U-11 | Accessibility permission | RL-REC-15 | K-08 | permissions, studio | NOT STARTED | 0 | — | — | — | |
+| U-12 | clip sequence ops | RL-TL-01/02 | K-03, D18 | studio-model | NOT STARTED | 0 | — | — | — | |
+| U-13 | zoom regions | RL-TL-03 | K-03 | studio-model | NOT STARTED | 0 | — | — | — | |
+| U-14 | auto-zoom suggestions | RL-TL-04 | K-01, U-12, U-13 | studio-model | NOT STARTED | 0 | — | — | — | |
+| U-15 | speed regions | RL-TL-05 | K-03, D17 | studio-model | NOT STARTED | 0 | — | — | — | |
+| U-16 | annotations | RL-TL-06 | K-03, K-07 | studio-model, studio-scene | NOT STARTED | 0 | — | — | — | |
+| U-17 | audio regions | RL-TL-07, RL-EX-08 | K-03, K-09 | studio-model, ffmpeg, studio | NOT STARTED | 0 | — | — | — | |
+| U-18 | caption cues | RL-TL-08 | K-03, U-12 | studio-model | NOT STARTED | 0 | — | — | — | |
+| U-19 | undo/redo history | RL-TL-10 | K-03, U-12 | studio-model | NOT STARTED | 0 | — | — | — | |
+| U-20 | insert other recordings | RL-TL-11 | U-12, U-19, K-09 | ffmpeg, telemetry, studio | NOT STARTED | 0 | — | — | — | |
+| U-21 | rendered cursor | RL-LK-05 | K-01, K-07 | studio-motion, studio-scene | NOT STARTED | 0 | — | — | — | |
+| U-22 | idle hide | RL-LK-06 | U-21 | studio-motion, studio-scene | NOT STARTED | 0 | — | — | — | |
+| U-23 | click effects | RL-LK-07 | U-21 | studio-scene, studio-model | NOT STARTED | 0 | — | — | — | |
+| U-24 | loop cursor | RL-LK-15 | U-21 | studio-motion | NOT STARTED | 0 | — | — | — | |
+| U-25 | zoom camera transitions | RL-LK-08, RL-TL-03 | U-13, U-21, K-07 | studio-motion, studio-scene | NOT STARTED | 0 | — | — | — | |
+| U-26 | follow camera + focus spaces | RL-LK-09 | U-25 | studio-motion, studio-scene | NOT STARTED | 0 | — | — | — | |
+| U-27 | zoom motion blur | RL-LK-16 | U-25 | studio-scene | NOT STARTED | 0 | — | — | — | |
+| U-28 | webcam bubble | RL-LK-11 | K-05, K-07, U-25 | studio-model, studio-scene, studio | NOT STARTED | 0 | — | — | — | |
+| U-29 | motion presets | RL-LK-10 | U-21, U-25 | studio-model | NOT STARTED | 0 | — | — | — | |
+| U-30 | style presets | RL-LK-12 | K-03, U-28 | studio-model, studio | NOT STARTED | 0 | — | — | — | |
+| U-31 | per-clip source audio | RL-LK-14, RL-EX-08 | K-09, U-12 | studio-model, ffmpeg, studio | NOT STARTED | 0 | — | — | — | |
+| U-32 | timeline widget | RL-TL-09, RL-AP-07 | K-08, U-12, U-13, U-15..U-18 | studio | NOT STARTED | 0 | — | — | — | |
+| U-33 | clip operations UI | RL-TL-01/05/10 | U-19, U-32 | studio | NOT STARTED | 0 | — | — | — | |
+| U-34 | inspectors, Add/Help menus, crop editor | RL-AP-07, RL-LK-01..04/10/12 | K-08, U-21..U-30, U-32 | studio ui | NOT STARTED | 0 | — | — | — | |
+| U-35 | selection, delete, copy/paste, Tab | RL-TL-12/13 | U-32, U-34 | studio | NOT STARTED | 0 | — | — | — | |
+| U-36 | configurable shortcuts | RL-AP-06 | U-33, U-35 | hotkeys-model, studio | NOT STARTED | 0 | — | — | — | |
+| U-37 | caption generation | RL-LK-13 | D7, U-18, K-05 | per D7 | BLOCKED-BY D7 | 0 | — | owner decision | — | ask D7 |
+| U-38 | caption styles + sidecars | RL-LK-13, RL-EX-05, RL-TL-08 | U-18, K-07, K-09 | studio-scene, studio-model, studio | NOT STARTED | 0 | — | — | — | |
+| U-39 | project lifecycle | RL-AP-01/02/08 | K-03, K-08, U-19 | studio, apps/desktop | NOT STARTED | 0 | — | — | — | |
+| U-40 | recent projects + thumbnails | RL-AP-03 | U-39 | recent / studio | NOT STARTED | 0 | — | — | — | |
+| U-41 | export dialog | RL-EX-02/04/06 | K-09 | studio-model, studio | NOT STARTED | 0 | — | — | — | |
+| U-42 | GIF export + optimize | RL-EX-03 | K-09, U-41 | ffmpeg, studio | NOT STARTED | 0 | — | — | — | |
+| U-43 | Home dashboard | RL-AP-04 | U-39, U-40 | studio | NOT STARTED | 0 | — | — | — | |
+| U-44 | clips library | RL-AP-05 | U-20, U-43 | studio | NOT STARTED | 0 | — | — | — | |
+| U-45 | import .recordly | RL-AP-10 | D12, K-03 | studio-model | BLOCKED-BY D12 | 0 | — | owner decision | — | ask D12 |
+| U-46 | native capture backends | RL-REC-16 | D11, K-04 | platform, recording | BLOCKED-BY D11 | 0 | — | owner decision | — | ask D11 |
+| U-47 | Wayland portal capture | RL-REC-17 | D11, K-04 | platform | BLOCKED-BY D11 | 0 | — | owner decision | — | ask D11 |
+| I-01 | telemetry ↔ video sync (real) | RL-REC-02/03/04 | U-01, U-05, U-07, K-04 | xtask, E2E-REPORT | NOT STARTED | 0 | — | — | — | |
+| I-02 | record → edit → export → tasks | RL-REC-01, RL-TL-04, RL-EX-01/06 | I-01, U-14, U-33, U-34, U-41 | e2e studio_export | NOT STARTED | 0 | — | — | — | |
+| I-03 | preview equals export | RL-EX-01 | K-09, U-16, U-21..U-28, U-38 | studio tests | NOT STARTED | 0 | — | — | — | |
+| I-04 | crash recovery | RL-REC-13 | U-10, U-39 | e2e studio_recording | NOT STARTED | 0 | — | — | — | |
+| I-05 | project round trip | RL-AP-01/02, RL-TL-10 | U-39, U-19, U-34 | e2e studio_editor | NOT STARTED | 0 | — | — | — | |
+| I-06 | GIF export + upload | RL-EX-03/06 | U-42, I-02 | e2e studio_export | NOT STARTED | 0 | — | — | — | |
+| C-01 | re-run gap check | §6 | I-01..I-06 | GAPS.md | NOT STARTED | 0 | — | — | — | |
+| C-02 | gates, trace, report, NOT VERIFIED | D2 | C-01 | REPORT.md, E2E-REPORT | NOT STARTED | 0 | — | — | — | |
+| C-03 | owner sign-off | R14 | C-02 | REPORT.md | NOT STARTED | 0 | — | — | — | |
+
+### 11.1 Checkpoint 0
+
+```text
+total 69 = P 4 + F 0 + K 9 + U 47 + I 6 + C 3   (previous 0 + NEW 0 → no mismatch)
+NOT STARTED 65 · BLOCKED 4 (U-37 by D7, U-45 by D12, U-46 and U-47 by D11) · DONE 0
+open questions: D7, D11, D12 · ASSUMED: D1–D6, D8–D10, D13–D18
+next card: P-01
+```

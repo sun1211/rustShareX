@@ -1,0 +1,47 @@
+## 6. Step 2 · Gap check (pre-read; P-04 confirms each row with evidence)
+
+Rows come from reading `$SX` at `b2975fc5`. Step 2 re-checks every row in batches of 10 units and saves the evidence
+in `$LOG/gaps/`. Rows may change severity; new differences become NEW rows.
+
+### 6.1 Gap table
+
+| id | unit/variant | type | sev | spec value (source) | current value | evidence | common cause | req |
+|---|---|---|---|---|---|---|---|---|
+| G-01 | Studio job | STRUCT | S3 | separate job (`$A:224`) | none; jobs `ScreenRecorder*` only | `crates/contracts/src/jobs.rs:96-107` | CC6 | RL-REC-01 |
+| G-02 | capture without cursor | BEHAV | S1 | cursor hidden (`$A:96`) | argv supports it, recorder always sets `draw_cursor: true` | `libs/ffmpeg/src/recording.rs:92,218,261,290,316`; `libs/recording-model/src/options_model.rs:524` | CC2 | RL-REC-02 |
+| G-03 | telemetry file | STRUCT | S3 | `.cursor.json` v2 (`$A:250-263`) | none; mouse hook exists (`MouseEvent::Move/Down/Up`), cursor snapshot gives image + position, no shape type | `crates/platform/src/input.rs:48-66`; `crates/platform/src/capture.rs:103-120` | CC1 | RL-REC-03/04/14 |
+| G-04 | separate tracks | BEHAV | S2 | separate tracks + manifest (`$A:97`) | audio mixed, camera burned in | `libs/ffmpeg/src/mix.rs`; `libs/ffmpeg/src/camera.rs:1-5`; `libs/recording-model/src/extras.rs:1-5` | CC2 | RL-REC-05 |
+| G-05 | mark-zoom hotkey | STRUCT | S3 | Ctrl/Cmd+Alt+Z while recording (`$A:94`) | none; `GlobalHotkeys` trait exists | `crates/platform/src/input.rs:26-37` | CC1 | RL-REC-06 |
+| G-06 | HUD pill | LOOK | S3 | pill + popovers (`$A:90`) | setup bar, recorder bar and border windows | `apps/desktop/src/recorder_host.rs:17-20` | CC6 | RL-REC-07 |
+| G-07 | unified picker | BEHAV | S2 | display/window/area in one overlay (`$A:89`) | region overlay with window detection (separate modes) | `features/domain/capture/src/overlay/` | — (own) | RL-REC-08 |
+| G-08 | HUD hidden from capture | STRUCT | S3 | excluded while recording (`$A:92`) | no capture-exclusion trait | `crates/platform/src/windows.rs:67-85` | — (own) | RL-REC-09 |
+| G-09 | floating webcam preview | STRUCT | S3 | `$A:93` | none | — | CC2 | RL-REC-10 |
+| G-10 | warm start | BEHAV | S2 | start under countdown (`$A:179`) | countdown, then FFmpeg; state goes to recording on the first progress line | `docs/flow/11-screen-recording.md` §3.3.1, §3.3.4 | CC2 | RL-REC-11 |
+| G-11 | missing audio toast | BEHAV | S1 | continue + toast (`$A:185`) | source left out silently | `libs/recording-model/src/extras.rs:1-3` | — (own) | RL-REC-12 |
+| G-12 | session persistence/recovery | BEHAV | S2 | `$A:99`, R16 | recovery feature exists for image tasks; no Studio session | `features/core/recovery/src/lib.rs:1-6` | CC5 | RL-REC-13 |
+| G-13 | Accessibility check | BEHAV | S2 | `$A:100` | permissions feature exists; no Studio rule | `features/core/permissions/src/rules.rs` | — (own) | RL-REC-15 |
+| G-14 | timeline model | STRUCT | S3 | clips, regions, mapping (`$A:326-331`) | trimmer cuts one range to a new file | `features/domain/tools-video/src/trimmer/mod.rs:1-4` | CC5 | RL-TL-01..13 |
+| G-15 | frame decoder | STRUCT | S4 | frame at time t for preview/export | none (OI-B2 open) | `docs/plan/completion/PLAN.md:1668`; `features/domain/tools-video/src/player/mod.rs:1-6` | CC3 | RL-EX-01 |
+| G-16 | scene renderer | STRUCT | S3 | `$A:352-358` | `libs/beautify` renders background/padding/corner/shadow for still images only; no per-side padding or background blur | `libs/beautify/src/options.rs:49-71` | CC4 | RL-LK-01..16 |
+| G-17 | editor window | STRUCT | S3 | `$A:188-211` | none | — | CC6 | RL-AP-07 |
+| G-18 | export pipeline | STRUCT | S3 | decode → scene → encode (`$A:355-357`) | FFmpeg argv builders, GIF two-pass; no frame pipe encode | `libs/ffmpeg/src/{builder,gif,codecs}.rs` | CC7 | RL-EX-01..08 |
+| G-19 | project file + autosave | STRUCT | S3 | `$A:265-284`, `$A:152` | none | — | CC5 | RL-AP-01..03 |
+| G-20 | shortcuts | STRUCT | S2 | 9 actions + conflicts (`$A:154`) | global hotkey model with conflicts (`libs/hotkeys-model/src/conflicts.rs`); no editor shortcut set | `libs/hotkeys-model/src/` | — (own) | RL-AP-06 |
+| G-21 | captions | STRUCT | S3 | `$A:132` | none | — | — (own, D7) | RL-LK-13, RL-EX-05 |
+| G-22 | home / library | STRUCT | S3 | `$A:150-151` | history window (images and files) | `features/domain/history/` | — (own) | RL-AP-04/05 |
+| G-23 | native backends / Wayland | STRUCT | S3 | `$A:98`, `$A:345` | FFmpeg only (X7) | `docs/flow/11-screen-recording.md` | — (D11) | RL-REC-16/17 |
+
+### 6.2 Common causes → K cards
+
+| CC | root problem | gaps | K card |
+|---|---|---|---|
+| CC1 | No cursor telemetry pipeline | G-03, G-05 | K-01, K-02 |
+| CC2 | The recorder has no raw multi-track mode (cursor drawn, audio mixed, camera burned in, starts after countdown) | G-02, G-04, G-09, G-10 | K-04 |
+| CC3 | No frame decoder | G-15 | K-05 |
+| CC4 | No video scene renderer (beautify is stills only) | G-16 | K-06, K-07 |
+| CC5 | No Studio project/session model (time mapping, regions, undo, files) | G-12, G-14, G-19 | K-03 |
+| CC6 | No Studio windows (job entry, HUD, editor shell) | G-01, G-06, G-17 | K-08 |
+| CC7 | No frame-pipe export | G-18 | K-09 |
+
+F group: no existing ShareX behaviour contradicts the spec (the classic recorder is out of scope, D3). F has no
+cards; Step 2 may add NEW F rows.
