@@ -234,7 +234,13 @@ pub fn apply(
         }
         EditOp::AddZoom { at } => editor.add_zoom(at, total).map(Some),
         EditOp::SuggestZooms => {
-            let (_, zooms) = suggest_zooms(recording.samples, &editor.clips, &editor.zooms, source);
+            let (_, zooms) = suggest_zooms(
+                recording.samples,
+                &editor.clips,
+                &editor.zooms,
+                &editor.zoom_motion,
+                source,
+            );
             editor.add_suggested_zooms(&zooms);
             Ok(None)
         }
@@ -377,7 +383,8 @@ impl Command for Edit {
             // Suggestions that found nothing say why
             if matches!(p.op, EditOp::SuggestZooms) {
                 let (samples, source) = (recording.samples, recording.duration_ms);
-                found = Some(suggest_zooms(samples, &editor.clips, &editor.zooms, source).0);
+                found =
+                    Some(suggest_zooms(samples, &editor.clips, &editor.zooms, &editor.zoom_motion, source).0);
             }
             new = apply(editor, p.op, recording)?;
             // A new block is selected, so that its inspector shows

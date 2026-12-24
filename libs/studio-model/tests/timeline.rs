@@ -6,7 +6,7 @@ use serde_json::json;
 use sx_cursor_telemetry::{Interaction, Sample, from_json};
 use sx_studio_model::{
     AnnotationKind, AudioRegion, Clip, Edge, Editor, Footage, History, PlaceError, Project, Selection,
-    SpeedRegion, SuggestStatus, ZoomRegion, effective_speed, output_duration, output_to_timeline,
+    SpeedRegion, SuggestStatus, ZoomMotion, ZoomRegion, effective_speed, output_duration, output_to_timeline,
     suggest_zooms, timeline_to_output, to_srt, to_vtt, usual_length,
 };
 
@@ -333,15 +333,15 @@ fn spans(found: &[sx_studio_model::Suggested]) -> Vec<(i64, i64)> {
     found.iter().map(|one| (one.start_ms, one.end_ms)).collect()
 }
 
-/// U-U14-1: the presses at 1000 and 1200 share a zoom, those at 4000 and 8000 have their own; each lasts from half a second before to
-/// half a second after its press, with the press in the middle. Covers: [F-RL-TL-04]
+/// U-U14-1: the presses at 1000 and 1200 share a zoom, those at 4000 and 8000 have their own; each lasts as long as
+/// the way into and out of it (1522.6 and 1015.1 ms), with the press in the middle where there is room. Covers: [F-RL-TL-04]
 #[test]
 fn clicks_become_zooms() {
-    let (status, found) = suggest_zooms(&clicks(), &[], &[], 10_000);
+    let (status, found) = suggest_zooms(&clicks(), &[], &[], &ZoomMotion::default(), 10_000);
     assert_eq!(status, SuggestStatus::Ok);
     assert_eq!(found.len(), 3, "{found:?}");
-    // 1000 is the anchor: 780 after it (1280 + 500 is the end) and as much before
-    assert_eq!(spans(&found), [(220, 1780), (3420, 4580), (7420, 8580)]);
+    // The first cannot begin earlier, the second waits half a second after it, the third has 1268.8 on both sides of 8000
+    assert_eq!(spans(&found), [(0, 2538), (3038, 5575), (6731, 9269)]);
     let focus: Vec<(f64, f64)> = found.iter().map(|one| (one.focus.cx, one.focus.cy)).collect();
     assert_eq!(focus, [(0.25, 0.25), (0.75, 0.5), (0.5, 0.75)]);
 }
@@ -350,15 +350,16 @@ fn clicks_become_zooms() {
 #[test]
 fn a_mark_anchors_a_zoom() {
     let samples = from_json(&fixture("clicks.cursor.json")).unwrap();
-    let (_, found) = suggest_zooms(&samples, &[], &[], 10_000);
+    // Between close ones there is half a second, and each has at least half a second around its press
+    let (_, found) = suggest_zooms(&samples, &[], &[], &ZoomMotion::default(), 10_000);
     assert_eq!(
         spans(&found),
-        [(220, 1780), (3420, 4580), (5500, 6500), (7420, 8580)]
+        [(0, 2538), (3038, 5000), (5500, 7000), (7500, 10_000)]
     );
     // A mark near a click takes its place
     let mut near = clicks();
     near.push(Sample::new(4300.0, 0.1, 0.9, Interaction::ManualZoom));
-    let (_, found) = suggest_zooms(&near, &[], &[], 10_000);
+    let (_, found) = suggest_zooms(&near, &[], &[], &ZoomMotion::default(), 10_000);
     assert_eq!(found.len(), 3);
     assert_eq!((found[1].focus.cx, found[1].focus.cy), (0.1, 0.9));
 }
@@ -368,18 +369,20 @@ fn a_mark_anchors_a_zoom() {
 fn every_piece_of_footage_has_its_own_zooms() {
     // 3500..5000 is cut away, and so is the click at 4000
     let cut = [clip("a", 0, 3500, 0, 1.0), clip("b", 3500, 8500, 5000, 1.0)];
-    let (_, found) = suggest_zooms(&clicks(), &cut, &[], 8500);
-    assert_eq!(spans(&found), [(220, 1780), (5920, 7080)]);
+    let (_, found) = suggest_zooms(&clicks(), &cut, &[], &ZoomMotion::default(), 8500);
+    assert_eq!(spans(&found), [(0, 2538), (5231, 7769)]);
     // The same second and a half twice, the second time at double speed
     let twice = [clip("a", 0, 3000, 3000, 1.0), clip("b", 3000, 4500, 3000, 2.0)];
-    let (_, found) = suggest_zooms(&clicks(), &twice, &[], 4500);
-    assert_eq!(spans(&found), [(420, 1580), (3000, 4040)]);
+    let (_, found) = suggest_zooms(&clicks(), &twice, &[], &ZoomMotion::default(), 4500);
+    assert_eq!(spans(&found), [(0, 2500), (3000, 4500)]);
 }
 
 /// U-U14-3, U-U14-4, U-U14-5. Covers: [F-RL-TL-04]
 #[test]
 fn a_search_without_result_says_why() {
-    let status = |samples: &[Sample], zooms: &[ZoomRegion]| suggest_zooms(samples, &[], zooms, 10_000);
+    let status = |samples: &[Sample], zooms: &[ZoomRegion]| {
+        suggest_zooms(samples, &[], zooms, &ZoomMotion::default(), 10_000)
+    };
     assert_eq!(status(&[], &[]), (SuggestStatus::NoTelemetry, Vec::new()));
     let moves: Vec<Sample> = clicks()
         .into_iter()

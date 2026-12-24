@@ -274,7 +274,8 @@ impl StudioEnv {
         if auto_zoom && is_fresh(path) {
             let (total, samples) = self.hub.recording().unwrap_or_default();
             let editor = &mut project.editor;
-            let (_, zooms) = suggest_zooms(&samples, &editor.clips, &editor.zooms, total);
+            let (_, zooms) =
+                suggest_zooms(&samples, &editor.clips, &editor.zooms, &editor.zoom_motion, total);
             editor.add_suggested_zooms(&zooms);
             self.hub.update(editor);
         }

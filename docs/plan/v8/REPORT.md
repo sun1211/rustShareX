@@ -371,6 +371,9 @@ Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo bui
   the screen). A program that does not listen is killed after 10 s. NOT VERIFIED: Windows, Linux.
   My first version of the test passed without the guard too: the stand-in FFmpeg stopped when nobody read its messages. The real one does not;
   the stand-in now does the same.
+- **N-03 longer suggested zooms.** A suggested zoom lasts at least as long as its way in and its way out together (2.54 s with the usual
+  settings); where clicks are close it takes the room there is and the camera glides from one to the next. Exported and measured: 1.76, 1.81 and
+  1.79 of 1.8 at the three clicks (`logs/N-03-run/`). The model test failed first (`logs/N-03-red.txt`).
 
 ## Owner sign-off (C-03)
 

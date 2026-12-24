@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 use sx_cursor_telemetry::{Interaction, Sample};
-use sx_studio_model::{Crop, Easing, FocusSpace, ZoomFocus, ZoomMode, ZoomMotion, ZoomRegion};
+use sx_studio_model::{
+    Crop, Easing, Editor, FocusSpace, ZoomFocus, ZoomMode, ZoomMotion, ZoomRegion, suggest_zooms,
+};
 use sx_studio_motion::{
     Camera, CameraPath, MAX_PROFILES, Place, Profile, Profiles, recentered, viewport_focus,
 };
@@ -51,6 +53,20 @@ fn view(camera: Camera) -> [f64; 4] {
     let left = -camera.x / camera.scale;
     let top = -camera.y / camera.scale;
     [left, top, left + 1.0 / camera.scale, top + 1.0 / camera.scale]
+}
+
+/// The zoom suggested for one click is nearly complete (1.8) when the click comes, and gone again a while later. Covers: [F-RL-TL-04]
+#[test]
+fn a_suggested_zoom_is_there_at_the_click() {
+    let click = Sample::new(5000.0, 0.5, 0.5, Interaction::Click);
+    let mut editor = Editor::default();
+    // Suggested and added as the editor does it
+    let (_, found) = suggest_zooms(&[click], &[], &[], &editor.zoom_motion, 10_000);
+    editor.add_suggested_zooms(&found);
+    let path = path(&editor.zooms, Vec::new(), true);
+    let scale = |time: f64| path.at(time).scale;
+    assert!(scale(5000.0) > 1.7, "{}", scale(5000.0));
+    assert!(scale(3000.0) < 1.01 && scale(7000.0) < 1.01);
 }
 
 /// U-U25-1: every curve rises from 0 to 1 and never falls. Covers: [F-RL-LK-08]

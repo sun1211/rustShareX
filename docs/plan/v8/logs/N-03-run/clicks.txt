@@ -1,0 +1,6 @@
+exported video, usual width of a colour bar at 0.0 s: 290 px
+1.0 s (click 1, 1.0 s after the start): 512 px, scale 1.77
+4.0 s (click 2): 520 px, scale 1.79
+8.0 s (click 3): 520 px, scale 1.79
+suggested zooms [(0, 2538), (3038, 5000), (5500, 7000), (7500, 10020)]
+the full zoom is 1.8; measured on the widest whole colour bar, a few px are lost to the blur at its edges

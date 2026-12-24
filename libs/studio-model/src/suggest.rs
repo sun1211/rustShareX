@@ -6,7 +6,7 @@
 use crate::mapping::sorted;
 use crate::placing::usual_length;
 use crate::regions::Clip;
-use crate::zoom::{ZoomFocus, ZoomRegion};
+use crate::zoom::{ZoomFocus, ZoomMotion, ZoomRegion};
 use sx_cursor_telemetry::{Interaction, Press, Sample, presses};
 
 /// Presses with a longer pause between them get a zoom each.
@@ -220,11 +220,13 @@ fn fit(window: &Window, blocks: &[(f64, f64)], usual: f64) -> (f64, f64) {
     (start, start + length)
 }
 
-/// Suggests zooms on a timeline of `total_ms` for what was clicked. `existing` zooms are never touched.
+/// Suggests zooms on a timeline of `total_ms` for what was clicked, long enough for the ways of `motion`. `existing` zooms are
+/// never touched.
 pub fn suggest_zooms(
     samples: &[Sample],
     clips: &[Clip],
     existing: &[ZoomRegion],
+    motion: &ZoomMotion,
     total_ms: i64,
 ) -> (SuggestStatus, Vec<Suggested>) {
     // A single position says nothing
@@ -269,7 +271,9 @@ pub fn suggest_zooms(
         blocks.iter().any(|(start, end)| one.1 > *start && one.0 < *end)
     };
     windows.retain(|window| window.end > window.start && !overlaps((window.start, window.end), &taken));
-    let usual = usual_length(total_ms) as f64;
+    // A shorter one would leave before it has arrived, and the click would show no zoom (measured: 1.03 of 1.8). The reference has
+    // the shorter ones; longer is the owner's choice of 2026-12-25 (row N-03).
+    let usual = (usual_length(total_ms) as f64).max(motion.zoom_in_duration_ms + motion.zoom_out_duration_ms);
     let mut suggested = Vec::new();
     // Each window leaves room for the ones after it
     for (index, window) in windows.iter().enumerate() {

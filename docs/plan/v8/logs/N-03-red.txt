@@ -1,0 +1,30 @@
+test a_mark_anchors_a_zoom ... FAILED
+test a_stored_annotation_may_lie_outside_the_picture ... ok
+--
+test clicks_become_zooms ... FAILED
+test zooms_stop_at_their_neighbours ... ok
+--
+test every_piece_of_footage_has_its_own_zooms ... FAILED
+test the_history_is_part_of_the_project ... ok
+--
+thread 'a_mark_anchors_a_zoom' (36098498) panicked at libs/studio-model/tests/timeline.rs:355:5:
+assertion `left == right` failed
+  left: [(220, 1780), (3420, 4580), (5500, 6500), (7420, 8580)]
+ right: [(0, 2538), (3038, 5000), (5500, 7000), (7500, 10000)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+thread 'clicks_become_zooms' (36098511) panicked at libs/studio-model/tests/timeline.rs:344:5:
+assertion `left == right` failed
+  left: [(220, 1780), (3420, 4580), (7420, 8580)]
+ right: [(0, 2538), (3038, 5575), (6731, 9269)]
+
+--
+thread 'every_piece_of_footage_has_its_own_zooms' (36098514) panicked at libs/studio-model/tests/timeline.rs:373:5:
+assertion `left == right` failed
+  left: [(220, 1780), (5920, 7080)]
+ right: [(0, 2538), (5231, 7769)]
+
+--
+test result: FAILED. 25 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sx-studio-model --test timeline`
