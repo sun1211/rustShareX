@@ -13,3 +13,9 @@ features/core/permissions/src/ui/checklist.rs:110:        (ChecklistKind::Permis
 features/core/permissions/src/ui/checklist.rs:296:/// The accessibility role of a row.
 features/core/permissions/src/ui/model.rs:66:        PermissionName::ScreenRecording | PermissionName::Accessibility | PermissionName::InputMonitoring
 (exit 0)
+
+# G-13 again at 4d81c7ae: S2 -> S0
+$ git grep -nE -m 4 clicks_asked -- features/domain/studio/src/commands.rs
+features/domain/studio/src/commands.rs:94:    pub clicks_asked: Option<Value>,
+features/domain/studio/src/commands.rs:426:                clicks_asked: None,
+features/domain/studio/src/commands.rs:453:        ctx.write::<StudioState, _>(|s| s.hud.clicks_asked = p.settings)

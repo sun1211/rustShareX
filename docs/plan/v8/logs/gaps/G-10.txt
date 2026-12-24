@@ -12,3 +12,10 @@ features/domain/recording/src/recorder.rs:520:                // A restart left 
 features/domain/recording/src/recorder.rs:549:            let mut on_frame = || {
 features/domain/recording/src/recorder.rs:562:                    on_frame: &mut on_frame,
 (exit 0)
+
+# G-10 again at 4d81c7ae: S2 -> S0
+$ git grep -nE -m 4 offset -- features/domain/recording/src/studio.rs
+features/domain/recording/src/studio.rs:153:    offset_ms: Option<f64>,
+features/domain/recording/src/studio.rs:191:            start_offset_ms: self.start_offset_ms().round() as i64,
+features/domain/recording/src/studio.rs:209:            offset_ms: None,
+features/domain/recording/src/studio.rs:222:    pub fn start_offset_ms(&self) -> f64 {

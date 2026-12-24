@@ -56,3 +56,36 @@ Line numbers that moved since the plan was written:
 - G-23: macOS already links ScreenCaptureKit for system audio (`crates/platform/src/native/macos/system_audio.rs:28`,
   ADR 0020), so a native macOS video backend (U-46) would need more of an existing dependency, not a new one. Windows and
   Wayland still need new ones. This matters for D11.
+
+### 6.4 Second evidence run (C-01, at `4d81c7ae`)
+
+The command and its output for each row are added to `logs/gaps/G-xx.txt`. S0 means built and tested; the evidence is the strongest there is, and what was not run is named.
+
+| id | old | new | evidence | open |
+|---|---|---|---|---|
+| G-01 | S3 | S0 | `logs/U-01-run` | — |
+| G-02 | S1 | S1 | `logs/K-08-run` | BLOCKED D11: the recorder asks FFmpeg for no pointer, FFmpeg on macOS 27.3 still draws the resting one |
+| G-03 | S3 | S0 | `logs/K-02-green.txt` | — |
+| G-04 | S2 | S0 | `logs/K-08-run` | — |
+| G-05 | S3 | S0 | `logs/U-03-run` | — |
+| G-06 | S3 | S0 | `logs/U-05-run` | — |
+| G-07 | S2 | S0 | `logs/U-04-run` | — |
+| G-08 | S3 | S3 | `logs/U-06-run` | STUCK/D11: a window that asks to be left out is in the FFmpeg picture on macOS 27.3, so nothing was built |
+| G-09 | S3 | S0 | `logs/U-09-run` | a whole recording with a real camera is NOT VERIFIED |
+| G-10 | S2 | S0 | `logs/U-07-run` | — |
+| G-11 | S1 | S0 | `logs/U-08-run` | — |
+| G-12 | S2 | S0 | `logs/I-04-run` | — |
+| G-13 | S2 | S0 | `logs/U-11-breakit.txt` | the dialog of a real app without the permission is NOT VERIFIED |
+| G-14 | S3 | S0 | `logs/U-33-run` | — |
+| G-15 | S4 | S0 | `logs/K-05-green.txt` | — |
+| G-16 | S3 | S0 | `logs/I-03-breakit.txt` | — |
+| G-17 | S3 | S0 | `logs/U-34-run` | — |
+| G-18 | S3 | S0 | `logs/U-41-run` | — |
+| G-19 | S3 | S0 | `logs/I-05-breakit.txt` | — |
+| G-20 | S2 | S0 | `logs/U-36-run` | — |
+| G-21 | S3 | S2 | `logs/U-38-run` | cues, styles and files are there; making captions from speech is BLOCKED D7 |
+| G-22 | S3 | S0 | `logs/U-43-run` | — |
+| G-23 | S3 | S3 | — | BLOCKED D11 |
+| N-01 | — | S2 | `logs/U-31-run` | NEW: the preview has no sound |
+
+19 of 23 rows are S0. G-02, G-08 and G-23 wait for D11, G-21 for D7.

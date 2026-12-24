@@ -45,3 +45,8 @@ libs/ffmpeg/src/mix.rs:105:            "[1:a]volume=1[g0];[2:a]volume=0.5[g1];[g
 libs/ffmpeg/src/recording.rs:1069:        assert!(graph.contains("[vcap][cam]overlay="));
 libs/ffmpeg/src/recording.rs:1212:            "[1:a]volume=1[g0];[2:a]volume=0.5[g1];[g0][g1]amix=inputs=2:normalize=0:duration=longest[aout]"
 (exit 0)
+
+# G-04 again at 4d81c7ae: S2 -> S0
+$ git grep -nE -m 4 webcam -- features/domain/recording/src/studio.rs
+features/domain/recording/src/studio.rs:163:        .with_extension("webcam.mkv")
+features/domain/recording/src/studio.rs:189:            webcam_file_name: camera.as_deref().and_then(file_name),

@@ -14,3 +14,7 @@ crates/platform/src/windows.rs:79:    fn set_borderless(&self, id: &str, on: boo
 crates/platform/src/windows.rs:81:    fn set_opacity(&self, _id: &str, _percent: u8) -> PlatformResult<()> {
 crates/platform/src/windows.rs:85:    fn set_cursor_position(&self, point: Point<Physical>) -> PlatformResult<()>;
 (exit 0)
+
+# G-08 again at 4d81c7ae: S3 -> S3
+$ git grep -nE -m 4 sharing 0 -- docs/plan/v8/logs/U-06-run/exclusion.txt
+docs/plan/v8/logs/U-06-run/exclusion.txt:1:sharing 0 ready 150886  | red window none over green | FFmpeg avfoundation frame 60 = e80001

@@ -24,3 +24,10 @@ features/domain/capture/src/overlay/draw.rs:112:// Design S-CAP-01: accent frame
 features/domain/capture/src/overlay/draw.rs:418:    // Dark HUD plate behind the text (design .hud-text), as wide as its longest line
 features/domain/capture/src/ui/paint.rs:150:/// One line of HUD text with its baseline at `at.1`, in the monospace face the old overlay names (`HUD_FAMILY`).
 (exit 0)
+
+# G-06 again at 4d81c7ae: S3 -> S0
+$ git grep -nE -m 4 pub  -- features/domain/studio/src/ui/hud/mod.rs
+features/domain/studio/src/ui/hud/mod.rs:8:pub use window::{HudHost, HudWindow, Settle, get_window};
+features/domain/studio/src/ui/hud/mod.rs:32:pub enum HudAction {
+features/domain/studio/src/ui/hud/mod.rs:60:pub fn get_source_text(look: &Look<'_>, source: &SourceName) -> String {
+features/domain/studio/src/ui/hud/mod.rs:341:pub fn render_hud(

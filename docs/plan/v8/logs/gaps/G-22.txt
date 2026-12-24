@@ -14,3 +14,10 @@ ui
 $ git grep -nE -i 'dashboard|clips library' -- 'apps/*/src' crates features libs ':!*/tests/*' | wc -l
        1
 (exit 0)
+
+# G-22 again at 4d81c7ae: S3 -> S0
+$ git grep -nE -m 4 pub struct -- features/domain/studio/src/library.rs
+features/domain/studio/src/library.rs:47:pub struct LibraryEnv {
+features/domain/studio/src/library.rs:58:pub struct LibraryState {
+features/domain/studio/src/library.rs:78:pub struct LibraryShared(Mutex<Found>);
+features/domain/studio/src/library.rs:294:pub struct Rested;

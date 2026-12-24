@@ -17,3 +17,11 @@ features/domain/capture/src/overlay/state.rs:72:pub enum Mode {
 features/domain/capture/src/ports.rs:46:pub enum SelectMode {
 features/domain/recording/src/recorder.rs:32:pub enum StartMethod {
 (exit 0)
+
+# G-07 again at 4d81c7ae: S2 -> S0
+$ git grep -nE -m 4 Source -- features/domain/capture/src/overlay
+features/domain/capture/src/overlay/state.rs:115:    /// Source pixels per magnifier side.
+features/domain/capture/src/overlay/state.rs:638:            if ctx.mode == SelectMode::StudioSource =>
+features/domain/capture/src/overlay/state.rs:673:    if ctx.mode == SelectMode::StudioSource && state.mode != Mode::PendingHover {
+features/domain/capture/src/overlay/state.rs:696:        return if ctx.options.quick_capture || ctx.mode == SelectMode::StudioSource {
+features/domain/capture/src/overlay/state_tests.rs:542:    make_ctx(|c| c.mode = SelectMode::StudioSource, |_| {})

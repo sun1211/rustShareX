@@ -20,3 +20,10 @@ $ sed -n 94,109p crates/contracts/src/jobs.rs
 $ git grep -nE -i 'studio' -- 'apps/*/src' crates features libs ':!*/tests/*' | wc -l
        4
 (exit 0)
+
+# G-01 again at 4d81c7ae: S3 -> S0
+$ git grep -nE -m 4 StudioRecording -- crates/contracts/src/jobs.rs
+crates/contracts/src/jobs.rs:4://! `StudioRecording` is an addition (deviation X19) and comes last, so the original members keep their numbers.
+crates/contracts/src/jobs.rs:219:    /// `StudioRecording`: records raw tracks and opens the Studio editor (X19).
+crates/contracts/src/jobs.rs:220:    StudioRecording,
+crates/contracts/src/jobs.rs:308:        JobKind::StudioRecording,

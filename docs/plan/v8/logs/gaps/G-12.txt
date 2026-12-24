@@ -16,3 +16,7 @@ pub mod state;
 $ git grep -nE -i 'record' -- features/core/recovery/src | head
 features/core/recovery/src/commands.rs:291:/// Records the outcome of a removal.
 (exit 0)
+
+# G-12 again at 4d81c7ae: S2 -> S0
+$ git grep -nE -m 4 pub struct -- libs/studio-model/src/session.rs
+libs/studio-model/src/session.rs:60:pub struct SessionManifest {

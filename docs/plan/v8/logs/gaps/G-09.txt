@@ -13,3 +13,10 @@ features/domain/recording/src/ui/setup.rs:144:        SetupSourceKind::Camera =>
 features/domain/recording/src/ui/setup.rs:153:        SetupSourceKind::Camera => Icon::Camera,
 features/domain/recording/src/ui/setup.rs:474:/// A source's device panel: device, refresh, gain and (camera) the overlay and capture tabs.
 (exit 0)
+
+# G-09 again at 4d81c7ae: S3 -> S0
+$ git grep -nE -m 4 CameraPreview -- features/domain/studio/src/camera.rs
+features/domain/studio/src/camera.rs:42:pub struct CameraPreview {
+features/domain/studio/src/camera.rs:46:    me: Weak<CameraPreview>,
+features/domain/studio/src/camera.rs:49:impl CameraPreview {
+features/domain/studio/src/camera.rs:193:impl Drop for CameraPreview {

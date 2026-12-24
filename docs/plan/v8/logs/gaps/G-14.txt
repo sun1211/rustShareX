@@ -12,3 +12,10 @@ mod commands;
 $ git grep -nE -i 'timeline' -- 'apps/*/src' crates features libs ':!*/tests/*' | wc -l
       97
 (exit 0)
+
+# G-14 again at 4d81c7ae: S3 -> S0
+$ git grep -nE -m 4 pub fn -- libs/studio-model/src/sequence.rs
+libs/studio-model/src/sequence.rs:105:    pub fn insert_clip(&mut self, at: i64, footage: &Footage) -> String {
+libs/studio-model/src/sequence.rs:132:    pub fn bind_footage(&mut self, total_ms: i64) {
+libs/studio-model/src/sequence.rs:181:    pub fn split_clip(&mut self, at: i64) -> Option<String> {
+libs/studio-model/src/sequence.rs:205:    pub fn trim_clip(&mut self, at: i64, edge: Edge) -> bool {

@@ -13,3 +13,10 @@ $ git grep -nE 'pub fn' -- libs/hotkeys-model/src/conflicts.rs
 libs/hotkeys-model/src/conflicts.rs:30:pub fn find_conflicts(entries: &[HotkeyEntry]) -> Vec<HotkeyConflict> {
 libs/hotkeys-model/src/conflicts.rs:53:pub fn find_conflict_for<'a>(
 (exit 0)
+
+# G-20 again at 4d81c7ae: S2 -> S0
+$ git grep -nE -m 4 EditorShortcuts -- libs/hotkeys-model/src
+libs/hotkeys-model/src/editor_shortcuts.rs:142:pub struct EditorShortcuts(Vec<(EditorAction, EditorKey)>);
+libs/hotkeys-model/src/editor_shortcuts.rs:144:impl Default for EditorShortcuts {
+libs/hotkeys-model/src/editor_shortcuts.rs:170:impl EditorShortcuts {
+libs/hotkeys-model/src/lib.rs:27:    EDITOR_ACTIONS, EditorAction, EditorKey, EditorShortcuts, FixedAction, KeyOwner, SHORTCUTS_VERSION,

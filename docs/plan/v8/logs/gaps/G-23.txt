@@ -14,3 +14,10 @@ crates/platform/src/native/macos/system_audio.rs:138:            if kind != SCSt
 crates/platform/src/native/macos/system_audio.rs:149:    unsafe impl SCStreamDelegate for AudioSink {
 crates/platform/src/native/macos/system_audio.rs:151:        fn stream_did_stop_with_error(&self, _stream: &SCStream, error: &NSError) {
 (exit 0)
+
+# G-23 again at 4d81c7ae: S3 -> S3
+$ git grep -nE -m 4 D11 -- docs/plan/v8/QUESTIONS.md
+docs/plan/v8/QUESTIONS.md:6:| D11 | May Studio use native capture (ScreenCaptureKit is already linked on macOS; Windows and the Wayland portal need new dependencies)? | U-46, U-47, **K-04 on macOS** | macOS first |
+docs/plan/v8/QUESTIONS.md:9:**D11, new evidence (K-08, 2026-12-24).** On macOS 27.3 FFmpeg's screen device records the resting pointer whenever any window redraws,
+docs/plan/v8/QUESTIONS.md:10:although it is told not to (`logs/K-08-run/cursor-trials.txt`). ScreenCaptureKit does not. Until D11 is answered with yes, a Studio
+docs/plan/v8/QUESTIONS.md:17:| Q-U06 | May the recorder pill be in the video on macOS 27.3? FFmpeg records it although it asks to be left out. | It is in the video when it lies inside the recorded area. | D11 = yes: ScreenCaptureKit can leave it out |

@@ -11,3 +11,10 @@ crates/shell/src/prompts_view.rs:846:            label: caption,
 crates/shell/src/prompts_view.rs:861:    (id, caption): (&str, &str),
 crates/shell/src/prompts_view.rs:865:    field(ui, theme, caption, None, |ui| {
 (exit 0)
+
+# G-21 again at 4d81c7ae: S3 -> S2
+$ git grep -nE -m 4 pub struct -- libs/studio-model/src/captions.rs
+libs/studio-model/src/captions.rs:15:pub struct CaptionWord {
+libs/studio-model/src/captions.rs:31:pub struct CaptionCue {
+libs/studio-model/src/captions.rs:117:pub struct ShownCue {
+libs/studio-model/src/captions.rs:372:pub struct CaptionSettings {

@@ -2,3 +2,8 @@
 $ git grep -nE -i 'sxstudio|autosave' -- 'apps/*/src' crates features libs ':!*/tests/*' | wc -l
        0
 (exit 0)
+
+# G-19 again at 4d81c7ae: S3 -> S0
+$ git grep -nE -m 4 AUTOSAVE -- features/domain/studio/src/project.rs
+features/domain/studio/src/project.rs:26:pub const AUTOSAVE: Duration = Duration::from_millis(300);
+features/domain/studio/src/project.rs:154:    ctx.schedule(TimerKey(Autosave::ID.to_owned()), AUTOSAVE, then);

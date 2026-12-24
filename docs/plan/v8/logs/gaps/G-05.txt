@@ -25,3 +25,10 @@ pub trait InputSynthesizer: Send + Sync {
 $ git grep -nE -i 'manual.?zoom|mark.?zoom' -- 'apps/*/src' crates features libs ':!*/tests/*' | wc -l
        0
 (exit 0)
+
+# G-05 again at 4d81c7ae: S3 -> S0
+$ git grep -nE -m 4 mark -- features/domain/recording/src/telemetry.rs
+features/domain/recording/src/telemetry.rs:41:    /// The mark-zoom key.
+features/domain/recording/src/telemetry.rs:64:    /// When the last zoom mark was accepted, on the caller's clock.
+features/domain/recording/src/telemetry.rs:65:    marked_at_ms: Option<f64>,
+features/domain/recording/src/telemetry.rs:84:/// Id of the mark-zoom key: the command a press runs.

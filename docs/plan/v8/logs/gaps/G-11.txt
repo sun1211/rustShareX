@@ -21,3 +21,7 @@ libs/recording-model/src/options_model.rs:652:            [is_audio_unavailable(
 libs/recording-model/src/setup_bar.rs:193:    unavailable_label: &'static str,
 libs/recording-model/src/setup_bar.rs:202:            unavailable_label: "Unavailable output device",
 (exit 0)
+
+# G-11 again at 4d81c7ae: S1 -> S0
+$ git grep -nE -m 4 not available -- features/domain/studio/i18n/en.ftl
+features/domain/studio/i18n/en.ftl:88:studio-webcam-unavailable = The camera is not available.

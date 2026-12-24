@@ -46,3 +46,7 @@ libs/metadata/src/tiff.rs:647:        24 => "ISO studio tungsten",
 libs/name-pattern/src/word_lists.rs:1092:    "studious",
 libs/tools-data/src/analyze_image.rs:37:        AiProvider::Gemini => "https://aistudio.google.com/app/apikey",
 (exit 0)
+
+# G-17 again at 4d81c7ae: S3 -> S0
+$ git grep -nE -m 4 pub fn render_window -- features/domain/studio/src/ui/shell.rs
+features/domain/studio/src/ui/shell.rs:558:pub fn render_window(

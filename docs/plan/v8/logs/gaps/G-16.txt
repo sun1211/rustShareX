@@ -36,3 +36,7 @@ libs/beautify/src/render.rs:237:    // Box-shadow blur radius → Gaussian sigma
 libs/beautify/src/render.rs:239:    // Only blur when the shadow has a positive radius; a zero radius is a hard-edged shadow
 libs/beautify/src/render.rs:241:        Some(ImageFilter::blur(sigma, sigma, TileMode::Decal)?)
 (exit 0)
+
+# G-16 again at 4d81c7ae: S3 -> S0
+$ git grep -nE -m 4 pub struct SceneRenderer -- libs/studio-scene/src/render.rs
+libs/studio-scene/src/render.rs:59:pub struct SceneRenderer {

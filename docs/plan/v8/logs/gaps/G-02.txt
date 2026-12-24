@@ -27,3 +27,7 @@ format|duration=12.100000
 $ echo 'real run: pointer visible in logs/P-04-run/frames.png; argv had -capture_cursor 1'
 real run: pointer visible in logs/P-04-run/frames.png; argv had -capture_cursor 1
 (exit 0)
+
+# G-02 again at 4d81c7ae: S1 -> S1
+$ git grep -nE -m 4 draw_cursor: false -- features/domain/recording/src/recorder.rs
+features/domain/recording/src/recorder.rs:1243:            draw_cursor: false,

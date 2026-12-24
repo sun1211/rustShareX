@@ -52,3 +52,9 @@ pub trait CursorSource: Send + Sync {
 $ git grep -nE 'cursor\.json|telemetry' -- 'apps/*/src' crates features libs ':!*/tests/*' | wc -l
        0
 (exit 0)
+
+# G-03 again at 4d81c7ae: S3 -> S0
+$ git grep -nE -m 4 cursor.json -- features/domain/recording/src/telemetry.rs
+features/domain/recording/src/telemetry.rs:2://! `<video>.cursor.json`.
+features/domain/recording/src/telemetry.rs:5://! `<video>.cursor.json.part`, one per line, about once a second, so a crash loses at most that second;
+features/domain/recording/src/telemetry.rs:382:    /// Stops, writes `<video>.cursor.json` and removes the part file. A failed write keeps the part.

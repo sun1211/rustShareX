@@ -17,3 +17,7 @@ $ sed -n 1668p docs/plan/completion/PLAN.md
 $ git grep -nE 'rawvideo' -- 'apps/*/src' crates features libs ':!*/tests/*'
 features/domain/tools-video/src/player/mod.rs:5://! around a media element, so the feature set matches: no extra controls. Decoding (FFmpeg `rawvideo` pipe, audio) and
 (exit 0)
+
+# G-15 again at 4d81c7ae: S4 -> S0
+$ git grep -nE -m 4 pub fn frame_at -- features/domain/studio/src/decode.rs
+features/domain/studio/src/decode.rs:138:    pub fn frame_at(&self, time_ms: u64, size: (u32, u32)) -> Result<Arc<Frame>, DecodeError> {

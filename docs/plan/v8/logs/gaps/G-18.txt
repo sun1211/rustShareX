@@ -25,3 +25,7 @@ features/domain/recording/tests/encoder_fallback.rs:104:    fn write_stdin(&mut 
 features/domain/recording/tests/recorder.rs:43:    fn write_stdin(&mut self, bytes: &[u8]) -> PlatformResult<()> {
 features/domain/tools-video/src/player/mod.rs:5://! around a media element, so the feature set matches: no extra controls. Decoding (FFmpeg `rawvideo` pipe, audio) and
 (exit 0)
+
+# G-18 again at 4d81c7ae: S3 -> S0
+$ git grep -nE -m 4 pub fn export -- features/domain/studio/src/export.rs
+features/domain/studio/src/export.rs:232:pub fn export(
