@@ -1,0 +1,97 @@
+   Compiling xtask v0.0.0 (/Users/tam/sharex-v8/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.77s
+     Running unittests src/main.rs (/Users/tam/sharex-v8-target/debug/build/xtask/34bbec0eee39548d/out/xtask-34bbec0eee39548d)
+
+running 21 tests
+test trace::ports::tests::field_stops_at_the_next_label ... ok
+test trace::ports::tests::rust_card_ids_are_recognised ... ok
+test trace::ids::tests::card_ids_finds_cards_and_ignores_prose ... ok
+test trace::ids::tests::ranges_expand_with_padding ... ok
+test trace::tags::tests::e2e_folder_counts_as_e2e_and_visual_as_visual ... ok
+test trace::tags::tests::brackets_yield_ids_and_flag_ranges ... ok
+test trace::ids::tests::rows_become_items_with_owner_cards ... ok
+test trace::ids::tests::inventory_rows_with_the_card_right_of_the_sources_keep_their_owner ... ok
+test trace::tags::tests::a_running_test_still_earns_coverage ... ok
+test trace::tags::tests::tags_outside_a_test_item_still_count ... ok
+test trace::tags::tests::an_ignored_test_does_not_hide_its_neighbours ... ok
+test trace::tags::tests::ignored_tests_are_still_counted_as_tests ... ok
+test trace::tags::tests::an_ignored_test_earns_no_coverage ... ok
+test trace::tags::tests::ignore_is_found_before_test_and_across_a_wrapped_reason ... ok
+test trace::tests::range_tags_are_refused ... ok
+test trace::tests::e2e_tag_counts_for_the_e2e_side ... ok
+test trace::tests::card_mode_limits_to_the_card ... ok
+test trace::tests::report_mode_does_not_fail_and_todo_cards_are_not_enforced ... ok
+test trace::tests::unknown_studio_id_is_refused ... FAILED
+test trace::tests::enforce_fails_on_a_done_card_without_tests_and_passes_with_them ... ok
+test trace::tests::studio_requirement_is_checked_for_its_card_and_enforced_once_done ... FAILED
+
+failures:
+
+---- trace::tests::unknown_studio_id_is_refused stdout ----
+trace (enforce, unit): 3 ids checked, 0 with gaps
+
+thread 'trace::tests::unknown_studio_id_is_refused' (29773540) panicked at xtask/src/trace/mod.rs:483:53:
+called `Result::unwrap_err()` on an `Ok` value: ()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- trace::tests::studio_requirement_is_checked_for_its_card_and_enforced_once_done stdout ----
+trace (card, unit): 0 ids checked, 0 with gaps
+trace (enforce, unit): 3 ids checked, 0 with gaps
+trace (card, unit): 0 ids checked, 0 with gaps
+
+thread 'trace::tests::studio_requirement_is_checked_for_its_card_and_enforced_once_done' (29773539) panicked at xtask/src/trace/mod.rs:471:57:
+called `Result::unwrap_err()` on an `Ok` value: ()
+
+
+failures:
+    trace::tests::studio_requirement_is_checked_for_its_card_and_enforced_once_done
+    trace::tests::unknown_studio_id_is_refused
+
+test result: FAILED. 19 passed; 2 failed; 0 ignored; 0 measured; 88 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p xtask --bin xtask`
+   Compiling xtask v0.0.0 (/Users/tam/sharex-v8/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.68s
+     Running unittests src/main.rs (/Users/tam/sharex-v8-target/debug/build/xtask/34bbec0eee39548d/out/xtask-34bbec0eee39548d)
+
+running 21 tests
+test trace::ids::tests::card_ids_finds_cards_and_ignores_prose ... ok
+test trace::ports::tests::field_stops_at_the_next_label ... ok
+test trace::ports::tests::rust_card_ids_are_recognised ... ok
+test trace::ids::tests::ranges_expand_with_padding ... ok
+test trace::tags::tests::e2e_folder_counts_as_e2e_and_visual_as_visual ... ok
+test trace::tags::tests::brackets_yield_ids_and_flag_ranges ... ok
+test trace::ids::tests::rows_become_items_with_owner_cards ... ok
+test trace::ids::tests::inventory_rows_with_the_card_right_of_the_sources_keep_their_owner ... ok
+test trace::tags::tests::an_ignored_test_earns_no_coverage ... ok
+test trace::tags::tests::ignored_tests_are_still_counted_as_tests ... ok
+test trace::tags::tests::an_ignored_test_does_not_hide_its_neighbours ... ok
+test trace::tags::tests::tags_outside_a_test_item_still_count ... ok
+test trace::tags::tests::ignore_is_found_before_test_and_across_a_wrapped_reason ... ok
+test trace::tags::tests::a_running_test_still_earns_coverage ... ok
+test trace::tests::range_tags_are_refused ... ok
+test trace::tests::card_mode_limits_to_the_card ... ok
+test trace::tests::e2e_tag_counts_for_the_e2e_side ... ok
+test trace::tests::unknown_studio_id_is_refused ... ok
+test trace::tests::report_mode_does_not_fail_and_todo_cards_are_not_enforced ... ok
+test trace::tests::enforce_fails_on_a_done_card_without_tests_and_passes_with_them ... ok
+test trace::tests::studio_requirement_is_checked_for_its_card_and_enforced_once_done ... FAILED
+
+failures:
+
+---- trace::tests::studio_requirement_is_checked_for_its_card_and_enforced_once_done stdout ----
+trace (card, unit): 1 ids checked, 0 with gaps
+trace (enforce, unit): 4 ids checked, 0 with gaps
+trace (card, unit): 1 ids checked, 0 with gaps
+
+thread 'trace::tests::studio_requirement_is_checked_for_its_card_and_enforced_once_done' (29775662) panicked at xtask/src/trace/mod.rs:497:57:
+called `Result::unwrap_err()` on an `Ok` value: ()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    trace::tests::studio_requirement_is_checked_for_its_card_and_enforced_once_done
+
+test result: FAILED. 20 passed; 1 failed; 0 ignored; 0 measured; 88 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p xtask --bin xtask`

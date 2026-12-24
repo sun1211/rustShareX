@@ -21,3 +21,13 @@ One section per card: what was tested, what was assumed, what is open.
   streams in `screen-720p30-10s.mkv`; the frame at 2 s was viewed and reads `00:00:02.000` / `60`.
 - **Deviation:** the counter comes from `testsrc2`, not `drawtext` (this FFmpeg build does not have that filter).
 - **Open:** nothing.
+
+## P-03 · Scope labels and decisions on record
+
+- **Tested:** two new trace tests red then green (`logs/P-03-red.txt`, `-green.txt`); a renamed tag, an unknown `F-RL-` id and a
+  picture without a licence file each turn a check red (`logs/P-03-breakit.txt`).
+- **Behaviour of the id check:** `trace --card X` needs one tagged test for every requirement of card X, even when a later card
+  shares it. The test may be a unit, E2E or visual one. An id outside `F-RL-*` that has no document row is still ignored: 101
+  such ids exist in older tests.
+- **Assumed:** every decision marked ASSUMED in ADR 0025.
+- **Open:** D7, D11 and D12 wait for the owner. `docs/testing-matrix.md` is written again at C-02.

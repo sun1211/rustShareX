@@ -39,3 +39,4 @@ ADR is drafted by its spike and accepted by the owner before the cards that depe
 | 0022 | Platform trait for the macOS menu bar and Dock menu (`AppMenus`) | plan 08 Q6 | Proposed | R-19 |
 | 0023 | A run's effective task settings travel with its task | v4/03 FR-21 | Proposed | FR-21 |
 | 0024 | The UI stack exists only while a window is wanted (own frame loop) | plan v6 design B, v7 K7-08/K7-09/I7-03 | Accepted; the only loop since D-18 | K7-09 |
+| 0025 | Studio recording: scope label X19, ids `F-RL-*`, decisions D1 to D18 | plan v8 §5.2 | Proposed | v8 P-03 |

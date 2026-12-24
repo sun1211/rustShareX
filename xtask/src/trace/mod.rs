@@ -4,6 +4,7 @@
 
 mod ids;
 pub mod ports;
+mod studio;
 mod tags;
 
 pub use ports::{Card, load_cards, load_statuses};
@@ -86,6 +87,10 @@ fn exemptions(root: &Path) -> Result<(BTreeSet<String>, Vec<String>), String> {
 
 /// What kinds of tests an id demands for the chosen side.
 fn needs(item: &Item, side: &str) -> (bool, bool, bool) {
+    // A Studio requirement asks for one test on any side, checked in `evaluate`.
+    if item.kind == Kind::Studio {
+        return (false, false, false);
+    }
     // Which test sides the id demands for the chosen side.
     let both = side == "both";
     let unit = item.kind != Kind::Screen && (side == "unit" || both);
@@ -117,12 +122,15 @@ fn evaluate(ctx: &Ctx, mode: &str, card: Option<&str>, side: &str) -> Vec<Row> {
     let mut rows = Vec::new();
     // Evaluate every id of the docs.
     for item in items {
-        // Rust cards owning the id through the Ports map.
-        let mut cards: Vec<String> = item
-            .owners
-            .iter()
-            .flat_map(|ts| owner_map.get(ts).cloned().unwrap_or_default())
-            .collect();
+        // Rust cards owning the id through the Ports map; a Studio requirement names its cards directly.
+        let mut cards: Vec<String> = match item.kind {
+            Kind::Studio => item.owners.clone(),
+            Kind::Function | Kind::Scenario | Kind::Screen => item
+                .owners
+                .iter()
+                .flat_map(|ts| owner_map.get(ts).cloned().unwrap_or_default())
+                .collect(),
+        };
         cards.sort();
         cards.dedup();
         // --card limits the report to ids of that card.
@@ -134,6 +142,9 @@ fn evaluate(ctx: &Ctx, mode: &str, card: Option<&str>, side: &str) -> Vec<Row> {
         let enforced = !cards.is_empty()
             // The enforcement rule depends on the run mode.
             && match mode {
+                // Several Studio cards share a requirement; each of them needs a test from its own day on.
+                "card" if item.kind == Kind::Studio => true,
+                "enforce" if item.kind == Kind::Studio => cards.iter().any(done),
                 "card" => cards.iter().all(|c| done(c) || Some(c.as_str()) == card),
                 "enforce" => cards.iter().all(done),
                 _ => false,
@@ -153,6 +164,11 @@ fn evaluate(ctx: &Ctx, mode: &str, card: Option<&str>, side: &str) -> Vec<Row> {
         // A demanded visual side without a tagged file is a gap.
         if need_visual && have.visual.is_empty() {
             missing.push("visual");
+        }
+        // A Studio requirement needs one tagged test of any kind (its plan row says which).
+        if item.kind == Kind::Studio && have.unit.is_empty() && have.e2e.is_empty() && have.visual.is_empty()
+        {
+            missing.push("test");
         }
         rows.push(Row {
             id: item.id.clone(),
@@ -218,7 +234,11 @@ fn check_ports(root: &Path, cards: &[Card], items: &[Item]) -> Result<(), String
     // Ids owned only by dropped cards carry no Rust owner; report them as information.
     let unowned = items
         .iter()
-        .filter(|i| !i.owners.is_empty() && i.owners.iter().all(|o| !owner_map.contains_key(o)))
+        .filter(|i| {
+            i.kind != Kind::Studio
+                && !i.owners.is_empty()
+                && i.owners.iter().all(|o| !owner_map.contains_key(o))
+        })
         .count();
     println!(
         "ports: {} $TS cards, {} owned, {} dropped, {unowned} ids without a Rust owner",
@@ -289,7 +309,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     };
     let side = value(args, "--side").unwrap_or("unit");
     let owner_map = ports::ownership(&cards);
-    let statuses = load_statuses(&root);
+    let mut statuses = load_statuses(&root);
+    statuses.extend(studio::load_statuses(&root));
     let scan = tags::scan(&root)?;
     let (exempt, mut errors) = exemptions(&root)?;
     let ctx = Ctx {
@@ -312,6 +333,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
             .ranges
             .iter()
             .map(|r| format!("range tag {r}; tag exact ids instead")),
+    );
+    // A Studio tag without a requirement row is a typo that would otherwise pass unseen.
+    errors.extend(
+        ctx.scan
+            .tags
+            .keys()
+            .filter(|id| id.starts_with("F-RL-") && !ctx.items.iter().any(|i| &i.id == *id))
+            .map(|id| format!("unknown id {id}")),
     );
     let gaps: Vec<&Row> = rows
         .iter()
@@ -433,5 +462,55 @@ mod tests {
         let root = repo("card", "in-progress", "crates/x/src/lib.rs", "");
         assert!(run(&args(&root, &["--card", "R1-01"])).is_err());
         assert!(run(&args(&root, &["--card", "R9-99"])).is_ok());
+    }
+
+    /// Builds a repository whose plan v8 has one requirement owned by card K-01, plus one tagged test.
+    fn studio_repo(tag: &str, state: &str, test_id: &str) -> PathBuf {
+        // The tiny migration repository first, then the three plan v8 files.
+        let body = format!("/// Covers: [{test_id}]\n#[test]\nfn t() {{}}\n");
+        let root = repo(tag, "todo", "libs/x/tests/a.rs", &body);
+        let plan = root.join("docs/plan/v8");
+        std::fs::create_dir_all(&plan).unwrap();
+        std::fs::write(
+            plan.join("REQUIREMENTS.md"),
+            "| RL-REC-01 | text | s | FUNC | E |\n",
+        )
+        .unwrap();
+        std::fs::write(
+            plan.join("PLAN.md"),
+            "#### K-01 · Thing\n- **Req:** RL-REC-01 (part), RL-REC-02..03 · G-01\n#### U-01 · Later\n- **Req:** RL-REC-01\n",
+        )
+        .unwrap();
+        std::fs::write(
+            plan.join("TASKS.md"),
+            format!("| K-01 | Thing | RL-REC-01 | — | libs/x | {state} | 1 | | | | |\n"),
+        )
+        .unwrap();
+        root
+    }
+
+    #[test]
+    fn studio_requirement_is_checked_for_its_card_and_enforced_once_done() {
+        // Criterion (v8 T-P03-1): a test tagged F-RL-REC-01 covers requirement RL-REC-01 of card K-01.
+        let good = studio_repo("rl-good", "DONE", "F-RL-REC-01");
+        assert!(run(&args(&good, &["--card", "K-01"])).is_ok());
+        assert!(run(&args(&good, &["--enforce"])).is_ok());
+        // Without the tag the same card fails, and so does the enforcement of a done card.
+        let bad = studio_repo("rl-bad", "DONE", "F-AAA-01");
+        let err = run(&args(&bad, &["--card", "K-01"])).unwrap_err();
+        assert!(err.contains("F-RL-REC-01 missing test"), "{err}");
+        assert!(run(&args(&bad, &["--enforce"])).is_err());
+        // Card U-01 also owns the requirement and is still open: K-01 needs its test all the same.
+        // A card that is not done is not enforced.
+        let open = studio_repo("rl-open", "NOT STARTED", "F-AAA-01");
+        assert!(run(&args(&open, &["--enforce"])).is_ok());
+    }
+
+    #[test]
+    fn unknown_studio_id_is_refused() {
+        // Criterion: a tag in the Studio namespace that names no requirement is a typo, not coverage.
+        let root = studio_repo("rl-typo", "NOT STARTED", "F-RL-REC-99");
+        let err = run(&args(&root, &["--enforce"])).unwrap_err();
+        assert!(err.contains("unknown id F-RL-REC-99"), "{err}");
     }
 }

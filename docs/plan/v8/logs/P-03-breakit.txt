@@ -1,0 +1,13 @@
+# break-it 1: tag renamed to F-XX-REC-01
+trace (card, unit): 1 ids checked, 1 with gaps
+  F-RL-AP-09 (P-03): missing test
+xtask trace: F-RL-AP-09 missing test
+# break-it 2: tag renamed to F-RL-REC-99
+trace (card, unit): 1 ids checked, 1 with gaps
+  F-RL-AP-09 (P-03): missing test
+xtask trace: unknown id F-RL-REC-99
+  F-RL-AP-09 missing test
+# break-it 3: a picture without a licence file
+test every_folder_with_shipped_art_has_its_licence_file ... FAILED
+art without a licence file: ["/Users/tam/sharex-v8/crates/ui-kit/../../libs/geometry/art"]
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s

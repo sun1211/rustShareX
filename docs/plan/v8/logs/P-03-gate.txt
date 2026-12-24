@@ -1,0 +1,17 @@
+ok: cargo fmt --all -- --check
+ok: cargo clippy --workspace --all-targets -- -D warnings
+ok: cargo xtask orig-check
+ok: cargo xtask layers
+ok: cargo xtask boundaries
+ok: cargo xtask contracts
+ok: cargo xtask duplicates
+ok: cargo xtask comments
+ok: cargo xtask ui-rule
+ok: cargo xtask settings-readers
+ok: cargo xtask resource-rules
+ok: cargo xtask i18n
+ok: cargo xtask deny
+ok: cargo xtask trace --check-ports
+ok: cargo xtask trace --enforce
+ok: cargo xtask status --check
+ok: cargo xtask fixtures --check

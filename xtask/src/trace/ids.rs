@@ -13,6 +13,8 @@ pub enum Kind {
     Scenario,
     /// Screen id of the design index (`S-…`).
     Screen,
+    /// Requirement of plan v8 (`F-RL-…`).
+    Studio,
 }
 
 /// One traceable id with the `$TS` cards that own it.
@@ -22,7 +24,7 @@ pub struct Item {
     pub id: String,
     /// Source kind.
     pub kind: Kind,
-    /// `$TS` owner cards (unit and E2E columns).
+    /// `$TS` owner cards (unit and E2E columns); the plan v8 cards for a Studio requirement.
     pub owners: Vec<String>,
 }
 
@@ -71,7 +73,7 @@ pub fn card_ids(text: &str) -> Vec<String> {
 }
 
 /// Splits a markdown table row into trimmed cells (without the empty edge cells).
-fn cells(line: &str) -> Vec<&str> {
+pub fn cells(line: &str) -> Vec<&str> {
     let trimmed = line.trim();
     // Only table rows have a leading pipe.
     if !trimmed.starts_with('|') {
@@ -85,7 +87,7 @@ fn id_matches(cell: &str, kind: Kind) -> bool {
     let plain = cell.trim_matches('`');
     // Each kind has its own prefix and a numeric tail (screens end in a number too).
     let prefix_ok = match kind {
-        Kind::Function => plain.starts_with("F-"),
+        Kind::Function | Kind::Studio => plain.starts_with("F-"),
         Kind::Scenario => plain.starts_with("FS-"),
         Kind::Screen => plain.starts_with("S-"),
     };
@@ -94,7 +96,7 @@ fn id_matches(cell: &str, kind: Kind) -> bool {
 }
 
 /// Expands `F-PIPE-04..25` into `F-PIPE-04 … F-PIPE-25`, keeping the zero padding; other ids stand alone.
-fn expand(id: &str) -> Vec<String> {
+pub fn expand(id: &str) -> Vec<String> {
     // No `..` means a single id.
     let Some((head, last)) = id.split_once("..") else {
         return vec![id.to_owned()];
@@ -162,7 +164,7 @@ fn parse_file(path: &Path, kind: Kind, owner_cols: &[usize]) -> Result<Vec<Item>
     Ok(items)
 }
 
-/// Every item of the repository docs: inventory (F), `docs/flow/*.md` (FS) and the design index (S).
+/// Every item of the repository docs: inventory (F), `docs/flow/*.md` (FS), the design index (S) and plan v8 (F-RL).
 pub fn load(root: &Path) -> Result<Vec<Item>, String> {
     let mut items = parse_file(
         &root.join("docs/review/sharex-functionality-inventory.md"),
@@ -187,6 +189,7 @@ pub fn load(root: &Path) -> Result<Vec<Item>, String> {
         Kind::Screen,
         &[3, 4],
     )?);
+    items.extend(super::studio::load(root));
     Ok(items)
 }
 
