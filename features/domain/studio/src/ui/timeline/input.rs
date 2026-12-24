@@ -5,6 +5,7 @@ use super::{TimelineData, TimelineState, seek_to};
 use crate::edit::EditOp;
 use crate::timeline_model::{Block, Drag, Row, Scale, add_op, drag_op, hit, total_of};
 use crate::ui::StudioCmd;
+use crate::ui::clips::ClipPath;
 use egui::{CursorIcon, Id, Rect, Response, Sense, Ui};
 use serde_json::{Value, json};
 use sx_studio_model::Selection;
@@ -150,4 +151,18 @@ pub(super) fn ask_drag(
     state.drag = None;
     out.extend(op.as_ref().map(edit));
     op
+}
+
+/// A recording that was dragged here from the clips panel is put at the time under the pointer.
+pub fn take_clip(ui: &Ui, scale: &Scale, place: Rect) -> Option<StudioCmd> {
+    let ctx = ui.ctx();
+    let (released, at) = ui.input(|input| (input.pointer.any_released(), input.pointer.interact_pos()));
+    // Only where it is let go on the timeline
+    let at = at.filter(|at| released && place.contains(*at))?;
+    let clip = egui::DragAndDrop::take_payload::<ClipPath>(ctx)?;
+    let time = scale.time_at(f64::from(at.x - place.left())).max(0);
+    Some(StudioCmd::new(
+        "studio.insert",
+        json!({ "path": clip.0, "at": time }),
+    ))
 }

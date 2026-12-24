@@ -1,0 +1,8 @@
+--- broken on purpose: the order ignores its direction (features/domain/studio/src/library_model.rs)
+--- command: cargo test -p sx-feature-studio --all-features --test library
+test every_order_goes_both_ways ... FAILED
+features/domain/studio/tests/library.rs:238:9:
+assertion `left == right` failed: Recent
+  left: ("Agb", "Agb")
+ right: ("Agb", "bgA")
+passed 6, failed 1

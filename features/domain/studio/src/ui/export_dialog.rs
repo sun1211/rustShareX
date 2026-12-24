@@ -330,9 +330,14 @@ fn render_done(ui: &mut Ui, look: &Look<'_>, shared: &ExportShared) {
     render_outcome(ui, look, "s-stu-18-done", ("studio-export-done", &name));
     // Only a GIF that should become smaller has this line
     if let Some(shrunk) = shrunk {
-        let response = ui.label(get_shrunk_text(look, shrunk));
-        sx_ui_kit::a11y::annotate(ui.ctx(), &response, "s-stu-18-shrunk");
+        render_shrunk(ui, look, shrunk);
     }
+}
+
+/// What the smaller GIF saved.
+fn render_shrunk(ui: &mut Ui, look: &Look<'_>, shrunk: Shrunk) {
+    let response = ui.label(get_shrunk_text(look, shrunk));
+    sx_ui_kit::a11y::annotate(ui.ctx(), &response, "s-stu-18-shrunk");
 }
 
 /// Why there is no file.

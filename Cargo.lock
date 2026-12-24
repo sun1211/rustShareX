@@ -7517,6 +7517,7 @@ dependencies = [
  "sx-cursor-telemetry",
  "sx-feature-studio",
  "sx-ffmpeg",
+ "sx-geometry",
  "sx-hotkeys-model",
  "sx-kernel",
  "sx-pipeline-plan",

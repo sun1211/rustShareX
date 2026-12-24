@@ -287,6 +287,7 @@ pub fn render_timeline(
             render_rows(ui, look, data, state, &scale, &mut out);
         });
     });
+    out.extend(input::take_clip(ui, &scale, place));
     // The playhead goes over everything
     let lane = Rect::from_min_max(place.min, pos2(axis.right(), place.bottom()));
     render_playhead(ui, look, &scale, data.position_ms, lane);

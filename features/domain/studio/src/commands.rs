@@ -5,6 +5,7 @@ use crate::hub::StudioHub;
 use crate::insert::Combined;
 use crate::jobs::{ExportShared, ExportStatus};
 use crate::kept::Kept;
+use crate::library::{LibraryEnv, LibraryState, remember, scan};
 use crate::open::{display_name, is_fresh, is_project, read_project};
 use crate::presets::PresetStore;
 use crate::project::{FileState, Leave, leave};
@@ -136,6 +137,8 @@ pub struct StudioState {
     pub exporting: bool,
     /// What it offers first.
     pub export_prefs: ExportPrefs,
+    /// Projects and recordings.
+    pub library: LibraryState,
     /// The marked times of the timeline.
     pub marks: Vec<i64>,
     /// The keys of the editor.
@@ -180,6 +183,8 @@ pub struct StudioEnv {
     pub(crate) desktop: Option<Desktop>,
     /// The folder the project dialogs begin with.
     pub(crate) projects: Option<PathBuf>,
+    /// The files of the library.
+    pub(crate) library: LibraryEnv,
 }
 
 /// What the Studio asks of the desktop.
@@ -209,7 +214,7 @@ impl StudioEnv {
     pub fn new(
         hub: Arc<StudioHub>,
         (presets, shortcuts, choices): (PresetStore, Kept<EditorShortcuts>, ChoiceStore),
-        (desktop, projects): (Option<Desktop>, Option<PathBuf>),
+        (desktop, projects, library): (Option<Desktop>, Option<PathBuf>, LibraryEnv),
     ) -> Self {
         Self {
             export: Arc::clone(&hub.export),
@@ -219,6 +224,7 @@ impl StudioEnv {
             choices,
             desktop,
             projects,
+            library,
             found: Arc::default(),
             history: Arc::default(),
             combined: Arc::default(),
@@ -329,6 +335,7 @@ impl Command for Open {
                 export: s.export,
                 shortcuts: Arc::clone(&s.shortcuts),
                 export_prefs: s.export_prefs,
+                library: std::mem::take(&mut s.library),
                 copied: s.copied.take(),
                 // The pill has done its work when the editor or Home opens
                 hud: HudState {
@@ -346,9 +353,9 @@ impl Command for Open {
             };
             s.opens
         })?;
-        // Home needs nothing from the disk
+        // Home shows the library
         let Some(path) = path else {
-            return Ok(());
+            return scan(ctx);
         };
         let config = ctx.read::<AppConfigView>().ok();
         let chosen = config.and_then(chosen_ffmpeg);
@@ -364,6 +371,7 @@ impl Command for Open {
                 env.presets.load(&*env.hub.fs);
                 env.shortcuts.load(&*env.hub.fs);
                 env.choices.load(&*env.hub.fs);
+                env.library.shelf.load(&*env.hub.fs);
                 let result = env.read(&path, chosen.as_deref(), auto_zoom);
                 *env.found.lock().unwrap_or_else(PoisonError::into_inner) = Some(Found { run, result });
                 CommandRequest {
@@ -545,7 +553,13 @@ impl Command for Done {
                 s.project = Some(project);
             }
             Err(why) => s.status = why,
-        })
+        })?;
+        // A project that opened is the newest one
+        if ctx.read::<StudioState>()?.status == StudioStatus::Ready {
+            remember(ctx)
+        } else {
+            Ok(())
+        }
     }
 }
 
@@ -622,8 +636,9 @@ impl Command for PickTool {
     fn run(ctx: &mut Ctx, p: ToolParams) -> Result<(), CommandError> {
         ctx.write::<StudioState, _>(|s| {
             s.tool = p.tool;
-            // The inspector of a selected block would hide that of the tool
+            // The clips panel or the inspector of a selected block would hide that of the tool
             s.selection = Selection::default();
+            s.library.clips = false;
         })
     }
 }

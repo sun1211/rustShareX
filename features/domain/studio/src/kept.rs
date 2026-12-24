@@ -14,6 +14,10 @@ pub trait Stored: Clone + Default {
     fn read(text: &str) -> Self;
     /// Its text.
     fn text(&self) -> String;
+    /// The value before there is a file.
+    fn first() -> Self {
+        Self::default()
+    }
 }
 
 impl Stored for StylePresets {
@@ -63,8 +67,7 @@ impl<T: Stored> Kept<T> {
     pub(crate) fn load(&self, fs: &dyn FileSystem) {
         let text = self.file.as_deref().and_then(|file| fs.read(file).ok());
         self.lock().get_or_insert_with(|| {
-            text.map(|text| T::read(&String::from_utf8_lossy(&text)))
-                .unwrap_or_default()
+            text.map_or_else(T::first, |text| T::read(&String::from_utf8_lossy(&text)))
         });
     }
 

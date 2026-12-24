@@ -48,6 +48,8 @@ fn window(status: StudioStatus) -> Harness<'static, Rig> {
                     size: (1280, 720),
                     sounds: &[],
                     export: &s.export,
+                    library: &sx_feature_studio::library::LibraryShared::default(),
+                    now_ms: 0,
                 };
                 let asked = render_window(ui, &look, &s.state, &shown, &mut s.parts);
                 s.cmds.extend(asked);

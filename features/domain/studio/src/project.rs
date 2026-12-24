@@ -5,6 +5,7 @@
 use crate::commands::{NoParams, StudioEnv, StudioState, StudioStatus, chosen_ffmpeg};
 use crate::files::{FileUse, length_of};
 use crate::hub::StudioHub;
+use crate::library::{keep_picture, plan_picture, remember};
 use crate::open::{PROJECT, display_name, is_project};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -306,6 +307,7 @@ impl Command for SaveTo {
             // The new file holds nothing yet, whatever the old one does
             s.file.saved = Some(Arc::default());
         })?;
+        remember(ctx)?;
         begin_write(ctx)
     }
 }
@@ -348,6 +350,10 @@ impl Command for Saved {
                 s.file.saved = written;
             }
         })?;
+        // The card of the project shows what was saved
+        if p.ok {
+            plan_picture(ctx);
+        }
         let state = ctx.read::<StudioState>()?;
         // Nobody waits: the next tick takes what is left, also after a failure
         if state.file.leaving.is_none() {
@@ -378,6 +384,8 @@ pub(crate) fn leave(ctx: &mut Ctx, to: Leave) -> Result<(), CommandError> {
 
 /// Goes where the user wanted to go. The project is saved or given up.
 fn finish_leaving(ctx: &mut Ctx) -> Result<(), CommandError> {
+    // The preview is gone after this
+    keep_picture(ctx)?;
     let to = ctx.write::<StudioState, _>(|s| {
         s.file.asking = false;
         // Nothing is held back any more

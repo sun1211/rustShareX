@@ -584,3 +584,106 @@ fn a_moved_recording_is_asked_for() {
     )
     .unwrap();
 }
+
+/// Puts a copy of the fixture recording into the folder of the recordings.
+fn record(s: &Session, name: &str) -> PathBuf {
+    let folder = s.personal_folder.join("Documents/ShareX/Screenshots");
+    std::fs::create_dir_all(&folder).unwrap();
+    // The recorder writes there, too
+    let path = folder.join(name);
+    std::fs::copy(fixture("screen-720p30-10s.mkv"), &path).unwrap();
+    path
+}
+
+/// E-U43-3 (and E-U40): Home shows the projects of the folder as cards; a click opens one, which is then the first of the recent ones and has a
+/// picture beside it. Covers: [F-RL-AP-03][F-RL-AP-04]
+#[test]
+fn a_card_of_home_opens_its_project() {
+    run_test(
+        &APP,
+        &options(env!("CARGO_BIN_EXE_sharex-desktop")),
+        "studio_editor",
+        "home",
+        |s| {
+            let folder = s.personal_folder.join("StudioProjects");
+            std::fs::create_dir_all(&folder).unwrap();
+            let video = record(s, "home.mkv");
+            // Two projects over one recording
+            for name in ["Alps", "Baltic"] {
+                let project = json!({ "version": 1, "projectId": name, "videoPath": video, "editor": {} });
+                std::fs::write(folder.join(format!("{name}.sxstudio")), project.to_string()).unwrap();
+            }
+            trigger_job(&mut s.client, "studio.open", json!({}))?;
+            let _ = discard_changes(s);
+            wait_for(Duration::from_secs(20), "Home", || {
+                label(s, WINDOW, "s-stu-19-search")
+            })?;
+            click(s, "s-stu-19-search")?;
+            s.client
+                .call("ui.text", json!({ "viewport": WINDOW, "text": "alp" }))?;
+            wait_for(Duration::from_secs(20), "one card", || {
+                let first = label(s, WINDOW, "s-stu-19-card-0")?;
+                (first == "Alps" && label(s, WINDOW, "s-stu-19-card-1").is_none()).then_some(())
+            })?;
+            // A click opens the project of the card
+            click(s, "s-stu-19-card-0")?;
+            wait_for(Duration::from_secs(20), "the editor", || {
+                let ready = studio(s).ok()?["previewMs"] == 0;
+                (ready && label(s, WINDOW, "s-stu-name")? == "Alps").then_some(())
+            })?;
+            // Leaving writes the picture
+            trigger_job(&mut s.client, "studio.open", json!({}))?;
+            let _ = discard_changes(s);
+            click(s, "s-stu-file")?;
+            wait_for(Duration::from_secs(10), "the recent project", || {
+                label(s, WINDOW, "s-stu-file-recent-0").filter(|name| name == "Alps")
+            })?;
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// E-U44-3: the search of the clips panel filters by name, + inserts the recording at the playhead, and a removed one comes back with Undo.
+/// Covers: [F-RL-AP-05][F-RL-TL-06]
+#[test]
+fn the_clips_panel_finds_inserts_and_removes() {
+    run_test(
+        &APP,
+        &options(env!("CARGO_BIN_EXE_sharex-desktop")),
+        "studio_editor",
+        "clips",
+        |s| {
+            // Two recordings beside the open one
+            let first = record(s, "clip-harbour.mkv");
+            record(s, "clip-forest.mkv");
+            open(s, "clips")?;
+            click(s, "s-stu-clips")?;
+            wait_for(Duration::from_secs(20), "the recordings", || {
+                label(s, WINDOW, "s-stu-20-clip-1")
+            })?;
+            click(s, "s-stu-20-search")?;
+            s.client
+                .call("ui.text", json!({ "viewport": WINDOW, "text": "HARB" }))?;
+            wait_for(Duration::from_secs(10), "one recording", || {
+                let name = label(s, WINDOW, "s-stu-20-clip-0")?;
+                (name == "clip-harbour.mkv" && label(s, WINDOW, "s-stu-20-clip-1").is_none()).then_some(())
+            })?;
+            click(s, "s-stu-20-add-0")?;
+            wait_for(Duration::from_secs(30), "the inserted clip", || {
+                (blocks(s, "clip").ok()?.len() == 2).then_some(())
+            })?;
+            // The file goes from its folder and comes back
+            click(s, "s-stu-20-tick-0")?;
+            click(s, "s-stu-20-remove")?;
+            wait_for(Duration::from_secs(10), "the removal", || {
+                (!first.exists()).then_some(())
+            })?;
+            wait_for(Duration::from_secs(10), "Undo", || {
+                click(s, "s-stu-20-undo").ok()?;
+                first.exists().then_some(())
+            })
+        },
+    )
+    .unwrap();
+}

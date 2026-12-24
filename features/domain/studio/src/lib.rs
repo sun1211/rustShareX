@@ -18,6 +18,8 @@ pub mod hud_model;
 pub mod insert;
 pub mod jobs;
 pub mod kept;
+pub mod library;
+pub mod library_model;
 pub mod open;
 pub mod presets;
 pub mod project;
@@ -38,6 +40,7 @@ use commands::{Desktop, StudioEnv};
 use export_choices::{ChoiceStore, EXPORT_FILE};
 use hub::StudioHub;
 use kept::Kept;
+use library::{LIBRARY_FILE, LibraryEnv, STILLS};
 use presets::{PRESETS_FILE, PresetStore};
 use project::PROJECTS;
 use shortcuts::SHORTCUTS_FILE;
@@ -57,6 +60,7 @@ pub struct Studio {
     choices: ChoiceStore,
     desktop: Option<Desktop>,
     projects: Option<PathBuf>,
+    library: LibraryEnv,
 }
 
 impl Studio {
@@ -69,6 +73,7 @@ impl Studio {
             choices: Kept::default(),
             desktop: None,
             projects: None,
+            library: LibraryEnv::default(),
         }
     }
 
@@ -87,6 +92,15 @@ impl Studio {
         self.shortcuts = Kept::new(folder.join(SHORTCUTS_FILE));
         self.choices = Kept::new(folder.join(EXPORT_FILE));
         self.projects = Some(folder.join(PROJECTS));
+        self.library.shelf = Kept::new(folder.join(LIBRARY_FILE));
+        self.library.stills = Some(folder.join(STILLS));
+        self
+    }
+
+    /// Shows the recordings of this folder.
+    #[must_use]
+    pub fn with_recordings(mut self, folder: PathBuf) -> Self {
+        self.library.recordings = Some(folder);
         self
     }
 }
@@ -107,7 +121,7 @@ impl Feature for Studio {
     fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
         // The environment and the state first, the commands read both
         let kept = (self.presets.clone(), self.shortcuts.clone(), self.choices.clone());
-        let desktop = (self.desktop.clone(), self.projects.clone());
+        let desktop = (self.desktop.clone(), self.projects.clone(), self.library.clone());
         let env = StudioEnv::new(Arc::clone(&self.hub), kept, desktop);
         ins.slice(false, env)?;
         ins.slice(true, StudioState::default())?;
@@ -122,6 +136,7 @@ impl Feature for Studio {
         project::install(ins)?;
         shortcuts::install(ins)?;
         export_choices::install(ins)?;
+        library::install(ins)?;
         jobs::install(ins)
     }
 }

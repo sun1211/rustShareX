@@ -241,6 +241,8 @@ pub fn all_with(
                     .unwrap_or_else(|| studio_hub(platform, cfg.os, cfg.arch, &cfg.path_env)),
             )
             .with_personal_folder(&personal)
+            // Where the recorder writes to, as the recovery reads it
+            .with_recordings(platform.paths.documents().join("ShareX").join("Screenshots"))
             .with_desktop(Desktop {
                 dialogs: Arc::clone(&platform.dialogs),
                 launcher: Arc::clone(&platform.launcher),

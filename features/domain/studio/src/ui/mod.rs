@@ -1,8 +1,10 @@
 //! The egui windows of the Studio: the pill (S-STU-01), the camera (S-STU-04), Home and the editor (S-STU-10), its preview and transport (S-STU-12). Every branch is one
 //! `render_*` call (convention §8).
 
+pub mod clips;
 pub mod crop;
 pub mod export_dialog;
+pub mod home;
 pub mod hud;
 pub mod inspectors;
 pub mod keys;

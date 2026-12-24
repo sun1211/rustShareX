@@ -19,6 +19,7 @@ sx-codecs = { path = "../../../libs/codecs", version = "0.0.0" }
 sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
 sx-cursor-telemetry = { path = "../../../libs/cursor-telemetry", version = "0.0.0" }
 sx-ffmpeg = { path = "../../../libs/ffmpeg", version = "0.0.0" }
+sx-geometry = { path = "../../../libs/geometry", version = "0.0.0" }
 sx-hotkeys-model = { path = "../../../libs/hotkeys-model", version = "0.0.0" }
 sx-kernel = { path = "../../../crates/kernel", version = "0.0.0" }
 sx-pipeline-plan = { path = "../../../libs/pipeline-plan", version = "0.0.0" }

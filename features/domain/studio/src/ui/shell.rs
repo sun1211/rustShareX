@@ -1,7 +1,9 @@
 //! The window (S-STU-10): the header, the icon rail with its inspector, the preview and the transport; or Home.
 
+use super::clips::{ClipsData, ClipsState, render_clips};
 use super::crop::{CropState, render_crop_panel, render_crop_stage};
 use super::export_dialog::{ExportSource, render_export};
+use super::home::{CardPictures, HomeData, HomeState, render_home};
 use super::inspectors::{InspectorState, render_inspector};
 use super::keys::{KeyTarget, get_key_commands};
 use super::menus::{AddTarget, get_project_keys, render_help, render_project_menu};
@@ -13,6 +15,7 @@ use super::transport::{Playhead, render_transport};
 use super::{Look, StudioCmd};
 use crate::hub::StudioHub;
 use crate::jobs::ExportShared;
+use crate::library::{LibraryShared, LibraryState};
 use crate::timeline_model::total_of;
 use crate::{StudioState, StudioStatus, Tool};
 use egui::{Align, Layout, Rect, RichText, Stroke, Ui, UiBuilder, pos2, vec2};
@@ -31,7 +34,7 @@ use sx_ui_kit::widgets::{ButtonSpec, ButtonVariant, IconButtonSpec, button_ex, i
 /// Height of the header.
 const HEADER: f32 = 50.0;
 /// Width of the buttons at the end of the header.
-const HEADER_END: f32 = 230.0;
+const HEADER_END: f32 = 270.0;
 /// Width of the icon rail.
 const RAIL: f32 = 50.0;
 /// Width of the inspector.
@@ -137,6 +140,22 @@ fn render_header_end(ui: &mut Ui, look: &Look<'_>, state: &StudioState, out: &mu
     }
     ui.add_space(SPACE_4);
     out.extend(render_help(ui, look));
+    let spec = IconButtonSpec {
+        id: "s-stu-clips",
+        icon: Icon::Film,
+        label: &look.i18n.tr("studio-clips"),
+        shortcut: None,
+        variant: ButtonVariant::Ghost,
+        active: state.library.clips,
+        enabled: state.project.is_some(),
+    };
+    // The panel takes the place of the inspector
+    if icon_button(ui, look.theme, &spec).clicked() {
+        out.push(StudioCmd::new(
+            "studio.clips",
+            json!({ "open": !state.library.clips }),
+        ));
+    }
     // Only an open recording has steps
     for (id, icon, key, enabled, command) in [
         (
@@ -169,7 +188,8 @@ fn render_header_end(ui: &mut Ui, look: &Look<'_>, state: &StudioState, out: &mu
 }
 
 /// Home, the project menu and the name of the recording.
-fn render_header(ui: &mut Ui, look: &Look<'_>, (name, is_open): (&str, bool), out: &mut Vec<StudioCmd>) {
+fn render_header(ui: &mut Ui, look: &Look<'_>, state: &StudioState, is_open: bool, out: &mut Vec<StudioCmd>) {
+    let name = &state.name;
     ui.add_space(SPACE_8);
     let spec = IconButtonSpec {
         id: "s-stu-home",
@@ -185,7 +205,12 @@ fn render_header(ui: &mut Ui, look: &Look<'_>, (name, is_open): (&str, bool), ou
         out.push(StudioCmd::new("studio.open", json!({})));
     }
     ui.add_space(SPACE_4);
-    out.extend(render_project_menu(ui, look, is_open));
+    out.extend(render_project_menu(
+        ui,
+        look,
+        is_open,
+        &state.library.shelf.recent,
+    ));
     ui.add_space(SPACE_10);
     let title = RichText::new(name)
         .family(sx_ui_kit::fonts::weight_family(600))
@@ -297,7 +322,7 @@ fn render_scene(
     look: &Look<'_>,
     (state, project): (&StudioState, &Arc<Project>),
     shown: &Shown<'_>,
-    (inspector, places): (&mut InspectorState, &Places),
+    (parts, places): (&mut Parts, &Places),
     out: &mut Vec<StudioCmd>,
 ) {
     show_in(
@@ -305,10 +330,44 @@ fn render_scene(
         places.inspector.shrink(SPACE_12),
         Layout::top_down(Align::Min),
         |ui| {
-            render_inspector(ui, look, (state, project, shown.sounds), inspector, out);
+            render_side(ui, look, (state, project), shown, parts, out);
         },
     );
     render_preview(ui, look, shown.texture, places.preview);
+}
+
+/// The clips panel or the inspector.
+fn render_side(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    (state, project): (&StudioState, &Arc<Project>),
+    shown: &Shown<'_>,
+    parts: &mut Parts,
+    out: &mut Vec<StudioCmd>,
+) {
+    let data = ClipsData {
+        library: &state.library,
+        shared: shown.library,
+        at: get_time(shown.head),
+    };
+    // One of them at a time
+    if state.library.clips {
+        out.extend(render_clips(
+            ui,
+            look,
+            &data,
+            &mut parts.clips,
+            &mut parts.pictures,
+        ));
+    } else {
+        render_inspector(
+            ui,
+            look,
+            (state, project, shown.sounds),
+            &mut parts.inspector,
+            out,
+        );
+    }
 }
 
 /// The timeline under everything else.
@@ -342,6 +401,10 @@ pub struct Shown<'a> {
     pub sounds: &'a [String],
     /// The running or the last export.
     pub export: &'a ExportShared,
+    /// The pictures of the library.
+    pub library: &'a LibraryShared,
+    /// Milliseconds since 1970.
+    pub now_ms: u64,
 }
 
 /// What the parts of the window keep between frames.
@@ -353,6 +416,12 @@ pub struct Parts {
     pub inspector: InspectorState,
     /// The list of the keys.
     pub keys: KeysState,
+    /// The clips panel.
+    pub clips: ClipsState,
+    /// Home.
+    pub home: HomeState,
+    /// The pictures of both.
+    pub pictures: CardPictures,
 }
 
 /// Everything an open recording has.
@@ -383,12 +452,11 @@ fn render_project(
     out: &mut Vec<StudioCmd>,
 ) {
     let editor = &project.editor;
-    let inspector = &mut parts.inspector;
     // The crop editor takes the place of the scene
     if state.cropping {
-        render_crop(ui, look, editor, shown, (&mut inspector.crop, places), out);
+        render_crop(ui, look, editor, shown, (&mut parts.inspector.crop, places), out);
     } else {
-        render_scene(ui, look, (state, project), shown, (inspector, places), out);
+        render_scene(ui, look, (state, project), shown, (parts, places), out);
     }
     // Over everything, and before the keys of the editor
     if state.keys_open {
@@ -396,14 +464,7 @@ fn render_project(
     }
     // The same for the export
     if state.exporting {
-        let source = ExportSource {
-            project,
-            size: shown.size,
-            source_ms: shown.source_ms,
-            has_sound: !shown.sounds.is_empty(),
-            shared: shown.export,
-        };
-        out.extend(render_export(ui, look, state, &source));
+        render_export_dialog(ui, look, (state, project), shown, out);
     }
     let total = total_of(editor, shown.source_ms);
     render_row(ui, look, shown.head, (editor, total), places.transport, out);
@@ -415,6 +476,40 @@ fn render_project(
         (&mut parts.timeline, places),
         out,
     );
+}
+
+/// The export dialog over the editor.
+fn render_export_dialog(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    (state, project): (&StudioState, &Arc<Project>),
+    shown: &Shown<'_>,
+    out: &mut Vec<StudioCmd>,
+) {
+    let source = ExportSource {
+        project,
+        size: shown.size,
+        source_ms: shown.source_ms,
+        has_sound: !shown.sounds.is_empty(),
+        shared: shown.export,
+    };
+    out.extend(render_export(ui, look, state, &source));
+}
+
+/// Home below the header.
+fn render_library(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    library: &LibraryState,
+    shown: &Shown<'_>,
+    (parts, place): (&mut Parts, Rect),
+) -> Vec<StudioCmd> {
+    let data = HomeData {
+        library,
+        shared: shown.library,
+        now_ms: shown.now_ms,
+    };
+    render_home(ui, look, &data, (&mut parts.home, &mut parts.pictures), place)
 }
 
 /// The timeline and the keys that change it.
@@ -467,7 +562,7 @@ pub fn render_window(
     ui.painter().rect_filled(window, 0.0, palette.bg_app);
     ui.painter().rect_filled(places.header, 0.0, palette.bg_toolbar);
     show_in(ui, places.header, Layout::left_to_right(Align::Center), |ui| {
-        render_header(ui, look, (&state.name, open.is_some()), &mut out);
+        render_header(ui, look, state, open.is_some(), &mut out);
     });
     let end = places.header.with_min_x(places.header.right() - HEADER_END);
     show_in(ui, end, Layout::right_to_left(Align::Center), |ui| {
@@ -476,13 +571,15 @@ pub fn render_window(
     let below = places.rail.union(places.preview).union(places.transport);
     // Only an open recording has tools
     match state.status {
-        StudioStatus::Home => render_message(
-            ui,
-            look,
-            Icon::Clapperboard,
-            &look.i18n.tr("studio-home-text"),
-            below,
-        ),
+        StudioStatus::Home => {
+            out.extend(render_library(
+                ui,
+                look,
+                &state.library,
+                shown,
+                (parts, window.with_min_y(places.header.bottom())),
+            ));
+        }
         StudioStatus::Loading => {
             render_message(ui, look, Icon::Loader, &look.i18n.tr("studio-loading"), below);
         }
@@ -509,6 +606,13 @@ fn send_title(ctx: &egui::Context, title: String) {
     if shown.as_ref() != Some(&title) {
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
     }
+}
+
+/// Milliseconds since 1970.
+fn get_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| u64::try_from(since.as_millis()).unwrap_or(u64::MAX))
 }
 
 /// The shell content of the window.
@@ -640,6 +744,8 @@ impl WindowContent for StudioWindow {
             size,
             sounds: &sounds,
             export: &self.hub.export,
+            library: &self.hub.library,
+            now_ms: get_now(),
         };
         // What the commands had to say becomes a toast
         if let Some(text) = self.told.get_news(&state) {
@@ -667,6 +773,9 @@ impl WindowContent for StudioWindow {
     /// The window has been closed for a while: the recording and its pictures go.
     fn on_release(&mut self, _ctx: &egui::Context) {
         self.texture.release();
+        // The pictures of the library are read again from their files
+        self.parts = Parts::default();
+        self.hub.library.release();
         self.hub.close();
     }
 }

@@ -1,0 +1,8 @@
+--- broken on purpose: removed recordings are deleted instead of put into the Trash (features/domain/studio/src/library_model.rs)
+--- command: cargo test -p sx-feature-studio --all-features --test library
+test removed_recordings_can_be_taken_back ... FAILED
+features/domain/studio/tests/library.rs:325:5:
+assertion `left == right` failed
+  left: []
+ right: ["one.mkv", "one.session.json", "one.webcam.mkv"]
+passed 6, failed 1

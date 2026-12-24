@@ -6,6 +6,7 @@
 use crate::camera::CameraPreview;
 use crate::decode::{DecodeError, Frame, FrameSource};
 use crate::jobs::ExportShared;
+use crate::library::LibraryShared;
 use crate::open::read_telemetry;
 use crate::scene::{Assets, Footage, ProjectScene};
 use crate::timeline::{TimelineFrames, source_time};
@@ -124,6 +125,8 @@ pub struct StudioHub {
     pub(crate) ffmpeg: FindFfmpeg,
     /// The export, for the dialog that shows how far it is.
     pub export: Arc<ExportShared>,
+    /// What the library's jobs find, for Home and the clips panel.
+    pub library: LibraryShared,
     inner: Mutex<Inner>,
     changed: Condvar,
     me: Weak<StudioHub>,
@@ -160,6 +163,7 @@ impl StudioHub {
             fs,
             ffmpeg,
             export: Arc::default(),
+            library: LibraryShared::default(),
             inner: Mutex::default(),
             changed: Condvar::new(),
             me: me.clone(),

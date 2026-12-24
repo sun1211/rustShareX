@@ -1,0 +1,8 @@
+--- broken on purpose: only 15 projects are remembered (features/domain/studio/src/library_model.rs)
+--- command: cargo test -p sx-feature-studio --all-features --test library
+test a_seventeenth_project_drops_the_oldest ... FAILED
+features/domain/studio/tests/library.rs:145:5:
+assertion `left == right` failed
+  left: ["/17.sxstudio", "/16.sxstudio", "/15.sxstudio", "/14.sxstudio", "/13.sxstudio", "/12.sxstudio", "/11.sxstudio", "/10.sxstudio", "/9.sxstudio", "/8.sxstudio", "/7.sxstudio", "/6.sxstudio", "/5.sxstudio", "/4.sxstudio", "/3.sxstudio"]
+ right: ["/17.sxstudio", "/16.sxstudio", "/15.sxstudio", "/14.sxstudio", "/13.sxstudio", "/12.sxstudio", "/11.sxstudio", "/10.sxstudio", "/9.sxstudio", "/8.sxstudio", "/7.sxstudio", "/6.sxstudio", "/5.sxstudio", "/4.sxstudio", "/3.sxstudio", "/2.sxstudio"]
+passed 6, failed 1

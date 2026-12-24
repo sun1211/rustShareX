@@ -1860,6 +1860,12 @@ impl crate::ui_host::App for DesktopApp {
         if self.shell.dispatcher().dispatch(request).is_err() {
             self.log.info("exit: the settings could not be saved");
         }
+        // Recordings that were removed can be taken back until now; after this only from the system's Trash
+        let request = Request::new("studio.library_empty", Origin::Ui).params(serde_json::json!({}));
+        // They stay aside and go with the next removal
+        if self.shell.dispatcher().dispatch(request).is_err() {
+            self.log.info("exit: the removed recordings stay aside");
+        }
     }
 
     fn logic(&mut self, ctx: &Context, _frame: &mut crate::ui_host::Frame) {

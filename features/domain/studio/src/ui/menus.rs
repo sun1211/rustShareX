@@ -4,6 +4,7 @@
 
 use super::{Look, StudioCmd};
 use crate::edit::EditOp;
+use crate::open::display_name;
 use crate::timeline_model::caption_op;
 use egui::{Key, Modifiers, Ui};
 use serde_json::{Value, json};
@@ -154,8 +155,13 @@ pub fn get_project_keys(ui: &Ui) -> Option<StudioCmd> {
     }
 }
 
-/// Open, Save and Save As. `is_open`: there is something to save.
-pub fn render_project_menu(ui: &mut Ui, look: &Look<'_>, is_open: bool) -> Option<StudioCmd> {
+/// Open, Save, Save As and the projects opened last. `is_open`: there is something to save.
+pub fn render_project_menu(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    is_open: bool,
+    recent: &[String],
+) -> Option<StudioCmd> {
     // The button that opens the menu
     let spec = IconButtonSpec {
         id: "s-stu-file",
@@ -168,7 +174,12 @@ pub fn render_project_menu(ui: &mut Ui, look: &Look<'_>, is_open: bool) -> Optio
     };
     let button = icon_button(ui, look.theme, &spec);
     let names = PROJECT.map(|(_, key, ..)| look.i18n.tr(key));
-    let entries: Vec<MenuEntry<'_>> = PROJECT
+    let last: Vec<(String, String)> = recent
+        .iter()
+        .enumerate()
+        .map(|(index, path)| (format!("s-stu-file-recent-{index}"), display_name(path)))
+        .collect();
+    let mut entries: Vec<MenuEntry<'_>> = PROJECT
         .iter()
         .zip(&names)
         .map(|((id, _, icon, key, command), name)| {
@@ -182,7 +193,19 @@ pub fn render_project_menu(ui: &mut Ui, look: &Look<'_>, is_open: bool) -> Optio
             })
         })
         .collect();
-    click_menu(&button, look.theme, "s-stu-file-menu", &entries).and_then(get_project_command)
+    entries.extend(
+        last.iter()
+            .map(|(id, name)| get_item((id, Icon::Clapperboard), name)),
+    );
+    let picked = click_menu(&button, look.theme, "s-stu-file-menu", &entries)?;
+    // The projects follow the commands
+    let path = picked
+        .checked_sub(PROJECT.len())
+        .and_then(|index| recent.get(index));
+    path.map_or_else(
+        || get_project_command(picked),
+        |path| Some(StudioCmd::new("studio.open", json!({ "path": path }))),
+    )
 }
 
 /// The one Help menu: the keys and the documentation.
