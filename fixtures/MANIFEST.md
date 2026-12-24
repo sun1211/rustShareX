@@ -76,6 +76,8 @@ Every file under `fixtures/` has a row (or a folder row ending in `/`). Checked 
 | `studio/project-gaps-legacy.json` | hand-written from the project fields of `Recordly-analysis.md` §5 | plan v8 K-03 | an old project whose clips have gaps |
 | `studio/session.recordly-like.json` | hand-written from the manifest of `Recordly-analysis.md` §5 | plan v8 K-03 | a session manifest of a window recording |
 | `studio/project-v2.recordly` | hand-written from the project fields of `Recordly-analysis.md` §5 | plan v8 U-45 | a version 2 project of Recordly |
+| `studio/speech-en.json` | output of whisper.cpp v1.9.6 (`whisper-cli -ojf`, `ggml-base.bin`) for a sentence read by macOS `say`, without its paths | plan v8 U-37 | three sentences, 2.7 s of silence after the first; the words after the silence have no length |
+| `studio/speech-ja.json` | the same with a Japanese voice | plan v8 U-37 | a language without spaces |
 | `studio/project-v2-imported.sxstudio` | written by the import (`libs/studio-model/tests/import_recordly.rs`), read through by hand | plan v8 U-45 | what `project-v2.recordly` becomes |
 
 ## Known gaps (not fabricated)

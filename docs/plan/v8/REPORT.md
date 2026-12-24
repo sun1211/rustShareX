@@ -407,6 +407,19 @@ Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo bui
   opened again while a recording runs.
 - **I-01 sync is complete.** Two runs, 24 clicks, with a pause and with a countdown: worst 14.6 and 12.4 ms of 33.3 (`logs/I-01-run/`).
 
+- **U-37 captions from speech (macOS: PARTIAL, see Q-WHISPER-MAC).** Run (`logs/U-37-run`): a 10 s recording with a spoken microphone track.
+  The app asked, downloaded the real 148 MB model from huggingface.co (its SHA-256 is the published one), and Cancel at 11 % left no file. Then two
+  captions with times for all 15 words; download and captions together took 8.3 and 17.1 s in two runs, making them again 0.7 s. Highest memory of the
+  app 153 MB (the file comes in pieces of 8 MB). With the engine in a test, no word end is further than 262 ms from the spoken one (limit 300).
+  Different from the reference, with the reason: (1) the engine hears the sound without its silences, because with 2 s of silence in front it put the
+  first word 1.8 s too early; (2) a word without a length lasts until the next one, where the reference drops the times of the whole sentence;
+  (3) microphone first, the system sound only when nobody speaks there, as the card says; the reference mixes both; (4) no Parakeet model (D7 names
+  whisper.cpp). Two expectations of mine were changed while building, and not to hide a fault: the live test compares the words and not the commas, and
+  the rule "drop words inside a silence" went away with (1). The commands were written together with their tests, so their red proof is
+  `logs/U-37-break-it.txt` (6 faults, all red) and not a first red run. The first pictures were empty: another app covered the window completely.
+  NOT VERIFIED: the program download on Windows and Linux in a real run (the archives were downloaded, their checksums and the place of the program in
+  them checked), Whisper Small, a recording of an hour, speech by a person.
+
 ## Owner sign-off (C-03)
 
 Waiting for a written yes.

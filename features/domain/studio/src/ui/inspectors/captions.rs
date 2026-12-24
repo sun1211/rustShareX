@@ -1,6 +1,8 @@
 //! The Captions inspector (S-STU-16) besides its table: the style and the font.
 
+use super::speech::render_speech;
 use super::{InspectorState, render_names, set_look};
+use crate::StudioState;
 use crate::controls::get_patch;
 use crate::ui::{Look, StudioCmd};
 use egui::Ui;
@@ -20,8 +22,20 @@ const STYLES: [(CaptionStyle, &str); 8] = [
     (CaptionStyle::Paper, "studio-caption-paper"),
 ];
 
+/// Everything above the table of the captions.
+pub(super) fn render_captions(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    (state, editor): (&StudioState, &Editor),
+    inspector: &mut InspectorState,
+    out: &mut Vec<StudioCmd>,
+) {
+    render_speech(ui, look, (&state.speech, editor), inspector.advanced, out);
+    render_look(ui, look, editor, inspector, out);
+}
+
 /// The style; a new one brings its colours, box and animation.
-pub(super) fn render_look(
+fn render_look(
     ui: &mut Ui,
     look: &Look<'_>,
     editor: &Editor,

@@ -47,6 +47,7 @@ use sx_feature_settings::{Settings, SettingsDeps};
 use sx_feature_studio::Studio;
 use sx_feature_studio::commands::Desktop;
 use sx_feature_studio::hub::StudioHub;
+use sx_feature_studio::speech::SpeechTools;
 use sx_feature_tasks::Tasks;
 use sx_feature_tools_data::{DataTools, DataToolsFeature, Ocr, OcrHost};
 use sx_feature_tools_image::host::{ImageToolsHost, ToolsImageWindows};
@@ -241,6 +242,12 @@ pub fn all_with(
                     .unwrap_or_else(|| studio_hub(platform, cfg.os, cfg.arch, &cfg.path_env)),
             )
             .with_personal_folder(&personal)
+            .with_speech(SpeechTools::new(
+                Arc::clone(&platform.http),
+                (cfg.os, studio::arch_name(cfg.arch)),
+                personal.join("Tools").join("Whisper"),
+                &cfg.path_env,
+            ))
             // Where the recorder writes to, as the recovery reads it
             .with_recordings(platform.paths.documents().join("ShareX").join("Screenshots"))
             .with_desktop(Desktop {

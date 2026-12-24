@@ -405,3 +405,63 @@ fn a_caption_style_brings_its_look() {
     run(&mut editor, op);
     assert_eq!(editor.caption_settings.max_rows, 2);
 }
+
+/// S-STU-16 and S-STU-26: the button says what it will do, a download is asked about with its size, and while it runs it can be
+/// stopped. Covers: [F-RL-LK-13]
+#[test]
+fn captions_from_speech_have_their_controls() {
+    let with = |speech: sx_feature_studio::speech_job::SpeechState| {
+        let state = StudioState {
+            tool: Tool::Captions,
+            speech,
+            ..StudioState::default()
+        };
+        window(Editor::default(), state)
+    };
+    let label = |h: &Harness<'_, Rig>, id: &str| {
+        let node = h.get_by(|n| n.author_id() == Some(id));
+        let node = node.accesskit_node();
+        node.label().or_else(|| node.value()).unwrap_or_default()
+    };
+    let mut speech = sx_feature_studio::speech_job::SpeechState::default();
+    let mut h = with(speech.clone());
+    assert_eq!(label(&h, "s-stu-16-make"), "Download 148 MB and start");
+    assert_eq!(label(&h, "s-stu-16-count"), "No captions yet");
+    let asked = click(&mut h, "s-stu-16-make");
+    assert_eq!(asked, [StudioCmd::new("studio.speech_make", json!({}))]);
+    // The question
+    speech.asked = Some(sx_feature_studio::speech_job::Wanted {
+        bytes: 147_951_465,
+        program: false,
+    });
+    let mut h = with(speech.clone());
+    let yes = click(&mut h, "s-stu-26-yes");
+    assert_eq!(
+        yes,
+        [StudioCmd::new("studio.speech_make", json!({ "download": true }))]
+    );
+    let no = click(&mut h, "s-stu-26-no");
+    assert_eq!(no, [StudioCmd::new("studio.speech_cancel", json!({}))]);
+    // The model is there; deleting it is a rare wish
+    speech.asked = None;
+    speech.models = [true, false];
+    let mut h = with(speech.clone());
+    assert_eq!(label(&h, "s-stu-16-make"), "Make captions");
+    assert!(!has(&h, "s-stu-16-delete-model"));
+    click(&mut h, "s-stu-advanced");
+    let delete = click(&mut h, "s-stu-16-delete-model");
+    assert_eq!(delete, [StudioCmd::new("studio.speech_delete", json!({}))]);
+    // On its way
+    speech.running = true;
+    speech.shared.set_percent(Some(42));
+    let mut h = with(speech.clone());
+    assert_eq!(label(&h, "s-stu-16-progress-text"), "Downloading: 42 %");
+    assert!(!has(&h, "s-stu-16-make"));
+    let stop = click(&mut h, "s-stu-16-stop");
+    assert_eq!(stop, [StudioCmd::new("studio.speech_cancel", json!({}))]);
+    speech.shared.set_percent(None);
+    assert_eq!(
+        label(&with(speech), "s-stu-16-progress-text"),
+        "Listening to the recording…"
+    );
+}

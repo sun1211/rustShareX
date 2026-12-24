@@ -10,6 +10,7 @@ use super::menus::{AddTarget, get_project_keys, render_help, render_project_menu
 use super::preview::{PreviewTexture, render_preview};
 use super::relink::render_relink;
 use super::shortcuts_dialog::{KeysState, render_keys};
+use super::speech_dialog::render_download;
 use super::timeline::{TimelineData, TimelineState, get_wanted_height, render_timeline};
 use super::transport::{Playhead, render_transport};
 use super::{Look, StudioCmd};
@@ -477,6 +478,10 @@ fn render_project(
     // The same for the export
     if state.exporting {
         render_export_dialog(ui, look, (state, project), shown, out);
+    }
+    // The question before a download
+    if let Some(wanted) = state.speech.asked {
+        out.extend(render_download(ui, look, wanted));
     }
     let total = total_of(editor, shown.source_ms);
     render_row(ui, look, shown.head, (editor, total), places.transport, out);

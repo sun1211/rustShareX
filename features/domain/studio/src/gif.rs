@@ -4,18 +4,15 @@
 //! `electron/ipc/export/gifOptimization.ts`).
 
 use crate::export::ExportError;
+use crate::tool::run_tool;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 use sx_contracts::cancel::Cancel;
 use sx_ffmpeg::{GifInput, build_gif_args};
-use sx_platform::error::PlatformError;
 use sx_platform::fs::FileSystem;
 use sx_platform::process::{ProcessRunner, SpawnRequest};
 use sx_studio_model::smaller_gif;
 
-/// How long the encoder may be silent before the user's Cancel is looked at.
-const PATIENCE: Duration = Duration::from_millis(100);
 /// The part of the bytes the smaller GIF aims at.
 const TARGET: u64 = 10;
 /// Colours of a full and of a smaller GIF.
@@ -67,36 +64,12 @@ pub(crate) struct GifRun<'a> {
 impl GifRun<'_> {
     /// Runs one pass.
     fn write(&self, gif: &GifInput) -> Result<(), ExportError> {
-        let mut process = self.runner.spawn(SpawnRequest {
+        let request = SpawnRequest {
             program: self.ffmpeg.to_owned(),
             args: build_gif_args(gif),
             ..SpawnRequest::default()
-        })?;
-        // Until it has said everything
-        loop {
-            // The caller removes what is unfinished
-            if self.cancel.is_cancelled() {
-                process.kill_tree()?;
-                return Err(ExportError::Cancelled);
-            }
-            // Its words are read again at the end
-            match process.next_line(PATIENCE) {
-                Ok(Some(_)) | Err(PlatformError::TimedOut) => {}
-                Ok(None) => break,
-                // The pipe itself broke
-                Err(error) => return Err(error.into()),
-            }
-        }
-        let ended = process.wait()?;
-        // Anything but a clean end is a failure
-        if ended.code == Some(0) {
-            Ok(())
-        } else {
-            let said = String::from_utf8_lossy(&ended.stderr);
-            Err(ExportError::Encoder(
-                said.lines().last().unwrap_or_default().to_owned(),
-            ))
-        }
+        };
+        run_tool(self.runner, request, self.cancel).map(|_| ())
     }
 
     /// Bytes of a file.

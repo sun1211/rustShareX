@@ -100,7 +100,7 @@ impl ExportShared {
 }
 
 /// The kernel's cancel (quit) or the user's.
-struct Either<'a>(&'a CancelToken, &'a CancelToken);
+pub(crate) struct Either<'a>(pub &'a CancelToken, pub &'a CancelToken);
 
 impl Cancel for Either<'_> {
     fn is_cancelled(&self) -> bool {

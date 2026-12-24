@@ -8,6 +8,16 @@ use sx_feature_recording::ffmpeg::state::FfmpegDeps;
 use sx_feature_studio::hub::StudioHub;
 use sx_platform::bundle::Platform;
 
+/// The name of a CPU in the table of the speech engine.
+pub(crate) fn arch_name(arch: Arch) -> &'static str {
+    // As Rust names them
+    match arch {
+        Arch::X64 => "x86_64",
+        Arch::Arm64 => "aarch64",
+        Arch::Ia32 => "x86",
+    }
+}
+
 /// The hub of the Studio editor; the root that draws its window keeps a copy.
 pub fn studio_hub(platform: &Platform, os: Os, arch: Arch, path_env: &str) -> Arc<StudioHub> {
     let locator = FfmpegDeps::new(platform, os, arch, path_env.to_owned()).locator();

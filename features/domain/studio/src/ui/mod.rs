@@ -13,6 +13,7 @@ pub mod preview;
 pub mod relink;
 pub mod shell;
 pub mod shortcuts_dialog;
+mod speech_dialog;
 pub mod timeline;
 pub mod transport;
 pub mod webcam_preview;

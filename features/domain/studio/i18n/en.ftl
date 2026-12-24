@@ -310,6 +310,35 @@ studio-keys-reset = Reset all keys
 studio-keys-close = Close
 studio-keys-not-saved = The keys could not be saved to disk.
 studio-caption-show = Show captions
+studio-speech-model = Speech model
+studio-speech-model-name = { $name } ({ $size } MB)
+studio-speech-language = Spoken language
+studio-speech-any-language = Find out by itself
+studio-speech-count = { $count ->
+    [0] No captions yet
+    [one] 1 caption
+   *[other] { $count } captions
+}
+studio-speech-make = Make captions
+studio-speech-again = Make captions again
+studio-speech-download = Download { $size } MB and start
+studio-speech-downloading = Downloading: { $percent } %
+studio-speech-listening = Listening to the recording…
+studio-speech-stop = Cancel
+studio-speech-delete = Delete speech model
+studio-speech-ask-title = Download the speech model?
+studio-speech-ask-model = { $size } MB are downloaded from huggingface.co and kept on this computer. The sound of your recording stays here as well.
+studio-speech-ask-program = { $size } MB are downloaded: the program whisper.cpp from github.com and the speech model from huggingface.co. They are kept on this computer, and the sound of your recording stays here as well.
+studio-speech-ask-yes = Download
+studio-speech-cancelled = Stopped. The captions are as they were.
+studio-speech-network = The speech model could not be downloaded.
+studio-speech-damaged = The download was damaged and has been deleted. Try again.
+studio-speech-disk = The speech model could not be saved or deleted.
+studio-speech-no-program = The program whisper-cli is missing. Install it with “brew install whisper-cpp” and try again.
+studio-speech-no-sound = This recording has no sound.
+studio-speech-failed = The captions could not be made.
+studio-speech-other = Another recording was opened, so the captions were not used.
+studio-speech-nothing = No speech was found. The captions are as they were.
 studio-caption-style = Caption style
 studio-caption-reveal = Word by word
 studio-caption-serif = Serif

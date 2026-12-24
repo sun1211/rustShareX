@@ -22,6 +22,7 @@ pub mod options;
 pub mod parse;
 pub mod raw_stream;
 pub mod recording;
+pub mod speech;
 pub mod studio;
 pub mod thumbnail;
 mod waveform;
@@ -56,5 +57,6 @@ pub use options::FfmpegOptions;
 pub use recording::{
     CaptureRect, PlatformSources, RecordingArgsInput, RecordingExtras, build_recording_args,
 };
+pub use speech::{SPEECH_RATE, build_speech_args, parse_silences};
 pub use thumbnail::{build_thumbnail_args, time_slice};
 pub use waveform::{WAVEFORM_RATE, build_waveform_args};

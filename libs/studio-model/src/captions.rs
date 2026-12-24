@@ -46,7 +46,7 @@ pub struct CaptionCue {
 span!(CaptionCue);
 
 /// Joins the words of a cue.
-fn text_of(words: &[CaptionWord]) -> String {
+pub(crate) fn text_of(words: &[CaptionWord]) -> String {
     let mut text = String::new();
     // The first word needs no space before it
     for word in words {

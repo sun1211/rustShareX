@@ -6,6 +6,7 @@ mod background;
 mod blocks;
 mod captions;
 mod settings;
+mod speech;
 
 use super::crop::CropState;
 use super::{Look, StudioCmd};
@@ -275,7 +276,7 @@ fn render_tool(
         Tool::Scene => background::render_canvas(ui, look, &project.editor, inspector, out),
         Tool::Settings => settings::render_presets(ui, look, state, inspector, out),
         Tool::Webcam => settings::render_footage(ui, look, &project.editor, out),
-        Tool::Captions => captions::render_look(ui, look, &project.editor, inspector, out),
+        Tool::Captions => captions::render_captions(ui, look, (state, &project.editor), inspector, out),
         Tool::Cursor => {}
     }
     let controls = get_controls(state.tool);

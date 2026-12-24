@@ -45,3 +45,10 @@ Recordly on macOS and Windows keeps the sound of the recording in files beside t
 `.wav`); the card maps only the fields of the project. An imported project of such a recording is therefore silent unless the video itself has
 sound. Recommended: at import, join video and sounds without a new encoding into one file `<name>.mkv` beside the project (the Studio's own
 format), so that clips cut the sound too. Not built, because the card does not ask for it.
+
+## Q-WHISPER-MAC (2026-12-25, U-37)
+
+The answer to D7 was: download the whisper.cpp program and a model. For Windows and Linux whisper.cpp publishes programs with checksums; the app
+downloads them. For macOS it publishes only a library, no program. So on macOS the app uses an installed `whisper-cli` (`brew install whisper-cpp`) and
+says so when it is missing. Choices: a) build the program from the pinned source and put it into the app bundle, as Recordly does (about 8 MB, MIT
+licence; every release build then needs `cmake`) · b) leave it as it is. Recommended: a, because a user without Homebrew gets no captions.

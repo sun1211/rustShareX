@@ -28,8 +28,11 @@ pub mod scene;
 pub mod selection;
 pub mod separate;
 pub mod shortcuts;
+pub mod speech;
+pub mod speech_job;
 pub mod timeline;
 pub mod timeline_model;
+mod tool;
 #[cfg(feature = "ui")]
 pub mod ui;
 pub mod waveform;
@@ -45,6 +48,7 @@ use library::{LIBRARY_FILE, LibraryEnv, STILLS};
 use presets::{PRESETS_FILE, PresetStore};
 use project::PROJECTS;
 use shortcuts::SHORTCUTS_FILE;
+use speech::SpeechTools;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sx_hotkeys_model::EditorShortcuts;
@@ -62,6 +66,7 @@ pub struct Studio {
     desktop: Option<Desktop>,
     projects: Option<PathBuf>,
     library: LibraryEnv,
+    speech: Option<SpeechTools>,
 }
 
 impl Studio {
@@ -75,6 +80,7 @@ impl Studio {
             desktop: None,
             projects: None,
             library: LibraryEnv::default(),
+            speech: None,
         }
     }
 
@@ -95,6 +101,13 @@ impl Studio {
         self.projects = Some(folder.join(PROJECTS));
         self.library.shelf = Kept::new(folder.join(LIBRARY_FILE));
         self.library.stills = Some(folder.join(STILLS));
+        self
+    }
+
+    /// Makes captions from speech with this engine.
+    #[must_use]
+    pub fn with_speech(mut self, tools: SpeechTools) -> Self {
+        self.speech = Some(tools);
         self
     }
 
@@ -123,7 +136,8 @@ impl Feature for Studio {
         // The environment and the state first, the commands read both
         let kept = (self.presets.clone(), self.shortcuts.clone(), self.choices.clone());
         let desktop = (self.desktop.clone(), self.projects.clone(), self.library.clone());
-        let env = StudioEnv::new(Arc::clone(&self.hub), kept, desktop);
+        let mut env = StudioEnv::new(Arc::clone(&self.hub), kept, desktop);
+        env.speech.clone_from(&self.speech);
         ins.slice(false, env)?;
         ins.slice(true, StudioState::default())?;
         // Every module brings its own
@@ -138,6 +152,7 @@ impl Feature for Studio {
         shortcuts::install(ins)?;
         export_choices::install(ins)?;
         library::install(ins)?;
+        speech_job::install(ins)?;
         jobs::install(ins)
     }
 }

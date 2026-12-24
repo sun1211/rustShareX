@@ -55,7 +55,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | U-34 | inspectors, Add/Help menus, crop editor | RL-AP-07, RL-LK-01..04/10/12 | K-08, U-21..U-30, U-32 | studio ui | DONE | 1 | — | — | logs/U-34-* | — |
 | U-35 | selection, delete, copy/paste, Tab | RL-TL-12/13 | U-32, U-34 | studio | DONE | 1 | — | — | logs/U-35-* | — |
 | U-36 | configurable shortcuts | RL-AP-06 | U-33, U-35 | hotkeys-model, studio | DONE | 1 | — | — | logs/U-36-* | — |
-| U-37 | caption generation | RL-LK-13 | D7, U-18, K-05 | per D7 | NOT STARTED | 0 | — | owner decision | — | ask D7 |
+| U-37 | caption generation | RL-LK-13 | D7, U-18, K-05 | per D7 | PARTIAL | 1 | - | macOS has no program to download (Q-WHISPER-MAC) | logs/U-37-* | owner answer |
 | U-38 | caption styles + sidecars | RL-LK-13, RL-EX-05, RL-TL-08 | U-18, K-07, K-09 | studio-scene, studio-model, studio | DONE | 1 | — | — | logs/U-38-* | — |
 | U-39 | project lifecycle | RL-AP-01/02/08 | K-03, K-08, U-19 | studio, apps/desktop | DONE | 1 | — | — | logs/U-39-* | — |
 | U-40 | recent projects + thumbnails | RL-AP-03 | U-39 | recent / studio | DONE | 1 | — | — | logs/U-40-* | — |

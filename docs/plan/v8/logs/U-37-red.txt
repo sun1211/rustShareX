@@ -1,0 +1,12 @@
+test one_track_at_16_khz_with_its_silences ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test a_language_without_spaces_gets_none ... FAILED
+test captions_break_at_sentences_and_pauses ... FAILED
+test odd_output_is_read_or_refused ... FAILED
+test speech_becomes_captions_with_timed_words ... FAILED
+thread 'a_language_without_spaces_gets_none' (37175439) panicked at libs/studio-model/tests/speech.rs:70:57:
+thread 'captions_break_at_sentences_and_pauses' (37175440) panicked at libs/studio-model/tests/speech.rs:115:5:
+thread 'odd_output_is_read_or_refused' (37175441) panicked at libs/studio-model/tests/speech.rs:83:29:
+thread 'speech_becomes_captions_with_timed_words' (37175442) panicked at libs/studio-model/tests/speech.rs:42:71:
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p sx-studio-model --test speech`

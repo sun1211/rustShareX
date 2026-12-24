@@ -10,6 +10,8 @@ use crate::library::{LibraryEnv, LibraryState, remember, scan};
 use crate::open::{display_name, is_fresh, is_project, read_project};
 use crate::presets::PresetStore;
 use crate::project::{FileState, Leave, leave};
+use crate::speech::SpeechTools;
+use crate::speech_job::{self, SpeechState};
 use crate::timeline_model::{Block, blocks};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Value, json};
@@ -141,6 +143,8 @@ pub struct StudioState {
     pub export_prefs: ExportPrefs,
     /// Projects and recordings.
     pub library: LibraryState,
+    /// Captions from speech.
+    pub speech: SpeechState,
     /// The marked times of the timeline.
     pub marks: Vec<i64>,
     /// The keys of the editor.
@@ -187,6 +191,8 @@ pub struct StudioEnv {
     pub(crate) projects: Option<PathBuf>,
     /// The files of the library.
     pub(crate) library: LibraryEnv,
+    /// The speech engine; a build without a folder has none.
+    pub(crate) speech: Option<SpeechTools>,
 }
 
 /// What the Studio asks of the desktop.
@@ -229,6 +235,7 @@ impl StudioEnv {
             desktop,
             projects,
             library,
+            speech: None,
             found: Arc::default(),
             history: Arc::default(),
             combined: Arc::default(),
@@ -649,7 +656,12 @@ impl Command for PickTool {
             // The clips panel or the inspector of a selected block would hide that of the tool
             s.selection = Selection::default();
             s.library.clips = false;
-        })
+        })?;
+        // Its button says whether the model has to be downloaded
+        if p.tool == Tool::Captions {
+            speech_job::look(ctx)?;
+        }
+        Ok(())
     }
 }
 

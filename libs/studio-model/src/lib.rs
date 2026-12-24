@@ -24,6 +24,7 @@ mod regions;
 mod sequence;
 mod session;
 mod source_audio;
+mod speech;
 mod speed;
 mod style_presets;
 mod suggest;
@@ -54,6 +55,7 @@ pub use regions::{
 };
 pub use sequence::Footage;
 pub use session::{CaptureSourceKind, SESSION_VERSION, SessionManifest, SessionState, SourceName};
+pub use speech::{parse_speech, restore_times, split_phrases, spoken_spans};
 pub use speed::{effective_speed, output_duration, output_to_timeline, timeline_to_output};
 pub use style_presets::{StylePreset, StylePresets};
 pub use suggest::{SuggestStatus, Suggested, suggest_zooms};

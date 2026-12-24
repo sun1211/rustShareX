@@ -83,7 +83,7 @@ The command and its output for each row are added to `logs/gaps/G-xx.txt`. S0 me
 | G-18 | S3 | S0 | `logs/U-41-run` | — |
 | G-19 | S3 | S0 | `logs/I-05-breakit.txt` | — |
 | G-20 | S2 | S0 | `logs/U-36-run` | — |
-| G-21 | S3 | S2 | `logs/U-38-run` | cues, styles and files are there; making captions from speech is BLOCKED D7 |
+| G-21 | S3 | S1 | `logs/U-38-run`, `logs/U-37-run` | captions from speech work on macOS when `whisper-cli` is installed; the app cannot download it there (Q-WHISPER-MAC) |
 | G-22 | S3 | S0 | `logs/U-43-run` | — |
 | G-23 | S3 | S3 | `logs/U-46-run` | macOS built (U-46); Windows and the Wayland portal are open |
 | N-01 | — | S2 | `logs/U-31-run` | NEW: the preview has no sound |

@@ -1,0 +1,17 @@
+window moved below the others moved 0
+button Download 148 MB and make captions | No captions yet
+picture U-37-run/1-question.png 444333 bytes
+files before the yes {}
+picture U-37-run/2-downloading.png 205573 bytes
+during Downloading: 11 % {'ggml-base.bin.part': 16777216}
+after Cancel {} | Download 148 MB and make captions
+download and captions 8.3 s, highest memory of the app 153 MB
+files {'ggml-base.bin': 147951465}
+captions [(1934, 5144), (6827, 8207)]
+sha256 60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe
+picture U-37-run/3-captions.png 235888 bytes
+1934 5144 Welcome to this short recording, here I open the settings, [('Welcome', 2014, 2354), ('to', 2354, 2464), ('this', 2474, 2724), ('short', 2724, 3034), ('recording,', 3034, 3604), ('here', 3914, 4024), ('I', 4024, 4084), ('open', 4084, 4354), ('the', 4354, 4554), ('settings,', 4554, 5064)]
+6827 8207 now the window is blue. [('now', 6907, 7027), ('the', 7027, 7247), ('window', 7247, 7697), ('is', 7697, 7717), ('blue.', 7847, 8127)]
+again without a download 0.7 s
+after one undo [(1934, 5144), (6827, 8207)] selection back, tool False
+model deleted {} Download 148 MB and make captions

@@ -1,0 +1,25 @@
+--- libs/studio-model/src/speech.rs: 'give_lengths(words, until)' -> '{ let _ = give_lengths(words, until); Vec::new() }'
+thread 'speech_becomes_captions_with_timed_words' (37297629) panicked at libs/studio-model/tests/speech.rs:54:21:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p sx-studio-model --test speech`
+--- features/domain/studio/src/speech.rs: 'spoken_spans(silences, total)' -> 'spoken_spans(&[], total)'
+thread 'real_speech_becomes_captions' (37298206) panicked at features/domain/studio/tests/speech.rs:425:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 2.11s
+error: test failed, to rerun pass `-p sx-feature-studio --test speech`
+--- features/domain/studio/src/speech.rs: 'if found == part.sha256 {' -> 'if !found.is_empty() {'
+thread 'a_model_is_downloaded_in_pieces_and_checked' (37299078) panicked at features/domain/studio/tests/speech.rs:114:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.31s
+error: test failed, to rerun pass `-p sx-feature-studio --test speech`
+--- features/domain/studio/src/speech_job.rs: 'if !p.download && ' -> 'if false && '
+thread 'the_user_is_asked_and_can_cancel_and_delete' (37299489) panicked at features/domain/studio/tests/speech.rs:214:25:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 10.05s
+error: test failed, to rerun pass `-p sx-feature-studio --test speech`
+--- features/domain/studio/src/speech.rs: 'cancel: Some(cancel),' -> 'cancel: None,'
+thread 'sx-io-0' (37300498) panicked at features/domain/studio/tests/speech.rs:46:31:
+thread 'the_user_is_asked_and_can_cancel_and_delete' (37300497) panicked at features/domain/studio/tests/speech.rs:295:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.09s
+error: test failed, to rerun pass `-p sx-feature-studio --test speech`
+--- features/domain/studio/src/speech.rs: '        let _ = fs.delete(&raw);' -> ''
+thread 'real_speech_becomes_captions' (37300883) panicked at features/domain/studio/tests/speech.rs:426:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 2.08s
+error: test failed, to rerun pass `-p sx-feature-studio --test speech`
