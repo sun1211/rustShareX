@@ -24,6 +24,7 @@ mod resource_rules;
 mod settings_readers;
 mod status;
 mod structure;
+mod studio_sync;
 mod trace;
 mod ui_rule;
 
@@ -92,6 +93,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "contracts" => structure::contracts(rest),
         "duplicates" => structure::duplicates(rest),
         "deny" => structure::deny(rest),
+        "studio-sync" => studio_sync::run(rest),
         "trace" => trace::run(rest),
         "status" => status::run(rest),
         "fixtures" => fixtures::run(rest),
@@ -137,6 +139,7 @@ fn command_list() -> String {
         "e2e",
         "settings-readers",
         "resource-rules",
+        "studio-sync",
     ]);
     names.sort_unstable();
     format!("commands: {}", names.join(", "))
