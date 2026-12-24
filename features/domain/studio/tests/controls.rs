@@ -103,6 +103,34 @@ fn every_control_changes_one_stored_value() {
     }
 }
 
+/// E-U34-1, the other half: what the user reads on a control is what it stores, by the names of the project file
+/// (`Recordly-analysis.md` §6). Covers: [F-RL-LK-01][F-RL-LK-04][F-RL-LK-10][F-RL-LK-12]
+#[test]
+fn a_control_stores_what_its_name_says() {
+    // Tool, name on the screen, field
+    for (tool, name, field) in [
+        (SCENE, "Corner radius", "borderRadius"),
+        (SCENE, "Shadow", "shadowIntensity"),
+        (SCENE, "Background blur", "backgroundBlur"),
+        (CURSOR, "Size", "cursorSize"),
+        (CURSOR, "Smoothing", "cursorSmoothing"),
+        (CURSOR, "Sway", "cursorSway"),
+        (CURSOR, "Shrink on a click", "cursorClickBounce"),
+        (CURSOR, "Effect size", "cursorClickEffectScale"),
+        (WEBCAM, "Roundness", "webcam/roundness"),
+        (WEBCAM, "Distance to the edge", "webcam/margin"),
+        (WEBCAM, "Shrink while zooming", "webcam/reactToZoom"),
+        (MOTION, "Time to zoom in", "zoomInDurationMs"),
+        (MOTION, "Time to zoom out", "zoomOutDurationMs"),
+        (MOTION, "Motion blur", "zoomMotionBlur"),
+    ] {
+        let named = tool
+            .iter()
+            .find(|control| STUDIO_EN.contains(&format!("\n{} = {name}\n", control.text)));
+        assert_eq!(named.expect(name).path, field, "{name}");
+    }
+}
+
 /// The same for the kinds of annotation with controls. Covers: [F-RL-LK-12]
 #[test]
 fn every_annotation_control_changes_one_stored_value() {

@@ -61,7 +61,7 @@ impl FileUse {
 }
 
 /// The length of a media file in milliseconds. `None`: FFmpeg cannot read it.
-fn length_of(runner: &Arc<dyn ProcessRunner>, ffmpeg: &str, path: &Path) -> Option<i64> {
+pub(crate) fn length_of(runner: &Arc<dyn ProcessRunner>, ffmpeg: &str, path: &Path) -> Option<i64> {
     let request = SpawnRequest {
         program: ffmpeg.to_owned(),
         args: ["-hide_banner", "-nostdin", "-i"]

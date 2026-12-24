@@ -11,6 +11,7 @@ pub mod decode;
 pub mod edit;
 pub mod export;
 pub mod files;
+pub mod gif;
 pub mod hub;
 pub mod hud_model;
 pub mod insert;
@@ -18,6 +19,7 @@ pub mod jobs;
 pub mod kept;
 pub mod open;
 pub mod presets;
+pub mod project;
 pub mod scene;
 pub mod selection;
 pub mod separate;
@@ -35,8 +37,9 @@ use commands::{Desktop, StudioEnv};
 use hub::StudioHub;
 use kept::Kept;
 use presets::{PRESETS_FILE, PresetStore};
+use project::PROJECTS;
 use shortcuts::SHORTCUTS_FILE;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sx_hotkeys_model::EditorShortcuts;
 use sx_kernel::{Feature, FeatureKind, InstallError, Installer};
@@ -50,6 +53,7 @@ pub struct Studio {
     presets: PresetStore,
     shortcuts: Kept<EditorShortcuts>,
     desktop: Option<Desktop>,
+    projects: Option<PathBuf>,
 }
 
 impl Studio {
@@ -60,6 +64,7 @@ impl Studio {
             presets: PresetStore::default(),
             shortcuts: Kept::default(),
             desktop: None,
+            projects: None,
         }
     }
 
@@ -70,11 +75,12 @@ impl Studio {
         self
     }
 
-    /// Keeps the style presets and the keys in the personal folder.
+    /// Keeps the style presets, the keys and the projects in the personal folder.
     #[must_use]
     pub fn with_personal_folder(mut self, folder: &Path) -> Self {
         self.presets = PresetStore::new(folder.join(PRESETS_FILE));
         self.shortcuts = Kept::new(folder.join(SHORTCUTS_FILE));
+        self.projects = Some(folder.join(PROJECTS));
         self
     }
 }
@@ -95,7 +101,8 @@ impl Feature for Studio {
     fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
         // The environment and the state first, the commands read both
         let kept = (self.presets.clone(), self.shortcuts.clone());
-        let env = StudioEnv::new(Arc::clone(&self.hub), kept, self.desktop.clone());
+        let desktop = (self.desktop.clone(), self.projects.clone());
+        let env = StudioEnv::new(Arc::clone(&self.hub), kept, desktop);
         ins.slice(false, env)?;
         ins.slice(true, StudioState::default())?;
         // Every module brings its own
@@ -106,6 +113,7 @@ impl Feature for Studio {
         files::install(ins)?;
         separate::install(ins)?;
         presets::install(ins)?;
+        project::install(ins)?;
         shortcuts::install(ins)?;
         jobs::install(ins)
     }

@@ -7,6 +7,7 @@ pub mod inspectors;
 pub mod keys;
 pub mod menus;
 pub mod preview;
+pub mod relink;
 pub mod shell;
 pub mod shortcuts_dialog;
 pub mod timeline;

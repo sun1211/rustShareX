@@ -8,7 +8,7 @@ use sx_studio_model::{Editor, Project, SessionManifest, Trim};
 /// The end of a session manifest's name.
 const SESSION: &str = ".session.json";
 /// The end of a project file's name (ADR 0025).
-const PROJECT: &str = ".sxstudio";
+pub const PROJECT: &str = ".sxstudio";
 
 /// The name shown for `path`: the file name without its ending.
 pub fn display_name(path: &str) -> String {
@@ -32,6 +32,11 @@ fn beside(path: &str, name: &str) -> String {
         .with_file_name(name)
         .to_string_lossy()
         .into_owned()
+}
+
+/// `path` is a project file.
+pub fn is_project(path: &str) -> bool {
+    path.ends_with(PROJECT)
 }
 
 /// `path` is a new recording, not something the user worked on before.
@@ -59,9 +64,10 @@ pub fn read_project(fs: &dyn FileSystem, path: &str) -> Option<Project> {
         video_path,
         editor: Editor::from_value(&serde_json::Value::Null),
         history: None,
+        source_ms: 0,
     };
     // A project brings its edits
-    if path.ends_with(PROJECT) {
+    if is_project(path) {
         let mut project = Project::from_json(&text()?).ok()?;
         project.video_path = beside(path, &project.video_path);
         // The path of its video is absolute now

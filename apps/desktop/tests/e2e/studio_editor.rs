@@ -489,7 +489,10 @@ fn a_new_key_replaces_the_old_one() {
             key(s, "B", &[COMMAND])?;
             expect(s, "clip", &[(0, total)])?;
             key(s, "S", &[COMMAND])?;
-            expect(s, "clip", &[(0, 2000), (2000, total)])
+            expect(s, "clip", &[(0, 2000), (2000, total)])?;
+            // The other tests of this app split with the first key
+            trigger_job(&mut s.client, "studio.reset_keys", json!({}))?;
+            Ok(())
         },
     )
     .unwrap();

@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use sx_contracts::cancel::CancelToken;
-use sx_feature_studio::export::{ExportJob, export};
+use sx_feature_studio::export::{ExportJob, FileKind, export};
 use sx_feature_studio::hub::StudioHub;
 use sx_feature_studio::open::read_project;
 use sx_platform::native::shell::files::NativeFileSystem;
@@ -120,6 +120,7 @@ fn the_file_shows_the_whole_scene_of_the_preview() {
         fps: 30,
         output: output.to_string_lossy().into_owned(),
         captions: false,
+        kind: FileKind::Mp4(sx_ffmpeg::Packing::Steady),
     };
     export(
         &runner,

@@ -1,5 +1,5 @@
-//! The questions of the Studio that need a dialog: what should happen with a recording the app could not finish (plan v8 U-10), and
-//! whether to record although macOS hides the clicks (U-11).
+//! The questions of the Studio that need a dialog: what should happen with a recording the app could not finish (plan v8 U-10),
+//! whether to record although macOS hides the clicks (U-11), and whether to save a project before it is left (U-39).
 //!
 //! Original: none (deviation X19).
 
@@ -10,7 +10,7 @@ use sx_contracts::message::MessageArg;
 use sx_contracts::origin::Origin;
 use sx_feature_recovery::RecoveryState;
 use sx_feature_studio::StudioState;
-use sx_kernel::Request;
+use sx_kernel::{ReadView, Request};
 use sx_shell::Shell;
 use sx_shell::prompts::{PromptAnswer, PromptId, PromptKind, SelectBoxOption, SelectBoxRequest};
 
@@ -21,6 +21,8 @@ enum Question {
     Recovery(String),
     /// The task settings of the recording that waits.
     Clicks(Value),
+    /// The project is left with changes that are in no file.
+    Unsaved,
 }
 
 /// The question on the screen and the recordings that were asked about already.
@@ -28,6 +30,8 @@ enum Question {
 pub struct StudioQuestions {
     asked: HashSet<String>,
     waiting: Option<(PromptId, Question)>,
+    /// The app was already told that it may end.
+    quits: bool,
 }
 
 /// The name of the recording behind a session file.
@@ -36,8 +40,8 @@ fn get_name(path: &str) -> String {
     name.trim_end_matches(".session.json").to_owned()
 }
 
-/// The command of a button. A dismissed question has none: an unfinished recording is offered again at the next start, and a
-/// recording that waits does not start.
+/// The command of a button. A dismissed question has none: an unfinished recording is offered again at the next start, a recording
+/// that waits does not start, and a project that is left stays open (see [`StudioQuestions::take_answer`]).
 fn get_command(question: &Question, choice: &str) -> Option<(&'static str, Value)> {
     // One command per button
     match (question, choice) {
@@ -50,11 +54,32 @@ fn get_command(question: &Question, choice: &str) -> Option<(&'static str, Value
         (Question::Clicks(settings), "record") => {
             Some(("recording.studio_record", json!({ "settings": settings })))
         }
+        (Question::Unsaved, choice) => Some(("studio.answer_leave", json!({ "choice": choice }))),
         (Question::Recovery(_) | Question::Clicks(_), _) => None,
     }
 }
 
+/// Whether the app may not end yet, because the open project was changed: it is saved, or the user is asked.
+pub fn hold_quit(shell: &mut Shell) -> bool {
+    let view = shell.dispatcher().view();
+    let is_changed = view.get::<StudioState>().is_some_and(StudioState::is_changed);
+    // Nothing would be lost
+    if !is_changed {
+        return false;
+    }
+    let request = Request::new("studio.leave", Origin::Ui).params(json!({ "to": "quit" }));
+    shell.dispatcher().dispatch(request).is_ok()
+}
+
 impl StudioQuestions {
+    /// Whether the app has to end now, because the user wanted to and the project is saved or given up. True once.
+    pub fn take_quit(&mut self, view: &ReadView) -> bool {
+        let quits = view.get::<StudioState>().is_some_and(|state| state.file.quits);
+        let is_new = quits && !self.quits;
+        self.quits = quits;
+        is_new
+    }
+
     /// Runs the answer that arrived and asks the next question, one at a time.
     pub fn update(&mut self, shell: &mut Shell) {
         self.take_answer(shell);
@@ -76,9 +101,11 @@ impl StudioQuestions {
             let sessions = &view.get::<RecoveryState>()?.sessions;
             sessions.iter().find(|path| !self.asked.contains(*path)).cloned()
         };
-        // The clicks first: the user has just pressed Record
-        clicks
-            .map(Question::Clicks)
+        let is_leaving = view.get::<StudioState>().is_some_and(|state| state.file.asking);
+        // First what the user has just done: closed the project or pressed Record
+        is_leaving
+            .then_some(Question::Unsaved)
+            .or_else(|| clicks.map(Question::Clicks))
             .or_else(|| session().map(Question::Recovery))
     }
 
@@ -106,6 +133,15 @@ impl StudioQuestions {
                     ("settings", "studio-clicks-settings"),
                     ("record", "studio-clicks-record"),
                     ("cancel", "studio-clicks-cancel"),
+                ],
+            ),
+            Question::Unsaved => (
+                "studio-unsaved-title",
+                i18n.tr("studio-unsaved-text"),
+                vec![
+                    ("save", "studio-unsaved-save"),
+                    ("discard", "studio-unsaved-discard"),
+                    ("cancel", "studio-unsaved-cancel"),
                 ],
             ),
         };
@@ -139,9 +175,11 @@ impl StudioQuestions {
         if matches!(question, Question::Clicks(_)) {
             commands.push(("studio.ask_clicks", json!({})));
         }
-        // A closed dialog has no choice
+        // A closed dialog has no choice; a project that is not saved then stays open
         if let PromptAnswer::Select(Some(choice)) = answer {
             commands.extend(get_command(&question, &choice));
+        } else if question == Question::Unsaved {
+            commands.extend(get_command(&question, "cancel"));
         }
         // A refusal can only mean that things changed meanwhile, and there is nothing left to answer
         for (command, params) in commands {

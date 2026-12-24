@@ -2,6 +2,7 @@
 //! `docs/timeline-sequence.md`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use serde_json::json;
 use sx_cursor_telemetry::{Interaction, Sample, from_json};
 use sx_studio_model::{
     AnnotationKind, AudioRegion, Clip, Edge, Editor, Footage, History, PlaceError, Project, Selection,
@@ -469,6 +470,18 @@ fn a_new_annotation_has_the_defaults_and_lies_in_front() {
         (editor.annotations[1].track_index, editor.annotations[1].start_ms),
         (0, 1000)
     );
+}
+
+/// U-U16-4 for the file: a stored block that begins 110 % to the right and above the picture stays there. Covers: [F-RL-TL-06]
+#[test]
+fn a_stored_annotation_may_lie_outside_the_picture() {
+    let editor = Editor::from_value(&json!({
+        "annotationRegions": [
+            { "id": "a", "startMs": 0, "endMs": 1000, "position": { "x": 110.0, "y": -10.0 } }
+        ]
+    }));
+    let place = editor.annotations[0].position;
+    assert_eq!((place.x, place.y), (110.0, -10.0));
 }
 
 /// U-U17-2. Covers: [F-RL-TL-07]

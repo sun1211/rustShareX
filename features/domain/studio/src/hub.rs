@@ -5,6 +5,7 @@
 
 use crate::camera::CameraPreview;
 use crate::decode::{DecodeError, Frame, FrameSource};
+use crate::jobs::ExportShared;
 use crate::open::read_telemetry;
 use crate::scene::{Assets, Footage, ProjectScene};
 use crate::timeline::{TimelineFrames, source_time};
@@ -121,6 +122,8 @@ pub struct StudioHub {
     pub(crate) fs: Arc<dyn FileSystem>,
     /// Finds FFmpeg.
     pub(crate) ffmpeg: FindFfmpeg,
+    /// The export, for the dialog that shows how far it is.
+    pub export: Arc<ExportShared>,
     inner: Mutex<Inner>,
     changed: Condvar,
     me: Weak<StudioHub>,
@@ -156,6 +159,7 @@ impl StudioHub {
             process,
             fs,
             ffmpeg,
+            export: Arc::default(),
             inner: Mutex::default(),
             changed: Condvar::new(),
             me: me.clone(),
@@ -184,6 +188,16 @@ impl StudioHub {
     /// The live picture of a camera, read with the same FFmpeg.
     pub fn camera_preview(&self) -> Arc<CameraPreview> {
         CameraPreview::new(Arc::clone(&self.process), Arc::clone(&self.ffmpeg))
+    }
+
+    /// Asks the window for another frame.
+    pub(crate) fn wake(&self) {
+        // Called without the lock, because the UI may answer at once
+        let waker = self.lock().waker.clone();
+        // A hub without a window has nobody to wake
+        if let Some(waker) = waker {
+            waker();
+        }
     }
 
     /// Sets what wakes the UI.

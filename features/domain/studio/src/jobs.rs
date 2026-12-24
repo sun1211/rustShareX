@@ -1,7 +1,8 @@
 //! The export as a background job, and its hand-over to the file task (plan v8 K-09; RL-EX-06, CC7).
 
 use crate::commands::{NoParams, StudioEnv, StudioState, StudioStatus, chosen_ffmpeg};
-use crate::export::{ExportError, ExportJob, Progress, export};
+use crate::export::{ExportError, ExportJob, FileKind, Progress, export};
+use crate::gif::{GifLook, Shrunk};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::path::Path;
@@ -12,10 +13,13 @@ use sx_contracts::ids::{JobKey, TaskId};
 use sx_contracts::origin::Origin;
 use sx_contracts::shared::app_config_view::AppConfigView;
 use sx_contracts::shared::task_list::TaskList;
+use sx_ffmpeg::Packing;
 use sx_kernel::jobs::{JobSpec, Pool};
 use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
 use sx_pipeline_plan::unique_file_name;
 use sx_platform::fs::FileSystem;
+use sx_studio_model::{EncodingMode, ExportFormat, ExportPrefs, Project};
+use sx_studio_scene::canvas_size;
 
 /// Pictures per second of an MP4 unless the caller says otherwise.
 const DEFAULT_FPS: u32 = 30;
@@ -47,6 +51,10 @@ struct Running {
     progress: Progress,
     /// Why the last one failed.
     failure: Option<String>,
+    /// The file of the last one that was finished.
+    output: Option<String>,
+    /// What the smaller GIF of the last one saved.
+    shrunk: Option<Shrunk>,
     /// The lowest task id not given out yet.
     next_task: u64,
 }
@@ -64,6 +72,12 @@ impl ExportShared {
     /// What the encoder said when the last export failed.
     pub fn failure(&self) -> Option<String> {
         self.lock().failure.clone()
+    }
+
+    /// The finished file and what its smaller GIF saved.
+    pub fn result(&self) -> (Option<String>, Option<Shrunk>) {
+        let running = self.lock();
+        (running.output.clone(), running.shrunk)
     }
 
     /// An id for a file task; `listed` is the highest one in the task list.
@@ -94,13 +108,18 @@ impl Cancel for Either<'_> {
     }
 }
 
-/// `<name>.mp4` beside the recording; a number keeps it apart from a file that is there. With `captions` their two files need a free
+/// The file `name` beside the recording; a number keeps it apart from a file that is there. With `captions` their two files need a free
 /// name as well.
-fn output_beside(fs: &dyn FileSystem, video: &str, name: &str, captions: bool) -> String {
+fn output_beside(
+    fs: &dyn FileSystem,
+    video: &str,
+    (name, extension): (&str, &str),
+    captions: bool,
+) -> String {
     let at = |file: &str| Path::new(video).with_file_name(file);
     // A subtitle file of the user must not be written over
     let is_there = |file: &str, extension| fs.stat(&at(file).with_extension(extension)).is_ok();
-    let file = unique_file_name(&format!("{name}.mp4"), &|file| {
+    let file = unique_file_name(&format!("{name}.{extension}"), &|file| {
         fs.stat(&at(file)).is_ok() || captions && (is_there(file, "srt") || is_there(file, "vtt"))
     });
     at(&file).to_string_lossy().into_owned()
@@ -118,9 +137,76 @@ pub struct ExportParams {
     /// Write the captions as `.srt` and `.vtt` beside the video.
     #[serde(default)]
     pub captions: bool,
+    /// The choices of the dialog; they come before the values above.
+    #[serde(default)]
+    pub prefs: Option<ExportPrefs>,
 }
 
-/// Writes the open project as an MP4 beside its recording.
+/// What an export makes.
+struct Order {
+    longest: Option<u32>,
+    fps: u32,
+    kind: FileKind,
+    captions: bool,
+    /// Run the after-capture tasks with the file.
+    run_tasks: bool,
+}
+
+impl Order {
+    /// The order of the parameters for a recording of `source` pixels.
+    fn new(p: &ExportParams, project: &Project, source: (u32, u32)) -> Self {
+        // A script without choices gets a video of a steady quality
+        let Some(prefs) = p.prefs else {
+            return Self {
+                longest: p.longest,
+                fps: p.fps.unwrap_or(DEFAULT_FPS).max(1),
+                kind: FileKind::Mp4(Packing::Steady),
+                captions: p.captions,
+                run_tasks: true,
+            };
+        };
+        let look = &project.editor.frame;
+        // Each kind has its own size and speed
+        let (longest, fps, kind) = match prefs.format {
+            ExportFormat::Mp4 => {
+                let longest = prefs.resolution.longest(prefs.custom);
+                let size = canvas_size(look, source, longest);
+                let packing = Packing::Rate {
+                    bits: prefs.video_rate(size) as u64,
+                    preset: effort(prefs.mode),
+                };
+                (longest, prefs.fps, FileKind::Mp4(packing))
+            }
+            ExportFormat::Gif => {
+                let longest = prefs.gif_size.longest(canvas_size(look, source, None));
+                let look = GifLook {
+                    looped: prefs.gif_loop,
+                    optimize: prefs.gif_optimize,
+                };
+                (Some(longest), prefs.gif_fps, FileKind::Gif(look))
+            }
+        };
+        Self {
+            longest,
+            fps,
+            kind,
+            captions: prefs.captions && prefs.format == ExportFormat::Mp4,
+            run_tasks: prefs.run_tasks,
+        }
+    }
+}
+
+/// How much work the encoder puts into the same number of bits.
+fn effort(mode: EncodingMode) -> &'static str {
+    // One preset of x264 each
+    match mode {
+        EncodingMode::Fast => "veryfast",
+        EncodingMode::Balanced => "medium",
+        EncodingMode::Quality => "slow",
+    }
+}
+
+/// Writes the open project as a file beside its recording.
 pub struct Export;
 
 impl Command for Export {
@@ -148,6 +234,9 @@ impl Command for Export {
         let (project, name) = (project.as_ref().clone(), state.name.clone());
         let env = ctx.read::<StudioEnv>()?.clone();
         let chosen = ctx.read::<AppConfigView>().ok().and_then(chosen_ffmpeg);
+        let source = env.hub.footage().unwrap_or_default().0;
+        let order = Order::new(&p, &project, source);
+        let run_tasks = order.run_tasks;
         // The numbers of the export before are gone from here on
         let token = env.export.begin();
         ctx.write::<StudioState, _>(|s| s.export = ExportStatus::Running)?;
@@ -157,17 +246,19 @@ impl Command for Export {
             group: None,
             name: "studio.export",
             run: Box::new(move |job_env| {
-                let output = output_beside(&*env.hub.fs, &project.video_path, &name, p.captions);
+                let name = (name.as_str(), order.kind.extension());
+                let output = output_beside(&*env.hub.fs, &project.video_path, name, order.captions);
                 let written = (env.hub.ffmpeg)(chosen.as_deref())
                     .ok_or_else(|| ExportError::Encoder("FFmpeg was not found".to_owned()))
                     .and_then(|ffmpeg| {
                         let job = ExportJob {
                             ffmpeg,
                             project,
-                            longest: p.longest,
-                            fps: p.fps.unwrap_or(DEFAULT_FPS).max(1),
+                            longest: order.longest,
+                            fps: order.fps,
+                            kind: order.kind,
                             output: output.clone(),
-                            captions: p.captions,
+                            captions: order.captions,
                         };
                         export(
                             &env.hub.process,
@@ -177,30 +268,36 @@ impl Command for Export {
                             &mut |progress| {
                                 env.export.lock().progress = progress;
                                 job_env.progress.set(progress.done, progress.total);
+                                // The dialog shows how far it is
+                                env.hub.wake();
                             },
                         )
                     });
                 // One answer per ending; only a finished file has a path
                 match written {
-                    Ok(()) => exported(ExportStatus::Done, Some(output)),
-                    Err(ExportError::Cancelled) => exported(ExportStatus::Cancelled, None),
+                    Ok(shrunk) => {
+                        let mut running = env.export.lock();
+                        (running.output, running.shrunk) = (Some(output.clone()), shrunk);
+                        exported(ExportStatus::Done, Some(output), run_tasks)
+                    }
+                    Err(ExportError::Cancelled) => exported(ExportStatus::Cancelled, None, false),
                     Err(error) => {
                         env.export.lock().failure = Some(error.to_string());
-                        exported(ExportStatus::Failed, None)
+                        exported(ExportStatus::Failed, None, false)
                     }
                 }
             }),
-            failure: exported(ExportStatus::Failed, None),
+            failure: exported(ExportStatus::Failed, None, false),
         });
         Ok(())
     }
 }
 
 /// The answer of the job.
-fn exported(status: ExportStatus, path: Option<String>) -> CommandRequest {
+fn exported(status: ExportStatus, path: Option<String>, run_tasks: bool) -> CommandRequest {
     CommandRequest {
         id: "studio.exported".into(),
-        params: json!({ "status": status, "path": path }),
+        params: json!({ "status": status, "path": path, "runTasks": run_tasks }),
     }
 }
 
@@ -211,6 +308,9 @@ pub struct ExportedParams {
     pub status: ExportStatus,
     /// The finished file.
     pub path: Option<String>,
+    /// Run the after-capture tasks with it.
+    #[serde(default, rename = "runTasks")]
+    pub run_tasks: bool,
 }
 
 /// The job ended.
@@ -240,11 +340,10 @@ impl Command for Exported {
             .ok()
             .and_then(|list| list.rows.iter().map(|row| row.id.0).max());
         let task = TaskId(ctx.read::<StudioEnv>()?.export.next_task(listed));
-        // A file task without settings runs no after-capture task, so it gets those of the settings document
-        let task_settings = ctx
-            .read::<AppConfigView>()
-            .ok()
-            .and_then(|config| config.menu_settings.get("DefaultTaskSettings").cloned());
+        // A file task without settings runs no after-capture task, so it gets those of the settings document when it should run them
+        let config = ctx.read::<AppConfigView>().ok().filter(|_| p.run_tasks);
+        let task_settings =
+            config.and_then(|config| config.menu_settings.get("DefaultTaskSettings").cloned());
         // The way of every captured file: after-capture tasks, upload, history
         ctx.emit(FileCaptured {
             task,

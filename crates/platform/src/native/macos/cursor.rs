@@ -61,7 +61,7 @@ impl CursorSource for MacPlatform {
 }
 
 /// The picture of a cursor in its own size.
-fn picture_of(cursor: &NSCursor) -> Option<RgbaImage> {
+pub(super) fn picture_of(cursor: &NSCursor) -> Option<RgbaImage> {
     let image = cursor.image();
     // SAFETY: all three optional arguments may be nil; the call only reads the image.
     let picture = unsafe { image.CGImageForProposedRect_context_hints(std::ptr::null_mut(), None, None) }?;

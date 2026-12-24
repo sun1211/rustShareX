@@ -1,0 +1,4 @@
+ffmpeg 9.0.2, same export 24 times
+apad runs 24 hung 4 88s
+apad=whole_dur=9.02 runs 24 hung 0 42s
+apad=whole_dur=9.02 runs 72 hung 0 127s

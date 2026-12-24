@@ -1364,16 +1364,16 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a recording without ffmpeg opens the prompt and cancel closes it | S-NEW-06 S-COM-09 | a recording on an app with no FFmpeg on the PATH opens the FFmpeg-missing prompt; Cancel closes it | pass | not run | not run | 2026-12-24 |
-| record on the setup bar starts the recording | S-REC-02 F-REC-21 | Record on the setup bar continues into the recorder bar | pass | not run | not run | 2026-12-24 |
-| the ffmpeg options window lists the devices ffmpeg reports | F-REC-02 S-REC-03 | FR-30: the options window asks for the device list when it opens; its status line counts the camera, the microphone and the loopback device of the fake (3), not the screen | pass | not run | not run | 2026-12-24 |
-| the ffmpeg options window opens | S-REC-03 | the `recording.open_options` job opens the window and it draws its content | pass | not run | not run | 2026-12-24 |
-| the setup bar offers the microphone ffmpeg reports | F-REC-21 S-REC-02 | FR-30: the bar opens, asks for the device list, and its microphone button then names `Test Microphone` | pass | not run | not run | 2026-12-24 |
-| the setup bar opens first and cancel records nothing | S-REC-02 F-REC-21 | with the bar on, the setup bar opens first and nothing records; Cancel closes it and starts nothing | pass | not run | not run | 2026-12-24 |
-| browse in the ffmpeg options window stores the picked program | F-REC-03 S-REC-03 | FR-31: with the custom path on, Browse… asks the (scripted) file dialog; the picked program is in the path box and in `ApplicationConfig.json` | pass | not run | not run | 2026-12-24 |
-| the ffmpeg options window shows the saved options and reset keeps the path and sources | F-REC-03 S-REC-03 | FR-31: the window opens on the saved custom path; Reset asks first, then the file has the default codec, the saved path and audio source, all under the file's own keys (no `cliPath`) | pass | not run | not run | 2026-12-24 |
-| the video tab shows the panel of the saved codec | F-REC-03 S-REC-03 | FR-31 (`$TS` cov-c-ffmpeg-options, NVIDIA panel): a saved `h264_nvenc` shows the NVENC panel and not the x264 one | pass | not run | not run | 2026-12-24 |
-| the device list uses the custom ffmpeg path of the settings | | | pass | not run | not run | 2026-12-24 |
+| a recording without ffmpeg opens the prompt and cancel closes it | S-NEW-06 S-COM-09 | a recording on an app with no FFmpeg on the PATH opens the FFmpeg-missing prompt; Cancel closes it | pass | not run | not run | 2026-12-23 |
+| record on the setup bar starts the recording | S-REC-02 F-REC-21 | Record on the setup bar continues into the recorder bar | pass | not run | not run | 2026-12-23 |
+| the ffmpeg options window lists the devices ffmpeg reports | F-REC-02 S-REC-03 | FR-30: the options window asks for the device list when it opens; its status line counts the camera, the microphone and the loopback device of the fake (3), not the screen | pass | not run | not run | 2026-12-23 |
+| the ffmpeg options window opens | S-REC-03 | the `recording.open_options` job opens the window and it draws its content | pass | not run | not run | 2026-12-23 |
+| the setup bar offers the microphone ffmpeg reports | F-REC-21 S-REC-02 | FR-30: the bar opens, asks for the device list, and its microphone button then names `Test Microphone` | pass | not run | not run | 2026-12-23 |
+| the setup bar opens first and cancel records nothing | S-REC-02 F-REC-21 | with the bar on, the setup bar opens first and nothing records; Cancel closes it and starts nothing | pass | not run | not run | 2026-12-23 |
+| browse in the ffmpeg options window stores the picked program | F-REC-03 S-REC-03 | FR-31: with the custom path on, Browse… asks the (scripted) file dialog; the picked program is in the path box and in `ApplicationConfig.json` | pass | not run | not run | 2026-12-23 |
+| the ffmpeg options window shows the saved options and reset keeps the path and sources | F-REC-03 S-REC-03 | FR-31: the window opens on the saved custom path; Reset asks first, then the file has the default codec, the saved path and audio source, all under the file's own keys (no `cliPath`) | pass | not run | not run | 2026-12-23 |
+| the video tab shows the panel of the saved codec | F-REC-03 S-REC-03 | FR-31 (`$TS` cov-c-ffmpeg-options, NVIDIA panel): a saved `h264_nvenc` shows the NVENC panel and not the x264 one | pass | not run | not run | 2026-12-23 |
+| the device list uses the custom ffmpeg path of the settings | | | pass | not run | not run | 2026-12-23 |
 
 ## recording-options  (Rust: apps/desktop/tests/e2e/recording_options.rs · card R8-09 · $TS: apps/desktop/e2e/recording-options.test.ts)
 
@@ -2590,12 +2590,12 @@ The pass counter of `ui.inspect` (every viewport) stays still while nothing on s
 | the job records and the editor opens on the session | | | pass | not run | not run | 2026-12-24 |
 | a bound hotkey records for the studio | | | pass | not run | not run | 2026-12-24 |
 | a closed pill leaves the recording alone | | | pass | not run | not run | 2026-12-24 |
-| a missing sound is told and the recording goes on | | | pass | not run | not run | 2026-12-24 |
+| a missing sound is told and the recording goes on | | | fail | not run | not run | 2026-12-24 |
 | a seek shows the scene of that frame | | | pass | not run | not run | 2026-12-24 |
 | space plays and pauses | | | pass | not run | not run | 2026-12-24 |
-| the camera floats in the chosen shape until it is off | | | pass | not run | not run | 2026-12-24 |
-| the picker takes a window the display or an area | | | pass | not run | not run | 2026-12-24 |
-| the pill pauses restarts and cancels | | | pass | not run | not run | 2026-12-24 |
+| the camera floats in the chosen shape until it is off | | | fail | not run | not run | 2026-12-24 |
+| the picker takes a window the display or an area | | | fail | not run | not run | 2026-12-24 |
+| the pill pauses restarts and cancels | | | fail | not run | not run | 2026-12-24 |
 | the tray entry records for the studio | | | pass | not run | not run | 2026-12-24 |
 | without the permission record asks about the clicks | | | pass | not run | not run | 2026-12-24 |
 
@@ -2603,7 +2603,4 @@ The pass counter of `ui.inspect` (every viewport) stays still while nothing on s
 - 2 cases pass, macOS, 2026-12-24: `cargo xtask e2e --suite studio_export` = `2 passed; 0 failed; finished in 2.08s` (real FFmpeg, mock file host). Windows and Linux: not run.
 - The exported MP4 runs the file task and the file host receives exactly its bytes; a cancelled export leaves no file and uploads nothing (F-RL-EX-06).
 | a cancelled export leaves nothing | | | pass | not run | not run | 2026-12-24 |
-| the exported file is uploaded | | | pass | not run | not run | 2026-12-24 |
-| a cancelled export leaves nothing | | | pass | not run | not run | 2026-12-24 |
-| captions are exported beside the video | | | pass | not run | not run | 2026-12-24 |
 | the exported file is uploaded | | | pass | not run | not run | 2026-12-24 |

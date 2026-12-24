@@ -8,11 +8,13 @@ use std::sync::Arc;
 use sx_beautify::BackgroundSources;
 use sx_contracts::cancel::{CancelSource, CancelToken};
 use sx_feature_studio::decode::FrameSource;
-use sx_feature_studio::export::{ExportError, ExportJob, export};
+use sx_feature_studio::export::{ExportError, ExportJob, FileKind, export};
+use sx_feature_studio::gif::{GifLook, Shrunk};
 use sx_feature_studio::open::read_project;
+use sx_platform::error::PlatformResult;
 use sx_platform::native::shell::files::NativeFileSystem;
 use sx_platform::native::shell::process::NativeProcessRunner;
-use sx_platform::process::ProcessRunner;
+use sx_platform::process::{Process as Running, ProcessRunner, SpawnRequest};
 use sx_raster::RgbaImage;
 use sx_studio_model::{AudioRegion, Clip, Project, SourceAudio, SpeedRegion, timeline_duration};
 use sx_studio_scene::{SceneRenderer, Shot, canvas_size};
@@ -60,11 +62,24 @@ fn job(ffmpeg: &str, project: Project, output: &Path) -> ExportJob {
         fps: 30,
         output: output.to_string_lossy().into_owned(),
         captions: false,
+        kind: FileKind::Mp4(sx_ffmpeg::Packing::Steady),
     }
 }
 
-fn run(job: &ExportJob, cancel: &CancelToken, mut on_frame: impl FnMut(u64, u64)) -> Result<(), ExportError> {
-    let runner: Arc<dyn ProcessRunner> = Arc::new(NativeProcessRunner);
+fn run(
+    job: &ExportJob,
+    cancel: &CancelToken,
+    on_frame: impl FnMut(u64, u64),
+) -> Result<Option<Shrunk>, ExportError> {
+    run_with(Arc::new(NativeProcessRunner), job, cancel, on_frame)
+}
+
+fn run_with(
+    runner: Arc<dyn ProcessRunner>,
+    job: &ExportJob,
+    cancel: &CancelToken,
+    mut on_frame: impl FnMut(u64, u64),
+) -> Result<Option<Shrunk>, ExportError> {
     export(&runner, &NativeFileSystem, job, cancel, &mut |progress| {
         on_frame(progress.done, progress.total);
     })
@@ -474,4 +489,130 @@ fn captions_are_written_beside_the_video() {
         srt,
         "1\n00:00:00,500 --> 00:00:02,000\none\n\n2\n00:00:03,000 --> 00:00:04,000\ntwo\n"
     );
+}
+
+/// A job that makes a GIF of the first second of a moving picture.
+fn gif_job(ffmpeg: &str, folder: &Path, look: GifLook) -> ExportJob {
+    // One second at normal speed, without zooms
+    let mut project = project();
+    project.editor.clips = vec![Clip {
+        id: "one".into(),
+        end_ms: 1000,
+        ..Clip::default()
+    }];
+    project.editor.zooms.clear();
+    project.editor.speeds.clear();
+    let mut job = job(ffmpeg, project, &folder.join("a.gif"));
+    (job.kind, job.fps) = (FileKind::Gif(look), 15);
+    job
+}
+
+/// The names in a folder.
+fn names(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|file| file.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// IT-U42-1, IT-U42-2: the speed, the loop and the height that were asked for, and no other file is left. Covers: [F-RL-EX-03]
+#[test]
+fn a_gif_has_the_speed_the_loop_and_the_height() {
+    // Nothing to test without them
+    let (Some(ffmpeg), Some(ffprobe)) = (tool("ffmpeg"), tool("ffprobe")) else {
+        // `tool` said so in the log
+        return;
+    };
+    let folder = folder("gif");
+    // Once with the loop and once without
+    for looped in [true, false] {
+        let mut job = gif_job(
+            &ffmpeg,
+            &folder,
+            GifLook {
+                looped,
+                optimize: false,
+            },
+        );
+        job.longest = Some(sx_studio_model::GifSize::Medium.longest((1920, 1080)));
+        assert_eq!(run(&job, &CancelToken::default(), |_, _| {}).unwrap(), None);
+        assert_eq!(names(&folder), ["a.gif"]);
+        let file = folder.join("a.gif");
+        let lines = probe(
+            &ffprobe,
+            &file,
+            "stream=height,r_frame_rate,nb_read_frames",
+            "v:0",
+        );
+        assert!(lines.contains(&"height=720".to_owned()), "{lines:?}");
+        assert!(lines.contains(&"r_frame_rate=15/1".to_owned()), "{lines:?}");
+        // The block that makes a player start over; a zero means for ever
+        let bytes = std::fs::read(&file).unwrap();
+        let block = b"NETSCAPE2.0\x03\x01\x00\x00";
+        let loops = bytes.windows(block.len()).any(|part| part == block);
+        assert_eq!(loops, looped);
+    }
+}
+
+/// Real FFmpeg, but the smaller GIF comes out as this test wants it.
+struct OtherTry {
+    /// Arguments in place of those of the try.
+    args: Vec<String>,
+}
+
+impl ProcessRunner for OtherTry {
+    fn spawn(&self, mut request: SpawnRequest) -> PlatformResult<Box<dyn Running>> {
+        // The first GIF is written as it should be
+        if let Some(output) = request.args.last().filter(|arg| arg.ends_with(".try.gif")) {
+            let mut args = self.args.clone();
+            args.push(output.clone());
+            request.args = args;
+        }
+        NativeProcessRunner.spawn(request)
+    }
+
+    fn spawn_piped(&self, request: SpawnRequest) -> PlatformResult<sx_platform::process::PipedProcess> {
+        NativeProcessRunner.spawn_piped(request)
+    }
+}
+
+/// IT-U42-3: the smaller file takes the place of the full one; a larger one or a failed try leaves it. Covers: [F-RL-EX-03]
+#[test]
+fn a_gif_never_grows_when_it_is_made_smaller() {
+    // Nothing to test without it
+    let Some(ffmpeg) = tool("ffmpeg") else {
+        // `tool` said so in the log
+        return;
+    };
+    let folder = folder("smaller");
+    let look = GifLook {
+        looped: true,
+        optimize: true,
+    };
+    let mut job = gif_job(&ffmpeg, &folder, look);
+    job.longest = Some(640);
+    let bytes = || std::fs::metadata(folder.join("a.gif")).unwrap().len();
+    let saved = run(&job, &CancelToken::default(), |_, _| {}).unwrap().unwrap();
+    assert!(saved.after < saved.before && !saved.failed, "{saved:?}");
+    assert_eq!(bytes(), saved.after);
+    assert_eq!(names(&folder), ["a.gif"]);
+    // A try that is much larger
+    let args = |text: &str| text.split(' ').map(str::to_owned).collect();
+    let larger = OtherTry {
+        args: args("-y -v error -f lavfi -i testsrc2=s=1280x720:r=15:d=2"),
+    };
+    let kept = run_with(Arc::new(larger), &job, &CancelToken::default(), |_, _| {});
+    let kept = kept.unwrap().unwrap();
+    assert_eq!((kept.after, kept.failed, kept.percent()), (kept.before, false, 0));
+    assert_eq!(bytes(), saved.before);
+    // A try that fails
+    let broken = OtherTry {
+        args: args("-y -v error -i /no/such/file"),
+    };
+    let kept = run_with(Arc::new(broken), &job, &CancelToken::default(), |_, _| {});
+    let kept = kept.unwrap().unwrap();
+    assert_eq!((kept.after, kept.failed), (kept.before, true));
+    assert_eq!(names(&folder), ["a.gif"]);
 }

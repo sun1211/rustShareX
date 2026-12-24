@@ -16,7 +16,7 @@
 )]
 
 use super::MacPlatform;
-use super::cursor::{known_cursors, shape_of};
+use super::cursor::{known_cursors, picture_of, shape_of};
 use crate::capture::{CursorSource, DisplayCaptureRequest, ScreenCapturer, WallpaperReader};
 use crate::clipboard::{Clipboard, ClipboardKind};
 use crate::contract;
@@ -120,6 +120,16 @@ fn every_known_cursor_has_its_own_shape() {
     for (shape, picture) in &known {
         assert_eq!(shape_of(picture), Some(*shape));
     }
+    // The names are right, too: the two that decide what the editor draws most often
+    let named = |cursor: &objc2_app_kit::NSCursor| shape_of(&picture_of(cursor).unwrap());
+    assert_eq!(
+        named(&objc2_app_kit::NSCursor::IBeamCursor()),
+        Some(CursorShape::Text)
+    );
+    assert_eq!(
+        named(&objc2_app_kit::NSCursor::pointingHandCursor()),
+        Some(CursorShape::Pointer)
+    );
     let own = RgbaImage {
         width: 1,
         height: 1,

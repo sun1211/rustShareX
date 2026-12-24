@@ -1,0 +1,397 @@
+//! The project as a file: what opens where, autosave, the question before something is lost and a missing recording (plan v8 U-39),
+//! over real files and a real FFmpeg. Without an installed FFmpeg the tests say so and stop.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stderr)]
+
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use sx_contracts::origin::Origin;
+use sx_feature_studio::commands::Desktop;
+use sx_feature_studio::hub::StudioHub;
+use sx_feature_studio::project::AUTOSAVE;
+use sx_feature_studio::{Studio, StudioState, StudioStatus};
+use sx_kernel::KernelBuilder;
+use sx_kernel::testing::{TestKernel, fake_platform};
+use sx_platform::error::{PlatformError, PlatformResult};
+use sx_platform::fake::{RecordingLauncher, ScriptedDialogs};
+use sx_platform::fs::{DirEntry, FileStat, FileSystem};
+use sx_platform::native::shell::files::NativeFileSystem;
+use sx_platform::native::shell::process::NativeProcessRunner;
+
+/// The real files, with saves that can be slow or fail.
+#[derive(Default)]
+struct Disk {
+    /// Saves that were begun.
+    begun: AtomicUsize,
+    /// Every save waits while the test holds this.
+    slow: Mutex<()>,
+    full: AtomicBool,
+}
+
+impl FileSystem for Disk {
+    fn read(&self, path: &Path) -> PlatformResult<Vec<u8>> {
+        NativeFileSystem.read(path)
+    }
+    fn write_atomic(&self, path: &Path, bytes: &[u8], keep_backup: bool) -> PlatformResult<()> {
+        self.begun.fetch_add(1, Ordering::SeqCst);
+        drop(self.slow.lock().unwrap());
+        // As when no space is left
+        if self.full.load(Ordering::SeqCst) {
+            return Err(PlatformError::Io("no space left".into()));
+        }
+        NativeFileSystem.write_atomic(path, bytes, keep_backup)
+    }
+    fn write_if_absent(&self, path: &Path, bytes: &[u8]) -> PlatformResult<bool> {
+        NativeFileSystem.write_if_absent(path, bytes)
+    }
+    fn append(&self, path: &Path, bytes: &[u8]) -> PlatformResult<()> {
+        NativeFileSystem.append(path, bytes)
+    }
+    fn copy(&self, from: &Path, to: &Path) -> PlatformResult<()> {
+        NativeFileSystem.copy(from, to)
+    }
+    fn list(&self, path: &Path) -> PlatformResult<Vec<DirEntry>> {
+        NativeFileSystem.list(path)
+    }
+    fn stat(&self, path: &Path) -> PlatformResult<FileStat> {
+        NativeFileSystem.stat(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> PlatformResult<()> {
+        NativeFileSystem.rename(from, to)
+    }
+    fn delete(&self, path: &Path) -> PlatformResult<()> {
+        NativeFileSystem.delete(path)
+    }
+    fn trash(&self, path: &Path) -> PlatformResult<()> {
+        NativeFileSystem.trash(path)
+    }
+    fn create_dir_all(&self, path: &Path) -> PlatformResult<()> {
+        NativeFileSystem.create_dir_all(path)
+    }
+    fn free_space(&self, path: &Path) -> PlatformResult<u64> {
+        NativeFileSystem.free_space(path)
+    }
+}
+
+struct Rig {
+    k: TestKernel,
+    disk: Arc<Disk>,
+    dialogs: Arc<ScriptedDialogs>,
+    /// A folder of its own with the fixture recording `take.mkv`.
+    folder: PathBuf,
+}
+
+/// The feature over the disk. `None` without FFmpeg.
+fn rig(name: &str) -> Option<Rig> {
+    // Real FFmpeg, from one of its usual places
+    let ffmpeg = [
+        "/opt/homebrew/bin/ffmpeg",
+        "/usr/local/bin/ffmpeg",
+        "/usr/bin/ffmpeg",
+    ]
+    .into_iter()
+    .find(|path| Path::new(path).is_file());
+    // The skip must be visible in the log
+    let Some(ffmpeg) = ffmpeg else {
+        eprintln!("skipped: no FFmpeg installed");
+        return None;
+    };
+    let folder = std::env::temp_dir().join(format!("sx-studio-project-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::copy(fixture("screen-720p30-10s.mkv"), folder.join("take.mkv")).unwrap();
+    let disk = Arc::new(Disk::default());
+    let hub = StudioHub::new(
+        Arc::new(NativeProcessRunner),
+        disk.clone(),
+        Arc::new(move |_| Some(ffmpeg.to_owned())),
+    );
+    let dialogs = Arc::new(ScriptedDialogs::default());
+    let desktop = Desktop {
+        dialogs: dialogs.clone(),
+        launcher: Arc::new(RecordingLauncher::default()),
+    };
+    let studio = Studio::new(hub)
+        .with_personal_folder(&folder)
+        .with_desktop(desktop);
+    let k = TestKernel::with(KernelBuilder::new().add(studio))
+        .platform(fake_platform())
+        .start()
+        .unwrap();
+    Some(Rig {
+        k,
+        disk,
+        dialogs,
+        folder,
+    })
+}
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../fixtures/studio")
+        .join(name)
+}
+
+impl Rig {
+    /// Runs a command without waiting for its jobs.
+    fn send(&mut self, id: &str, params: Value) {
+        self.k.dispatch_as(Origin::Ui, id, params).unwrap();
+    }
+
+    fn run(&mut self, id: &str, params: Value) {
+        self.send(id, params);
+        self.k.settle().unwrap();
+    }
+
+    fn open(&mut self, file: &str) {
+        let path = self.folder.join(file);
+        self.run("studio.open", json!({ "path": path }));
+    }
+
+    /// Splits the clip at `at`.
+    fn split(&mut self, at: i64) {
+        self.send("studio.edit", json!({ "op": "splitClip", "at": at }));
+    }
+
+    fn state(&self) -> StudioState {
+        self.k.view().get::<StudioState>().unwrap().clone()
+    }
+
+    /// Saves the open recording as `name`.
+    fn name_it(&mut self, name: &str) -> PathBuf {
+        let path = self.folder.join(name);
+        self.dialogs.answer_save(Some(path.clone()));
+        self.run("studio.save", json!({}));
+        path
+    }
+
+    /// Lets `time` pass without waiting for the disk.
+    fn pass(&mut self, time: Duration) {
+        self.k.clock().advance(time);
+        self.k.dispatcher().pump(64);
+    }
+
+    fn begun(&self) -> usize {
+        self.disk.begun.load(Ordering::SeqCst)
+    }
+}
+
+/// Waits for `holds`.
+fn until(what: &str, holds: impl Fn() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    // Polls until it holds
+    while !holds() {
+        assert!(Instant::now() < deadline, "timed out waiting for {what}");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+fn stored(path: &Path) -> Value {
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn clip_count(path: &Path) -> usize {
+    stored(path)["editor"]["clipRegions"].as_array().unwrap().len()
+}
+
+/// U-U39-1: a session, a project and a video open the editor, nothing opens Home; only a project has a file of its own to save into.
+/// Covers: [F-RL-AP-01][F-RL-AP-08]
+#[test]
+fn each_kind_of_file_opens_where_it_belongs() {
+    // Nothing to test without FFmpeg
+    let Some(mut r) = rig("routing") else { return };
+    let session = json!({ "version": 2, "videoFileName": "take.mkv" });
+    std::fs::write(r.folder.join("take.session.json"), session.to_string()).unwrap();
+    let project = json!({ "version": 1, "projectId": "p", "videoPath": "take.mkv", "editor": {} });
+    std::fs::write(r.folder.join("trip.sxstudio"), project.to_string()).unwrap();
+    // File, status, whether it is a named project
+    for (file, status, named) in [
+        (Some("trip.sxstudio"), StudioStatus::Ready, true),
+        (Some("take.mkv"), StudioStatus::Ready, false),
+        (Some("take.session.json"), StudioStatus::Ready, false),
+        (None, StudioStatus::Home, false),
+    ] {
+        let path = file.map(|file| r.folder.join(file));
+        r.run("studio.open", json!({ "path": path }));
+        let state = r.state();
+        assert_eq!(
+            (state.status, state.file.path.is_some()),
+            (status, named),
+            "{file:?}"
+        );
+        assert!(!state.is_changed(), "{file:?}");
+    }
+}
+
+/// A project gets its name once and is then saved by itself, 300 ms after a change; opened again it is as it was, also with its steps.
+/// The recording beside it is named without its folder. Covers: [F-RL-AP-02]
+#[test]
+fn a_named_project_saves_itself() {
+    // Nothing to test without FFmpeg
+    let Some(mut r) = rig("autosave") else { return };
+    r.open("take.mkv");
+    r.split(4000);
+    r.k.advance(Duration::from_secs(5)).unwrap();
+    // Without a name nothing is written
+    assert_eq!(r.begun(), 0);
+    // The system leaves the ending to the app
+    let path = r.name_it("trip").with_extension("sxstudio");
+    assert_eq!(r.state().name, "trip");
+    assert_eq!((clip_count(&path), r.state().is_changed()), (2, false));
+    assert_eq!(stored(&path)["videoPath"], "take.mkv");
+    // ffprobe says 10.021 s, and the last picture ends at 10.02 s
+    assert_eq!(stored(&path)["sourceDurationMs"], 10_020);
+    r.split(7000);
+    r.k.advance(AUTOSAVE - Duration::from_millis(1)).unwrap();
+    assert_eq!(clip_count(&path), 2);
+    r.k.advance(Duration::from_millis(1)).unwrap();
+    assert_eq!((clip_count(&path), r.begun()), (3, 2));
+    // Nothing changed, nothing is written
+    r.k.advance(Duration::from_secs(5)).unwrap();
+    assert_eq!(r.begun(), 2);
+    r.open("trip.sxstudio");
+    let state = r.state();
+    assert_eq!(state.project.unwrap().editor.clips.len(), 3);
+    assert!(state.can_undo);
+}
+
+/// IT-U39-2: while a save takes its time no second one starts; what changed meanwhile is saved after it. Covers: [F-RL-AP-02]
+#[test]
+fn a_slow_save_is_never_overtaken() {
+    // Nothing to test without FFmpeg
+    let Some(mut r) = rig("slow") else { return };
+    r.open("take.mkv");
+    let path = r.name_it("trip.sxstudio");
+    let disk = Arc::clone(&r.disk);
+    let slow = disk.slow.lock().unwrap();
+    r.split(4000);
+    r.pass(AUTOSAVE);
+    until("the slow save", || r.begun() == 2);
+    // Three more changes, each with the time for a save of its own
+    for at in [5000, 6000, 7000] {
+        r.split(at);
+        r.pass(AUTOSAVE);
+    }
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(r.begun(), 2);
+    drop(slow);
+    r.k.settle().unwrap();
+    r.k.advance(AUTOSAVE).unwrap();
+    assert_eq!((r.begun(), clip_count(&path)), (3, 5));
+}
+
+/// IT-U39-3: a save that failed is said once, and the next tick tries again. Covers: [F-RL-AP-02]
+#[test]
+fn a_failed_save_is_tried_again() {
+    // Nothing to test without FFmpeg
+    let Some(mut r) = rig("failed") else { return };
+    r.open("take.mkv");
+    let path = r.name_it("trip.sxstudio");
+    r.disk.full.store(true, Ordering::SeqCst);
+    r.split(4000);
+    r.k.advance(AUTOSAVE).unwrap();
+    r.k.advance(AUTOSAVE).unwrap();
+    assert_eq!(
+        (r.state().notice, r.state().notices),
+        (Some("studio-save-failed"), 1)
+    );
+    // The old file is whole
+    assert_eq!(clip_count(&path), 1);
+    r.disk.full.store(false, Ordering::SeqCst);
+    r.k.advance(AUTOSAVE).unwrap();
+    assert_eq!((clip_count(&path), r.state().is_changed()), (2, false));
+}
+
+/// Step 3: whoever leaves changes that are in no file is asked; Cancel stays, Don't Save goes on, Save asks for a name first. A named
+/// project is saved without a question. Covers: [F-RL-AP-02]
+#[test]
+fn leaving_changes_asks_first() {
+    // Nothing to test without FFmpeg
+    let Some(mut r) = rig("leaving") else { return };
+    r.open("take.mkv");
+    r.split(4000);
+    r.run("studio.open", json!({}));
+    assert_eq!(
+        (r.state().status, r.state().file.asking),
+        (StudioStatus::Ready, true)
+    );
+    r.run("studio.answer_leave", json!({ "choice": "cancel" }));
+    assert_eq!(
+        (r.state().status, r.state().file.asking),
+        (StudioStatus::Ready, false)
+    );
+    // A cancelled name dialog also stays
+    r.run("studio.leave", json!({ "to": "close" }));
+    r.dialogs.answer_save(None);
+    r.run("studio.answer_leave", json!({ "choice": "save" }));
+    assert_eq!((r.state().file.closes, r.state().is_changed()), (0, true));
+    // Saved, then closed
+    r.run("studio.leave", json!({ "to": "close" }));
+    let path = r.folder.join("left.sxstudio");
+    r.dialogs.answer_save(Some(path.clone()));
+    r.run("studio.answer_leave", json!({ "choice": "save" }));
+    assert_eq!((r.state().file.closes, r.state().status), (1, StudioStatus::Home));
+    assert_eq!(clip_count(&path), 2);
+    // A named one goes at once, with its last change
+    r.open("left.sxstudio");
+    r.split(7000);
+    r.run("studio.leave", json!({ "to": "quit" }));
+    assert_eq!((r.state().file.quits, clip_count(&path)), (true, 3));
+    // Given up
+    r.open("take.mkv");
+    r.split(2000);
+    r.run("studio.open", json!({ "path": path }));
+    r.run("studio.answer_leave", json!({ "choice": "discard" }));
+    assert_eq!(
+        (r.state().name, r.state().file.asking),
+        ("left".to_owned(), false)
+    );
+}
+
+/// Step 4: a project whose recording is gone asks for it; one of another length is refused, the right one opens with every edit.
+/// Covers: [F-RL-AP-02]
+#[test]
+fn a_moved_recording_is_found_again() {
+    // Nothing to test without FFmpeg
+    let Some(mut r) = rig("relink") else { return };
+    r.open("take.mkv");
+    r.split(4000);
+    let path = r.name_it("trip.sxstudio");
+    let moved = r.folder.join("moved.mkv");
+    r.run("studio.open", json!({}));
+    std::fs::rename(r.folder.join("take.mkv"), &moved).unwrap();
+    r.open("trip.sxstudio");
+    assert_eq!(r.state().status, StudioStatus::Missing);
+    // Two seconds long
+    let short = r.folder.join("short.mkv");
+    let cut = std::process::Command::new("/usr/bin/env")
+        .args(["ffmpeg", "-v", "error", "-y", "-t", "2", "-i"])
+        .args([
+            moved.as_os_str(),
+            "-c".as_ref(),
+            "copy".as_ref(),
+            short.as_os_str(),
+        ])
+        .status();
+    assert!(cut.unwrap().success());
+    // The file, and what is said about it
+    for (file, notice) in [
+        (&short, "studio-relink-length"),
+        (&path, "studio-relink-unreadable"),
+    ] {
+        r.dialogs.answer_open(vec![file.clone()]);
+        r.run("studio.relink", json!({}));
+        assert_eq!(
+            (r.state().status, r.state().notice),
+            (StudioStatus::Missing, Some(notice))
+        );
+    }
+    assert_eq!(stored(&path)["videoPath"], "take.mkv");
+    r.dialogs.answer_open(vec![moved]);
+    r.run("studio.relink", json!({}));
+    let state = r.state();
+    assert_eq!(state.status, StudioStatus::Ready);
+    assert_eq!(state.project.unwrap().editor.clips.len(), 2);
+    assert_eq!(stored(&path)["videoPath"], "moved.mkv");
+}

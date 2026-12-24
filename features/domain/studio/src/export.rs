@@ -3,6 +3,7 @@
 //! Original: none (deviation X19, plan v8 K-09).
 
 use crate::decode::{DecodeError, FrameSource};
+use crate::gif::{GifLook, GifRun, Shrunk};
 use crate::open::read_telemetry;
 use crate::scene::{Assets, Footage, ProjectScene};
 use crate::timeline::TimelineFrames;
@@ -12,7 +13,7 @@ use std::path::Path;
 use std::sync::Arc;
 use sx_contracts::cancel::Cancel;
 use sx_cursor_telemetry::Sample;
-use sx_ffmpeg::{ExportArgsInput, ExportSound, Music, SoundPiece, TrackLevel, build_export_args};
+use sx_ffmpeg::{ExportArgsInput, ExportSound, Music, Packing, SoundPiece, TrackLevel, build_export_args};
 use sx_platform::error::PlatformError;
 use sx_platform::fs::FileSystem;
 use sx_platform::process::{PipedProcess, ProcessRunner, SpawnRequest};
@@ -21,6 +22,26 @@ use sx_studio_model::{
     AudioRegion, Clip, Project, ShownCue, effective_speed, timeline_duration, timeline_to_output, to_srt,
     to_vtt,
 };
+
+/// The kind of file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileKind {
+    /// A video with sound.
+    Mp4(Packing),
+    /// A GIF.
+    Gif(GifLook),
+}
+
+impl FileKind {
+    /// The ending of its name.
+    pub fn extension(self) -> &'static str {
+        // One ending each
+        match self {
+            Self::Mp4(_) => "mp4",
+            Self::Gif(_) => "gif",
+        }
+    }
+}
 
 /// What to export.
 #[derive(Clone, Debug)]
@@ -33,7 +54,9 @@ pub struct ExportJob {
     pub longest: Option<u32>,
     /// Pictures per second.
     pub fps: u32,
-    /// The MP4 to write.
+    /// MP4 or GIF.
+    pub kind: FileKind,
+    /// The file to write.
     pub output: String,
     /// Write the captions as `.srt` and `.vtt` beside it.
     pub captions: bool,
@@ -166,13 +189,43 @@ fn sound_of(project: &Project, source: &FrameSource, duration_ms: i64) -> Export
     }
 }
 
-/// The name the file has until it is complete.
-fn part_of(output: &str) -> String {
-    let path = Path::new(output);
-    path.with_extension("part.mp4").to_string_lossy().into_owned()
+/// The name a file has until it is complete.
+fn part_of(output: &str, extension: &str) -> String {
+    let path = Path::new(output).with_extension(format!("part.{extension}"));
+    path.to_string_lossy().into_owned()
 }
 
-/// Writes the video of `job`. `on_progress` is called after every frame. A cancelled or failed export leaves no file.
+/// Writes the GIF of `job` to `part`: the exact pictures first, the palette from all of them after that.
+fn write_gif(
+    (runner, fs): (&Arc<dyn ProcessRunner>, &dyn FileSystem),
+    (job, look): (&ExportJob, GifLook),
+    files: &Files,
+    part: &str,
+    cancel: &dyn Cancel,
+    on_progress: &mut dyn FnMut(Progress),
+) -> Result<(i64, Option<Shrunk>), ExportError> {
+    let video = part_of(&job.output, "mkv");
+    let mut shrunk = None;
+    let duration =
+        write_video(runner, job, files, &video, cancel, on_progress).and_then(|(duration, size)| {
+            let run = GifRun {
+                runner,
+                fs,
+                ffmpeg: &job.ffmpeg,
+                cancel,
+                video: &video,
+                size,
+            };
+            shrunk = run.run(look, part)?;
+            Ok(duration)
+        });
+    // It is large and nobody else reads it
+    let _ = fs.delete(Path::new(&video));
+    Ok((duration?, shrunk))
+}
+
+/// Writes the file of `job`. `on_progress` is called after every frame. A cancelled or failed export leaves no file. The answer says what
+/// the smaller GIF saved, when one was asked for.
 ///
 /// # Errors
 /// [`ExportError`].
@@ -182,15 +235,23 @@ pub fn export(
     job: &ExportJob,
     cancel: &dyn Cancel,
     on_progress: &mut dyn FnMut(Progress),
-) -> Result<(), ExportError> {
-    let part = part_of(&job.output);
+) -> Result<Option<Shrunk>, ExportError> {
+    let part = part_of(&job.output, job.kind.extension());
     let files = Files {
         assets: Assets::default().completed(fs, &job.project.editor),
         samples: read_telemetry(fs, &job.project.video_path).into(),
     };
-    let written = write_video(runner, job, &files, &part, cancel, on_progress)
-        .and_then(|duration_ms| write_captions(fs, job, duration_ms))
-        .and_then(|()| Ok(fs.rename(Path::new(&part), Path::new(&job.output))?));
+    // Each kind has its own way to the unfinished file
+    let written = match job.kind {
+        FileKind::Mp4(_) => write_video(runner, job, &files, &part, cancel, on_progress)
+            .map(|(duration_ms, _)| (duration_ms, None)),
+        FileKind::Gif(look) => write_gif((runner, fs), (job, look), &files, &part, cancel, on_progress),
+    };
+    let written = written.and_then(|(duration_ms, shrunk)| {
+        write_captions(fs, job, duration_ms)?;
+        fs.rename(Path::new(&part), Path::new(&job.output))?;
+        Ok(shrunk)
+    });
     // Half a video is of no use to anyone
     if written.is_err() {
         let _ = fs.delete(Path::new(&part));
@@ -233,7 +294,7 @@ struct Files {
     samples: Arc<[Sample]>,
 }
 
-/// Decodes, draws and encodes every frame into `part`; answers the length of the timeline.
+/// Decodes, draws and encodes every frame into `part`; answers the length of the timeline and the size of the pictures.
 fn write_video(
     runner: &Arc<dyn ProcessRunner>,
     job: &ExportJob,
@@ -241,7 +302,7 @@ fn write_video(
     part: &str,
     cancel: &dyn Cancel,
     on_progress: &mut dyn FnMut(Progress),
-) -> Result<i64, ExportError> {
+) -> Result<(i64, (u32, u32)), ExportError> {
     let video = Path::new(&job.project.video_path);
     let source = FrameSource::open(Arc::clone(runner), &job.ffmpeg, video)?;
     let editor = &job.project.editor;
@@ -258,13 +319,19 @@ fn write_video(
     let timeline = (&*editor.clips, &*editor.speeds);
     let mut frames = TimelineFrames::new(&source, timeline, f64::from(job.fps), scene.decoded);
     let duration_ms = frames.duration_ms();
+    // A GIF has no sound and is made from exact pictures
+    let (packing, sound) = match job.kind {
+        FileKind::Mp4(packing) => (packing, sound_of(&job.project, &source, duration_ms)),
+        FileKind::Gif(_) => (Packing::Lossless, ExportSound::default()),
+    };
     let request = SpawnRequest {
         program: job.ffmpeg.clone(),
         args: build_export_args(&ExportArgsInput {
             size: scene.canvas(),
             fps: job.fps,
             duration_ms: frames.output_ms().round() as i64,
-            sound: sound_of(&job.project, &source, duration_ms),
+            sound,
+            packing,
             output: part.to_owned(),
         }),
         ..SpawnRequest::default()
@@ -308,5 +375,5 @@ fn write_video(
             log.lines().last().unwrap_or_default().to_owned(),
         ));
     }
-    Ok(duration_ms)
+    Ok((duration_ms, scene.canvas()))
 }

@@ -3,6 +3,7 @@
 //! Original: none (deviation X19, plan v8 U-12 to U-20).
 
 use crate::commands::{NoParams, StudioEnv, StudioState};
+use crate::project::plan_save;
 use crate::timeline_model::BlockKind;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -331,7 +332,9 @@ fn put(
         s.duration_ms = duration.unwrap_or(s.duration_ms);
         s.project = Some(Arc::new(project));
         (s.can_undo, s.can_redo) = (can_undo, can_redo);
-    })
+    })?;
+    // A named project is saved by itself
+    plan_save(ctx)
 }
 
 /// Parameters of `studio.edit`.

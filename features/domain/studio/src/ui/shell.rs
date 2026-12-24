@@ -3,8 +3,9 @@
 use super::crop::{CropState, render_crop_panel, render_crop_stage};
 use super::inspectors::{InspectorState, render_inspector};
 use super::keys::{KeyTarget, get_key_commands};
-use super::menus::{AddTarget, render_help};
+use super::menus::{AddTarget, get_project_keys, render_help, render_project_menu};
 use super::preview::{PreviewTexture, render_preview};
+use super::relink::render_relink;
 use super::shortcuts_dialog::{KeysState, render_keys};
 use super::timeline::{TimelineData, TimelineState, get_wanted_height, render_timeline};
 use super::transport::{Playhead, render_transport};
@@ -22,7 +23,7 @@ use sx_shell::intents::Intent;
 use sx_shell::windows::{WindowContent, WindowCx};
 use sx_studio_model::{Editor, Project};
 use sx_ui_kit::icons::Icon;
-use sx_ui_kit::theme::generated::{SPACE_8, SPACE_10, SPACE_12, SPACE_16};
+use sx_ui_kit::theme::generated::{SPACE_4, SPACE_8, SPACE_10, SPACE_12, SPACE_16};
 use sx_ui_kit::widgets::{ButtonVariant, IconButtonSpec, icon_button};
 
 /// Height of the header.
@@ -150,8 +151,8 @@ fn render_header_end(ui: &mut Ui, look: &Look<'_>, state: &StudioState, out: &mu
     }
 }
 
-/// Home and the name of the recording.
-fn render_header(ui: &mut Ui, look: &Look<'_>, name: &str, out: &mut Vec<StudioCmd>) {
+/// Home, the project menu and the name of the recording.
+fn render_header(ui: &mut Ui, look: &Look<'_>, (name, is_open): (&str, bool), out: &mut Vec<StudioCmd>) {
     ui.add_space(SPACE_8);
     let spec = IconButtonSpec {
         id: "s-stu-home",
@@ -166,6 +167,8 @@ fn render_header(ui: &mut Ui, look: &Look<'_>, name: &str, out: &mut Vec<StudioC
     if icon_button(ui, look.theme, &spec).clicked() {
         out.push(StudioCmd::new("studio.open", json!({})));
     }
+    ui.add_space(SPACE_4);
+    out.extend(render_project_menu(ui, look, is_open));
     ui.add_space(SPACE_10);
     let title = RichText::new(name)
         .family(sx_ui_kit::fonts::weight_family(600))
@@ -434,7 +437,7 @@ pub fn render_window(
     ui.painter().rect_filled(window, 0.0, palette.bg_app);
     ui.painter().rect_filled(places.header, 0.0, palette.bg_toolbar);
     show_in(ui, places.header, Layout::left_to_right(Align::Center), |ui| {
-        render_header(ui, look, &state.name, &mut out);
+        render_header(ui, look, (&state.name, open.is_some()), &mut out);
     });
     let end = places.header.with_min_x(places.header.right() - HEADER_END);
     show_in(ui, end, Layout::right_to_left(Align::Center), |ui| {
@@ -456,8 +459,10 @@ pub fn render_window(
         StudioStatus::Failed(why) => {
             render_message(ui, look, Icon::TriangleAlert, &look.i18n.tr(why), below);
         }
+        StudioStatus::Missing => out.extend(render_relink(ui, look)),
         StudioStatus::Ready => out.extend(render_editor(ui, look, state, shown, parts, &places)),
     }
+    out.extend(get_project_keys(ui));
     ui.painter().hline(
         window.x_range(),
         places.header.bottom(),
@@ -481,6 +486,7 @@ pub struct StudioWindow {
     hub: Arc<StudioHub>,
     texture: PreviewTexture,
     seen_opens: AtomicU64,
+    seen_closes: AtomicU64,
     focus: FocusOnce,
     parts: Parts,
     told: Told,
@@ -490,6 +496,12 @@ pub struct StudioWindow {
 fn get_tip(text: String) -> Intent {
     let request = sx_kernel::Request::new("notifications.show_tip", sx_contracts::origin::Origin::Ui);
     Intent::Run(request.params(json!({ "text": text })))
+}
+
+/// Saves or asks, then closes the window.
+fn get_leave() -> Intent {
+    let request = sx_kernel::Request::new("studio.leave", sx_contracts::origin::Origin::Ui);
+    Intent::Run(request.params(json!({ "to": "close" })))
 }
 
 /// What of the state was said already.
@@ -552,6 +564,7 @@ impl StudioWindow {
             hub,
             texture: PreviewTexture::default(),
             seen_opens: AtomicU64::new(0),
+            seen_closes: AtomicU64::new(0),
             focus: FocusOnce::default(),
             parts: Parts::default(),
             told: Told::default(),
@@ -570,6 +583,10 @@ impl WindowContent for StudioWindow {
         // Another recording begins with its whole timeline
         if self.focus.is_new(state.opens) {
             self.parts = Parts::default();
+        }
+        // A project that is not saved keeps the window until the user has decided
+        if state.holds_window() && sx_shell::windows::is_close_requested(ui) {
+            cx.intents.push(get_leave());
         }
         // The window is shown by now
         if self.focus.is_due(state.opens) {
@@ -606,9 +623,14 @@ impl WindowContent for StudioWindow {
     }
 
     fn wants_open(&self, view: &ReadView) -> Option<bool> {
-        let opens = view.get::<StudioState>().map_or(0, |state| state.opens);
-        // A request opens the window once; afterwards the user decides
-        (opens > self.seen_opens.swap(opens, Ordering::SeqCst)).then_some(true)
+        let state = view.get::<StudioState>()?;
+        let (opens, closes) = (state.opens, state.file.closes);
+        let is_asked = opens > self.seen_opens.swap(opens, Ordering::SeqCst);
+        let is_left = closes > self.seen_closes.swap(closes, Ordering::SeqCst);
+        // A request opens the window once and an answered question closes it once. A project that is not saved holds it, so that the
+        // shell does not close it by itself; otherwise the user decides
+        let is_held = state.holds_window();
+        (is_asked || is_left || is_held).then_some(is_asked || is_held)
     }
 
     /// The window has been closed for a while: the recording and its pictures go.

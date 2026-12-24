@@ -4,11 +4,13 @@ use crate::hub::StudioHub;
 use crate::insert::Combined;
 use crate::jobs::{ExportShared, ExportStatus};
 use crate::kept::Kept;
-use crate::open::{display_name, is_fresh, read_project};
+use crate::open::{display_name, is_fresh, is_project, read_project};
 use crate::presets::PresetStore;
+use crate::project::{FileState, Leave, leave};
 use crate::timeline_model::{Block, blocks};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sx_contracts::origin::Origin;
 use sx_contracts::shared::app_config_view::AppConfigView;
@@ -29,6 +31,8 @@ pub enum StudioStatus {
     Loading,
     /// The recording is open.
     Ready,
+    /// The recording of the project is not where it was.
+    Missing,
     /// It could not be opened; the key of the text that says why.
     Failed(&'static str),
 }
@@ -41,6 +45,7 @@ impl StudioStatus {
             Self::Home => "home",
             Self::Loading => "loading",
             Self::Ready => "ready",
+            Self::Missing => "missing",
             Self::Failed(_) => "failed",
         }
     }
@@ -103,6 +108,8 @@ pub struct StudioState {
     /// The name in the header.
     #[serde(skip)]
     pub name: String,
+    /// Its file.
+    pub file: FileState,
     /// The open project.
     #[serde(skip)]
     pub project: Option<Arc<Project>>,
@@ -162,6 +169,8 @@ pub struct StudioEnv {
     pub(crate) shortcuts: Kept<EditorShortcuts>,
     /// Dialogs and the browser; a build without windows has neither.
     pub(crate) desktop: Option<Desktop>,
+    /// The folder the project dialogs begin with.
+    pub(crate) projects: Option<PathBuf>,
 }
 
 /// What the Studio asks of the desktop.
@@ -177,7 +186,7 @@ pub struct Desktop {
 type Insertion = (u64, i64, Combined);
 
 /// The result of reading a path.
-type Opened = Result<(Project, u64), &'static str>;
+type Opened = Result<(Project, u64), StudioStatus>;
 
 /// The answer to one `studio.open`.
 struct Found {
@@ -191,15 +200,16 @@ impl StudioEnv {
     pub fn new(
         hub: Arc<StudioHub>,
         (presets, shortcuts): (PresetStore, Kept<EditorShortcuts>),
-        desktop: Option<Desktop>,
+        (desktop, projects): (Option<Desktop>, Option<PathBuf>),
     ) -> Self {
         Self {
+            export: Arc::clone(&hub.export),
             hub,
             presets,
             shortcuts,
             desktop,
+            projects,
             found: Arc::default(),
-            export: Arc::default(),
             history: Arc::default(),
             combined: Arc::default(),
         }
@@ -223,15 +233,24 @@ impl StudioEnv {
             .take()
     }
 
+    /// Why the recording of `path` did not open: only a project can have lost it.
+    fn why_not(&self, path: &str, video: &str) -> StudioStatus {
+        // Moved or deleted, or there but not a video
+        if is_project(path) && self.hub.fs.stat(Path::new(video)).is_err() {
+            StudioStatus::Missing
+        } else {
+            StudioStatus::Failed("studio-failed-video")
+        }
+    }
+
     /// Reads `path` and opens its recording. `chosen`: the FFmpeg of the settings. `auto_zoom`: a new recording gets the suggested
     /// zooms at once.
     fn read(&self, path: &str, chosen: Option<&str>, auto_zoom: bool) -> Opened {
-        let mut project = read_project(&*self.hub.fs, path).ok_or("studio-failed-read")?;
-        let ffmpeg = (self.hub.ffmpeg)(chosen).ok_or("studio-failed-ffmpeg")?;
-        let duration = self
-            .hub
-            .open(&ffmpeg, &mut project)
-            .map_err(|_| "studio-failed-video")?;
+        let mut project =
+            read_project(&*self.hub.fs, path).ok_or(StudioStatus::Failed("studio-failed-read"))?;
+        let ffmpeg = (self.hub.ffmpeg)(chosen).ok_or(StudioStatus::Failed("studio-failed-ffmpeg"))?;
+        let opened = self.hub.open(&ffmpeg, &mut project);
+        let duration = opened.map_err(|_| self.why_not(path, &project.video_path))?;
         // Once, when the recording is new; from then on the zooms are the user's
         if auto_zoom && is_fresh(path) {
             let (total, samples) = self.hub.recording().unwrap_or_default();
@@ -278,8 +297,15 @@ impl Command for Open {
 
     fn run(ctx: &mut Ctx, p: OpenParams) -> Result<(), CommandError> {
         let env = ctx.read::<StudioEnv>()?.clone();
-        env.hub.close();
         let path = p.path.filter(|path| !path.is_empty());
+        // Changes that are in no file are saved or given up first
+        if ctx.read::<StudioState>()?.is_changed() {
+            // The pill has done its work here, too
+            ctx.write::<StudioState, _>(|s| s.hud.open = false)?;
+            // The question comes first; its answer opens the path
+            return leave(ctx, Leave::Open(path));
+        }
+        env.hub.close();
         // A path is read, without one the window shows Home
         let (name, status) = match &path {
             Some(path) => (display_name(path), StudioStatus::Loading),
@@ -300,6 +326,11 @@ impl Command for Open {
                 },
                 status,
                 name,
+                file: FileState {
+                    opened: path.clone(),
+                    closes: s.file.closes,
+                    ..FileState::default()
+                },
                 ..StudioState::default()
             };
             s.opens
@@ -463,7 +494,9 @@ impl Command for Done {
             .unwrap_or_else(PoisonError::into_inner)
             .take()
             .filter(|found| found.run == p.run);
-        let result = found.map_or(Err("studio-failed-read"), |found| found.result);
+        let result = found.map_or(Err(StudioStatus::Failed("studio-failed-read")), |found| {
+            found.result
+        });
         let steps = result.as_ref().ok().map(|(project, _)| {
             let stored = project.history.as_ref();
             // The steps of the file, or a history that begins with what was opened
@@ -487,9 +520,17 @@ impl Command for Done {
                 (s.can_undo, s.can_redo) = can;
                 s.status = StudioStatus::Ready;
                 s.duration_ms = duration;
-                s.project = Some(Arc::new(project));
+                let project = Arc::new(project);
+                s.file.path = s
+                    .file
+                    .opened
+                    .clone()
+                    .filter(|path| is_project(path))
+                    .map(PathBuf::from);
+                s.file.saved = Some(Arc::clone(&project));
+                s.project = Some(project);
             }
-            Err(why) => s.status = StudioStatus::Failed(why),
+            Err(why) => s.status = why,
         })
     }
 }
@@ -565,7 +606,11 @@ impl Command for PickTool {
     }
 
     fn run(ctx: &mut Ctx, p: ToolParams) -> Result<(), CommandError> {
-        ctx.write::<StudioState, _>(|s| s.tool = p.tool)
+        ctx.write::<StudioState, _>(|s| {
+            s.tool = p.tool;
+            // The inspector of a selected block would hide that of the tool
+            s.selection = Selection::default();
+        })
     }
 }
 

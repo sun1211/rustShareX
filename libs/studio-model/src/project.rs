@@ -135,6 +135,8 @@ pub struct Project {
     pub editor: Editor,
     /// Undo steps as stored; read by the history.
     pub history: Option<Value>,
+    /// The length of the recording, by which a moved one is known again; 0 when the file does not say.
+    pub source_ms: i64,
 }
 
 /// The parts of the file outside `editor`.
@@ -143,6 +145,8 @@ pub struct Project {
 struct Head {
     project_id: String,
     video_path: String,
+    /// An addition of this app; other readers skip it.
+    source_duration_ms: i64,
 }
 
 impl Project {
@@ -162,6 +166,7 @@ impl Project {
             video_path: head.video_path,
             editor: Editor::from_value(root.get("editor").unwrap_or(&Value::Null)),
             history: root.get("history").filter(|history| !history.is_null()).cloned(),
+            source_ms: head.source_duration_ms.max(0),
         })
     }
 
@@ -176,6 +181,10 @@ impl Project {
             "videoPath": self.video_path,
             "editor": serde_json::to_value(&self.editor)?,
         });
+        // Known once the recording was open
+        if let (1.., Some(root)) = (self.source_ms, root.as_object_mut()) {
+            root.insert("sourceDurationMs".into(), self.source_ms.into());
+        }
         // A project without undo steps has no history key
         if let (Some(history), Some(root)) = (&self.history, root.as_object_mut()) {
             root.insert("history".into(), history.clone());

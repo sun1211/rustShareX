@@ -70,6 +70,23 @@ pub struct ExportSound {
     pub music: Vec<Music>,
 }
 
+/// How the pictures are packed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Packing {
+    /// H.264 of a steady quality, however large it becomes.
+    #[default]
+    Steady,
+    /// H.264 with so many bits per second.
+    Rate {
+        /// Bits per second.
+        bits: u64,
+        /// The effort of the encoder.
+        preset: &'static str,
+    },
+    /// Every pixel as it is, for a file that another step reads.
+    Lossless,
+}
+
 /// An MP4 to write.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExportArgsInput {
@@ -81,6 +98,8 @@ pub struct ExportArgsInput {
     pub duration_ms: i64,
     /// Where the sound comes from.
     pub sound: ExportSound,
+    /// How the pictures are packed.
+    pub packing: Packing,
     /// The file to write.
     pub output: String,
 }
@@ -137,13 +156,14 @@ fn loudness(level: TrackLevel) -> String {
 /// The graph that puts every piece of every track and all music in its place and sums them into `[a]`; empty without sound.
 ///
 /// Input 1 is the recording when it is heard; the music files follow. `normalize=0` keeps the levels, `apad` fills the silence
-/// after the last sound.
-pub fn build_export_sound(sound: &ExportSound) -> String {
-    sound_graph(sound, 1)
+/// after the last sound up to `duration_ms`. Without that end FFmpeg makes silence for ever, and now and then its scheduler then waits for
+/// the pictures without reading them (seen with 9.0.2: 4 of 24 runs never ended).
+pub fn build_export_sound(sound: &ExportSound, duration_ms: i64) -> String {
+    sound_graph(sound, duration_ms, 1)
 }
 
 /// The same with the recording, or the first music file, as input number `first`.
-fn sound_graph(sound: &ExportSound, first: usize) -> String {
+fn sound_graph(sound: &ExportSound, duration_ms: i64, first: usize) -> String {
     let mut graph = Vec::new();
     // Every track plays the same pieces
     for track in 0..sound.tracks {
@@ -188,9 +208,26 @@ fn sound_graph(sound: &ExportSound, first: usize) -> String {
     let count = graph.len();
     let labels: String = (0..count).map(|index| format!("[s{index}]")).collect();
     graph.push(format!(
-        "{labels}amix=inputs={count}:normalize=0:duration=longest,apad[a]"
+        "{labels}amix=inputs={count}:normalize=0:duration=longest,apad=whole_dur={}[a]",
+        seconds(duration_ms)
     ));
     graph.join(";")
+}
+
+/// The encoder of the pictures.
+fn packing_args(packing: Packing) -> Vec<String> {
+    let words = |text: &str| text.split(' ').map(str::to_owned).collect();
+    // One encoder per kind
+    match packing {
+        Packing::Steady => words("-c:v libx264 -preset medium -crf 20"),
+        // Moving parts may take one and a half times the rate for two seconds
+        Packing::Rate { bits, preset } => words(&format!(
+            "-c:v libx264 -preset {preset} -b:v {bits} -maxrate {} -bufsize {}",
+            bits * 3 / 2,
+            bits * 2
+        )),
+        Packing::Lossless => words("-c:v ffv1"),
+    }
 }
 
 /// The arguments: raw RGBA pictures from standard input, BT.709 H.264 and AAC into an MP4 that starts before it is loaded.
@@ -207,10 +244,16 @@ pub fn build_export_args(input: &ExportArgsInput) -> Vec<String> {
         "-i",
         "pipe:0",
     ]);
-    let sound = build_export_sound(&input.sound);
+    let sound = build_export_sound(&input.sound, input.duration_ms);
     // The picture is converted with the matrix that the tags below name. Newer FFmpeg versions take the other two tags from the
     // frames and not from the arguments, so `setparams` puts them there
-    let picture = "[0:v]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709[v]";
+    let is_exact = input.packing == Packing::Lossless;
+    // A file for the next step keeps red, green and blue
+    let picture = if is_exact {
+        "[0:v]format=gbrp[v]"
+    } else {
+        "[0:v]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709[v]"
+    };
     // Without sound no further file is opened
     if sound.is_empty() {
         add(&["-filter_complex", picture, "-map", "[v]"]);
@@ -226,28 +269,31 @@ pub fn build_export_args(input: &ExportArgsInput) -> Vec<String> {
         add(&["-filter_complex", &format!("{picture};{sound}")]);
         add(&["-map", "[v]", "-map", "[a]", "-c:a", "aac", "-b:a", "192k"]);
     }
-    add(&["-c:v", "libx264", "-preset", "medium", "-crf", "20"]);
-    add(&[
-        "-colorspace",
-        "bt709",
-        "-color_primaries",
-        "bt709",
-        "-color_trc",
-        "bt709",
-    ]);
-    add(&[
-        "-t",
-        &seconds(input.duration_ms),
-        "-movflags",
-        "+faststart",
-        &input.output,
-    ]);
+    args.extend(packing_args(input.packing));
+    let mut add = |parts: &[&str]| args.extend(parts.iter().map(|part| (*part).to_owned()));
+    // Only a video says how its colours are meant and has its index at the beginning
+    if !is_exact {
+        add(&[
+            "-colorspace",
+            "bt709",
+            "-color_primaries",
+            "bt709",
+            "-color_trc",
+            "bt709",
+        ]);
+    }
+    add(&["-t", &seconds(input.duration_ms)]);
+    // A lossless file is read by the next step only
+    if !is_exact {
+        add(&["-movflags", "+faststart"]);
+    }
+    add(&[&input.output]);
     args
 }
 
 /// The arguments that write only the sound, `duration_ms` long, as AAC.
 pub fn build_sound_args(sound: &ExportSound, duration_ms: i64, output: &str) -> Vec<String> {
-    let graph = sound_graph(sound, 0);
+    let graph = sound_graph(sound, duration_ms, 0);
     let recording = (recording_inputs(sound) > 0).then_some(&sound.input);
     let mut args: Vec<String> = ["-y", "-v", "error", "-nostdin"].map(str::to_owned).to_vec();
     // In the order of the graph

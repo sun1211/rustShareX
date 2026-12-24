@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use sx_ffmpeg::{
-    ExportArgsInput, ExportSound, Music, SoundPiece, TrackLevel, build_export_args, build_export_sound,
-    build_sound_args, tempo_chain,
+    ExportArgsInput, ExportSound, Music, Packing, SoundPiece, TrackLevel, build_export_args,
+    build_export_sound, build_sound_args, tempo_chain,
 };
 
 fn sound(tracks: usize) -> ExportSound {
@@ -29,6 +29,7 @@ fn input(tracks: usize) -> ExportArgsInput {
         fps: 30,
         duration_ms: 2500,
         sound: sound(tracks),
+        packing: Packing::Steady,
         output: "/r/a.mp4".into(),
     }
 }
@@ -37,14 +38,14 @@ fn input(tracks: usize) -> ExportArgsInput {
 #[test]
 fn every_piece_is_cut_sped_up_and_put_in_its_place() {
     assert_eq!(
-        build_export_sound(&sound(1)),
+        build_export_sound(&sound(1), 2500),
         "[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,adelay=0:all=1[s0];\
          [1:a:0]atrim=start=5:end=6,asetpts=PTS-STARTPTS,atempo=2,adelay=2000:all=1[s1];\
-         [s0][s1]amix=inputs=2:normalize=0:duration=longest,apad[a]"
+         [s0][s1]amix=inputs=2:normalize=0:duration=longest,apad=whole_dur=2.5[a]"
     );
     // Two tracks give four pieces
-    assert!(build_export_sound(&sound(2)).contains("[s0][s1][s2][s3]amix=inputs=4"));
-    assert_eq!(build_export_sound(&sound(0)), "");
+    assert!(build_export_sound(&sound(2), 2500).contains("[s0][s1][s2][s3]amix=inputs=4"));
+    assert_eq!(build_export_sound(&sound(0), 2500), "");
 }
 
 /// U-U17-1: two sounds over the recording, one brought to a common loudness. Covers: [F-RL-TL-07][F-RL-EX-08]
@@ -64,15 +65,15 @@ fn music_is_cut_made_as_loud_as_chosen_and_put_in_its_place() {
         music("/m/b.wav", 0, 1.0, true),
     ];
     assert_eq!(
-        build_export_sound(&both),
+        build_export_sound(&both, 2500),
         "[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,adelay=0:all=1[s0];\
          [2:a:0]atrim=start=0:end=1.5,asetpts=PTS-STARTPTS,volume=0.5,adelay=500:all=1[s1];\
          [3:a:0]atrim=start=0:end=1.5,asetpts=PTS-STARTPTS,loudnorm,aresample=48000,volume=1,adelay=0:all=1[s2];\
-         [s0][s1][s2]amix=inputs=3:normalize=0:duration=longest,apad[a]"
+         [s0][s1][s2]amix=inputs=3:normalize=0:duration=longest,apad=whole_dur=2.5[a]"
     );
     // Over a recording without sound the music is the first input after the pictures
     both.tracks = 0;
-    assert!(build_export_sound(&both).starts_with("[1:a:0]atrim=start=0:end=1.5"));
+    assert!(build_export_sound(&both, 2500).starts_with("[1:a:0]atrim=start=0:end=1.5"));
     let args = build_export_args(&ExportArgsInput {
         sound: both,
         ..input(0)
@@ -101,7 +102,7 @@ fn a_speed_outside_one_step_is_a_chain() {
 #[test]
 fn the_mp4_is_bt709_and_starts_before_it_is_loaded() {
     let args = build_export_args(&input(1)).join(" ");
-    let graph = build_export_sound(&sound(1));
+    let graph = build_export_sound(&sound(1), 2500);
     assert_eq!(
         args,
         format!(
@@ -119,6 +120,29 @@ fn the_mp4_is_bt709_and_starts_before_it_is_loaded() {
     );
 }
 
+/// The dialog's rate and effort, and the exact file a GIF is made from. Covers: [F-RL-EX-02][F-RL-EX-03]
+#[test]
+fn the_pictures_are_packed_as_asked() {
+    // The same job with another packing each time
+    let with = |packing| {
+        let input = ExportArgsInput { packing, ..input(0) };
+        build_export_args(&input).join(" ")
+    };
+    let rate = with(Packing::Rate {
+        bits: 6_400_000,
+        preset: "veryfast",
+    });
+    assert!(
+        rate.contains("-c:v libx264 -preset veryfast -b:v 6400000 -maxrate 9600000 -bufsize 12800000 -color"),
+        "{rate}"
+    );
+    assert_eq!(
+        with(Packing::Lossless),
+        "-y -v error -f rawvideo -pix_fmt rgba -s 1280x720 -r 30 -i pipe:0 -filter_complex [0:v]format=gbrp[v] -map [v] \
+         -c:v ffv1 -t 2.5 /r/a.mp4"
+    );
+}
+
 /// U-U31-1: the microphone is silent in the second clip only, and quieter in the first one. Covers: [F-RL-LK-14][F-RL-EX-08]
 #[test]
 fn each_track_of_a_clip_has_its_own_loudness() {
@@ -130,13 +154,13 @@ fn each_track_of_a_clip_has_its_own_loudness() {
     // The tracks are system and microphone
     two.pieces[0].levels = vec![level(1.0), level(0.5)];
     two.pieces[1].levels = vec![level(1.0), level(0.0)];
-    let graph = build_export_sound(&two);
+    let graph = build_export_sound(&two, 2500);
     assert_eq!(
         graph,
         "[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,adelay=0:all=1[s0];\
          [1:a:0]atrim=start=5:end=6,asetpts=PTS-STARTPTS,atempo=2,adelay=2000:all=1[s1];\
          [1:a:1]atrim=start=0:end=2,asetpts=PTS-STARTPTS,volume=0.5,adelay=0:all=1[s2];\
-         [s0][s1][s2]amix=inputs=3:normalize=0:duration=longest,apad[a]"
+         [s0][s1][s2]amix=inputs=3:normalize=0:duration=longest,apad=whole_dur=2.5[a]"
     );
     // The same as a file of its own: the recording is the only input
     let args = build_sound_args(&two, 2500, "/r/s.m4a");
@@ -154,5 +178,5 @@ fn each_track_of_a_clip_has_its_own_loudness() {
         volume: 1.0,
         normalize: false,
     }];
-    assert!(build_export_sound(&two).starts_with("[1:a:0]atrim=start=0:end=1,"));
+    assert!(build_export_sound(&two, 2500).starts_with("[1:a:0]atrim=start=0:end=1,"));
 }

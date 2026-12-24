@@ -1,11 +1,11 @@
-//! The Add menu with everything that can be put on the timeline, and the Help menu.
+//! The Add menu with everything that can be put on the timeline, the project menu and the Help menu.
 //!
 //! Original: none (deviation X19, plan v8 U-34).
 
 use super::{Look, StudioCmd};
 use crate::edit::EditOp;
 use crate::timeline_model::caption_op;
-use egui::Ui;
+use egui::{Key, Modifiers, Ui};
 use serde_json::{Value, json};
 use sx_studio_model::{AnnotationKind, Editor};
 use sx_ui_kit::icons::Icon;
@@ -105,6 +105,84 @@ pub fn render_add(ui: &mut Ui, look: &Look<'_>, target: &AddTarget<'_>) -> Optio
         .map(|((id, _, icon), name)| get_item((id, *icon), name))
         .collect();
     click_menu(&button, look.theme, "s-stu-24-menu", &entries).and_then(|index| get_add(index, target))
+}
+
+/// The entries of the project menu: id, name, glyph, key, command and its parameters.
+const PROJECT: [(&str, &str, Icon, &str, &str); 3] = [
+    (
+        "s-stu-file-open",
+        "studio-open",
+        Icon::Folder,
+        "CmdOrCtrl+O",
+        "studio.open_dialog",
+    ),
+    (
+        "s-stu-file-save",
+        "studio-save",
+        Icon::Save,
+        "CmdOrCtrl+S",
+        "studio.save",
+    ),
+    (
+        "s-stu-file-save-as",
+        "studio-save-as",
+        Icon::FilePlus,
+        "CmdOrCtrl+Shift+S",
+        "studio.save",
+    ),
+];
+
+/// The command of the entry `index` of [`PROJECT`].
+fn get_project_command(index: usize) -> Option<StudioCmd> {
+    let (id, _, _, _, command) = PROJECT.get(index)?;
+    let params = json!({ "as": *id == "s-stu-file-save-as" });
+    Some(StudioCmd::new(command, params))
+}
+
+/// The commands of the keys of the project menu, as any program has them; they also work while a text is written.
+pub fn get_project_keys(ui: &Ui) -> Option<StudioCmd> {
+    let pressed = |modifiers, key| ui.input_mut(|input| input.consume_key(modifiers, key));
+    // Save As first: its key contains that of Save
+    if pressed(Modifiers::COMMAND | Modifiers::SHIFT, Key::S) {
+        get_project_command(2)
+    } else if pressed(Modifiers::COMMAND, Key::S) {
+        get_project_command(1)
+    } else if pressed(Modifiers::COMMAND, Key::O) {
+        get_project_command(0)
+    } else {
+        None
+    }
+}
+
+/// Open, Save and Save As. `is_open`: there is something to save.
+pub fn render_project_menu(ui: &mut Ui, look: &Look<'_>, is_open: bool) -> Option<StudioCmd> {
+    // The button that opens the menu
+    let spec = IconButtonSpec {
+        id: "s-stu-file",
+        icon: Icon::Folder,
+        label: &look.i18n.tr("studio-project"),
+        shortcut: None,
+        variant: ButtonVariant::Ghost,
+        active: false,
+        enabled: true,
+    };
+    let button = icon_button(ui, look.theme, &spec);
+    let names = PROJECT.map(|(_, key, ..)| look.i18n.tr(key));
+    let entries: Vec<MenuEntry<'_>> = PROJECT
+        .iter()
+        .zip(&names)
+        .map(|((id, _, icon, key, command), name)| {
+            MenuEntry::Item(MenuItem {
+                id,
+                label: name,
+                icon: Some(*icon),
+                shortcut: Some(key),
+                kind: MenuKind::Normal,
+                enabled: is_open || *command != "studio.save",
+            })
+        })
+        .collect();
+    click_menu(&button, look.theme, "s-stu-file-menu", &entries).and_then(get_project_command)
 }
 
 /// The one Help menu: the keys and the documentation.

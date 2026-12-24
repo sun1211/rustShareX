@@ -93,6 +93,24 @@ studio-clicks-text = macOS hides your clicks from ShareX until you allow it unde
 studio-clicks-settings = Open System Settings
 studio-clicks-record = Record without clicks
 studio-clicks-cancel = Cancel
+
+# The project as a file (S-STU-22)
+studio-project = Project
+studio-open = Open…
+studio-save = Save
+studio-save-as = Save As…
+studio-save-failed = The project could not be saved.
+studio-unsaved-title = Save this project?
+studio-unsaved-text = The project has changes that are in no file yet. The recording itself stays in its folder either way.
+studio-unsaved-save = Save
+studio-unsaved-discard = Don't Save
+studio-unsaved-cancel = Cancel
+studio-relink-title = The recording is missing
+studio-relink-text = The recording of this project was moved, renamed or deleted. Choose where it is now; your edits are kept.
+studio-relink-locate = Locate Recording…
+studio-relink-unreadable = Choose a video that can be read.
+studio-relink-length = This recording is not as long as the one the project was made with.
+
 studio-undo = Undo
 studio-redo = Redo
 studio-help = Help

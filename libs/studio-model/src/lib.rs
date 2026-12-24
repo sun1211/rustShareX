@@ -11,6 +11,7 @@ mod caption_files;
 mod captions;
 mod copies;
 mod cursor;
+mod export_prefs;
 mod frame;
 mod history;
 mod mapping;
@@ -32,6 +33,9 @@ pub use caption_files::{to_srt, to_vtt};
 pub use captions::{CaptionAnimation, CaptionCue, CaptionSettings, CaptionStyle, CaptionWord, ShownCue};
 pub use copies::CopiedBlock;
 pub use cursor::{ClickEffect, CursorLook, CursorStyle, IdleHide};
+pub use export_prefs::{
+    EncodingMode, ExportFormat, ExportPrefs, GIF_FPS, GifSize, Resolution, VIDEO_FPS, is_side, smaller_gif,
+};
 pub use frame::{Crop, FrameLook, Padding, aspect_ratio_value};
 pub use history::{History, MAX_HISTORY, Selection, Snapshot};
 pub use mapping::{

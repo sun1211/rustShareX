@@ -44,10 +44,10 @@ pub use converter::{
 pub use custom::{CustomCommandError, CustomCommandValues, build_custom_command_args};
 pub use decode::{DecodeRange, build_decode_args};
 pub use export::{
-    ExportArgsInput, ExportSound, Music, SoundPiece, TrackLevel, build_export_args, build_export_sound,
-    build_sound_args, tempo_chain,
+    ExportArgsInput, ExportSound, Music, Packing, SoundPiece, TrackLevel, build_export_args,
+    build_export_sound, build_sound_args, tempo_chain,
 };
-pub use gif::{build_gif_palette_filter, gif_palette_args};
+pub use gif::{GifInput, build_gif_args, build_gif_palette_filter, gif_palette_args};
 pub use mix::{
     ExtraAudioInput, PCM_PIPE_ARGS, build_audio_mix_filter, effective_gain, gain_text, reads_pcm_pipe,
 };

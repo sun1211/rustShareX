@@ -1029,8 +1029,13 @@ impl DesktopApp {
         self.auto_close = on;
     }
 
-    /// The tray's Exit and the `ExitShareX` job: quits, or asks first while a recording runs (flow 01 section 6).
-    fn request_exit(&self) {
+    /// The tray's Exit and the `ExitShareX` job: quits, or asks first while a recording runs (flow 01 section 6) or a Studio project has
+    /// changes that are in no file (plan v8 U-39).
+    fn request_exit(&mut self) {
+        // The answer comes back through `take_quit`
+        if crate::studio_questions::hold_quit(&mut self.shell) {
+            return;
+        }
         crate::shell_jobs::request_exit(self.recorder.as_deref(), &self.shell.quit_intent());
     }
 
@@ -1865,6 +1870,10 @@ impl crate::ui_host::App for DesktopApp {
         self.run_launch();
         self.answer_opened();
         self.studio_questions.update(&mut self.shell);
+        // Exit was asked for before the project was saved or given up
+        if self.studio_questions.take_quit(&self.shell.dispatcher().view()) {
+            self.request_exit();
+        }
         // An answered `-ImageEffect` question imports the package or offers to enable the effects
         if let Some(imports) = &mut self.effect_imports {
             imports.answer(&mut self.shell, &self.log);
