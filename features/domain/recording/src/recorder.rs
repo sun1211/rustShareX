@@ -7,6 +7,7 @@
 //! supervisor, so a stop is `q` on stdin.
 
 use crate::ffmpeg::supervise::{SuperviseError, Watch, failure_text, run, run_watched};
+use crate::screen_feed::{STUDIO_FPS, ScreenFeed};
 use crate::studio::{StudioRun, StudioSetup, camera_path, file_name, system_path};
 use crate::telemetry::TelemetryRecorder;
 use std::collections::HashSet;
@@ -21,7 +22,9 @@ use sx_ffmpeg::FfmpegOptions;
 use sx_ffmpeg::custom::{CustomCommandValues, build_custom_command_args};
 use sx_ffmpeg::parse::parse_input_start;
 use sx_ffmpeg::recording::{CaptureRect, PlatformSources, RecordingArgsInput, build_recording_args};
-use sx_ffmpeg::studio::{FirstFrame, StudioArgsInput, studio_args, studio_concat_args, studio_system_args};
+use sx_ffmpeg::studio::{
+    FirstFrame, ScreenInput, StudioArgsInput, studio_args, studio_concat_args, studio_system_args,
+};
 use sx_geometry::{Physical, Rect};
 use sx_platform::fs::FileSystem;
 use sx_platform::process::{ProcessRunner, SpawnRequest};
@@ -29,8 +32,8 @@ use sx_recording_model::devices::CatalogDevice;
 use sx_recording_model::extras::LeftOut;
 use sx_recording_model::mac_screen::{RecordingDisplay, resolve_avfoundation_screen};
 use sx_recording_model::plan::{
-    PlanCapture, PlanInput, RecordingOutput, RecordingPlan, concat_args, concat_list, hardware_encoders,
-    joined_path, plan_recording, segment_path,
+    PlanCapture, PlanInput, RecordingOutput, RecordingPlan, concat_args, concat_list, concat_list_until,
+    hardware_encoders, joined_path, plan_recording, segment_path,
 };
 use sx_recording_model::state_machine::{RecorderEvent, RecorderState, is_recording_active, next_state};
 use sx_studio_model::{CaptureSourceKind, SessionManifest, SessionState, SourceName};
@@ -505,6 +508,7 @@ impl Recorder {
         options: &FfmpegOptions,
         path: &str,
         (studio, lead): (Option<&StudioRun>, f64),
+        screen: Option<&ScreenInput>,
     ) -> Option<Vec<String>> {
         let plan = &prepared.plan;
         // The region as it is now: a move while waiting or paused changed it
@@ -536,7 +540,7 @@ impl Recorder {
             is_lossless: plan.two_pass,
             input_path: None,
             output_path: path.to_owned(),
-            fps: f64::from(plan.fps),
+            fps: f64::from(screen.map_or(plan.fps, |_| STUDIO_FPS)),
             capture_area: capture_rect(&capture_area),
             draw_cursor: true,
             // The part under the countdown is not part of the wanted length
@@ -553,9 +557,26 @@ impl Recorder {
                 recording,
                 tracks: studio.setup.tracks.clone(),
                 camera: studio.setup.camera.clone().map(|args| (args, camera_path(path))),
+                screen: screen.cloned(),
             }),
             None => build_recording_args(&recording),
         }
+    }
+
+    /// The screen from the OS for the next segment; `None` when it refuses.
+    fn open_screen(
+        &self,
+        studio: &StudioRun,
+        plan: &RecordingPlan,
+        stop: &CancelToken,
+    ) -> Option<ScreenFeed> {
+        let streamer = studio.setup.screen.as_ref()?;
+        let area = self.lock().live_rect.unwrap_or(plan.rect);
+        let services = (Arc::clone(&studio.setup.time), stop.clone());
+        // FFmpeg's own device records then
+        ScreenFeed::open(&**streamer, self.runner.as_ref(), area, services)
+            .inspect_err(|error| tracing::warn!("the OS does not deliver the screen: {error}"))
+            .ok()
     }
 
     /// The start delay: one announced second at a time. A start command skips the rest, a restart counts again, an abort
@@ -699,6 +720,9 @@ impl Recorder {
         let mut recorded = Duration::ZERO;
         // True for the pass after a hardware encoder failed: the start delay has already been counted down
         let mut retry = false;
+        let mut own_screen = studio
+            .as_ref()
+            .is_some_and(|studio| studio.setup.screen.is_some());
         // One pass per segment; a pause, a restart and the end of a segment all come back here
         loop {
             // 1. The start delay, before the first segment only. The Studio records under it, see below
@@ -723,11 +747,22 @@ impl Recorder {
             if !warm {
                 self.install_tokens(&stop, &cancel);
             }
-            // No usable source cannot be recorded
+            // A countdown over a running FFmpeg is part of the segment
             let lead = if warm { plan.start_delay_seconds } else { 0.0 };
+            // The OS delivers the screen when it can. It ends with this pass
+            let feed = own_screen
+                .then(|| self.open_screen(studio.as_ref()?, plan, &stop))
+                .flatten();
+            // The parts of one recording must be alike, so it is finished with what it has
+            if own_screen && feed.is_none() && !segments.is_empty() {
+                break;
+            }
+            own_screen = feed.is_some();
             // The arguments differ per segment
-            let Some(args) = self.segment_args(config, prepared, &options, &path, (studio.as_ref(), lead))
-            else {
+            let screen = feed.as_ref().map(ScreenFeed::input);
+            let parts = (studio.as_ref(), lead);
+            // No usable source cannot be recorded
+            let Some(args) = self.segment_args(config, prepared, &options, &path, parts, screen) else {
                 // Nothing to record fails the run
                 return self.finish_failed(&segments, "There is nothing to record.".to_owned());
             };
@@ -829,6 +864,16 @@ impl Recorder {
                     // A segment FFmpeg could not write is a failure; the code of a stop we asked for is not
                     let failed = self.fs.stat(Path::new(&path)).is_err()
                         || (done.code != Some(0) && intent == Intent::None);
+                    // An FFmpeg that cannot use the screen of the OS gets its own device
+                    if failed && segments.is_empty() && own_screen {
+                        self.discard(&segments, &path, studio);
+                        own_screen = false;
+                        retry = true;
+                        let mut s = self.lock();
+                        Self::go(&mut s, RecorderEvent::Restart);
+                        // The same segment is recorded again
+                        continue;
+                    }
                     // A substituted hardware encoder that cannot run is replaced by the configured codec, once
                     if failed && segments.is_empty() && hardware_substituted(config, &options) {
                         self.discard(&segments, &path, studio);
@@ -999,21 +1044,26 @@ impl Recorder {
     }
 
     /// Makes one file of the segments. The segments stay when it fails.
-    fn join(&self, ffmpeg: &str, segments: &[String], output: &str) -> bool {
+    /// `ends_ms` says where the segments end that others follow.
+    fn join(&self, ffmpeg: &str, segments: &[String], ends_ms: &[f64], output: &str) -> bool {
         // One segment is the file itself
         if let [only] = segments {
             let _ = self.fs.delete(Path::new(output));
             return self.fs.rename(Path::new(only), Path::new(output)).is_ok();
         }
-        self.concat(ffmpeg, segments, output)
+        self.concat(ffmpeg, segments, ends_ms, output)
     }
 
     /// Like [`Self::join`], but also writes a single segment anew: one that FFmpeg could not finish has no length.
-    fn concat(&self, ffmpeg: &str, segments: &[String], output: &str) -> bool {
+    fn concat(&self, ffmpeg: &str, segments: &[String], ends_ms: &[f64], output: &str) -> bool {
         let (joined, list) = (joined_path(output), format!("{output}.concat.txt"));
         let ok = self
             .fs
-            .write_atomic(Path::new(&list), concat_list(segments).as_bytes(), false)
+            .write_atomic(
+                Path::new(&list),
+                concat_list_until(segments, ends_ms).as_bytes(),
+                false,
+            )
             .is_ok()
             && self.makes(ffmpeg, studio_concat_args(&list, &joined), &joined)
             && self.fs.rename(Path::new(&joined), Path::new(output)).is_ok();
@@ -1090,7 +1140,7 @@ impl Recorder {
         // Joining makes the camera begin at zero, so its delay is read before
         let delay = parts.first().map(|part| self.start_of(ffmpeg, part));
         // 2. The video, unless the app ended after it was joined
-        let joined = segments.is_empty() || self.concat(ffmpeg, &segments, &video);
+        let joined = segments.is_empty() || self.concat(ffmpeg, &segments, &[], &video);
         // The raw segments stay when joining failed
         if !joined || !exists(&video) {
             // Nothing is shown as recorded
@@ -1098,7 +1148,7 @@ impl Recorder {
         }
         let camera = camera_path(&video);
         // The camera is worth less than the video: without it the recording still opens
-        let filmed = (parts.is_empty() || self.concat(ffmpeg, &parts, &camera)) && exists(&camera);
+        let filmed = (parts.is_empty() || self.concat(ffmpeg, &parts, &[], &camera)) && exists(&camera);
         // 3. The telemetry up to its last flush
         self.recover_telemetry(&video);
         // 4. From now on the session is an ordinary one
@@ -1151,7 +1201,7 @@ impl Recorder {
             );
         }
         // 2. The video, then the camera
-        if !self.join(ffmpeg, segments, video) {
+        if !self.join(ffmpeg, segments, studio.ends_ms(), video) {
             studio.keep();
             return self.fail("The recording segments could not be joined.".to_owned());
         }
@@ -1162,7 +1212,7 @@ impl Recorder {
             .map(|_| camera_path(video))
             .filter(|camera| {
                 let parts: Vec<String> = segments.iter().map(|segment| camera_path(segment)).collect();
-                self.join(ffmpeg, &parts, camera)
+                self.join(ffmpeg, &parts, &[], camera)
             });
         // 3. The telemetry; without it the video is still complete, and the part file stays
         if let Some(telemetry) = &studio.telemetry {

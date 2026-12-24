@@ -7,7 +7,7 @@
 
 use super::process::{NativeProcessRunner, kill_id};
 use crate::error::{PlatformError, PlatformResult};
-use crate::process::{PipedProcess, Process, ProcessRunner, SpawnRequest};
+use crate::process::{Feed, PipedProcess, Process, ProcessRunner, SpawnRequest};
 use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -43,6 +43,10 @@ impl ProcessRunner for GuardedRunner {
             args,
             ..request
         })
+    }
+
+    fn open_feed(&self) -> PlatformResult<Box<dyn Feed>> {
+        NativeProcessRunner.open_feed()
     }
 
     fn spawn_piped(&self, request: SpawnRequest) -> PlatformResult<PipedProcess> {

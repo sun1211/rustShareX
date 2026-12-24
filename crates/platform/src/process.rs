@@ -84,6 +84,14 @@ pub trait ProcessControl: Send + Sync {
     fn kill_tree(&self) -> PlatformResult<()>;
 }
 
+/// A place on this computer from which one other program reads what this app writes. Dropping it removes the place.
+pub trait Feed: Send {
+    /// What FFmpeg gets as its input.
+    fn address(&self) -> &str;
+    /// Waits at most `timeout` for the reader. A write to a reader that is gone, or that takes nothing for seconds, is an error.
+    fn accept(self: Box<Self>, timeout: Duration) -> PlatformResult<Box<dyn Write + Send>>;
+}
+
 /// Starts processes.
 pub trait ProcessRunner: Send + Sync {
     /// Starts `request`. An empty program or one containing NUL is `Invalid`; a missing one is `NotFound`.
@@ -96,6 +104,10 @@ pub trait ProcessRunner: Send + Sync {
     /// Starts `request` with its pipes in the caller's hands; the same refusals as [`Self::spawn`].
     fn spawn_piped(&self, _request: SpawnRequest) -> PlatformResult<PipedProcess> {
         Err(PlatformError::Unsupported("process.pipes"))
+    }
+    /// Opens a [`Feed`] that only programs of this user can read.
+    fn open_feed(&self) -> PlatformResult<Box<dyn Feed>> {
+        Err(PlatformError::Unsupported("process.feed"))
     }
 }
 

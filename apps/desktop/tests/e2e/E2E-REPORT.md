@@ -2580,7 +2580,7 @@ pictures against the Electron baselines; the result per state is in `target/pari
 The pass counter of `ui.inspect` (every viewport) stays still while nothing on screen moves; a toast draws a frame every 33 ms only while it fades.
 
 ## studio-recording  (Rust: apps/desktop/tests/e2e/studio_recording.rs · card K-08 of plan v8 · no `$TS` counterpart, X19)
-- 3 cases pass, macOS, 2026-12-24: `cargo xtask e2e --suite studio_recording` = `3 passed; 0 failed; finished in 3.69s` (fake FFmpeg records, the FFmpeg of the machine decodes the fixture). Windows and Linux: not run.
+- 14 cases pass, macOS, 2026-12-25 after U-46 (app built without link-time optimisation): `14 passed; 0 failed; finished in 88.95s` (fake FFmpeg records, the FFmpeg of the machine decodes the fixture). Windows and Linux: not run.
 - The `StudioRecording` job records, the second press stops it, and the editor opens after the session is on the disk (F-RL-REC-01, S-STU-10).
 - A seek to 2.0 s shows exactly the scene of frame 60 (F-RL-AP-07, F-RL-AP-08, S-STU-12). Space plays and pauses (F-RL-AP-07).
 - Same day, `capture_overlay` 31 passed, 2 ignored; `visual_capture` 1 passed. `s_cap_01` was red in the baseline run; since then see-through windows lost their background fill, and

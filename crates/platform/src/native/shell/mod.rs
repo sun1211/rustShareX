@@ -10,6 +10,8 @@
 //! is OS-bound.
 
 pub mod dialogs;
+#[cfg(unix)]
+pub mod feed;
 pub mod files;
 pub mod guard;
 pub mod history_db;

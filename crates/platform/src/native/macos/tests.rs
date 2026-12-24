@@ -17,7 +17,9 @@
 
 use super::MacPlatform;
 use super::cursor::{known_cursors, picture_of, shape_of};
-use crate::capture::{CursorSource, DisplayCaptureRequest, ScreenCapturer, WallpaperReader};
+use crate::capture::{
+    CursorSource, DisplayCaptureRequest, ScreenCapturer, ScreenStreamRequest, ScreenStreamer, WallpaperReader,
+};
 use crate::clipboard::{Clipboard, ClipboardKind};
 use crate::contract;
 use crate::displays::Displays;
@@ -783,4 +785,56 @@ fn input_validates_and_posts_when_permitted() {
     MacPlatform.key("F19").unwrap();
     MacPlatform.scroll(at, 1).unwrap();
     MacPlatform.scroll(at, -1).unwrap();
+}
+
+/// Covers: [F-RL-REC-16][F-RL-REC-02] the screen stream around the resting pointer shows what is under it: the same picture as a grab
+/// without the pointer, at the time of the uptime clock and in the size that was asked for.
+#[test]
+fn the_screen_stream_leaves_the_pointer_out() {
+    let _guard = exclusive();
+    // Without the grant only the refusal can be shown
+    if !screen_allowed() {
+        skipped("the screen stream");
+        let area = Rect::new(0.0, 0.0, 64.0, 64.0);
+        let refused = ScreenStreamer::start(&MacPlatform, &ScreenStreamRequest { area, fps: 60 });
+        assert!(matches!(refused, Err(PlatformError::Permission(_))));
+        return; // the rest needs the pictures
+    }
+    // The pointer rests in the middle of the primary display, inside the area
+    let before = MacPlatform.snapshot().unwrap().map(|cursor| cursor.position);
+    let displays = MacPlatform.list().unwrap();
+    let bounds = displays.into_iter().find(|d| d.is_primary).unwrap().bounds;
+    let at = Point::new((bounds.width / 2.0).floor(), (bounds.height / 2.0).floor());
+    MacPlatform.set_cursor_position(at).unwrap();
+    // 201 is odd on purpose: the stream is even
+    let area = Rect::new(at.x - 100.0, at.y - 60.0, 201.0, 120.0);
+    let mut stream = ScreenStreamer::start(&MacPlatform, &ScreenStreamRequest { area, fps: 60 }).unwrap();
+    assert_eq!(stream.size(), (200, 120));
+    let picture = stream.next(std::time::Duration::from_secs(5)).unwrap().unwrap();
+    let age = super::uptime_ms() - picture.time_ms;
+    // The OS says when the picture is shown, which can be the next refresh of the display
+    assert!((-17.0..2000.0).contains(&age), "{age} ms old");
+    assert_eq!(picture.nv12.len(), 200 * 120 * 3 / 2);
+    let request = DisplayCaptureRequest::default();
+    let grabs = MacPlatform
+        .capture_displays(&request, &CancelToken::default())
+        .unwrap();
+    let grab = &grabs.iter().find(|grab| grab.bounds == bounds).unwrap().image;
+    // Back where it was; a display that is gone has no place for it
+    if let Some(place) = before {
+        let _ = MacPlatform.set_cursor_position(place);
+    }
+    // Brightness as BT.709 stores it, compared pixel by pixel
+    let other = (0..200 * 120)
+        .filter(|index| {
+            let (x, y) = (area.x as usize + index % 200, area.y as usize + index / 200);
+            let from = (y * grab.width as usize + x) * 4;
+            let [r, g, b] = [0, 1, 2].map(|c| f64::from(grab.data[from + c]));
+            let wanted = 16.0 + (0.2126 * r + 0.7152 * g + 0.0722 * b) * 219.0 / 255.0;
+            (f64::from(picture.nv12[*index]) - wanted).abs() > 12.0
+        })
+        .count();
+    eprintln!("picture {age:.0} ms old, {other} of 24000 pixels differ");
+    // A pointer covers about 200 pixels
+    assert!(other < 40, "{other} pixels differ");
 }

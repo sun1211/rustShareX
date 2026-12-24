@@ -13,7 +13,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | K-01 | cursor-telemetry lib | RL-REC-03/04 | P-02, P-03 | libs/cursor-telemetry | DONE | 1 | — | — | logs/K-01-{red,green,breakit,gate}.txt | K-02 |
 | K-02 | telemetry recorder service | RL-REC-03/04/14 | K-01 | features/domain/recording | DONE | 1 | — | — | logs/K-02-{red,green,breakit,gate}.txt | K-04 |
 | K-03 | studio-model: project, session, mapping | RL-AP-01, RL-TL-02 | P-02, P-03 | libs/studio-model | DONE | 1 | — | — | logs/K-03-{red,green,breakit,gate}.txt | K-04, K-07, U-12 |
-| K-04 | raw multi-track capture | RL-REC-02/04/05 | K-02, K-03 | libs/ffmpeg, recording-model, recording, fake-ffmpeg | PARTIAL | 1 | resting pointer in the video on macOS 27.3 | FFmpeg device ignores the flag; needs D11 | logs/K-04-{red,green,breakit,gate}.txt, logs/K-04-run/ | K-08 |
+| K-04 | raw multi-track capture | RL-REC-02/04/05 | K-02, K-03 | libs/ffmpeg, recording-model, recording, fake-ffmpeg | DONE | 2 | — | pointer gone since U-46 (macOS) | logs/K-04-{red,green,breakit,gate}.txt, logs/U-46-run/ | K-08 |
 | K-05 | frame decoder | RL-EX-01 | P-02 | libs/ffmpeg, features/domain/studio | DONE | 1 | — | — | logs/K-05-{red,green,breakit,gate}.txt | K-07, K-08 |
 | K-06 | beautify per-side padding + blur | RL-LK-01/02 | P-01 | libs/beautify | DONE | 1 | — | — | logs/K-06-{red,green,breakit,gate,e2e}.txt, logs/K-06-run/ | K-07 |
 | K-07 | scene core | RL-EX-01, RL-LK-01..04 | K-03, K-06 | libs/studio-scene | DONE | 1 | — | — | logs/K-07-{red,green,breakit,timing,gate}.txt | K-08 |
@@ -64,9 +64,9 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | U-43 | Home dashboard | RL-AP-04 | U-39, U-40 | studio | DONE | 1 | — | — | logs/U-43-* | — |
 | U-44 | clips library | RL-AP-05 | U-20, U-43 | studio | DONE | 1 | — | — | logs/U-44-* | — |
 | U-45 | import .recordly | RL-AP-10 | D12, K-03 | studio-model | DONE | 1 | — | import + save + export in the running app; the .recordly file is unchanged; both break-its red | logs/U-45-red.txt, U-45-breakit.txt, U-45-run | — |
-| U-46 | native capture backends | RL-REC-16 | D11, K-04 | platform, recording | BLOCKED-BY D11 | 0 | — | owner decision | — | ask D11 |
+| U-46 | native capture backends | RL-REC-16 | D11, K-04 | platform, recording | DONE | 1 | — | macOS only; Windows (WGC) not built, no machine | logs/U-46-{red,break-it}.txt, logs/U-46-run/ | U-06 |
 | U-47 | Wayland portal capture | RL-REC-17 | D11, K-04 | platform | BLOCKED-BY D11 | 0 | — | owner decision | — | ask D11 |
-| I-01 | telemetry ↔ video sync (real) | RL-REC-02/03/04 | U-01, U-05, U-07, K-04 | xtask, E2E-REPORT | PARTIAL | 1 | 2 of 24 clicks over the limit in one of two runs | the real pointer can be in the video (K-04, D11) | logs/I-01-* | ask D11 |
+| I-01 | telemetry ↔ video sync (real) | RL-REC-02/03/04 | U-01, U-05, U-07, K-04 | xtask, E2E-REPORT | PARTIAL | 2 | the second run was stopped by a window of another app | first run: worst 14.6 ms of 33.3 | logs/I-01-run/ | one more run |
 | I-02 | record → edit → export → tasks | RL-REC-01, RL-TL-04, RL-EX-01/06 | I-01, U-14, U-33, U-34, U-41 | e2e studio_export | DONE | 1 | — | — | logs/I-02-* | — |
 | I-03 | preview equals export | RL-EX-01 | K-09, U-16, U-21..U-28, U-38 | studio tests | DONE | 1 | — | — | logs/I-03-* | — |
 | I-04 | crash recovery | RL-REC-13 | U-10, U-39 | e2e studio_recording | DONE | 1 | — | — | logs/I-04-* | — |

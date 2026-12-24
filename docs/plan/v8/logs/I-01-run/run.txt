@@ -1,24 +1,24 @@
 pill Source: Area 560 × 340
 countdown No countdown
 session {'version': 2, 'videoFileName': 'ScreenRecording-1.mkv', 'webcamFileName': None, 'timeOffsetMs': 0, 'captureSourceKind': 'screen', 'startOffsetMs': 0, 'state': 'done', 'clicksCaptured': True}
-ffprobe ScreenRecording-1.mkv | codec_name=h264|codec_type=video|width=560|height=340|r_frame_rate=30/1|nb_frames=N/A | duration=12.500000
+ffprobe ScreenRecording-1.mkv | codec_name=h264|codec_type=video|width=560|height=340|r_frame_rate=60/1|nb_frames=N/A | duration=13.746000
 click ms | picture ms | distance ms
-    2141 |       2167 |         2.7
-    3497 |       3533 |        12.5
-    4848 |       4900 |        28.8
-    7870 |       7900 |         6.9
-    9256 |       9300 |        20.6
-   10676 |      10700 |         0.9
-worst 28.8 ms, allowed 33.3 ms 
+    2444 |       2467 |         0.3
+    3827 |       3850 |         0.5
+    5202 |       5233 |         8.3
+    8611 |       8647 |        13.1
+   10011 |      10047 |        13.1
+   11429 |      11463 |        11.0
+worst 13.1 ms, allowed 33.3 ms 
 pill Source: Area 560 × 340
 countdown 3 s
-session {'version': 2, 'videoFileName': 'ScreenRecording-2.mkv', 'webcamFileName': None, 'timeOffsetMs': 0, 'captureSourceKind': 'screen', 'startOffsetMs': 2474, 'state': 'done', 'clicksCaptured': True}
-ffprobe ScreenRecording-2.mkv | codec_name=h264|codec_type=video|width=560|height=340|r_frame_rate=30/1|nb_frames=N/A | duration=14.566000
+session {'version': 2, 'videoFileName': 'ScreenRecording-2.mkv', 'webcamFileName': None, 'timeOffsetMs': 0, 'captureSourceKind': 'screen', 'startOffsetMs': 2957, 'state': 'done', 'clicksCaptured': True}
+ffprobe ScreenRecording-2.mkv | codec_name=h264|codec_type=video|width=560|height=340|r_frame_rate=60/1|nb_frames=N/A | duration=15.716000
 click ms | picture ms | distance ms
-    4097 |       4100 |       -20.5
-    5460 |       5467 |       -15.8
-    6827 |       6833 |       -16.5
-    9870 |       9900 |         7.3
-   11278 |      11333 |        32.4
-   12733 |      12766 |         9.6
-worst 32.4 ms, allowed 33.3 ms 
+    4557 |       4583 |         3.3
+    5942 |       5967 |         2.3
+    7308 |       7333 |         2.4
+   10659 |      10667 |       -14.6
+   12042 |      12067 |         2.0
+   13446 |      13467 |        -1.9
+worst 14.6 ms, allowed 33.3 ms 

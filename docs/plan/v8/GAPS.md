@@ -64,7 +64,7 @@ The command and its output for each row are added to `logs/gaps/G-xx.txt`. S0 me
 | id | old | new | evidence | open |
 |---|---|---|---|---|
 | G-01 | S3 | S0 | `logs/U-01-run` | — |
-| G-02 | S1 | S1 | `logs/K-08-run` | BLOCKED D11: the recorder asks FFmpeg for no pointer, FFmpeg on macOS 27.3 still draws the resting one |
+| G-02 | S1 | S0 on macOS | `logs/U-46-run` | the stream of the OS has no pointer (U-46); FFmpeg's device, the fallback, still draws the resting one on macOS 27.3 |
 | G-03 | S3 | S0 | `logs/K-02-green.txt` | — |
 | G-04 | S2 | S0 | `logs/K-08-run` | — |
 | G-05 | S3 | S0 | `logs/U-03-run` | — |
@@ -85,7 +85,7 @@ The command and its output for each row are added to `logs/gaps/G-xx.txt`. S0 me
 | G-20 | S2 | S0 | `logs/U-36-run` | — |
 | G-21 | S3 | S2 | `logs/U-38-run` | cues, styles and files are there; making captions from speech is BLOCKED D7 |
 | G-22 | S3 | S0 | `logs/U-43-run` | — |
-| G-23 | S3 | S3 | — | BLOCKED D11 |
+| G-23 | S3 | S3 | `logs/U-46-run` | macOS built (U-46); Windows and the Wayland portal are open |
 | N-01 | — | S2 | `logs/U-31-run` | NEW: the preview has no sound |
 
-19 of 23 rows are S0. G-02, G-08 and G-23 wait for D11, G-21 for D7.
+20 of 23 rows are S0 on macOS. G-08 is next (U-06), G-21 is U-37, G-23 is open for Windows and Wayland.

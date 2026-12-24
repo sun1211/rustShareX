@@ -29,12 +29,12 @@ is an error.
 | D4 | Scene renderer | skia on the CPU through `sx-raster` | ASSUMED |
 | D5 | Frame decoder (closes OI-B2) | FFmpeg CLI with a rawvideo pipe | ASSUMED |
 | D6 | Project file | JSON `<name>.sxstudio`, version 1 | ASSUMED |
-| D7 | Caption engine and model download | none chosen | BLOCKED (owner) |
+| D7 | Caption engine and model download | whisper.cpp and a model, downloaded after a prompt, checksum checked | ACCEPTED (owner, 2026-12-25) |
 | D8 | Cursor art | An own vector set, plus licensed community themes | ASSUMED |
 | D9 | Recording container | One `.mkv` per segment with separate streams; the webcam as a second output of the same FFmpeg | ASSUMED |
 | D10 | HUD | A new pill window for Studio only | ASSUMED |
-| D11 | Native capture and the Wayland portal (new dependencies) | none chosen | BLOCKED (owner) |
-| D12 | Import of `.recordly` projects | none chosen | BLOCKED (owner) |
+| D11 | Native capture and the Wayland portal (new dependencies) | ScreenCaptureKit on macOS (U-46): the stream goes to FFmpeg as Matroska over a private Unix socket; Windows and Wayland later | ACCEPTED (owner, 2026-12-25) |
+| D12 | Import of `.recordly` projects | One way, the old file stays as it is | ACCEPTED (owner, 2026-12-25) |
 | D13 | Real runs | macOS now; Windows and Linux are NOT VERIFIED | ASSUMED |
 | D14 | Where the work happens | Worktree `~/sharex-v8`, branch `v8/studio`, from `rust_migrate` @ `0a66c357` (the plan named `b2975fc5`, which does not hold the plan or the own frame loop) | ASSUMED |
 | D15 | Double-click samples | Not written; read as a click | ASSUMED |
@@ -50,4 +50,7 @@ cursor images and wallpapers of Recordly are never copied. Citing a constant or 
 - No Apple or Microsoft cursor art and no unlicensed wallpaper ships (RL-AP-09); a community theme ships only with its
   licence file.
 - The classic recorder's argv and behaviour are pinned by its existing tests; a Studio change that alters them is a bug.
-- U-37 waits for D7, U-46 and U-47 for D11, U-45 for D12.
+- macOS: `crates/platform` gets `ScreenStreamer` and `Feed`, and the feature `objc2-core-video` of crates that were linked already (ADR 0020).
+  Only the input of the Studio argv changes; segments, pause, the `q` that stops, the sounds and the crash safety stay as they were. When
+  the stream does not start, or the first segment fails with it, FFmpeg's own device records.
+- The Wayland portal (U-47) and Windows (the rest of U-46) need new dependencies and machines.

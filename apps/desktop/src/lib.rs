@@ -337,6 +337,10 @@ pub fn run(args: &[String]) -> i32 {
         if env("SHAREX_E2E_REAL_SOUND").as_deref() != Some("1") {
             platform.sound = Arc::new(fakes.sound.clone());
         }
+        // The Studio records through the scripted FFmpeg of a test; `SHAREX_E2E_REAL_SCREEN=1` keeps the screen of the OS for a run by hand
+        if env("SHAREX_E2E_REAL_SCREEN").as_deref() != Some("1") {
+            platform.screen_streamer = Arc::new(sx_platform::native::unsupported::Unsupported);
+        }
         // The sound of the computer is refused, as without the permission: a test must never record what the developer listens to
         platform.system_audio = Arc::new(sx_platform::fake::FakeMediaDevices::default());
         // Global hotkeys are faked too: the real ones would grab keys of the developer's machine

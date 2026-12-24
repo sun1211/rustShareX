@@ -4,7 +4,7 @@
 //! Original: none. `Clock` and `Random` are not part of it: the kernel owns the clock its scheduler uses, and libraries
 //! receive a `Clock`/`Random` explicitly.
 
-use crate::capture::{CursorSource, ScreenCapturer, WallpaperReader};
+use crate::capture::{CursorSource, ScreenCapturer, ScreenStreamer, WallpaperReader};
 use crate::clipboard::Clipboard;
 use crate::dialogs::Dialogs;
 use crate::displays::Displays;
@@ -43,6 +43,8 @@ pub struct Platform {
     pub displays: Arc<dyn Displays>,
     /// Screenshots.
     pub capturer: Arc<dyn ScreenCapturer>,
+    /// The screen as a stream.
+    pub screen_streamer: Arc<dyn ScreenStreamer>,
     /// Window list.
     pub windows: Arc<dyn WindowInspector>,
     /// Window changes.
@@ -118,6 +120,7 @@ impl Platform {
             paths,
             displays: u.clone(),
             capturer: u.clone(),
+            screen_streamer: u.clone(),
             windows: u.clone(),
             window_controller: u.clone(),
             cursor: u.clone(),

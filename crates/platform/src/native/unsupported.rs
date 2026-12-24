@@ -4,7 +4,7 @@
 
 use crate::capture::{
     CaptureSupport, CapturedFrame, CursorSnapshot, CursorSource, DesktopWallpaper, DisplayCaptureRequest,
-    ScreenCapturer, WallpaperReader, WindowCaptureRequest,
+    ScreenCapturer, ScreenStream, ScreenStreamRequest, ScreenStreamer, WallpaperReader, WindowCaptureRequest,
 };
 use crate::clipboard::{Clipboard, ClipboardKind};
 use crate::dialogs::{Dialogs, FileDialogOptions};
@@ -347,6 +347,12 @@ impl MediaDevices for Unsupported {
     }
     fn refresh(&self) -> PlatformResult<()> {
         no("media.refresh")
+    }
+}
+
+impl ScreenStreamer for Unsupported {
+    fn start(&self, _: &ScreenStreamRequest) -> PlatformResult<Box<dyn ScreenStream>> {
+        no("screen.stream")
     }
 }
 

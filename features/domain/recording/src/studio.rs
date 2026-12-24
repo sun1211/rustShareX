@@ -14,6 +14,7 @@ use sx_ffmpeg::studio::{FirstFrame, StudioTrack};
 use sx_geometry::{Physical, Rect};
 use sx_kernel::scheduler::SystemClock;
 use sx_platform::bundle::Platform;
+use sx_platform::capture::ScreenStreamer;
 use sx_platform::fs::FileSystem;
 use sx_platform::media::{PcmStream, SystemAudio};
 use sx_platform::time::Clock;
@@ -42,6 +43,8 @@ pub struct StudioSetup {
     pub left_out: LeftOut,
     /// The system audio of the OS, where no FFmpeg device carries it.
     pub system_audio: Option<Arc<dyn SystemAudio>>,
+    /// The screen from the OS itself; FFmpeg's own device is the fallback.
+    pub screen: Option<Arc<dyn ScreenStreamer>>,
     /// The services of the pointer telemetry.
     pub telemetry: TelemetryDeps,
     /// The clocks a capture device can use.
@@ -53,6 +56,7 @@ pub struct StudioSetup {
 pub struct StudioServices {
     telemetry: TelemetryDeps,
     system_audio: Arc<dyn SystemAudio>,
+    screen: Arc<dyn ScreenStreamer>,
     time: Arc<dyn Clock>,
 }
 
@@ -69,6 +73,7 @@ impl StudioServices {
                 clock: Arc::new(SystemClock::new()),
             },
             system_audio: Arc::clone(&platform.system_audio),
+            screen: Arc::clone(&platform.screen_streamer),
             time: Arc::new(sx_platform::time::SystemClock),
         }
     }
@@ -118,6 +123,7 @@ impl StudioServices {
                 .map(|camera| camera.input_args),
             left_out: missing,
             system_audio: native.then(|| Arc::clone(&self.system_audio)),
+            screen: Some(Arc::clone(&self.screen)),
             telemetry: self.telemetry.clone(),
             time: Arc::clone(&self.time),
         }
@@ -149,6 +155,8 @@ pub(crate) struct StudioRun {
     pub telemetry: Option<Arc<TelemetryRecorder>>,
     /// Length of the finished segments.
     recorded_ms: f64,
+    /// The length of each finished segment.
+    lengths_ms: Vec<f64>,
     /// How long the video ran before the telemetry began: the part under the countdown.
     offset_ms: Option<f64>,
     /// What the user was told already.
@@ -206,6 +214,7 @@ impl StudioRun {
             video: video.to_owned(),
             telemetry: None,
             recorded_ms: 0.0,
+            lengths_ms: Vec::new(),
             offset_ms: None,
             told: LeftOut::default(),
             pcm: None,
@@ -226,12 +235,13 @@ impl StudioRun {
     /// The telemetry gets the time of the picture. `counted`: the first segment ran under a countdown until now, and the
     /// recording proper begins here.
     pub fn telemetry_began(&mut self, first: &FirstFrame, area: Rect<Physical>, counted: bool) {
+        let telemetry = Arc::clone(self.telemetry.get_or_insert_with(|| {
+            TelemetryRecorder::start(self.setup.telemetry.clone(), CaptureArea::Rect(area), &self.video)
+        }));
+        // Read after the start of the telemetry, which takes about 50 ms: the clicks would be so much too early
         let age = self.age(first);
         // What was recorded under the countdown comes before the time zero of the telemetry
         let offset = *self.offset_ms.get_or_insert(if counted { age } else { 0.0 });
-        let telemetry = self.telemetry.get_or_insert_with(|| {
-            TelemetryRecorder::start(self.setup.telemetry.clone(), CaptureArea::Rect(area), &self.video)
-        });
         // The finished segments are as long as FFmpeg says, so no pause adds an error
         telemetry.align(self.recorded_ms + age - offset, area);
         telemetry.resume();
@@ -327,7 +337,14 @@ impl StudioRun {
         let length = log
             .rfind("time=")
             .and_then(|at| parse_stderr_time(log.get(at..)?));
-        self.recorded_ms += length.map_or(elapsed_ms, |ms| ms as f64);
+        let length = length.map_or(elapsed_ms, |ms| ms as f64);
+        self.recorded_ms += length;
+        self.lengths_ms.push(length);
+    }
+
+    /// Where the segments end that others follow: the telemetry counts on it, and a file can be longer.
+    pub fn ends_ms(&self) -> &[f64] {
+        self.lengths_ms.split_last().map_or(&[], |(_, before)| before)
     }
 
     fn stop_pcm(&mut self) {
@@ -346,6 +363,7 @@ impl StudioRun {
             telemetry.discard();
         }
         self.recorded_ms = 0.0;
+        self.lengths_ms.clear();
         self.offset_ms = None;
         // A missing file is fine
         for path in segments

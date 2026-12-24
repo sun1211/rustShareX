@@ -1,0 +1,7 @@
+pill Source: Area 560 × 340
+FFmpeg /Users/tam/sharex-v8-target/e2e/sharex-desktop --end-with-app /opt/homebrew/bin/ffmpeg -f matroska -i unix:/var/folders/x4/ngbm_xys5t92wmtd148t7g7c0000gn/T/sx-feed-81827-0/s -map 0:v -vf setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709 -c:v h264_videotoolbox -b:v 8000000 -realtime 1 -allow_sw 1 -g 60 -r 60 -ss 0 -y <run>/d/ShareX/Screenshots/ScreenRecording-1.part0.mkv
+session {'version': 2, 'videoFileName': 'ScreenRecording-1.mkv', 'webcamFileName': None, 'timeOffsetMs': 0, 'captureSourceKind': 'screen', 'startOffsetMs': 0, 'state': 'done', 'clicksCaptured': True}
+ffprobe ScreenRecording-1.mkv | codec_name=h264|codec_type=video|width=560|height=340|r_frame_rate=60/1|nb_frames=N/A | duration=5.284000
+stream|codec_name=h264|codec_type=video|width=560|height=340|pix_fmt=yuv420p|color_range=tv|color_space=bt709|avg_frame_rate=60/1|bit_rate=N/A|nb_read_frames=317
+format|duration=5.284000|bit_rate=25800
+pointer samples {'move': 138}

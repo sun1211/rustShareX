@@ -71,6 +71,7 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
     // The ONNX runtime (`ort`, loaded dynamically) and system audio (ScreenCaptureKit) are native too (D5, ADR 0020)
     bundle.ml = mac.clone();
     bundle.system_audio = mac.clone();
+    bundle.screen_streamer = mac.clone();
     bundle.permissions = mac;
     // The shell group of R5-01.
     bundle.watcher = Arc::new(NativeFileWatcher);

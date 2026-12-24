@@ -7,6 +7,8 @@
 
 use super::io_error;
 use crate::error::{PlatformError, PlatformResult};
+#[cfg(unix)]
+use crate::process::Feed;
 use crate::process::{
     LineSplitter, OutputLine, OutputStream, PipedProcess, Process, ProcessControl, ProcessOutput,
     ProcessRunner, SpawnRequest,
@@ -113,6 +115,11 @@ fn start(request: &SpawnRequest) -> PlatformResult<Child> {
 }
 
 impl ProcessRunner for NativeProcessRunner {
+    #[cfg(unix)]
+    fn open_feed(&self) -> PlatformResult<Box<dyn Feed>> {
+        Ok(Box::new(super::feed::SocketFeed::open()?))
+    }
+
     fn spawn(&self, request: SpawnRequest) -> PlatformResult<Box<dyn Process>> {
         let mut child = start(&request)?;
         // One channel, one sender per stream: it closes when both reader threads end

@@ -5,7 +5,8 @@
 use sx_contracts::os::Os;
 use sx_ffmpeg::recording::{AvfoundationSource, DdagrabSource, PlatformSources, RecordingArgsInput};
 use sx_ffmpeg::studio::{
-    FirstFrame, StudioArgsInput, StudioTrack, studio_args, studio_concat_args, studio_system_args,
+    FirstFrame, ScreenInput, StudioArgsInput, StudioTrack, studio_args, studio_concat_args,
+    studio_system_args,
 };
 use sx_ffmpeg::{CaptureRect, FfmpegOptions};
 
@@ -65,6 +66,7 @@ fn input(platform: Os, source: &str) -> StudioArgsInput {
             },
         ],
         camera: Some((words("-f test -i CAM"), "/r/a.part0.webcam.mkv".into())),
+        screen: None,
     }
 }
 
@@ -156,4 +158,31 @@ fn the_age_of_the_first_frame() {
     // A stamp of neither clock says nothing: what was encoded so far is the next best answer
     assert_eq!(frame(Some(0.0)).age_ms(uptime, epoch), 500.0);
     assert_eq!(frame(None).age_ms(uptime, epoch), 500.0);
+}
+
+/// IT-U46-1, the argv: the screen of this app takes the place of the device, with the pictures as they are; the hardware encoder gets 0.15
+/// bits per pixel, at least 8 Mbit/s. Covers: [F-RL-REC-16]
+#[test]
+fn the_screen_can_come_from_this_app() {
+    let mut own = input(Os::Macos, "avfoundation");
+    own.recording.fps = 60.0;
+    own.screen = Some(ScreenInput {
+        address: "unix:/t/s".into(),
+        size: (1920, 1080),
+    });
+    let args = argv(&own);
+    // The sounds and the camera still follow the clock of the screen
+    let inputs = "-isync 3 -f test -i SYS -isync 3 -f test -i MIC -isync 3 -f test -i CAM -f matroska -i unix:/t/s -map 3:v";
+    assert!(args.starts_with(inputs), "{args}");
+    assert!(
+        !args.contains("avfoundation") && !args.contains("crop="),
+        "{args}"
+    );
+    assert!(args.contains("-c:v h264_videotoolbox -b:v 18662400 "), "{args}");
+    assert!(args.contains(" -r 60 "), "{args}");
+    own.screen = Some(ScreenInput {
+        address: "unix:/t/s".into(),
+        size: (640, 480),
+    });
+    assert!(argv(&own).contains("-c:v h264_videotoolbox -b:v 8000000 "));
 }

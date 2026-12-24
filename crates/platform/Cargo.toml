@@ -54,7 +54,7 @@ sysinfo = { version = "0.40", default-features = false, features = ["network"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["process"], optional = true }
+rustix = { version = "1", features = ["process", "event"], optional = true }
 # Plan v6 cards L4 and S1 (docs/dependencies.md): `mmap`/`munmap` of the large-block allocator (macOS) and `localtime_r` for the
 # local time zone offset.
 libc = "0.2"
@@ -74,8 +74,10 @@ objc2-vision = { version = "0.3", default-features = false, features = ["std", "
 ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "coreml", "api-24"] }
 # D5 / ADR 0020: system audio through ScreenCaptureKit (macOS 13+): the stream, its content filter, the audio sample
 # buffers and the completion-handler blocks. Only the types the capture touches are enabled.
-objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std", "SCStream", "SCShareableContent", "block2", "dispatch2", "objc2-core-media"] }
-objc2-core-media = { version = "0.3", default-features = false, features = ["std", "CMBase", "CMBlockBuffer", "CMSampleBuffer", "CMTime", "objc2-core-audio-types"] }
+objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std", "SCStream", "SCShareableContent", "block2", "dispatch2", "objc2-core-media", "objc2-core-foundation", "objc2-core-graphics"] }
+objc2-core-media = { version = "0.3", default-features = false, features = ["std", "CMBase", "CMBlockBuffer", "CMSampleBuffer", "CMTime", "objc2-core-audio-types", "objc2-core-video"] }
+# Plan v8 U-46 / ADR 0025: the pictures of a screen stream (their lines and the lock around reading them).
+objc2-core-video = { version = "0.3", default-features = false, features = ["std", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn"] }
 objc2-core-audio-types = { version = "0.3", default-features = false, features = ["std", "CoreAudioBaseTypes", "objc2"] }
 block2 = { version = "0.6", default-features = false, features = ["std"] }
 keyring = { version = "3", default-features = false, features = ["apple-native"], optional = true }

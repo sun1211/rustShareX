@@ -20,6 +20,7 @@ pub mod gif;
 pub mod mix;
 pub mod options;
 pub mod parse;
+pub mod raw_stream;
 pub mod recording;
 pub mod studio;
 pub mod thumbnail;

@@ -1,0 +1,107 @@
+   Compiling sx-platform v0.0.0 (/Users/tam/sharex-v8/crates/platform)
+   Compiling sx-ffmpeg v0.0.0 (/Users/tam/sharex-v8/libs/ffmpeg)
+   Compiling sx-studio-model v0.0.0 (/Users/tam/sharex-v8/libs/studio-model)
+   Compiling sx-recording-model v0.0.0 (/Users/tam/sharex-v8/libs/recording-model)
+   Compiling sx-kernel v0.0.0 (/Users/tam/sharex-v8/crates/kernel)
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/sharex-v8/crates/ui-kit)
+   Compiling sx-shell-core v0.0.0 (/Users/tam/sharex-v8/crates/shell-core)
+   Compiling sx-shell v0.0.0 (/Users/tam/sharex-v8/crates/shell)
+   Compiling sx-feature-recording v0.0.0 (/Users/tam/sharex-v8/features/domain/recording)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.66s
+     Running tests/screen_feed_live.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/3979dd504ed36d09/out/screen_feed_live-3979dd504ed36d09)
+
+running 1 test
+test ffmpeg_reads_the_pictures_with_their_times ... FAILED
+
+failures:
+
+---- ffmpeg_reads_the_pictures_with_their_times stdout ----
+
+thread 'ffmpeg_reads_the_pictures_with_their_times' (36492774) panicked at features/domain/recording/tests/screen_feed_live.rs:24:48:
+called `Result::unwrap()` on an `Err` value: Unsupported("process.feed")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    ffmpeg_reads_the_pictures_with_their_times
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sx-feature-recording --test screen_feed_live`
+     Running tests/studio.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/0fc46d0720b315df/out/studio-0fc46d0720b315df)
+
+running 12 tests
+test a_killed_recording_is_finished_later ... ok
+test a_cancelled_countdown_leaves_no_files ... ok
+test an_abort_leaves_nothing_behind ... ok
+test a_failure_keeps_what_was_recorded ... ok
+test the_countdown_can_be_skipped_and_ends_with_ffmpeg ... ok
+test a_refused_system_audio_is_told_once ... ok
+test a_paused_recording_becomes_one_session ... ok
+test the_session_is_written_with_the_first_frame ... ok
+test ffmpeg_starts_under_the_countdown ... ok
+test the_screen_of_the_os_comes_first ... FAILED
+test the_device_of_ffmpeg_is_the_fallback ... FAILED
+test a_stream_that_ends_finishes_the_recording has been running for over 60 seconds
+a_stream_that_ends_finishes_the_recording: ran for ever (no end of the recording); it has a deadline since
+test ffmpeg_reads_the_pictures_with_their_times ... ok
+test a_change_after_a_still_screen_is_not_late ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+test a_slow_hook_does_not_move_the_clicks ... FAILED
+test a_failure_keeps_what_was_recorded ... ok
+test a_refused_system_audio_is_told_once ... ok
+test a_paused_recording_becomes_one_session ... ok
+--
+thread 'a_slow_hook_does_not_move_the_clicks' (36645782) panicked at features/domain/recording/tests/studio.rs:793:5:
+assertion `left == right` failed
+  left: 1000.0
+ right: 1050.0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+--
+test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+error: test failed, to rerun pass `-p sx-feature-recording --test studio`
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/screen_feed_live.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/a8780ade6f9f4720/out/screen_feed_live-a8780ade6f9f4720)
+--
+test a_longer_sound_leaves_no_hole_in_the_video ... FAILED
+
+failures:
+--
+thread 'a_longer_sound_leaves_no_hole_in_the_video' (36691514) panicked at features/domain/recording/tests/screen_feed_live.rs:208:5:
+[0, 17, 33, 50, 67, 83, 100, 117, 133, 150, 167, 183, 200, 217, 233, 250, 267, 283, 300, 317, 333, 350, 367, 383, 400, 417, 433, 450, 467, 483, 500, 517, 533, 550, 567, 583, 600, 617, 633, 650, 667, 683, 700, 717, 733, 750, 767, 783, 800, 817, 833, 850, 867, 883, 900, 917, 933, 950, 967, 983, 1221, 1238, 1254, 1271, 1288, 1304, 1321, 1338, 1354, 1371, 1388, 1404, 1421, 1438, 1454, 1471, 1488, 1504
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+error: test failed, to rerun pass `-p sx-feature-recording --test screen_feed_live`
+     Running tests/studio.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/d0e2f392fb866ea6/out/studio-d0e2f392fb866ea6)
+
+--
+test the_second_segment_begins_where_the_telemetry_says ... FAILED
+test ffmpeg_starts_under_the_countdown ... ok
+test a_stream_that_ends_finishes_the_recording ... ok
+--
+thread 'the_second_segment_begins_where_the_telemetry_says' (36691857) panicked at features/domain/recording/tests/studio.rs:819:5:
+assertion `left == right` failed
+  left: "file '/out/rec.part0.mkv'\nfile '/out/rec.part1.mkv'"
+ right: "file '/out/rec.part0.mkv'\noutpoint 2.000\nfile '/out/rec.part1.mkv'"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--
+test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+error: test failed, to rerun pass `-p sx-feature-recording --test studio`
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-recording-model/a9bd9de0f6caf755/out/sx_recording_model-a9bd9de0f6caf755)
+
+--
+test result: ok. 48 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: 2 targets failed:
+    `-p sx-feature-recording --test screen_feed_live`
+    `-p sx-feature-recording --test studio`

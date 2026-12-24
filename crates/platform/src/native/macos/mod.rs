@@ -17,6 +17,7 @@ mod ml;
 mod ocr;
 mod permissions;
 pub mod plist;
+mod screen_stream;
 pub(super) mod sound_output;
 mod support;
 mod system_audio;

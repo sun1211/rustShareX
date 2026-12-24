@@ -27,6 +27,15 @@ pub struct StudioTrack {
     pub gain: f64,
 }
 
+/// The screen as this app delivers it: Matroska with raw NV12 pictures ([`crate::raw_stream`]) at the times of the capture clock.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScreenInput {
+    /// Where FFmpeg reads it.
+    pub address: String,
+    /// Width and height of the pictures.
+    pub size: (u32, u32),
+}
+
 /// Everything [`studio_args`] needs.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StudioArgsInput {
@@ -36,6 +45,8 @@ pub struct StudioArgsInput {
     pub tracks: Vec<StudioTrack>,
     /// Input arguments of the camera and the file it is written to.
     pub camera: Option<(Vec<String>, String)>,
+    /// The screen from this app instead of the device of `recording`.
+    pub screen: Option<ScreenInput>,
 }
 
 /// Adds one input. avfoundation stamps all devices with the same clock; the capture inputs of the other systems do not, so
@@ -55,7 +66,7 @@ pub fn studio_args(i: &StudioArgsInput) -> Option<Vec<String>> {
         ..recording.options.clone()
     };
     // A Studio recording is about the picture
-    if options.video_source.is_empty() {
+    if options.video_source.is_empty() && i.screen.is_none() {
         return None;
     }
     let raw = RecordingArgsInput {
@@ -73,8 +84,17 @@ pub fn studio_args(i: &StudioArgsInput) -> Option<Vec<String>> {
     if let Some((args, _)) = &i.camera {
         add_input(&mut b, raw.platform, screen, args);
     }
-    b.add_if(raw.platform != Os::Macos, ["-use_wallclock_as_timestamps", "1"]);
-    let crop = capture_inputs(&mut b, &raw, &options, even_area(&raw));
+    // The pictures of this app have their times already
+    let crop = match &i.screen {
+        Some(own) => {
+            b.add(["-f", "matroska", "-i", &own.address]);
+            None
+        }
+        None => {
+            b.add_if(raw.platform != Os::Macos, ["-use_wallclock_as_timestamps", "1"]);
+            capture_inputs(&mut b, &raw, &options, even_area(&raw))
+        }
+    };
     // 2. The screen file. `-ss 0` cuts what the other devices delivered before the first frame of the screen; without it
     //    the muxer would move the picture instead
     b.add(["-map", &format!("{screen}:v")]);
@@ -82,7 +102,11 @@ pub fn studio_args(i: &StudioArgsInput) -> Option<Vec<String>> {
     if let Some(crop) = &crop {
         b.add(["-vf", crop]);
     }
-    video(&mut b, &options, raw.fps);
+    // One encoder per way
+    match &i.screen {
+        Some(own) => own_video(&mut b, own.size, raw.fps),
+        None => video(&mut b, &options, raw.fps),
+    }
     // One stream per sound
     for (index, track) in i.tracks.iter().enumerate() {
         b.add(["-map", &format!("{index}:a")]);
@@ -110,6 +134,24 @@ pub fn studio_args(i: &StudioArgsInput) -> Option<Vec<String>> {
         output(&mut b, raw.duration, path);
     }
     Some(b.build())
+}
+
+/// Bits per pixel of the hardware encoder, and the least it gets per second (`$RL` `ScreenCaptureKitRecorder.swift:1442`).
+const BITS_PER_PIXEL: f64 = 0.15;
+const LEAST_BITS: f64 = 8_000_000.0;
+
+/// The hardware encoder of the Mac for the pictures of this app, a key picture every second and the colours by their name.
+fn own_video(b: &mut ArgumentBuilder, (width, height): (u32, u32), fps: f64) {
+    let bits = (f64::from(width) * f64::from(height) * fps * BITS_PER_PIXEL).max(LEAST_BITS);
+    b.add([
+        "-vf",
+        "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709",
+    ]);
+    // The software encoder of macOS is the way out when the hardware is busy
+    b.add(["-c:v", "h264_videotoolbox"]);
+    b.add_pair("-b:v", bits.round());
+    b.add(["-realtime", "1", "-allow_sw", "1"]);
+    b.add_pair("-g", fps).add_pair("-r", fps);
 }
 
 /// The encoder of one output.

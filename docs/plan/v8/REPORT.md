@@ -385,6 +385,19 @@ Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo bui
   One expectation was changed after a measurement: two parts were to be equal value by value, but Matroska keeps whole milliseconds, so
   FFmpeg begins a part up to 8 values (0.17 ms) early or late (`logs/N-01-join.txt`); the test now allows 1 ms and nothing else.
 
+- **U-46 native capture on macOS.** The screen of a Studio recording comes from ScreenCaptureKit, without the pointer, at 60 pictures a second.
+  Real run: 0 foreign pixels in every tenth picture with a resting pointer in the area (`logs/U-46-run/cursor-check.txt`); FFmpeg's device had
+  189 to 219. Colours that the display can show are within 1 of 255 (`logs/U-46-run/colours.txt`). A refused stream, or an FFmpeg that cannot
+  read it, falls back to the device of FFmpeg (IT-U46-1, `logs/U-46-break-it.txt`). A killed app loses nothing (`logs/I-04-run/run.txt`).
+  Not built: Windows (WGC), Linux. The live tests need an FFmpeg on the machine and skip without one.
+- **Two older faults of the sync, found with the 60-picture recording and fixed with U-46.** (1) The age of the first picture was read before the
+  hook of the pointer started, which takes about 50 ms, so all clicks of the first segment were that much too early. (2) The segments were
+  joined by the length of their files, but the telemetry counts with the length FFmpeg reports; a sound that is longer than the picture left a
+  hole (238 ms in the test) and moved everything after a pause. Before: worst click 50.7 ms; after: 14.6 ms (`logs/U-46-red.txt`, `logs/I-01-run/`).
+- Expectations of new tests that I corrected before the commit: how many pictures an FFmpeg filter makes of the last one (its own affair),
+  and that a picture can be stamped with the next refresh of the display. My first pointer test proved nothing, because the pointer was not on
+  the display; it now puts the pointer into the area, and the fault turns it red.
+
 ## Owner sign-off (C-03)
 
 Waiting for a written yes.

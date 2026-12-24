@@ -9,6 +9,7 @@ pub mod devices;
 pub mod ffmpeg;
 pub mod hub;
 pub mod recorder;
+mod screen_feed;
 pub mod settings;
 pub mod studio;
 pub mod telemetry;

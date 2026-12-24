@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::unreachable)]
 
 use std::collections::VecDeque;
+use std::io::Write;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -16,15 +17,18 @@ use sx_ffmpeg::FfmpegOptions;
 use sx_ffmpeg::studio::StudioTrack;
 use sx_geometry::{Physical, Point, Rect};
 use sx_kernel::scheduler::FakeClock;
+use sx_platform::capture::{ScreenStream, ScreenStreamRequest, ScreenStreamer, StreamPicture};
 use sx_platform::error::{PlatformError, PlatformResult};
 use sx_platform::fake::{
     FakeCursorAndWallpaper, FakeGlobalHotkeys, FakeInputHooks, FakeMediaDevices, MemoryFileSystem,
     ScriptedWindowInspector,
 };
 use sx_platform::fs::FileSystem;
-use sx_platform::input::MouseEvent;
+use sx_platform::input::{InputHooks, MouseEvent, MouseSink};
 use sx_platform::media::{PcmStream, SystemAudio};
-use sx_platform::process::{OutputLine, OutputStream, Process, ProcessOutput, ProcessRunner, SpawnRequest};
+use sx_platform::process::{
+    Feed, OutputLine, OutputStream, Process, ProcessOutput, ProcessRunner, SpawnRequest,
+};
 use sx_recording_model::extras::LeftOut;
 use sx_recording_model::plan::PlanCapture;
 use sx_recording_model::state_machine::RecorderState;
@@ -38,6 +42,10 @@ struct Ffmpeg {
     argvs: Arc<Mutex<Vec<Vec<String>>>>,
     /// The capture with this number (from 0) dies after its first frame.
     dies: Option<usize>,
+    /// What the app wrote to FFmpeg.
+    fed: Arc<Mutex<Vec<u8>>>,
+    /// The lists of files it joined.
+    lists: Arc<Mutex<Vec<String>>>,
 }
 
 struct Run {
@@ -47,15 +55,100 @@ struct Run {
     code: i32,
 }
 
+/// FFmpeg records: from its device or from this app.
+fn is_capture(args: &str) -> bool {
+    args.contains("x11grab") || args.contains("unix:/feed")
+}
+
+/// Keeps what the app writes.
+struct Fed(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Fed {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Feed for Fed {
+    fn address(&self) -> &str {
+        "unix:/feed"
+    }
+    fn accept(self: Box<Self>, _timeout: Duration) -> PlatformResult<Box<dyn Write + Send>> {
+        Ok(self)
+    }
+}
+
+/// The screen as the OS delivers it: one picture, then nothing changes. `lasts`: the OS ends the stream after so many waits.
+struct Screen {
+    lasts: usize,
+    /// How often it can be started.
+    starts: usize,
+    asked: Arc<Mutex<Vec<ScreenStreamRequest>>>,
+}
+
+/// The one picture of the running stream.
+struct Still {
+    left: usize,
+    shown: bool,
+}
+
+impl ScreenStreamer for Screen {
+    fn start(&self, request: &ScreenStreamRequest) -> PlatformResult<Box<dyn ScreenStream>> {
+        self.asked.lock().unwrap().push(*request);
+        // Refused, as without the permission
+        if self.asked.lock().unwrap().len() > self.starts {
+            return Err(PlatformError::Permission("screen recording".into()));
+        }
+        Ok(Box::new(Still {
+            left: self.lasts,
+            shown: false,
+        }))
+    }
+}
+
+impl ScreenStream for Still {
+    fn size(&self) -> (u32, u32) {
+        (4, 2)
+    }
+    fn next(&mut self, _timeout: Duration) -> PlatformResult<Option<StreamPicture>> {
+        // The picture comes once
+        if !std::mem::replace(&mut self.shown, true) {
+            return Ok(Some(StreamPicture {
+                nv12: b"<-picture-->".to_vec(),
+                time_ms: 100_000.0,
+            }));
+        }
+        std::thread::sleep(Duration::from_millis(2));
+        self.left -= 1;
+        // The display is gone
+        if self.left == 0 {
+            return Err(PlatformError::Io("no display".into()));
+        }
+        Ok(None)
+    }
+}
+
 impl ProcessRunner for Ffmpeg {
+    fn open_feed(&self) -> PlatformResult<Box<dyn Feed>> {
+        Ok(Box::new(Fed(Arc::clone(&self.fed))))
+    }
     fn spawn(&self, request: SpawnRequest) -> PlatformResult<Box<dyn Process>> {
         let args = request.args;
-        let capture = args.iter().any(|a| a == "x11grab");
+        let capture = is_capture(&args.join(" "));
         let number = self.captures().len();
         self.argvs.lock().unwrap().push(args.clone());
         // Each `-y` stands before an output
         for output in args.windows(2).filter(|pair| pair[0] == "-y") {
             self.fs.seed(Path::new(&output[1]), b"media");
+        }
+        // A join reads its list
+        if let Some(at) = args.iter().position(|arg| arg.ends_with(".concat.txt")) {
+            let list = self.fs.read(Path::new(&args[at])).unwrap();
+            self.lists.lock().unwrap().push(String::from_utf8(list).unwrap());
         }
         let line = |text: &str| OutputLine {
             stream: OutputStream::Stderr,
@@ -89,7 +182,7 @@ impl Ffmpeg {
         argvs
             .iter()
             .map(|args| args.join(" "))
-            .filter(|args| args.contains("x11grab"))
+            .filter(|args| is_capture(args))
             .collect()
     }
 }
@@ -197,6 +290,28 @@ struct Rig {
     clock: FakeClock,
     uptime: Uptime,
     recorder: Arc<Recorder>,
+    screen: Option<Arc<dyn ScreenStreamer>>,
+    /// How long the hook of the pointer takes to start.
+    hooks_take_ms: u64,
+}
+
+/// A hook that takes its time to start.
+struct SlowHooks {
+    hooks: FakeInputHooks,
+    takes_ms: u64,
+    clock: FakeClock,
+    uptime: Uptime,
+}
+
+impl InputHooks for SlowHooks {
+    fn start(&self, sink: MouseSink) -> PlatformResult<()> {
+        self.clock.advance(Duration::from_millis(self.takes_ms));
+        *self.uptime.0.lock().unwrap() += self.takes_ms as f64;
+        self.hooks.start(sink)
+    }
+    fn stop(&self) -> PlatformResult<()> {
+        self.hooks.stop()
+    }
 }
 
 fn rig(dies: Option<usize>) -> Rig {
@@ -222,6 +337,8 @@ fn rig(dies: Option<usize>) -> Rig {
         hooks: FakeInputHooks::default(),
         clock: FakeClock::default(),
         uptime: Uptime(Arc::new(Mutex::new(100_600.0))),
+        screen: None,
+        hooks_take_ms: 0,
     }
 }
 
@@ -248,10 +365,16 @@ impl Rig {
                 gain: 1.0,
             }],
             camera: Some(vec!["-i".into(), "CAM".into()]),
+            screen: self.screen.clone(),
             left_out: LeftOut::default(),
             system_audio: Some(sound),
             telemetry: TelemetryDeps {
-                hooks: Arc::new(self.hooks.clone()),
+                hooks: Arc::new(SlowHooks {
+                    hooks: self.hooks.clone(),
+                    takes_ms: self.hooks_take_ms,
+                    clock: self.clock.clone(),
+                    uptime: self.uptime.clone(),
+                }),
                 hotkeys: Arc::new(FakeGlobalHotkeys::new()),
                 cursor: Arc::new(FakeCursorAndWallpaper::default()),
                 windows: Arc::new(ScriptedWindowInspector::default()),
@@ -580,4 +703,146 @@ fn the_session_is_written_with_the_first_frame() {
     r.recorder.abort(true);
     assert_eq!(running.join().unwrap(), Outcome::Aborted);
     assert_eq!(r.files(), Vec::<String>::new());
+}
+
+/// A rig whose screen comes from the OS `starts` times, for `lasts` waits each.
+fn streaming_rig(
+    (starts, lasts): (usize, usize),
+    dies: Option<usize>,
+) -> (Rig, Arc<Mutex<Vec<ScreenStreamRequest>>>) {
+    let asked: Arc<Mutex<Vec<ScreenStreamRequest>>> = Arc::default();
+    let screen = Screen {
+        lasts,
+        starts,
+        asked: Arc::clone(&asked),
+    };
+    let r = Rig {
+        screen: Some(Arc::new(screen)),
+        ..rig(dies)
+    };
+    (r, asked)
+}
+
+/// Whether each capture read the screen from the app.
+fn from_app(r: &Rig) -> Vec<bool> {
+    let captures = r.ffmpeg.captures();
+    captures
+        .iter()
+        .map(|args| args.contains("-i unix:/feed"))
+        .collect()
+}
+
+/// IT-U46-1: the OS delivers the area at 60 pictures a second, each segment anew; a still screen is told again and again, so that FFmpeg
+/// always knows how late it is. Covers: [F-RL-REC-16]
+#[test]
+fn the_screen_of_the_os_comes_first() {
+    let (r, asked) = streaming_rig((2, usize::MAX), None);
+    let running = r.start();
+    // How often FFmpeg got the one picture
+    let told = || {
+        let fed = r.ffmpeg.fed.lock().unwrap();
+        fed.windows(12).filter(|bytes| *bytes == b"<-picture-->").count()
+    };
+    r.until("the same picture again", || told() >= 3);
+    r.recorder.pause();
+    r.until("paused", || r.recorder.state() == RecorderState::Paused);
+    r.recorder.resume();
+    r.until("second segment", || r.ffmpeg.captures().len() == 2);
+    r.until("recording", || r.recorder.state() == RecorderState::Recording);
+    r.recorder.stop();
+    assert!(matches!(running.join().unwrap(), Outcome::Done { .. }));
+    // Both segments read it from the app
+    assert_eq!(from_app(&r), [true, true]);
+    let wanted = ScreenStreamRequest {
+        area: Rect::new(100.0, 100.0, 200.0, 100.0),
+        fps: 60,
+    };
+    assert_eq!(*asked.lock().unwrap(), [wanted, wanted]);
+}
+
+/// IT-U46-1: a refused stream, and an FFmpeg that cannot use it, leave the recording to the device of FFmpeg.
+/// Covers: [F-RL-REC-16]
+#[test]
+fn the_device_of_ffmpeg_is_the_fallback() {
+    // How often the stream starts, which FFmpeg dies, what each capture read
+    for (starts, dies, expected) in [(0, None, vec![false]), (1, Some(0), vec![true, false])] {
+        let (r, _) = streaming_rig((starts, usize::MAX), dies);
+        let running = r.start_after(0.0);
+        r.until("the device records", || {
+            r.recorder.state() == RecorderState::Recording && from_app(&r) == expected
+        });
+        r.recorder.stop();
+        assert!(matches!(running.join().unwrap(), Outcome::Done { .. }));
+    }
+}
+
+/// When the OS ends the stream, as for a display that is unplugged, the recording is finished with what there is. Covers: [F-RL-REC-16]
+#[test]
+fn a_stream_that_ends_finishes_the_recording() {
+    // The display goes after 100 waits; nobody asks the recorder to stop
+    let (r, _) = streaming_rig((1, 100), None);
+    let running = r.start();
+    r.until("the end", || running.is_finished());
+    assert!(matches!(running.join().unwrap(), Outcome::Done { .. }));
+    assert!(r.files().contains(&"rec.mkv".to_owned()));
+}
+
+/// Starting the hook of the pointer takes about 50 ms on a Mac: the picture is so much older when the telemetry begins, and a click still
+/// has the time of its picture. Covers: [F-RL-REC-02]
+#[test]
+fn a_slow_hook_does_not_move_the_clicks() {
+    let r = Rig {
+        hooks_take_ms: 50,
+        ..rig(None)
+    };
+    let running = r.start();
+    // The first picture is 600 ms old when FFmpeg says so, 650 ms with the hook, and 400 ms later comes the click
+    r.pass(400);
+    r.click();
+    r.recorder.stop();
+    assert!(matches!(running.join().unwrap(), Outcome::Done { .. }));
+    let telemetry = r.fs.read(Path::new("/out/rec.mkv.cursor.json")).unwrap();
+    let telemetry = from_json(&String::from_utf8(telemetry).unwrap()).unwrap();
+    let click = telemetry
+        .iter()
+        .find(|sample| sample.interaction == Some(Interaction::Click));
+    assert_eq!(click.unwrap().time_ms, 1050.0);
+}
+
+/// FFmpeg says that the first segment is 2 s long, and the telemetry goes on from there. The join is told the same, because the file can be
+/// longer: its sounds end later than its picture. Covers: [F-RL-REC-05][F-RL-REC-02]
+#[test]
+fn the_second_segment_begins_where_the_telemetry_says() {
+    let r = rig(None);
+    let running = r.start();
+    r.recorder.pause();
+    r.until("paused", || r.recorder.state() == RecorderState::Paused);
+    r.recorder.resume();
+    r.until("second segment", || {
+        r.recorder.state() == RecorderState::Recording && r.ffmpeg.captures().len() == 2
+    });
+    r.recorder.stop();
+    assert!(matches!(running.join().unwrap(), Outcome::Done { .. }));
+    let lists = r.ffmpeg.lists.lock().unwrap();
+    // The video comes before the camera
+    assert_eq!(
+        lists[0],
+        "file '/out/rec.part0.mkv'\noutpoint 2.000\nfile '/out/rec.part1.mkv'"
+    );
+}
+
+/// The OS refuses the stream after a pause, for example because the permission is gone: another kind of video cannot be joined to the first,
+/// so the recording is finished with what it has. Covers: [F-RL-REC-16][F-RL-REC-05]
+#[test]
+fn a_stream_refused_after_a_pause_keeps_the_first_segment() {
+    let (r, _) = streaming_rig((1, usize::MAX), None);
+    let running = r.start();
+    r.recorder.pause();
+    r.until("paused", || r.recorder.state() == RecorderState::Paused);
+    r.recorder.resume();
+    // Nobody stops it
+    r.until("the end", || running.is_finished());
+    assert!(matches!(running.join().unwrap(), Outcome::Done { .. }));
+    assert_eq!(from_app(&r), [true]);
+    assert!(r.files().contains(&"rec.mkv".to_owned()));
 }

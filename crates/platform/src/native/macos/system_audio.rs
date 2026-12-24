@@ -25,12 +25,12 @@ use objc2_core_media::{
 };
 use objc2_foundation::{NSArray, NSError, NSObject, NSObjectProtocol};
 use objc2_screen_capture_kit::{
-    SCContentFilter, SCShareableContent, SCStream, SCStreamConfiguration, SCStreamDelegate, SCStreamOutput,
-    SCStreamOutputType, SCWindow,
+    SCContentFilter, SCDisplay, SCShareableContent, SCStream, SCStreamConfiguration, SCStreamDelegate,
+    SCStreamOutput, SCStreamOutputType, SCWindow,
 };
 use std::collections::VecDeque;
 use std::ptr::NonNull;
-use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -307,6 +307,54 @@ fn start_error(code: isize, text: &str) -> PlatformError {
     }
 }
 
+/// Hands a completion handler to `call` and waits for what it is told: `None` is success.
+fn completion(
+    timeout: Duration,
+    call: impl FnOnce(&RcBlock<dyn Fn(*mut NSError)>),
+) -> PlatformResult<Option<(isize, String)>> {
+    let (sender, receiver) = mpsc::channel::<Option<(isize, String)>>();
+    let block = RcBlock::new(move |error: *mut NSError| {
+        // Nil is success
+        let answer = if error.is_null() {
+            None
+        } else {
+            Some(error_text(error))
+        };
+        // The caller may have given up on its deadline; nobody listens then
+        let _ = sender.send(answer);
+    });
+    call(&block);
+    receiver
+        .recv_timeout(timeout)
+        .map_err(|_| PlatformError::TimedOut)
+}
+
+/// Starts `stream` and waits until it runs.
+pub(super) fn start_stream(stream: &SCStream) -> PlatformResult<()> {
+    // SAFETY: the block lives until the call returns and ScreenCaptureKit copies it if it keeps it.
+    let answer = completion(START_TIMEOUT, |block| unsafe {
+        stream.startCaptureWithCompletionHandler(Some(block));
+    })?;
+    // Refused with a reason
+    match answer {
+        None => Ok(()),
+        Some((code, text)) => Err(start_error(code, &text)),
+    }
+}
+
+/// Stops `stream` and waits until it has ended.
+pub(super) fn stop_stream(stream: &SCStream) -> PlatformResult<()> {
+    // SAFETY: the block lives until the call returns and ScreenCaptureKit copies it if it keeps it.
+    let answer = completion(STOP_TIMEOUT, |block| unsafe {
+        stream.stopCaptureWithCompletionHandler(Some(block));
+    })?;
+    // Refused with a reason
+    match answer {
+        None => Ok(()),
+        Some((_, text)) => Err(PlatformError::Io(format!("the stream did not stop: {text}"))),
+    }
+}
+
 /// True when this macOS has the audio side of ScreenCaptureKit (13+; `capturesAudio` was added there).
 fn supports_audio_capture() -> bool {
     // The class exists on 12.3+; the audio property only on 13+
@@ -316,8 +364,9 @@ fn supports_audio_capture() -> bool {
     class.instance_method(sel!(setCapturesAudio:)).is_some()
 }
 
-/// The content filter of the first display with no window excluded (the helper's `content.displays.first`).
-fn display_filter() -> PlatformResult<Retained<SCContentFilter>> {
+/// The content filter of a display with no window excluded: the one with the number `wanted`, else the first (the helper's
+/// `content.displays.first`).
+pub(super) fn display_filter(wanted: Option<u32>) -> PlatformResult<Retained<SCContentFilter>> {
     let (sender, receiver) = mpsc::channel::<Result<Handoff<Retained<SCContentFilter>>, PlatformError>>();
     let block = RcBlock::new(move |content: *mut SCShareableContent, error: *mut NSError| {
         // SAFETY: the pointer is the handler's argument: nil or a valid object for the duration of the call.
@@ -326,8 +375,15 @@ fn display_filter() -> PlatformResult<Retained<SCContentFilter>> {
             Some(content) => {
                 // SAFETY: `displays` is a getter returning an array of the content's displays.
                 let displays = unsafe { content.displays() };
+                // SAFETY: a getter of a display of this content.
+                let has_number = |display: &SCDisplay| Some(unsafe { display.displayID() }) == wanted;
+                // The one that is asked for, or the first
+                let display = match wanted {
+                    Some(_) => displays.iter().find(|display| has_number(display)),
+                    None => displays.firstObject(),
+                };
                 // A Mac without a display has nothing to attach the stream to
-                match displays.firstObject() {
+                match display {
                     Some(display) => {
                         let none: Retained<NSArray<SCWindow>> = NSArray::new();
                         // SAFETY: the filter is built from a display of this content and an empty exclusion list.
@@ -340,9 +396,7 @@ fn display_filter() -> PlatformResult<Retained<SCContentFilter>> {
                         };
                         Ok(Handoff(filter))
                     }
-                    None => Err(PlatformError::NotFound(
-                        "a display to capture audio from".to_owned(),
-                    )),
+                    None => Err(PlatformError::NotFound("a display to capture".to_owned())),
                 }
             }
             // No content: the error says why (declined permission is -3801)
@@ -416,7 +470,7 @@ impl SystemAudio for MacPlatform {
             return Err(PlatformError::Unsupported("record.systemAudio"));
         }
         // 3. The display to attach to, then the stream with the sink as delegate and as audio and screen output
-        let filter = display_filter()?;
+        let filter = display_filter(None)?;
         let shared = Arc::new(Shared::new());
         let sink = AudioSink::new(shared.clone());
         let delegate = ProtocolObject::from_ref(&*sink);
@@ -437,33 +491,15 @@ impl SystemAudio for MacPlatform {
                 |e| PlatformError::Io(format!("system audio output: {}", e.localizedDescription())),
             )?;
         }
-        // 4. Start and wait for the answer: a declined permission arrives here
-        let (sender, receiver) = mpsc::channel::<Option<(isize, String)>>();
-        let block = RcBlock::new(move |error: *mut NSError| {
-            // Nil is success
-            let answer = if error.is_null() {
-                None
-            } else {
-                Some(error_text(error))
-            };
-            // The caller may have given up on its deadline; nobody listens then
-            let _ = sender.send(answer);
-        });
-        // SAFETY: the block lives until the call returns and ScreenCaptureKit copies it if it keeps it.
-        unsafe { stream.startCaptureWithCompletionHandler(Some(&block)) };
         let capture = Capture {
             stream,
             _sink: sink,
             shared,
             stopped: false,
         };
-        // Started, refused with a reason, or no answer in time
-        match receiver.recv_timeout(START_TIMEOUT) {
-            Ok(None) => Ok(Box::new(capture)),
-            Ok(Some((code, text))) => Err(start_error(code, &text)),
-            // The drop of `capture` stops a stream that never answered
-            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => Err(PlatformError::TimedOut),
-        }
+        // 4. A declined permission arrives here; the drop of `capture` stops a stream that never answered
+        start_stream(&capture.stream)?;
+        Ok(Box::new(capture))
     }
 }
 
@@ -508,28 +544,10 @@ impl PcmStream for Capture {
         if self.shared.is_ended() {
             return Ok(());
         }
-        let (sender, receiver) = mpsc::channel::<Option<(isize, String)>>();
-        let block = RcBlock::new(move |error: *mut NSError| {
-            // Nil is success
-            let answer = if error.is_null() {
-                None
-            } else {
-                Some(error_text(error))
-            };
-            // The caller may have given up on its deadline; nobody listens then
-            let _ = sender.send(answer);
-        });
-        // SAFETY: the block lives until the call returns and ScreenCaptureKit copies it if it keeps it.
-        unsafe { self.stream.stopCaptureWithCompletionHandler(Some(&block)) };
-        let answer = receiver.recv_timeout(STOP_TIMEOUT);
+        let answer = stop_stream(&self.stream);
         // Whatever ScreenCaptureKit said, the reader gets what is queued and then the end
         self.shared.end(None);
-        // Stopped, refused with a reason, or no answer in time
-        match answer {
-            Ok(None) => Ok(()),
-            Ok(Some((_, text))) => Err(PlatformError::Io(format!("system audio stop failed: {text}"))),
-            Err(_) => Err(PlatformError::TimedOut),
-        }
+        answer
     }
 }
 

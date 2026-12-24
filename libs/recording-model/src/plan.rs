@@ -261,6 +261,21 @@ pub fn concat_list(segments: &[String]) -> String {
     lines.join("\n")
 }
 
+/// Like [`concat_list`], and segment `n` ends after `ends_ms[n]` milliseconds, however long its file is.
+pub fn concat_list_until(segments: &[String], ends_ms: &[f64]) -> String {
+    let mut lines = Vec::new();
+    // Every file, and its end when that is known
+    for (index, segment) in segments.iter().enumerate() {
+        lines.push(concat_list(std::slice::from_ref(segment)));
+        lines.extend(
+            ends_ms
+                .get(index)
+                .map(|ms| format!("outpoint {:.3}", ms / 1000.0)),
+        );
+    }
+    lines.join("\n")
+}
+
 /// FFmpeg argv that joins the segments without re-encoding.
 pub fn concat_args(list_file: &str, output: &str) -> Vec<String> {
     [

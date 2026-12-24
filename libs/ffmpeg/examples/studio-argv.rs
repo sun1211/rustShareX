@@ -56,6 +56,7 @@ fn main() {
         recording,
         tracks,
         camera: None,
+        screen: None,
     };
     println!("{}", studio_args(&input).expect("a video source").join("\n"));
 }

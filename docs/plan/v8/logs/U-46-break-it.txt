@@ -1,0 +1,19 @@
+--- features/domain/recording/src/recorder.rs: 'if failed && segments.is_empty() && own_screen {' -> 'if failed && segments.is_empty() && own_screen && false {'
+thread 'the_device_of_ffmpeg_is_the_fallback' (36736502) panicked at features/domain/recording/tests/studio.rs:419:13:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 14 filtered out; finished in 5.02s
+error: test failed, to rerun pass `-p sx-feature-recording --test studio`
+--- features/domain/recording/src/screen_feed.rs: 'None => self.last.time_ms = self.still_time(),' -> 'None => return Ok(()),'
+thread 'the_screen_of_the_os_comes_first' (36744246) panicked at features/domain/recording/tests/studio.rs:419:13:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 14 filtered out; finished in 5.01s
+error: test failed, to rerun pass `-p sx-feature-recording --test studio`
+--- crates/platform/src/native/macos/screen_stream.rs: 'setShowsCursor(false)' -> 'setShowsCursor(true)'
+picture -1 ms old, 120 of 24000 pixels differ
+
+thread 'native::macos::tests::the_screen_stream_leaves_the_pointer_out' (36760563) panicked at crates/platform/src/native/macos/tests.rs:839:5:
+120 pixels differ
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test native::macos::tests::the_screen_stream_leaves_the_pointer_out ... FAILED
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 192 filtered out; finished in 0.42s
+
+error: test failed, to rerun pass `-p sx-platform --lib`

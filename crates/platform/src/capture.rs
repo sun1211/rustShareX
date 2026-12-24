@@ -4,6 +4,7 @@
 //! Ported from: `$TS packages/core/src/interfaces/capture.ts`. Pixels cross as [`RgbaImage`], never as JSON.
 
 use crate::error::{PlatformError, PlatformResult};
+use std::time::Duration;
 use sx_contracts::cancel::Cancel;
 use sx_contracts::cursor::CursorShape;
 use sx_contracts::image::{EncodedImage, RgbaImage};
@@ -153,4 +154,36 @@ pub struct DesktopWallpaper {
 pub trait WallpaperReader: Send + Sync {
     /// `None` when it cannot be located or read.
     fn read(&self) -> PlatformResult<Option<DesktopWallpaper>>;
+}
+
+/// A part of the screen to deliver as a stream of pictures.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScreenStreamRequest {
+    /// The part, on one display.
+    pub area: Rect<Physical>,
+    /// The most pictures per second.
+    pub fps: u32,
+}
+
+/// One picture of a stream.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StreamPicture {
+    /// NV12 without gaps between the lines, BT.709 with values from 16 to 235.
+    pub nv12: Vec<u8>,
+    /// When it is on the screen (at most the next refresh of the display), in milliseconds of [`crate::time::Clock::uptime_ms`].
+    pub time_ms: f64,
+}
+
+/// A running stream of the screen without the pointer. Dropping it ends it.
+pub trait ScreenStream: Send {
+    /// Width and height of every picture, both even.
+    fn size(&self) -> (u32, u32);
+    /// The next picture, waiting at most `timeout`: `None` when nothing on the screen changed. An error is the end of the stream.
+    fn next(&mut self, timeout: Duration) -> PlatformResult<Option<StreamPicture>>;
+}
+
+/// Records the screen through the OS itself.
+pub trait ScreenStreamer: Send + Sync {
+    /// Starts a stream; `Permission` or `Unsupported` leaves the recording to FFmpeg's own device.
+    fn start(&self, request: &ScreenStreamRequest) -> PlatformResult<Box<dyn ScreenStream>>;
 }
