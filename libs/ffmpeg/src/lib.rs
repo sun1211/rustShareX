@@ -45,7 +45,7 @@ pub use custom::{CustomCommandError, CustomCommandValues, build_custom_command_a
 pub use decode::{DecodeRange, build_decode_args};
 pub use export::{
     ExportArgsInput, ExportSound, Music, Packing, SoundPiece, TrackLevel, build_export_args,
-    build_export_sound, build_sound_args, tempo_chain,
+    build_export_sound, build_playback_args, build_sound_args, tempo_chain,
 };
 pub use gif::{GifInput, build_gif_args, build_gif_palette_filter, gif_palette_args};
 pub use mix::{

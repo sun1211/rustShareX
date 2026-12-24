@@ -16,9 +16,11 @@ pub fn studio_hub(platform: &Platform, os: Os, arch: Arch, path_env: &str) -> Ar
         FfmpegStatus::Ready { path, .. } => Some(path),
         FfmpegStatus::Missing | FfmpegStatus::Unusable { .. } => None,
     };
-    StudioHub::new(
+    let hub = StudioHub::new(
         Arc::clone(&platform.process),
         Arc::clone(&platform.fs),
         Arc::new(find),
-    )
+    );
+    hub.set_speaker(Arc::clone(&platform.sound));
+    hub
 }

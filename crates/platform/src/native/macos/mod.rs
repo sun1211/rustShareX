@@ -17,6 +17,7 @@ mod ml;
 mod ocr;
 mod permissions;
 pub mod plist;
+pub(super) mod sound_output;
 mod support;
 mod system_audio;
 #[cfg(all(test, feature = "native-tests"))]

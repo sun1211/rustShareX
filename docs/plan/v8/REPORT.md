@@ -378,6 +378,12 @@ Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo bui
   (`logs/U-45-run/imported.png`). A picture inside the file becomes a file in `StudioWallpapers`. Save asks for a new name; the file of Recordly
   kept its hash. Not taken over: undo steps, the wallpapers and cursors that belong to Recordly (the default is used). Only the hand-written
   fixture was tried, no file written by Recordly itself (NOT VERIFIED). Open: Q-IMPORT-SOUND.
+- **N-01 sound in the preview (macOS); U-31 is complete with it.** FFmpeg mixes the sound of the timeline from the playhead on, in parts of
+  60 s; an audio queue of the system plays it. The picture waits for the sound, so both begin together; pause, seek and edits silence the old
+  one. In the running app macOS lists an audio output of the app only while it plays (`logs/N-01-run/`). How it sounds to the ear and how
+  close it is to the picture by ear: NOT VERIFIED (play a recording with speech). Windows and Linux: no output built, the preview is silent.
+  One expectation was changed after a measurement: two parts were to be equal value by value, but Matroska keeps whole milliseconds, so
+  FFmpeg begins a part up to 8 values (0.17 ms) early or late (`logs/N-01-join.txt`); the test now allows 1 ms and nothing else.
 
 ## Owner sign-off (C-03)
 

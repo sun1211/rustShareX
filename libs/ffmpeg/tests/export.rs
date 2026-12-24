@@ -3,7 +3,7 @@
 
 use sx_ffmpeg::{
     ExportArgsInput, ExportSound, Music, Packing, SoundPiece, TrackLevel, build_export_args,
-    build_export_sound, build_sound_args, tempo_chain,
+    build_export_sound, build_playback_args, build_sound_args, tempo_chain,
 };
 
 fn sound(tracks: usize) -> ExportSound {
@@ -179,4 +179,42 @@ fn each_track_of_a_clip_has_its_own_loudness() {
         normalize: false,
     }];
     assert!(build_export_sound(&two, 2500).starts_with("[1:a:0]atrim=start=0:end=1,"));
+}
+
+/// N-01: from 1 s on, 2 s long: the first piece begins in its middle, the second is cut at the end and plays twice as fast, the music
+/// goes on from where it is. Each opens at its own place. Covers: [F-RL-LK-14]
+#[test]
+fn the_sound_of_the_preview_begins_at_the_playhead() {
+    let mut one = sound(1);
+    one.pieces[1].to_ms = 9000;
+    one.music = vec![Music {
+        input: "/m/a.mp3".into(),
+        at_ms: 500,
+        length_ms: 9000,
+        volume: 0.5,
+        normalize: false,
+    }];
+    // 1 s to 3 s of the video
+    let args = build_playback_args(&one, 1000, 2000).unwrap().join(" ");
+    let inputs = "-ss 1 -t 1 -i /r/a.mkv -ss 5 -t 2 -i /r/a.mkv -ss 0.5 -t 2 -i /m/a.mp3";
+    assert!(args.contains(inputs), "{args}");
+    let graph = "[0:a:0]asetpts=PTS-STARTPTS,adelay=0:all=1[s0];\
+                 [1:a:0]asetpts=PTS-STARTPTS,atempo=2,adelay=1000:all=1[s1];\
+                 [2:a:0]asetpts=PTS-STARTPTS,volume=0.5,adelay=0:all=1[s2];\
+                 [s0][s1][s2]amix=inputs=3:normalize=0:duration=longest,apad=whole_dur=2[a]";
+    assert!(args.contains(graph), "{args}");
+    assert!(args.ends_with("-t 2 -ac 2 -ar 48000 -f s16le pipe:1"), "{args}");
+}
+
+/// Nothing is started where nothing is heard. Covers: [F-RL-LK-14]
+#[test]
+fn a_silent_part_of_the_preview_needs_no_process() {
+    let mut one = sound(1);
+    // The pieces end at 2.5 s
+    assert_eq!(build_playback_args(&one, 2500, 1000), None);
+    one.pieces[0].levels = vec![TrackLevel {
+        volume: 0.0,
+        normalize: false,
+    }];
+    assert_eq!(build_playback_args(&one, 0, 2000), None);
 }

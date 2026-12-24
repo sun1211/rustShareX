@@ -291,6 +291,75 @@ pub fn build_export_args(input: &ExportArgsInput) -> Vec<String> {
     args
 }
 
+/// The arguments that write `length_ms` of the sound from `from_ms` on as raw PCM (signed 16 bits, stereo, 48 kHz) to standard output;
+/// `None` when it is silent there. Each piece is an input of its own that starts where it is heard, so that a late place in a long
+/// recording is there as fast as an early one.
+pub fn build_playback_args(sound: &ExportSound, from_ms: i64, length_ms: i64) -> Option<Vec<String>> {
+    let until = from_ms + length_ms;
+    // Input arguments and the filters of each sound that is heard in this part
+    let mut inputs: Vec<[String; 6]> = Vec::new();
+    let mut graph: Vec<String> = Vec::new();
+    let mut add = |file: &str, track: usize, (start, end): (i64, i64), filters: String, at_ms: i64| {
+        let words = ["-ss", &seconds(start), "-t", &seconds(end - start), "-i", file];
+        inputs.push(words.map(str::to_owned));
+        let index = graph.len();
+        graph.push(format!(
+            "[{index}:a:{track}]asetpts=PTS-STARTPTS{filters},adelay={}:all=1[s{index}]",
+            (at_ms - from_ms).max(0)
+        ));
+    };
+    // Every track plays the same pieces
+    for track in 0..sound.tracks {
+        for piece in &sound.pieces {
+            let level = piece.level(track);
+            // From the time of the video to that of the recording
+            let source =
+                |time: i64| piece.from_ms + ((time - piece.at_ms) as f64 * piece.speed).round() as i64;
+            let start = source(from_ms).max(piece.from_ms);
+            let end = source(until).min(piece.to_ms);
+            // Silent, over already or not yet there
+            if level.volume <= 0.0 || end <= start {
+                continue;
+            }
+            let filters = tempo_chain(piece.speed) + &loudness(level);
+            add(&sound.input, track, (start, end), filters, piece.at_ms);
+        }
+    }
+    // Music runs with the clock of the video
+    for music in &sound.music {
+        let start = (from_ms - music.at_ms).max(0);
+        let end = (until - music.at_ms).min(music.length_ms);
+        // Over already or not yet there
+        if end <= start {
+            continue;
+        }
+        let level = TrackLevel {
+            volume: music.volume,
+            normalize: music.normalize,
+        };
+        add(&music.input, 0, (start, end), loudness(level), music.at_ms);
+    }
+    // Silence needs no process
+    if graph.is_empty() {
+        return None;
+    }
+    let count = graph.len();
+    let labels: String = (0..count).map(|index| format!("[s{index}]")).collect();
+    let length = seconds(length_ms);
+    graph.push(format!(
+        "{labels}amix=inputs={count}:normalize=0:duration=longest,apad=whole_dur={length}[a]"
+    ));
+    let mut args: Vec<String> = ["-v", "error", "-nostdin"].map(str::to_owned).to_vec();
+    args.extend(inputs.into_iter().flatten());
+    args.extend(["-filter_complex".to_owned(), graph.join(";")]);
+    let rate = SAMPLE_RATE.to_string();
+    let output = [
+        "-map", "[a]", "-t", &length, "-ac", "2", "-ar", &rate, "-f", "s16le", "pipe:1",
+    ];
+    args.extend(output.map(str::to_owned));
+    Some(args)
+}
+
 /// The arguments that write only the sound, `duration_ms` long, as AAC.
 pub fn build_sound_args(sound: &ExportSound, duration_ms: i64, output: &str) -> Vec<String> {
     let graph = sound_graph(sound, duration_ms, 0);

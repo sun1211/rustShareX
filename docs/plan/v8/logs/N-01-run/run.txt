@@ -1,0 +1,4 @@
+before play, sound outputs of the app: []
+playing at 2167 ms: ['pid 325(coreaudiod): [0x0005128000018482] 00:00:02 PreventUserIdleSystemSleep named: "com.apple.audio.AppleUSBAudioEngine:Generic:USB Audio:']
+ffmpeg children 0.3 s after pause: []
+after pause the outputs are gone: True

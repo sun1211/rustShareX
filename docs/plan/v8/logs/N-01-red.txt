@@ -1,0 +1,83 @@
+   Compiling sx-platform v0.0.0 (/Users/tam/sharex-v8/crates/platform)
+   Compiling sx-studio-model v0.0.0 (/Users/tam/sharex-v8/libs/studio-model)
+   Compiling sx-ffmpeg v0.0.0 (/Users/tam/sharex-v8/libs/ffmpeg)
+   Compiling sx-recording-model v0.0.0 (/Users/tam/sharex-v8/libs/recording-model)
+   Compiling sx-studio-motion v0.0.0 (/Users/tam/sharex-v8/libs/studio-motion)
+   Compiling sx-studio-scene v0.0.0 (/Users/tam/sharex-v8/libs/studio-scene)
+   Compiling sx-kernel v0.0.0 (/Users/tam/sharex-v8/crates/kernel)
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/sharex-v8/crates/ui-kit)
+   Compiling sx-shell-core v0.0.0 (/Users/tam/sharex-v8/crates/shell-core)
+   Compiling sx-shell v0.0.0 (/Users/tam/sharex-v8/crates/shell)
+   Compiling sx-feature-studio v0.0.0 (/Users/tam/sharex-v8/features/domain/studio)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.19s
+     Running tests/export.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/d4843e1144ca0ddb/out/export-d4843e1144ca0ddb)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+     Running tests/playback_sound.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/ece6b2fb76690abd/out/playback_sound-ece6b2fb76690abd)
+
+running 4 tests
+test parts_join_without_a_gap ... FAILED
+test the_preview_sounds_like_the_timeline ... FAILED
+test picture_and_sound_begin_together ... FAILED
+test pause_and_seek_are_heard ... FAILED
+
+failures:
+
+---- parts_join_without_a_gap stdout ----
+
+thread 'parts_join_without_a_gap' (36289690) panicked at features/domain/studio/tests/playback_sound.rs:267:62:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- the_preview_sounds_like_the_timeline stdout ----
+
+thread 'the_preview_sounds_like_the_timeline' (36289693) panicked at features/domain/studio/tests/playback_sound.rs:166:9:
+timed out waiting for the whole sound
+
+---- picture_and_sound_begin_together stdout ----
+
+thread 'picture_and_sound_begin_together' (36289692) panicked at features/domain/studio/tests/playback_sound.rs:166:9:
+timed out waiting for the start
+
+---- pause_and_seek_are_heard stdout ----
+
+thread 'pause_and_seek_are_heard' (36289691) panicked at features/domain/studio/tests/playback_sound.rs:166:9:
+timed out waiting for the sound
+
+
+failures:
+    parts_join_without_a_gap
+    pause_and_seek_are_heard
+    picture_and_sound_begin_together
+    the_preview_sounds_like_the_timeline
+
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.07s
+
+error: test failed, to rerun pass `-p sx-feature-studio --test playback_sound`
+     Running tests/export.rs (/Users/tam/sharex-v8-target/debug/build/sx-ffmpeg/a0ec151019038554/out/export-a0ec151019038554)
+
+running 2 tests
+test a_silent_part_of_the_preview_needs_no_process ... ok
+test the_sound_of_the_preview_begins_at_the_playhead ... FAILED
+
+failures:
+
+---- the_sound_of_the_preview_begins_at_the_playhead stdout ----
+
+thread 'the_sound_of_the_preview_begins_at_the_playhead' (36293142) panicked at libs/ffmpeg/tests/export.rs:197:54:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_sound_of_the_preview_begins_at_the_playhead
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sx-ffmpeg --test export`
+error: 2 targets failed:
+    `-p sx-feature-studio --test playback_sound`
+    `-p sx-ffmpeg --test export`

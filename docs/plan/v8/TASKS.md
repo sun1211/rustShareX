@@ -49,7 +49,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | U-28 | webcam bubble | RL-LK-11 | K-05, K-07, U-25 | studio-model, studio-scene, studio | DONE | 1 | — | — | logs/U-28-*, U-34-more-run/webcam-*.png | — |
 | U-29 | motion presets | RL-LK-10 | U-21, U-25 | studio-model | DONE | 1 | — | — | logs/U-29-* | — |
 | U-30 | style presets | RL-LK-12 | K-03, U-28 | studio-model, studio | DONE | 1 | — | — | logs/U-30-* | — |
-| U-31 | per-clip source audio | RL-LK-14, RL-EX-08 | K-09, U-12 | studio-model, ffmpeg, studio | PARTIAL | 1 | — | the preview plays without sound; the export is right | logs/U-31-* | — |
+| U-31 | per-clip source audio | RL-LK-14, RL-EX-08 | K-09, U-12 | studio-model, ffmpeg, studio | DONE | 2 | — | export (run 1) and preview (N-01) follow the sound of each clip | logs/U-31-run, N-01-run | — |
 | U-32 | timeline widget | RL-TL-09, RL-AP-07 | K-08, U-12, U-13, U-15..U-18 | studio | DONE | 1 | — | — | logs/U-32-* | — |
 | U-33 | clip operations UI | RL-TL-01/05/10 | U-19, U-32 | studio | DONE | 1 | — | — | logs/U-33-* | — |
 | U-34 | inspectors, Add/Help menus, crop editor | RL-AP-07, RL-LK-01..04/10/12 | K-08, U-21..U-30, U-32 | studio ui | DONE | 1 | — | — | logs/U-34-* | — |
@@ -72,7 +72,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | I-04 | crash recovery | RL-REC-13 | U-10, U-39 | e2e studio_recording | DONE | 1 | — | — | logs/I-04-* | — |
 | I-05 | project round trip | RL-AP-01/02, RL-TL-10 | U-39, U-19, U-34 | e2e studio_editor | DONE | 1 | — | — | logs/I-05-* | — |
 | I-06 | GIF export + upload | RL-EX-03/06 | U-42, I-02 | e2e studio_export | DONE | 1 | — | — | logs/I-06-* | — |
-| N-01 | sound in the preview | RL-LK-14 | U-31 | platform (new sound output), studio | NEW | 0 | — | `SoundPlayer` can start a sound but not stop or seek; plan card U-31 asks for this row | logs/U-31-* | owner: build it? |
+| N-01 | sound in the preview | RL-LK-14 | U-31 | platform (new sound output), studio | DONE | 1 | — | macOS lists an audio output of the app while it plays, none before and after; 3 break-its red; Windows and Linux: no output | logs/N-01-red.txt, N-01-breakit.txt, N-01-join.txt, N-01-run | — |
 | N-02 | FFmpeg ends when the app is killed | R16, privacy | — | platform, recording | DONE | 1 | — | real FFmpeg: gone 0.6 s after a kill, file readable; before: went on. Windows NOT VERIFIED | logs/N-02-run/kill.txt, N-02-breakit.txt | — |
 | N-03 | suggested zooms at least as long as their way in and out | RL-TL-03 | U-13 | studio-model | DONE | 1 | — | real export: 1.76, 1.81 and 1.79 of 1.8 at the three clicks; before at most 1.28 | logs/N-03-red.txt, N-03-run | — |
 | N-04 | export speed with zooms and motion blur | RL-EX-01 | K-09 | studio | NEW | 0 | — | owner: yes; 62 s for 10 s | — | — |

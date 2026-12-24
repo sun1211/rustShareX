@@ -21,6 +21,7 @@ pub mod kept;
 pub mod library;
 pub mod library_model;
 pub mod open;
+mod playback_sound;
 pub mod presets;
 pub mod project;
 pub mod scene;

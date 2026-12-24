@@ -5,20 +5,23 @@
 
 use crate::camera::CameraPreview;
 use crate::decode::{DecodeError, FrameSource};
+use crate::export::sound_of;
 use crate::jobs::ExportShared;
 use crate::library::LibraryShared;
 use crate::open::read_telemetry;
+use crate::playback_sound::{PlayingSound, SoundPart};
 use crate::scene::{Assets, Footage, Pictures, ProjectScene};
 use crate::timeline::{TimelineFrames, source_time};
 use crate::waveform::Waveforms;
 use crate::webcam_track::{WebcamFile, WebcamFrames, get_backdrop, webcam_time};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant};
 use sx_cursor_telemetry::Sample;
 use sx_platform::fs::FileSystem;
 use sx_platform::process::ProcessRunner;
+use sx_platform::sound::SoundPlayer;
 use sx_raster::{RasterError, RgbaImage};
 use sx_studio_model::{Editor, FrameLook, Moment, Project, timeline_duration, timeline_to_output};
 use sx_studio_scene::SceneLayout;
@@ -145,6 +148,8 @@ pub struct StudioHub {
     pub library: LibraryShared,
     /// How loud the added sounds are, for the timeline.
     pub sounds: Arc<Waveforms>,
+    /// The speakers.
+    speaker: OnceLock<Arc<dyn SoundPlayer>>,
     inner: Mutex<Inner>,
     changed: Condvar,
     me: Weak<StudioHub>,
@@ -178,10 +183,17 @@ impl StudioHub {
             export: Arc::default(),
             library: LibraryShared::default(),
             sounds: Arc::default(),
+            speaker: OnceLock::new(),
             inner: Mutex::default(),
             changed: Condvar::new(),
             me: me.clone(),
         })
+    }
+
+    /// Lets the preview be heard. Without it, or where the system has no output, it is silent.
+    pub fn set_speaker(&self, speaker: Arc<dyn SoundPlayer>) {
+        // The first one stays; there is one per app
+        let _ = self.speaker.set(speaker);
     }
 
     /// The scene of the preview, drawn as small as it is shown, which also makes the decoding cheap. The files are read here, by the
@@ -549,12 +561,20 @@ impl StudioHub {
         let mut frames = TimelineFrames::new(&media.source, timeline, media.source.fps(), scene.decoded);
         frames.start_at(from);
         let began_at = timeline_to_output(from as f64, speeds, frames.duration_ms());
+        // Dropped with this playback, which silences it
+        let sound = self.sound_from(media, began_at.round() as i64);
         let mut began = None;
         // One frame after the other
         while let Some((time, frame)) = frames.advance()? {
             let at = time.timeline_ms.round() as u64;
-            // The clock starts with the first picture, not with the start of FFmpeg
-            let began = *began.get_or_insert_with(Instant::now);
+            // The clock starts with the first picture and the first sound, not with the start of FFmpeg
+            let began = *began.get_or_insert_with(|| {
+                // Without sound there is nothing to wait for
+                if let Some(sound) = &sound {
+                    sound.start();
+                }
+                Instant::now()
+            });
             let due = Duration::from_secs_f64((time.output_ms - began_at).max(0.0) / 1000.0);
             // A change ends this playback, the next round follows it
             if !self.wait_until(turn, began + due) {
@@ -581,6 +601,20 @@ impl StudioHub {
         }
         self.finish(turn, Some(media.duration_ms()));
         Ok(())
+    }
+
+    /// Makes the sound of `media` from `from_ms` of the finished video on ready to be heard; `None` when there are no speakers.
+    fn sound_from(&self, media: &Media, from_ms: i64) -> Option<PlayingSound> {
+        let speaker = self.speaker.get()?;
+        let (editor, source) = (&media.editor, &media.source);
+        let length = i64::try_from(media.duration_ms()).unwrap_or(i64::MAX);
+        // The same sound as in the export
+        let part = SoundPart {
+            sound: sound_of(editor, source, length),
+            from_ms,
+            to_ms: timeline_to_output(length as f64, &editor.speeds, length).round() as i64,
+        };
+        PlayingSound::prepare(&self.process, speaker, &media.ffmpeg, part)
     }
 
     /// Waits until `due`; `false` when something changed before.

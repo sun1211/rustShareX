@@ -1,0 +1,12 @@
+--- features/domain/studio/src/hub.rs: 'sound.start();' -> '{ let _ = sound; }'
+thread 'pause_and_seek_are_heard' (36381593) panicked at features/domain/studio/tests/playback_sound.rs:167:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 10.05s
+error: test failed, to rerun pass `-p sx-feature-studio --test playback_sound`
+--- features/domain/studio/src/playback_sound.rs: 'if shared.stage() == Stage::Over {' -> 'if shared.stage() == Stage::Preparing {'
+thread 'pause_and_seek_are_heard' (36386125) panicked at features/domain/studio/tests/playback_sound.rs:167:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 10.04s
+error: test failed, to rerun pass `-p sx-feature-studio --test playback_sound`
+--- features/domain/studio/src/playback_sound.rs: 'if self.shared.wait_while(Stage::Preparing, true) == Stage::Ready {' -> 'if self.shared.wait_while(Stage::Ready, true) != Stage::Over {'
+thread 'picture_and_sound_begin_together' (36392895) panicked at features/domain/studio/tests/playback_sound.rs:167:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 10.04s
+error: test failed, to rerun pass `-p sx-feature-studio --test playback_sound`

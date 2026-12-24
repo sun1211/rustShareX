@@ -333,7 +333,10 @@ pub fn run(args: &[String]) -> i32 {
         };
         platform.clipboard = Arc::new(fakes.clipboard.clone());
         platform.launcher = Arc::new(fakes.launcher.clone());
-        platform.sound = Arc::new(fakes.sound.clone());
+        // `SHAREX_E2E_REAL_SOUND=1` keeps the real speakers, for a run by hand that must be heard
+        if env("SHAREX_E2E_REAL_SOUND").as_deref() != Some("1") {
+            platform.sound = Arc::new(fakes.sound.clone());
+        }
         // The sound of the computer is refused, as without the permission: a test must never record what the developer listens to
         platform.system_audio = Arc::new(sx_platform::fake::FakeMediaDevices::default());
         // Global hotkeys are faked too: the real ones would grab keys of the developer's machine

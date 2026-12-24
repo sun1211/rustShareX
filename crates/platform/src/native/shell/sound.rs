@@ -9,6 +9,8 @@ use super::io_error;
 use super::os::{self, Argv, Os};
 use crate::error::{PlatformError, PlatformResult};
 use crate::fs::FileSystem;
+#[cfg(target_os = "macos")]
+use crate::sound::SoundOutput;
 use crate::sound::{Sound, SoundPlayer};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -96,6 +98,13 @@ impl SoundPlayer for NativeSoundPlayer {
             }
         };
         (self.start)(&os::play_file(self.os, &file))
+    }
+
+    /// The speakers of the Mac; Windows and Linux have no output yet (plan v8 N-01).
+    #[cfg(target_os = "macos")]
+    fn open_output(&self) -> PlatformResult<Box<dyn SoundOutput>> {
+        let output = crate::native::macos::sound_output::QueueOutput::open()?;
+        Ok(Box::new(output))
     }
 }
 

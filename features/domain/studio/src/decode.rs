@@ -111,6 +111,11 @@ impl FrameSource {
         })
     }
 
+    /// The file it reads.
+    pub fn file(&self) -> &str {
+        &self.input
+    }
+
     /// Width and height of the video.
     pub fn size(&self) -> (u32, u32) {
         self.size

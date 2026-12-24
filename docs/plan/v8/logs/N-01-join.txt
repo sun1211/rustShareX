@@ -1,0 +1,6 @@
+pre 0 ss 1.0 len 72000 shift 8 samples; max 1 | >64 at None
+pre 0 ss 2.5 len 72000 shift -8 samples; max 1 | >64 at None
+pre 0.1 ss 1.0 len 72000 shift 8 samples; max 1 | >64 at None
+pre 0.1 ss 2.5 len 72000 shift -8 samples; max 1 | >64 at None
+pre 0.5 ss 1.0 len 72000 shift 8 samples; max 1 | >64 at None
+pre 0.5 ss 2.5 len 72000 shift 8 samples; max 1 | >64 at None

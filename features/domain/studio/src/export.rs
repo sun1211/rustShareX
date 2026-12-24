@@ -19,8 +19,8 @@ use sx_platform::fs::FileSystem;
 use sx_platform::process::{PipedProcess, ProcessRunner, SpawnRequest};
 use sx_raster::RasterError;
 use sx_studio_model::{
-    AudioRegion, Clip, Project, ShownCue, effective_speed, timeline_duration, timeline_to_output, to_srt,
-    to_vtt,
+    AudioRegion, Clip, Editor, Project, ShownCue, effective_speed, timeline_duration, timeline_to_output,
+    to_srt, to_vtt,
 };
 
 /// The kind of file.
@@ -92,10 +92,10 @@ pub enum ExportError {
 }
 
 /// The sound of one clip, cut where a speed region begins or ends, with the loudness the user gave each track in it.
-fn clip_pieces(project: &Project, clip: &Clip, tracks: &[String], duration_ms: i64) -> Vec<SoundPiece> {
-    let speeds = &project.editor.speeds;
+fn clip_pieces(editor: &Editor, clip: &Clip, tracks: &[String], duration_ms: i64) -> Vec<SoundPiece> {
+    let speeds = &editor.speeds;
     let levels = tracks.iter().map(|track| {
-        let sound = project.editor.source_audio(&clip.id, track);
+        let sound = editor.source_audio(&clip.id, track);
         TrackLevel {
             volume: sound.volume,
             normalize: sound.normalize,
@@ -132,7 +132,7 @@ pub(crate) fn clip_sound(project: &Project, source: &FrameSource, id: &str) -> O
     let (clips, speeds) = (&project.editor.clips, &project.editor.speeds);
     let duration = timeline_duration(clips, i64::try_from(source.duration_ms()).unwrap_or(i64::MAX));
     let clip = clips.iter().find(|clip| clip.id == id && !clip.muted)?;
-    let mut pieces = clip_pieces(project, clip, source.sounds(), duration);
+    let mut pieces = clip_pieces(&project.editor, clip, source.sounds(), duration);
     let output = |time: i64| timeline_to_output(time as f64, speeds, duration).round() as i64;
     let start = output(clip.start_ms);
     // The file begins with the clip
@@ -153,25 +153,25 @@ pub(crate) fn clip_sound(project: &Project, source: &FrameSource, id: &str) -> O
 
 /// The sound of the clips that are not muted, cut where a speed region begins or ends; a timeline without clips plays the
 /// recording as it is.
-fn sound_of(project: &Project, source: &FrameSource, duration_ms: i64) -> ExportSound {
-    let speeds = &project.editor.speeds;
+pub(crate) fn sound_of(editor: &Editor, source: &FrameSource, duration_ms: i64) -> ExportSound {
+    let speeds = &editor.speeds;
     // Without clips the whole recording is one
     let whole = [Clip {
         end_ms: i64::try_from(source.duration_ms()).unwrap_or(i64::MAX),
         ..Clip::default()
     }];
-    let own = &project.editor.clips;
+    let own = &editor.clips;
     // A project without cuts plays all of it
     let clips: &[Clip] = if own.is_empty() { &whole } else { own };
     // Muted clips leave silence
     let heard = clips.iter().filter(|clip| !clip.muted);
     let pieces = heard
-        .flat_map(|clip| clip_pieces(project, clip, source.sounds(), duration_ms))
+        .flat_map(|clip| clip_pieces(editor, clip, source.sounds(), duration_ms))
         .collect();
     let output = |time: i64| timeline_to_output(time as f64, speeds, duration_ms).round() as i64;
     // What lies behind the end of the timeline is not heard
     let heard = |region: &&AudioRegion| region.start_ms < duration_ms && region.volume > 0.0;
-    let regions = project.editor.audio.iter().filter(heard);
+    let regions = editor.audio.iter().filter(heard);
     let music = regions
         .map(|region| Music {
             input: region.audio_path.clone(),
@@ -182,7 +182,7 @@ fn sound_of(project: &Project, source: &FrameSource, duration_ms: i64) -> Export
         })
         .collect();
     ExportSound {
-        input: project.video_path.clone(),
+        input: source.file().to_owned(),
         tracks: source.sounds().len(),
         pieces,
         music,
@@ -326,7 +326,7 @@ fn write_video(
     let duration_ms = frames.duration_ms();
     // A GIF has no sound and is made from exact pictures
     let (packing, sound) = match job.kind {
-        FileKind::Mp4(packing) => (packing, sound_of(&job.project, &source, duration_ms)),
+        FileKind::Mp4(packing) => (packing, sound_of(&job.project.editor, &source, duration_ms)),
         FileKind::Gif(_) => (Packing::Lossless, ExportSound::default()),
     };
     let request = SpawnRequest {
