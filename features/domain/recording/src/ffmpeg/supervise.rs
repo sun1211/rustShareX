@@ -137,7 +137,9 @@ pub fn run_watched(
     if cancel.is_cancelled() {
         return Err(SuperviseError::Cancelled);
     }
-    let mut process = runner.spawn(request).map_err(|_| SuperviseError::StartFailed)?;
+    let mut process = runner
+        .spawn_guarded(request)
+        .map_err(|_| SuperviseError::StartFailed)?;
     // A stop right after launch kills the whole tree and reaps it
     if cancel.is_cancelled() {
         let _ = process.kill_tree();

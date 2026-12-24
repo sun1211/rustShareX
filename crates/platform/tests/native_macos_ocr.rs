@@ -36,6 +36,7 @@ fn ocr() -> &'static dyn OcrEngine {
             secure_service: "ShareX-native-ocr-test".to_owned(),
             instance_id: "native-ocr-test".to_owned(),
             history_db: None,
+            guard: None,
         })
         .expect("the macOS platform builds")
     });

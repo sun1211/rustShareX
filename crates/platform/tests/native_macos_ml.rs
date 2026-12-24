@@ -55,6 +55,7 @@ fn native() -> &'static dyn MlRuntime {
             secure_service: "ShareX-native-ml-test".to_owned(),
             instance_id: "native-ml-test".to_owned(),
             history_db: None,
+            guard: None,
         })
         .expect("the macOS platform builds")
     });

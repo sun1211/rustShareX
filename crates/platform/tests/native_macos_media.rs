@@ -33,6 +33,7 @@ fn media() -> &'static dyn MediaDevices {
             secure_service: "ShareX-native-media-test".to_owned(),
             instance_id: "native-media-test".to_owned(),
             history_db: None,
+            guard: None,
         })
         .expect("the macOS platform builds")
     });

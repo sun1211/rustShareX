@@ -123,6 +123,8 @@ fn platform(env: Env) -> Result<Platform, String> {
             instance_id: "sharex-cli".to_owned(),
             // The command line keeps no history of its own.
             history_db: None,
+            // It starts no recording
+            guard: None,
         };
         sx_platform::native::platform::platform(&config).map_err(|e| e.to_string())
     }

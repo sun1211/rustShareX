@@ -180,7 +180,9 @@ fn main() {
             return;
         }
         frame += 3;
-        eprintln!(
+        // The real FFmpeg goes on recording when nobody reads its messages any more
+        let _ = writeln!(
+            std::io::stderr(),
             "frame={frame:>5} fps=30 q=0.0 size=       1kB time=00:00:0{}.00 bitrate=   1kbits/s",
             (frame / 30).min(9)
         );

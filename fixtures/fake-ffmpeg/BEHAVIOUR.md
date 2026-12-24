@@ -18,6 +18,7 @@ same runs without a process; this binary is for the recording E2E (R8).
 | anything else (a recording) | — | stderr `frame=… time=…` line every 100 ms | 0 on stop | writes `fake media` to the last argument |
 | recording, stdin receives `q` | — | — | 0 | rewrites the output and exits (ignored when argv has `-i pipe:0`: raw audio) |
 | several outputs, each after a `-y` (Studio, plan v8 K-04) | — | — | 0 | writes `fake media` to each of them |
+| recording, nobody reads stderr or stdin was closed (the app was killed) | — | — | — | goes on, as the real one does (checked with FFmpeg 9.0.2, plan v8 N-02) |
 | recording with `-t <s>` | — | — | 0 | finishes by itself after `<s>` seconds |
 
 Deviation from `$TS`: the Rust binary writes the output file when the recording starts (std has no signal handler for

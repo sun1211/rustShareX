@@ -20,6 +20,7 @@ fn the_macos_bundle_updater_does_not_answer_unsupported() {
         secure_service: "ShareX-native-updater-test".to_owned(),
         instance_id: "native-updater-test".to_owned(),
         history_db: None,
+        guard: None,
     })
     .expect("the macOS platform builds");
     let pending = bundle.updater.pending();

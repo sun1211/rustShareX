@@ -1068,8 +1068,8 @@ fn a_small_gif_is_uploaded() {
     .unwrap();
 }
 
-/// E-I04-1: the app is killed 5 s into a recording. The next start offers the session, and Open shows it with its pointer marks.
-/// Covers: [F-RL-REC-13]
+/// E-I04-1: the app is killed 5 s into a recording. FFmpeg ends by itself, the next start
+/// offers the session, and Open shows it with its pointer marks. Covers: [F-RL-REC-13]
 #[test]
 #[cfg(unix)]
 fn a_killed_recording_is_offered_and_opens() {
@@ -1093,10 +1093,15 @@ fn a_killed_recording_is_offered_and_opens() {
             .unwrap()
     };
     kill(&["kill", "-9", &first.pid().to_string()]);
-    // The encoder outlives the app; only the one of this folder is ended
-    let own = folder.file_name().unwrap().to_string_lossy().into_owned();
-    kill(&["pkill", "-9", "-f", &format!("{own}/.*part[0-9]+")]);
+    // Nothing records the screen after the app is gone; only the encoder of this folder is looked at
+    let own = format!("{}/.*part[0-9]+", folder.file_name().unwrap().to_string_lossy());
+    let ended = wait_for(Duration::from_secs(10), "the end of FFmpeg", || {
+        (!kill(&["pgrep", "-f", &own]).success()).then_some(())
+    });
+    // One that is left would go on after the test
+    kill(&["pkill", "-9", "-f", &own]);
     killed.unwrap();
+    ended.unwrap();
     assert_eq!(
         first.wait_exit(Duration::from_secs(5)),
         None,

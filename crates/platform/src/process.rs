@@ -88,6 +88,11 @@ pub trait ProcessControl: Send + Sync {
 pub trait ProcessRunner: Send + Sync {
     /// Starts `request`. An empty program or one containing NUL is `Invalid`; a missing one is `NotFound`.
     fn spawn(&self, request: SpawnRequest) -> PlatformResult<Box<dyn Process>>;
+    /// Like [`Self::spawn`], for a program that would go on for ever: it is asked to finish with `q` when this app is gone,
+    /// however it went. A runner without that help starts it plainly.
+    fn spawn_guarded(&self, request: SpawnRequest) -> PlatformResult<Box<dyn Process>> {
+        self.spawn(request)
+    }
     /// Starts `request` with its pipes in the caller's hands; the same refusals as [`Self::spawn`].
     fn spawn_piped(&self, _request: SpawnRequest) -> PlatformResult<PipedProcess> {
         Err(PlatformError::Unsupported("process.pipes"))

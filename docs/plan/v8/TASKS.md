@@ -73,8 +73,8 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | I-05 | project round trip | RL-AP-01/02, RL-TL-10 | U-39, U-19, U-34 | e2e studio_editor | DONE | 1 | — | — | logs/I-05-* | — |
 | I-06 | GIF export + upload | RL-EX-03/06 | U-42, I-02 | e2e studio_export | DONE | 1 | — | — | logs/I-06-* | — |
 | N-01 | sound in the preview | RL-LK-14 | U-31 | platform (new sound output), studio | NEW | 0 | — | `SoundPlayer` can start a sound but not stop or seek; plan card U-31 asks for this row | logs/U-31-* | owner: build it? |
-| N-02 | FFmpeg ends when the app is killed | R16, privacy | — | platform, recording | NEW | 0 | — | owner: yes, both recorders | — | first |
-| N-03 | suggested zooms at least as long as their way in and out | RL-TL-05 | U-15 | studio-model | NEW | 0 | — | owner: yes | — | — |
+| N-02 | FFmpeg ends when the app is killed | R16, privacy | — | platform, recording | DONE | 1 | — | real FFmpeg: gone 0.6 s after a kill, file readable; before: went on. Windows NOT VERIFIED | logs/N-02-run/kill.txt, N-02-breakit.txt | — |
+| N-03 | suggested zooms at least as long as their way in and out | RL-TL-03 | U-13 | studio-model | NEW | 0 | — | owner: yes | — | — |
 | N-04 | export speed with zooms and motion blur | RL-EX-01 | K-09 | studio | NEW | 0 | — | owner: yes; 62 s for 10 s | — | — |
 | C-01 | re-run gap check | §6 | I-01..I-06 | GAPS.md | DONE | 1 | — | all rows checked again; five wait for D7, D11 or N-01 | GAPS.md 6.4, logs/gaps | C-02 |
 | C-02 | gates, trace, report, NOT VERIFIED | D2 | C-01 | REPORT.md, E2E-REPORT | PARTIAL | 1 | ci not green | 12 E2E tests and one OCR test were red before v8 too | REPORT.md closing checks, logs/checkpoint-C*.txt, C-02-gates.txt | owner: fix the old red tests in another plan? |

@@ -18,6 +18,7 @@ use crate::native::desktop::tray::NativeTray;
 use crate::native::macos::MacPlatform;
 use crate::native::shell::dialogs::NativeDialogs;
 use crate::native::shell::files::NativeFileSystem;
+use crate::native::shell::guard::GuardedRunner;
 use crate::native::shell::history_db::NativeHistoryDb;
 use crate::native::shell::launcher::NativeLauncher;
 use crate::native::shell::paths::NativePaths;
@@ -27,6 +28,7 @@ use crate::native::shell::process::NativeProcessRunner;
 use crate::native::shell::single_instance::NativeSingleInstance;
 use crate::native::shell::sound::NativeSoundPlayer;
 use crate::native::shell::watcher::NativeFileWatcher;
+use crate::process::ProcessRunner;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -41,6 +43,8 @@ pub struct NativeConfig {
     pub instance_id: String,
     /// The history database file; `None` keeps it in memory (`-sandbox`).
     pub history_db: Option<PathBuf>,
+    /// The program that ends FFmpeg with the app (`shell::guard`); `None` starts FFmpeg without that help.
+    pub guard: Option<String>,
 }
 
 /// Builds the macOS platform bundle.
@@ -71,7 +75,11 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
     // The shell group of R5-01.
     bundle.watcher = Arc::new(NativeFileWatcher);
     bundle.launcher = Arc::new(NativeLauncher::new());
-    let process = Arc::new(NativeProcessRunner);
+    // Only the desktop app can stand between itself and FFmpeg
+    let process: Arc<dyn ProcessRunner> = match config.guard.clone() {
+        Some(guard) => Arc::new(GuardedRunner { guard }),
+        None => Arc::new(NativeProcessRunner),
+    };
     bundle.process = process.clone();
     // Printing goes through CUPS `lp`, staged in the temp folder
     bundle.printer = Arc::new(LpPrinter::new(process, bundle.paths.temp()));
@@ -133,6 +141,7 @@ mod tests {
             secure_service: "ShareX-native-platform-test".to_owned(),
             instance_id: "native-platform-test".to_owned(),
             history_db: None,
+            guard: None,
         }
     }
 

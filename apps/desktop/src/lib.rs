@@ -64,6 +64,7 @@ use sx_kernel::scheduler::SystemClock;
 use sx_platform::fs::Paths;
 use sx_platform::native::desktop::tray::TrayHost;
 use sx_platform::native::memory::map::NativeFileMapper;
+use sx_platform::native::shell::guard;
 use sx_platform::native::shell::paths::NativePaths;
 use sx_platform::single_instance::InstanceRole;
 use sx_shell::Shell;
@@ -177,6 +178,10 @@ type UiStateHandle = ();
 
 /// Runs the app until it quits and returns the process exit code. `args` excludes the program name.
 pub fn run(args: &[String]) -> i32 {
+    // Started by the app itself, to end FFmpeg when the app is gone: nothing else of the app runs
+    if args.first().is_some_and(|arg| arg == guard::GUARD_ARG) {
+        return guard::run(&args[1..], std::io::stdin());
+    }
     // The perf trace starts here, so every mark is the time since the app began
     perf::init();
     perf::mark(perf::MAIN_ENTERED);

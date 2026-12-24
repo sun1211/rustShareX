@@ -363,6 +363,15 @@ Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo bui
   3 of 30 on v8. v8 does not touch that crate. Not fixed, it is not part of this plan.
 - After the E2E run started (`05237984`) only tests, reference pictures and documents changed.
 
+## After the answers of the owner (2026-12-25)
+
+- **N-02 FFmpeg ends with the app.** The app starts FFmpeg through a small second process of itself; when the app is gone, FFmpeg gets its normal
+  `q`. Both recorders use it. Run with the real FFmpeg, parent killed with -9 after 4 s: without the guard FFmpeg still ran after 12 s and the MP4
+  was unreadable; with it FFmpeg was gone after 0.6 s and the MP4 has 4.57 s (`logs/N-02-run/kill.txt`; a generated picture was recorded, not
+  the screen). A program that does not listen is killed after 10 s. NOT VERIFIED: Windows, Linux.
+  My first version of the test passed without the guard too: the stand-in FFmpeg stopped when nobody read its messages. The real one does not;
+  the stand-in now does the same.
+
 ## Owner sign-off (C-03)
 
 Waiting for a written yes.

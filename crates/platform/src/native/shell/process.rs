@@ -288,7 +288,7 @@ fn kill_group(child: &mut Child) -> PlatformResult<()> {
 
 /// Unix: SIGKILL to the process group led by `id`.
 #[cfg(unix)]
-fn kill_id(id: u32) -> PlatformResult<()> {
+pub(super) fn kill_id(id: u32) -> PlatformResult<()> {
     use rustix::io::Errno;
     use rustix::process::{Pid, Signal, kill_process_group};
     // The group id is the child's pid (it leads the group)
@@ -318,7 +318,7 @@ fn kill_group(child: &mut Child) -> PlatformResult<()> {
 
 /// Windows: `taskkill` on the process `id` and everything it started.
 #[cfg(windows)]
-fn kill_id(id: u32) -> PlatformResult<()> {
+pub(super) fn kill_id(id: u32) -> PlatformResult<()> {
     let status = Command::new("taskkill")
         .args(["/pid", &id.to_string(), "/T", "/F"])
         .stdin(Stdio::null())
@@ -345,7 +345,7 @@ fn kill_group(child: &mut Child) -> PlatformResult<()> {
 
 /// Other targets cannot kill by id.
 #[cfg(not(any(unix, windows)))]
-fn kill_id(_id: u32) -> PlatformResult<()> {
+pub(super) fn kill_id(_id: u32) -> PlatformResult<()> {
     Err(PlatformError::Unsupported("process.kill"))
 }
 

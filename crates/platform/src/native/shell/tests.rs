@@ -256,6 +256,36 @@ fn sleeper(seconds: &str) -> SpawnRequest {
     }
 }
 
+/// The app is gone when the input ends: the program gets a `q` (`grep` finds it) and its exit code comes back; the input before
+/// that end reaches it too. Covers: [F-RL-REC-13]
+#[cfg(unix)]
+#[test]
+fn the_guard_asks_the_program_to_finish_when_the_input_ends() {
+    let run = |args: &[&str], input: &'static [u8]| {
+        let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
+        super::guard::run(&args, input)
+    };
+    assert_eq!(run(&["grep", "-qx", "q"], b""), 0);
+    assert_eq!(run(&["grep", "-qx", "first"], b"first\n"), 0);
+    // grep answers 1 when the text is not there, and a program that is not there has no code
+    assert_eq!(run(&["grep", "-qx", "other"], b""), 1);
+    assert_eq!(run(&["/no/such/ffmpeg"], b""), 255);
+}
+
+/// A program that is not there is told before a guard starts, as without one. Covers: [F-RL-REC-13]
+#[test]
+fn a_guarded_program_that_is_missing_is_not_found() {
+    let runner = super::guard::GuardedRunner {
+        guard: "sleep".into(),
+    };
+    let program = std::env::temp_dir().join("no-such-ffmpeg").display().to_string();
+    let started = runner.spawn_guarded(SpawnRequest {
+        program,
+        ..SpawnRequest::default()
+    });
+    assert!(matches!(started.err(), Some(PlatformError::NotFound(_))));
+}
+
 /// Covers: [F-PROCESS-RUNNER-CONTRACT] with real child processes.
 #[cfg(unix)]
 #[test]

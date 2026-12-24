@@ -11,6 +11,7 @@
 
 pub mod dialogs;
 pub mod files;
+pub mod guard;
 pub mod history_db;
 pub mod launcher;
 pub mod os;

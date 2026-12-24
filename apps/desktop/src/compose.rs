@@ -132,6 +132,9 @@ pub fn native_platform(user: &str, history_db: Option<PathBuf>) -> Result<Platfo
             secure_service: "ShareX".to_owned(),
             instance_id: "sharex-desktop".to_owned(),
             history_db,
+            guard: std::env::current_exe()
+                .ok()
+                .map(|path| path.to_string_lossy().into_owned()),
         };
         sx_platform::native::platform::platform(&config).map_err(|e| e.to_string())
     }

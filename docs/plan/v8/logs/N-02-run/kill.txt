@@ -1,0 +1,2 @@
+without the guard | parent killed (-9) after 4 s | FFmpeg STILL RUNS after 12 s, ended by me | file: not readable: Invalid data found when processing input
+with the guard | parent killed (-9) after 4 s | FFmpeg gone after 0.6 s | file: 4.566667 s, readable

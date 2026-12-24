@@ -42,6 +42,7 @@ fn bundle() -> &'static Platform {
             secure_service: "ShareX-native-hooks-test".to_owned(),
             instance_id: "native-hooks-test".to_owned(),
             history_db: None,
+            guard: None,
         })
         .expect("the macOS platform builds")
     })
