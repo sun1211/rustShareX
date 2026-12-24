@@ -1,0 +1,18 @@
+[package]
+name = "sx-feature-studio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+sx-ffmpeg = { path = "../../../libs/ffmpeg", version = "0.0.0" }
+sx-platform = { path = "../../../crates/platform", version = "0.0.0" }
+
+[dev-dependencies]
+# The decoder is tested against a real FFmpeg process.
+sx-platform = { path = "../../../crates/platform", version = "0.0.0", features = ["fake", "native-shell"] }
+
+[lints]
+workspace = true

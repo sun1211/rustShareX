@@ -7492,6 +7492,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-feature-studio"
+version = "0.0.0"
+dependencies = [
+ "sx-ffmpeg",
+ "sx-platform",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "sx-feature-tasks"
 version = "0.0.0"
 dependencies = [

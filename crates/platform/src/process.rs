@@ -3,7 +3,8 @@
 //! Original: `Process.Start` / `ProcessStartInfo` in `ShareX.HelpersLib` and the FFmpeg runner in
 //! `ShareX.ScreenCaptureLib`. Ported from: `$TS packages/core/src/interfaces/system.ts` (ProcessRunner).
 
-use crate::error::PlatformResult;
+use crate::error::{PlatformError, PlatformResult};
+use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -64,10 +65,33 @@ pub trait Process: Send {
     fn kill_tree(&mut self) -> PlatformResult<()>;
 }
 
+/// A process whose pipes belong to the caller, for streams that are not text (video frames). The reader and the writer
+/// may live on their own threads: a slow reader makes the process wait instead of filling the memory.
+pub struct PipedProcess {
+    /// Standard input; dropping it tells the process that the input ended.
+    pub stdin: Box<dyn Write + Send>,
+    /// Standard output.
+    pub stdout: Box<dyn Read + Send>,
+    /// Ends the process, from any thread.
+    pub control: Box<dyn ProcessControl>,
+}
+
+/// The end of a [`PipedProcess`]. Dropping it kills a process that still runs.
+pub trait ProcessControl: Send + Sync {
+    /// Blocks until the process ends. Its `stdout` is empty: the caller read it.
+    fn wait(&self) -> PlatformResult<ProcessOutput>;
+    /// Kills the process and every child it started; a blocked read or write of the pipes then ends.
+    fn kill_tree(&self) -> PlatformResult<()>;
+}
+
 /// Starts processes.
 pub trait ProcessRunner: Send + Sync {
     /// Starts `request`. An empty program or one containing NUL is `Invalid`; a missing one is `NotFound`.
     fn spawn(&self, request: SpawnRequest) -> PlatformResult<Box<dyn Process>>;
+    /// Starts `request` with its pipes in the caller's hands; the same refusals as [`Self::spawn`].
+    fn spawn_piped(&self, _request: SpawnRequest) -> PlatformResult<PipedProcess> {
+        Err(PlatformError::Unsupported("process.pipes"))
+    }
 }
 
 /// Cuts a byte stream into lines as it arrives: `\n`, `\r` and `\r\n` end a line, empty lines are dropped.

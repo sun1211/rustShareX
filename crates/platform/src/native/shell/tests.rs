@@ -22,6 +22,7 @@ use crate::launcher::Launcher;
 use crate::native::memory::map::NativeFileMapper;
 use crate::process::{OutputLine, OutputStream, ProcessRunner, SpawnRequest};
 use crate::single_instance::{InstanceRole, SingleInstance};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -282,6 +283,41 @@ fn process_runner_captures_output_without_a_shell() {
     assert_eq!(out.code, Some(3));
     assert_eq!(out.stdout, b"a b; echo $HOME 'q'");
     assert_eq!(out.stderr, b"err");
+}
+
+/// Piped streams carry any byte unchanged, and closing the input lets the process finish.
+#[cfg(unix)]
+#[test]
+fn piped_process_passes_binary_data_through() {
+    // Every byte value, line ends and NUL included
+    let sent: Vec<u8> = (0..=255).collect();
+    let request = SpawnRequest {
+        program: "cat".into(),
+        ..SpawnRequest::default()
+    };
+    let mut child = NativeProcessRunner.spawn_piped(request).unwrap();
+    child.stdin.write_all(&sent).unwrap();
+    drop(child.stdin);
+    let mut got = Vec::new();
+    child.stdout.read_to_end(&mut got).unwrap();
+    assert_eq!(got, sent);
+    assert_eq!(child.control.wait().unwrap().code, Some(0));
+}
+
+/// A kill from another thread ends a process that someone already waits for.
+#[cfg(unix)]
+#[test]
+fn piped_process_is_killed_while_another_thread_waits() {
+    let child = NativeProcessRunner.spawn_piped(sleeper("30")).unwrap();
+    let control = std::sync::Arc::new(child.control);
+    let waiter = std::sync::Arc::clone(&control);
+    let started = std::time::Instant::now();
+    let waiting = std::thread::spawn(move || waiter.wait().unwrap());
+    // Give the other thread time to take the lock of the child
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    control.kill_tree().unwrap();
+    assert_eq!(waiting.join().unwrap().code, None);
+    assert!(started.elapsed() < std::time::Duration::from_secs(10));
 }
 
 /// kill_tree also stops grandchildren (a process group), checked through a pid file.

@@ -1,0 +1,2 @@
+error[E0432]: unresolved imports `sx_ffmpeg::DecodeRange`, `sx_ffmpeg::build_decode_args`
+error: could not compile `sx-ffmpeg` (test "decode_argv") due to 1 previous error

@@ -8,11 +8,14 @@
 use super::io_error;
 use crate::error::{PlatformError, PlatformResult};
 use crate::process::{
-    LineSplitter, OutputLine, OutputStream, Process, ProcessOutput, ProcessRunner, SpawnRequest,
+    LineSplitter, OutputLine, OutputStream, PipedProcess, Process, ProcessControl, ProcessOutput,
+    ProcessRunner, SpawnRequest,
 };
 use std::io::{Read, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -75,38 +78,43 @@ struct NativeProcess {
     finished: Option<ProcessOutput>,
 }
 
+/// Checks `request` and starts it with all three pipes open.
+fn start(request: &SpawnRequest) -> PlatformResult<Child> {
+    // argv-only: no program, or a NUL anywhere, can never be a command (and is never given to a shell)
+    let has_nul = |s: &str| s.contains('\0');
+    // The program name must exist and be clean
+    if request.program.is_empty() || has_nul(&request.program) {
+        // Invalid, never started
+        return Err(PlatformError::Invalid("program".to_owned()));
+    }
+    // A NUL in an argument or environment entry would silently truncate it
+    if request.args.iter().any(|a| has_nul(a))
+        || request
+            .env
+            .iter()
+            .any(|(k, v)| k.is_empty() || k.contains('=') || has_nul(k) || has_nul(v))
+    {
+        // The same refusal for the other parts of the request
+        return Err(PlatformError::Invalid("argument or environment".to_owned()));
+    }
+    let mut command = Command::new(&request.program);
+    command
+        .args(&request.args)
+        .envs(request.env.iter().map(|(k, v)| (k, v)))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    // A working folder is optional
+    if let Some(cwd) = &request.cwd {
+        command.current_dir(cwd);
+    }
+    configure_tree(&mut command);
+    command.spawn().map_err(|e| io_error(&e, &request.program))
+}
+
 impl ProcessRunner for NativeProcessRunner {
     fn spawn(&self, request: SpawnRequest) -> PlatformResult<Box<dyn Process>> {
-        // argv-only: no program, or a NUL anywhere, can never be a command (and is never given to a shell)
-        let has_nul = |s: &str| s.contains('\0');
-        // The program name must exist and be clean
-        if request.program.is_empty() || has_nul(&request.program) {
-            // Invalid, never started
-            return Err(PlatformError::Invalid("program".to_owned()));
-        }
-        // A NUL in an argument or environment entry would silently truncate it
-        if request.args.iter().any(|a| has_nul(a))
-            || request
-                .env
-                .iter()
-                .any(|(k, v)| k.is_empty() || k.contains('=') || has_nul(k) || has_nul(v))
-        {
-            // The same refusal for the other parts of the request
-            return Err(PlatformError::Invalid("argument or environment".to_owned()));
-        }
-        let mut command = Command::new(&request.program);
-        command
-            .args(&request.args)
-            .envs(request.env.iter().map(|(k, v)| (k, v)))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        // A working folder is optional
-        if let Some(cwd) = &request.cwd {
-            command.current_dir(cwd);
-        }
-        configure_tree(&mut command);
-        let mut child = command.spawn().map_err(|e| io_error(&e, &request.program))?;
+        let mut child = start(&request)?;
         // One channel, one sender per stream: it closes when both reader threads end
         let (sender, lines) = mpsc::channel();
         let stdout = drain(child.stdout.take(), OutputStream::Stdout, sender.clone());
@@ -120,6 +128,80 @@ impl ProcessRunner for NativeProcessRunner {
             lines: Some(lines),
             finished: None,
         }))
+    }
+
+    fn spawn_piped(&self, request: SpawnRequest) -> PlatformResult<PipedProcess> {
+        let mut child = start(&request)?;
+        let missing = || PlatformError::Io("process pipe".to_owned());
+        let stdin = child.stdin.take().ok_or_else(missing)?;
+        let stdout = child.stdout.take().ok_or_else(missing)?;
+        // Nobody listens to the lines; the bytes are kept for `wait`
+        let stderr = drain(child.stderr.take(), OutputStream::Stderr, mpsc::channel().0);
+        Ok(PipedProcess {
+            stdin: Box::new(stdin),
+            stdout: Box::new(stdout),
+            control: Box::new(NativeControl {
+                id: child.id(),
+                running: Mutex::new(Running {
+                    child,
+                    stderr,
+                    finished: None,
+                }),
+                ended: AtomicBool::new(false),
+            }),
+        })
+    }
+}
+
+/// The child behind a [`NativeControl`].
+struct Running {
+    child: Child,
+    stderr: Option<JoinHandle<Vec<u8>>>,
+    /// Set once the child has been waited for; a second `wait` repeats it.
+    finished: Option<ProcessOutput>,
+}
+
+/// Ends a child whose pipes belong to someone else.
+struct NativeControl {
+    /// Kept outside the lock: `wait` holds the lock for as long as the child runs, and a kill must not wait for it.
+    id: u32,
+    running: Mutex<Running>,
+    /// The child was reaped, so its id may belong to another process by now.
+    ended: AtomicBool,
+}
+
+impl ProcessControl for NativeControl {
+    fn wait(&self) -> PlatformResult<ProcessOutput> {
+        let mut running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
+        // A second wait repeats the first answer
+        if let Some(done) = &running.finished {
+            return Ok(done.clone());
+        }
+        let status = running.child.wait().map_err(|e| io_error(&e, "process wait"))?;
+        self.ended.store(true, Ordering::SeqCst);
+        let output = ProcessOutput {
+            code: status.code(),
+            stdout: Vec::new(),
+            stderr: collect(running.stderr.take()),
+        };
+        running.finished = Some(output.clone());
+        Ok(output)
+    }
+
+    fn kill_tree(&self) -> PlatformResult<()> {
+        // Nothing to kill once the child was reaped
+        if self.ended.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        kill_id(self.id)
+    }
+}
+
+impl Drop for NativeControl {
+    fn drop(&mut self) {
+        // No process outlives its owner, and a killed one is reaped
+        let _ = self.kill_tree();
+        let _ = self.wait();
     }
 }
 
@@ -201,16 +283,17 @@ impl Process for NativeProcess {
 /// Unix: SIGKILL to the child's process group; a group that is already gone is fine.
 #[cfg(unix)]
 fn kill_group(child: &mut Child) -> PlatformResult<()> {
+    kill_id(child.id())
+}
+
+/// Unix: SIGKILL to the process group led by `id`.
+#[cfg(unix)]
+fn kill_id(id: u32) -> PlatformResult<()> {
     use rustix::io::Errno;
     use rustix::process::{Pid, Signal, kill_process_group};
     // The group id is the child's pid (it leads the group)
-    let pid = i32::try_from(child.id()).ok().and_then(Pid::from_raw);
-    // Without a valid pid fall back to the child alone
-    let Some(pid) = pid else {
-        return child
-            .kill()
-            .or_else(ignore_gone)
-            .map_err(|e| io_error(&e, "kill"));
+    let Some(pid) = i32::try_from(id).ok().and_then(Pid::from_raw) else {
+        return Err(PlatformError::Io(format!("kill: {id} is not a process id")));
     };
     // Signal the whole group; the answer says whether anything was left to kill
     match kill_process_group(pid, Signal::KILL) {
@@ -224,19 +307,30 @@ fn kill_group(child: &mut Child) -> PlatformResult<()> {
 /// Windows: `taskkill /T /F` ends the child and everything it started.
 #[cfg(windows)]
 fn kill_group(child: &mut Child) -> PlatformResult<()> {
+    // taskkill failing (process gone) is fine as long as the child itself is dead after a plain kill
+    kill_id(child.id()).or_else(|_| {
+        child
+            .kill()
+            .or_else(ignore_gone)
+            .map_err(|e| io_error(&e, "kill"))
+    })
+}
+
+/// Windows: `taskkill` on the process `id` and everything it started.
+#[cfg(windows)]
+fn kill_id(id: u32) -> PlatformResult<()> {
     let status = Command::new("taskkill")
-        .args(["/pid", &child.id().to_string(), "/T", "/F"])
+        .args(["/pid", &id.to_string(), "/T", "/F"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status();
-    // taskkill failing (process gone) is fine as long as the child itself is dead after a plain kill
-    match status {
-        Ok(s) if s.success() => Ok(()),
-        _ => child
-            .kill()
-            .or_else(ignore_gone)
-            .map_err(|e| io_error(&e, "kill")),
+        .status()
+        .map_err(|e| io_error(&e, "taskkill"))?;
+    // The exit code says whether the process was found
+    if status.success() {
+        Ok(())
+    } else {
+        Err(PlatformError::Io(format!("taskkill: {status}")))
     }
 }
 
@@ -249,7 +343,14 @@ fn kill_group(child: &mut Child) -> PlatformResult<()> {
         .map_err(|e| io_error(&e, "kill"))
 }
 
+/// Other targets cannot kill by id.
+#[cfg(not(any(unix, windows)))]
+fn kill_id(_id: u32) -> PlatformResult<()> {
+    Err(PlatformError::Unsupported("process.kill"))
+}
+
 /// A child that already ended makes `kill` fail with `InvalidInput`; that is the goal reached.
+#[cfg(not(unix))]
 fn ignore_gone(error: std::io::Error) -> std::io::Result<()> {
     // `InvalidInput` is what `Child::kill` reports for an exited child
     if error.kind() == std::io::ErrorKind::InvalidInput {

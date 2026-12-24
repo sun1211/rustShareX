@@ -1,0 +1,10 @@
+test timing_of_a_1080p_recording ... ignored, timing on a generated file: set SX_1080P to its path
+test a_file_that_is_no_video_is_refused ... ok
+test the_frame_at_a_time_is_the_exact_frame ... FAILED
+test a_time_past_the_end_shows_the_last_frame ... FAILED
+test a_seek_during_play_ends_the_old_process ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.40s
+test a_seek_during_play_ends_the_old_process ... ok
+test playing_delivers_every_frame_in_order ... FAILED
+2000 ms is not frame 60
+test result: FAILED. 2 passed; 3 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.67s

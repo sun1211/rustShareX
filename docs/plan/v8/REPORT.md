@@ -79,3 +79,17 @@ green on it (see above).
 - **Assumed:** the limits of `shadowIntensity` (0 to 1) and motion blur (0 to 2); caption settings without a style get Reveal, where the
   reference reads an old settings object as Classic; a project without zoom durations gets 1522.575 and 1015.05 ms.
 - **Open:** zooms and annotations are not moved when an old project is packed (U-12); the history is kept as raw JSON until U-19.
+
+## K-05 · Frame decoder
+
+- **Tested** with a real FFmpeg on the frame-counter fixture: the frame at six times equals the frame picked by counting without a seek
+  (key frames and frames between them); playing gives 300 frames for 10 s; a seek during play leaves one FFmpeg process, dropping the
+  stream leaves none; a time past the end gives frame 299. Without accurate seek three of the tests are red (`logs/K-05-breakit.txt`).
+- **Time (1080p to 960x540, debug build):** 1.86 ms per frame while playing, 80 ms per seek (`logs/K-05-green.txt`). 30 fps leaves 33 ms.
+- **Found by the tests:** the container rounds time stamps to 1 ms, so rounding down from the start of the file repeated 100 of 300
+  frames. The seek now goes half a frame early and only then rounds down. The second half of the argv test was corrected before the
+  first commit; the frame tests were not changed.
+- **Added outside the listed files:** `ProcessRunner::spawn_piped` in `crates/platform` (raw pipes; the existing runner reads lines and
+  keeps the whole output in memory). Its two tests run only with `--all-features` of `sx-platform`.
+- **Assumed:** 64 cached frames as the plan says: up to 132 MB at 960x540 and 530 MB at 1080p; only seeks fill it.
+- **Open:** the tests print `skipped` and pass on a machine without FFmpeg; Windows kill by `taskkill` was not run (no Windows machine).
