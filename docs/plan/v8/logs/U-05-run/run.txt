@@ -1,0 +1,6 @@
+picture of the pill U-05-run/recording.png
+state Paused 00:00:03
+picture of the pill U-05-run/paused.png
+session {'version': 2, 'videoFileName': 'ScreenRecording-1.mkv', 'webcamFileName': None, 'timeOffsetMs': 0, 'captureSourceKind': 'screen', 'startOffsetMs': 0, 'state': 'done', 'clicksCaptured': True}
+ffprobe ScreenRecording-1.mkv | codec_name=h264|codec_type=video|width=560|height=340|r_frame_rate=30/1|nb_frames=N/A | duration=7.533000
+pointer samples {'move': 192}

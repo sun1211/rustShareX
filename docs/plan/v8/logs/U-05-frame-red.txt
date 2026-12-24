@@ -1,0 +1,19 @@
+   Compiling sharex-desktop v0.0.0 (/Users/tam/sharex-v8/apps/desktop)
+    Finished `e2e` profile [optimized] target(s) in 26.40s
+     Running tests/e2e/studio_recording.rs (/Users/tam/sharex-v8-target/e2e/build/sharex-desktop/43e3f4f4c6cb9309/out/studio_recording-43e3f4f4c6cb9309)
+
+running 1 test
+test the_job_records_and_the_editor_opens_on_the_session ... 
+thread 'the_job_records_and_the_editor_opens_on_the_session' (32568444) panicked at apps/desktop/tests/e2e/studio_recording.rs:226:6:
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for the frame around the area: Some([17.0, 491.0, 206.0, 126.0])"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    the_job_records_and_the_editor_opens_on_the_session
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 13 filtered out; finished in 7.25s
+
+error: test failed, to rerun pass `-p sharex-desktop --test studio_recording`

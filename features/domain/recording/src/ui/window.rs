@@ -190,8 +190,9 @@ impl RecorderBorderWindow {
         }
         self.placed = Some(key);
         let (x, y, width, height) = get_border_bounds(rect, scale);
-        ctx.send_viewport_cmd(ViewportCommand::OuterPosition(Pos2::new(x, y)));
+        // The size first: macOS keeps the lower edge of a window that changes its size, so the place would be lost
         ctx.send_viewport_cmd(ViewportCommand::InnerSize(Vec2::new(width, height)));
+        ctx.send_viewport_cmd(ViewportCommand::OuterPosition(Pos2::new(x, y)));
     }
 }
 
@@ -208,10 +209,31 @@ fn get_border_bounds(rect: (f64, f64, f64, f64), scale: f32) -> (f32, f32, f32, 
     )
 }
 
+/// Whether a window at `outer` lies just outside `rect`. macOS moves a window that begins under the menu bar down, which would put its
+/// frame into the picture. A system that does not tell the place (Wayland) puts the window where it was asked to.
+fn is_in_place(outer: Option<egui::Rect>, rect: (f64, f64, f64, f64), scale: f32) -> bool {
+    let (x, y, ..) = get_border_bounds(rect, scale);
+    outer.is_none_or(|outer| (outer.min - Pos2::new(x, y)).length() < 1.0)
+}
+
+/// The dashed frame, unless it would be in the picture.
+fn render_frame(ui: &Ui, is_shown: bool) {
+    // Nothing is better than a line in the recording
+    if is_shown {
+        sx_ui_kit::widgets::region_frame(ui.painter(), ui.max_rect());
+    }
+}
+
 impl WindowContent for RecorderBorderWindow {
     fn show(&mut self, ui: &mut Ui, cx: &mut WindowCx<'_>) {
         let ctx = ui.ctx().clone();
         let snapshot = self.hub.snapshot();
+        // Where the window really is
+        let outer = ctx.input(|input| input.viewport().outer_rect);
+        let is_shown = snapshot.region.as_ref().is_some_and(|r| {
+            let rect = (r.x, r.y, r.width, r.height);
+            is_in_place(outer, rect, ctx.pixels_per_point())
+        });
         // The frame follows the region of the recording
         if let Some(r) = snapshot.region {
             self.place(&ctx, (r.x, r.y, r.width, r.height));
@@ -224,7 +246,7 @@ impl WindowContent for RecorderBorderWindow {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ui, |ui| {
-                sx_ui_kit::widgets::region_frame(ui.painter(), ui.max_rect());
+                render_frame(ui, is_shown);
                 render_border(ui, &look, &view);
             });
     }
@@ -715,5 +737,24 @@ mod tests {
             get_border_bounds((100.0, 940.0, 500.0, 300.0), 2.0),
             (47.0, 467.0, 256.0, 156.0)
         );
+    }
+
+    /// The frame is drawn only just outside the area: not while the window still has its first place, and not where macOS moved it below the
+    /// menu bar. Covers: [F-RL-REC-07]
+    #[test]
+    fn a_frame_in_the_picture_is_not_drawn() {
+        let area = (100.0, 940.0, 500.0, 300.0);
+        let at = |x: f32, y: f32| {
+            Some(egui::Rect::from_min_size(
+                Pos2::new(x, y),
+                Vec2::new(506.0, 306.0),
+            ))
+        };
+        assert!(is_in_place(at(97.0, 937.0), area, 1.0));
+        assert!(!is_in_place(at(97.0, 1231.0), area, 1.0));
+        // An area at the top: asked for -3, moved to 30
+        assert!(!is_in_place(at(97.0, 30.0), (100.0, 0.0, 500.0, 300.0), 1.0));
+        // The place is not known
+        assert!(is_in_place(None, area, 1.0));
     }
 }
