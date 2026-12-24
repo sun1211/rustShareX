@@ -1,0 +1,13 @@
+pill [('s-stu-01-sep-1', 'Separator'), ('s-stu-01-audio', 'Audio'), ('s-stu-01-source', 'Source'), ('s-stu-01-hide', 'Hide'), ('s-stu-01-home', 'Home'), ('s-stu-01-record', 'Record'), ('s-stu-01-pill', None), ('s-stu-01-sep-2', 'Separator'), ('s-stu-01-countdown', 'No countdown'), ('s-stu-01-camera', 'Camera')]
+picture of the pill U-01-run/pill.png
+picture U-04-run/window-hover.png
+pill Source: Pattern
+picture U-04-run/area-selected.png
+pill Source: Area 560 × 340
+picture of the pill U-05-run/idle.png
+picture of the pill U-05-run/popover-countdown.png
+popover countdown [('s-stu-01-countdown-10', '10 s'), ('s-stu-01-sep-1', 'Separator'), ('s-stu-01-audio', 'Audio'), ('s-stu-01-countdown-5', '5 s'), ('s-stu-01-source', 'Source: Area 560 × 340'), ('s-stu-01-hide', 'Hide'), ('s-stu-01-countdown-3', '3 s'), ('s-stu-01-home', 'Home'), ('s-stu-01-record', 'Record'), ('s-stu-01-pill', None), ('s-stu-01-sep-2', 'Separator'), ('s-stu-01-countdown', 'No countdown'), ('s-stu-01-camera', 'Camera'), ('s-stu-01-countdown-0', 'No countdown')]
+picture of the pill U-05-run/popover-audio.png
+popover audio [('s-stu-01-sep-1', 'Separator'), ('s-stu-01-mic-5', 'Unknown USB Audio Device'), ('s-stu-01-mic-2', 'Background Music (UI Sounds)'), ('s-stu-01-mic-4', 'Microsoft Teams Audio'), ('s-stu-01-mic-6', 'ZoomAudioDevice'), ('s-stu-01-mic-0', 'Default microphone (Microphone)'), ('s-stu-01-computer-audio-hint', None), ('s-stu-01-mic-off', 'Off'), ('s-stu-01-audio', 'Audio'), ('s-stu-01-mic-3', 'Microphone'), ('s-stu-01-source', 'Source: Area 560 × 340'), ('s-stu-01-hide', 'Hide'), ('s-stu-01-home', 'Home'), ('s-stu-01-computer-audio', 'Computer audio'), ('s-stu-01-record', 'Record'), ('s-stu-01-pill', None), ('s-stu-01-mic-refresh', 'List the devices again'), ('s-stu-01-mic-1', 'Background Music'), ('s-stu-01-sep-2', 'Separator'), ('s-stu-01-countdown', 'No countdown'), ('s-stu-01-camera', 'Camera')]
+picture of the pill U-05-run/popover-camera.png
+popover camera [('s-stu-01-sep-1', 'Separator'), ('s-stu-01-cam-refresh', 'List the devices again'), ('s-stu-01-preview', 'Show the camera preview'), ('s-stu-01-preview-circle', 'Circle'), ('s-stu-01-preview-squircle', 'Rounded'), ('s-stu-01-preview-dock', 'Dock it to this bar'), ('s-stu-01-preview-rectangle', 'Rectangle'), ('s-stu-01-audio', 'Audio'), ('s-stu-01-cam-off', 'Off'), ('s-stu-01-source', 'Source: Area 560 × 340'), ('s-stu-01-hide', 'Hide'), ('s-stu-01-cam-1', 'USB Camera VID:1133 PID:2085'), ('s-stu-01-home', 'Home'), ('s-stu-01-record', 'Record'), ('s-stu-01-pill', None), ('s-stu-01-sep-2', 'Separator'), ('s-stu-01-countdown', 'No countdown'), ('s-stu-01-camera', 'Camera'), ('s-stu-01-cam-0', 'First available camera (USB Camera VID:1133 PID:2085)')]

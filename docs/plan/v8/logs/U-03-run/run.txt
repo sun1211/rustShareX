@@ -1,0 +1,3 @@
+pill Source: Area 560 × 340
+session {'version': 2, 'videoFileName': 'ScreenRecording-1.mkv', 'webcamFileName': None, 'timeOffsetMs': 0, 'captureSourceKind': 'screen', 'startOffsetMs': 0, 'state': 'done', 'clicksCaptured': True}
+manual-zoom samples at [1669.2247920543614, 2673.7484170543594] apart [1004.523624999998]

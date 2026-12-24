@@ -1,0 +1,6 @@
+pill Source: Area 560 × 340
+FFmpeg that outlived the app: 1
+manifest state recording
+dialog ['Unfinished recording', 'Discard (move to the trash)', 'list', 'Open in the editor', '“ScreenRecording-5” was not finished when the app ended. What should happen with it?', 'Unfinished recording']
+restored 6120 ms, pointer samples {'move': 125}
+picture I-04-run/restored.png 87404 bytes

@@ -1,0 +1,6 @@
+export {'format': 'gif'} -> done 3.3 s
+export {'format': 'gif', 'gifOptimize': True} -> done 5.6 s
+ffprobe loop (2).gif | codec_name=gif|codec_type=video|width=403|height=226|r_frame_rate=15/1|nb_frames=45 | duration=3.000000
+loop (2).gif 257897 bytes, repeats for ever: True
+ffprobe loop.gif | codec_name=gif|codec_type=video|width=1280|height=720|r_frame_rate=15/1|nb_frames=45 | duration=3.000000
+loop.gif 2933603 bytes, repeats for ever: True

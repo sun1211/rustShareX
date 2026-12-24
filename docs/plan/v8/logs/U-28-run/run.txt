@@ -1,4 +1,4 @@
-['s-stu-15-show', 's-stu-15-file']
-picture U-28-run/bottom-right.png 17504 bytes
-picture U-28-run/top-left.png 262969 bytes
-picture U-28-run/rectangle.png 262969 bytes
+['s-stu-15-show', 's-stu-15-file', 's-stu-15-shape', 's-stu-15-width', 's-stu-15-height', 's-stu-15-mirror', 's-stu-15-position']
+picture U-28-run/bottom-right.png 285001 bytes
+picture U-28-run/top-left.png 313569 bytes
+picture U-28-run/rectangle.png 311540 bytes

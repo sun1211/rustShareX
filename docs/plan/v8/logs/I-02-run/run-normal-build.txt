@@ -1,0 +1,22 @@
+pill 760 900 1277
+clicked
+clicked
+pill 760 900 1277
+ready
+clicked
+editor 1280 640 158
+clicked
+clicked
+6148 d/ShareX/.DS_Store
+183479 d/ShareX/Screenshots/ScreenRecording-1.mkv
+32104 d/ShareX/Screenshots/ScreenRecording-1.mkv.cursor.json
+1070810 d/ShareX/Screenshots/ScreenRecording-1.mp4
+209 d/ShareX/Screenshots/ScreenRecording-1.session.json
+folder Screenshots; Finder windows of that name: 158548 
+message":"personal folder: None
+message":"start-up: 6 steps ran
+message":"ui: down
+message":"main window: silent start, hidden
+message":"ui: warming
+codec_name=h264|width=1920|height=1164|nb_frames=332
+duration=11.066667

@@ -1,0 +1,4 @@
+suggested zooms [(220, 1780), (3420, 4580), (5500, 6500), (7420, 8580)]
+export {} -> done 62.3 s
+ffprobe zoom.mp4 | codec_name=h264|codec_type=video|width=1920|height=1080|r_frame_rate=30/1|nb_frames=301 | codec_name=aac|codec_type=audio|r_frame_rate=0/0|nb_frames=471 | duration=10.033333
+widest whole bar: outside 289 px, in the middle of the zoom at 1.0 s 324 px, scale 1.12

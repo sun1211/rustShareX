@@ -1,12 +1,12 @@
 scene Scene
-picture U-34-run/scene.png 276484 bytes
+picture U-34-run/scene.png 284244 bytes
 cursor Cursor
-picture U-34-run/cursor.png 274461 bytes
+picture U-34-run/cursor.png 282067 bytes
 webcam Webcam
-picture U-34-run/webcam.png 262831 bytes
+picture U-34-run/webcam.png 284882 bytes
 captions Captions
-picture U-34-run/captions.png 266907 bytes
+picture U-34-run/captions.png 274611 bytes
 settings Settings
-picture U-34-run/settings.png 286029 bytes
+picture U-34-run/settings.png 294436 bytes
 picture U-34-run/crop.png 246685 bytes
-picture U-34-run/add-menu.png 226148 bytes
+picture U-34-run/add-menu.png 277360 bytes

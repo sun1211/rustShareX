@@ -1,0 +1,7 @@
+picture U-41-run/dialog-mp4.png 507848 bytes
+picture U-41-run/dialog-gif.png 507856 bytes
+export {'resolution': 'fhd'} -> done 8.3 s
+export {'resolution': 'uhd'} -> done 33.7 s
+ffprobe sizes (2).mp4 | codec_name=h264|codec_type=video|width=3840|height=2160|r_frame_rate=30/1|nb_frames=301 | codec_name=aac|codec_type=audio|r_frame_rate=0/0|nb_frames=471 | duration=10.033333
+ffprobe sizes.mp4 | codec_name=h264|codec_type=video|width=1920|height=1080|r_frame_rate=30/1|nb_frames=301 | codec_name=aac|codec_type=audio|r_frame_rate=0/0|nb_frames=471 | duration=10.033333
+picture U-41-run/dialog-done.png 506811 bytes

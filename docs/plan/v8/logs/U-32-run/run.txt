@@ -1,5 +1,5 @@
 before [(1000, 1501)]
-picture U-32-run/before.png 268054 bytes
+picture U-32-run/before.png 268406 bytes
 moved [(2211, 2712)]
 resized [(2211, 3374)]
-picture U-32-run/after.png 269266 bytes
+picture U-32-run/after.png 269613 bytes

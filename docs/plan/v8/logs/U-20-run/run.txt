@@ -1,0 +1,6 @@
+one recording [(0, 4000)]
+picture U-20-run/clips-panel.png 260471 bytes
+two recordings [(0, 4000), (4000, 14020)] sources [0, 10033]
+picture U-20-run/before-cut.png 280957 bytes
+picture U-20-run/after-cut.png 271612 bytes
+played across the cut at 4000 -> 4667 True

@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "videoFileName": "ScreenRecording-1.mkv",
+  "webcamFileName": null,
+  "timeOffsetMs": 0,
+  "captureSourceKind": "screen",
+  "startOffsetMs": 0,
+  "state": "done",
+  "clicksCaptured": true
+}

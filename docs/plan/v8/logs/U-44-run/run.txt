@@ -1,0 +1,7 @@
+folder ['second.mkv', 'second.mkv.cursor.json', 'second.session.json', 'v8-u44-one.mkv', 'v8-u44-one.mkv.cursor.json', 'v8-u44-one.session.json', 'v8-u44-two.mkv', 'v8-u44-two.mkv.cursor.json', 'v8-u44-two.session.json']
+picture U-44-run/panel.png 271333 bytes
+removed one -> ['.removed', 'second.mkv', 'second.mkv.cursor.json', 'second.session.json', 'v8-u44-two.mkv', 'v8-u44-two.mkv.cursor.json', 'v8-u44-two.session.json'] aside ['v8-u44-one.mkv', 'v8-u44-one.mkv.cursor.json', 'v8-u44-one.session.json']
+picture U-44-run/removed.png 266263 bytes
+undo -> ['.removed', 'second.mkv', 'second.mkv.cursor.json', 'second.session.json', 'v8-u44-one.mkv', 'v8-u44-one.mkv.cursor.json', 'v8-u44-one.session.json', 'v8-u44-two.mkv', 'v8-u44-two.mkv.cursor.json', 'v8-u44-two.session.json']
+trash before []
+removed two -> trash ['v8-u44-one.mkv', 'v8-u44-one.mkv.cursor.json', 'v8-u44-one.session.json'] aside ['v8-u44-two.mkv', 'v8-u44-two.mkv.cursor.json', 'v8-u44-two.session.json']

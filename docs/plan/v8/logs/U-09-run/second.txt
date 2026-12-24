@@ -1,0 +1,22 @@
+[AVFoundation indev @ 0x79b5010140] Configuration of video device failed, falling back to default.
+[in#0 @ 0x79b5014000] Selected pixel format (yuv420p) is not supported by the input device.
+[in#0 @ 0x79b5014000] Supported pixel formats:
+[in#0 @ 0x79b5014000]   uyvy422
+[in#0 @ 0x79b5014000]   yuyv422
+[in#0 @ 0x79b5014000]   nv12
+[in#0 @ 0x79b5014000]   0rgb
+[in#0 @ 0x79b5014000]   bgr0
+[in#0 @ 0x79b5014000] Overriding selected pixel format to use uyvy422 instead.
+Input #0, avfoundation, from '0:none':
+  Duration: N/A, start: 291851.151100, bitrate: N/A
+  Stream #0:0: Video: rawvideo (UYVY / 0x59565955), uyvy422, 1280x720, 24.75 tbr, 1000k tbn, start 291851.151100
+Stream mapping:
+  Stream #0:0 -> #0:0 (rawvideo (native) -> wrapped_avframe (native))
+Output #0, null, to 'pipe:':
+  Metadata:
+    encoder         : Lavf63.1.102
+  Stream #0:0: Video: wrapped_avframe, uyvy422(progressive), 1280x720, q=2-31, 200 kb/s, 24.75 fps, 24.75 tbn
+    Metadata:
+      encoder         : Lavc63.1.102 wrapped_avframe
+frame=    5 fps=0.0 q=-0.0 size=N/A time=00:00:00.84 bitrate=N/A speed=1.69x elapsed=0:00:00.50    frame=    7 fps=6.9 q=-0.0 size=N/A time=00:00:01.25 bitrate=N/A speed=1.24x elapsed=0:00:01.01    frame=   10 fps=6.6 q=-0.0 size=N/A time=00:00:01.85 bitrate=N/A speed=1.22x elapsed=0:00:01.51    [out#0/null @ 0x79b482c6c0] video:4KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=   10 fps=5.5 q=-0.0 Lsize=N/A time=00:00:01.85 bitrate=N/A speed=1.03x elapsed=0:00:01.81    
