@@ -4,6 +4,7 @@
 use std::collections::VecDeque;
 use std::io::Write;
 use std::path::Path;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use sx_contracts::os::Os;
@@ -98,7 +99,7 @@ struct Still {
 
 impl ScreenStreamer for Screen {
     fn start(&self, request: &ScreenStreamRequest) -> PlatformResult<Box<dyn ScreenStream>> {
-        self.asked.lock().unwrap().push(*request);
+        self.asked.lock().unwrap().push(request.clone());
         // Refused, as without the permission
         if self.asked.lock().unwrap().len() > self.starts {
             return Err(PlatformError::Permission("screen recording".into()));
@@ -293,6 +294,9 @@ struct Rig {
     screen: Option<Arc<dyn ScreenStreamer>>,
     /// How long the hook of the pointer takes to start.
     hooks_take_ms: u64,
+    /// The windows that must not be in the video.
+    hidden: Vec<String>,
+    pill_told: Arc<AtomicBool>,
 }
 
 /// A hook that takes its time to start.
@@ -339,6 +343,8 @@ fn rig(dies: Option<usize>) -> Rig {
         uptime: Uptime(Arc::new(Mutex::new(100_600.0))),
         screen: None,
         hooks_take_ms: 0,
+        hidden: Vec::new(),
+        pill_told: Arc::default(),
     }
 }
 
@@ -366,6 +372,8 @@ impl Rig {
             }],
             camera: Some(vec!["-i".into(), "CAM".into()]),
             screen: self.screen.clone(),
+            hidden: self.hidden.clone(),
+            pill_told: Arc::clone(&self.pill_told),
             left_out: LeftOut::default(),
             system_audio: Some(sound),
             telemetry: TelemetryDeps {
@@ -756,8 +764,9 @@ fn the_screen_of_the_os_comes_first() {
     let wanted = ScreenStreamRequest {
         area: Rect::new(100.0, 100.0, 200.0, 100.0),
         fps: 60,
+        hidden: Vec::new(),
     };
-    assert_eq!(*asked.lock().unwrap(), [wanted, wanted]);
+    assert_eq!(*asked.lock().unwrap(), [wanted.clone(), wanted]);
 }
 
 /// IT-U46-1: a refused stream, and an FFmpeg that cannot use it, leave the recording to the device of FFmpeg.
@@ -845,4 +854,55 @@ fn a_stream_refused_after_a_pause_keeps_the_first_segment() {
     assert!(matches!(running.join().unwrap(), Outcome::Done { .. }));
     assert_eq!(from_app(&r), [true]);
     assert!(r.files().contains(&"rec.mkv".to_owned()));
+}
+
+/// Records once with the windows of `hidden` kept out and tells what the user heard about it.
+fn heard_about_the_pill(r: &Rig) -> usize {
+    let told = Arc::new(Mutex::new(0));
+    let sink = Arc::clone(&told);
+    r.recorder.subscribe(Arc::new(move |note| {
+        // The other notes are of no interest here
+        if let Note::LeftOut(missing) = note {
+            *sink.lock().unwrap() += usize::from(missing.pill_shows);
+        }
+    }));
+    let running = r.start();
+    r.recorder.stop();
+    assert!(matches!(running.join().unwrap(), Outcome::Done { .. }));
+    *told.lock().unwrap()
+}
+
+/// IT-U06-1: the stream is asked to leave the pill out for as long as it runs, so before and after a recording the pill is on every
+/// picture of the screen. E-U06-2: with the setting off nothing is left out. Nobody is told anything. Covers: [F-RL-REC-09]
+#[test]
+fn the_pill_is_left_out_while_recording() {
+    // With the setting and without it
+    for hidden in [
+        vec!["studio-hud".to_owned(), "studio-webcam".to_owned()],
+        Vec::new(),
+    ] {
+        let (mut r, asked) = streaming_rig((1, usize::MAX), None);
+        r.hidden.clone_from(&hidden);
+        assert_eq!(heard_about_the_pill(&r), 0);
+        let asked = asked.lock().unwrap();
+        assert_eq!(asked.iter().map(|one| &one.hidden).collect::<Vec<_>>(), [&hidden]);
+    }
+}
+
+/// A system that cannot leave a window out records all the same, and the user hears it once, not with every recording.
+/// Covers: [F-RL-REC-09]
+#[test]
+fn a_pill_that_stays_in_the_video_is_told_once() {
+    let mut r = rig(None);
+    r.hidden = vec!["studio-hud".to_owned()];
+    assert_eq!(heard_about_the_pill(&r), 1);
+    // The next recording of the same run of the app
+    let next = Rig {
+        hidden: r.hidden.clone(),
+        pill_told: Arc::clone(&r.pill_told),
+        ..rig(None)
+    };
+    assert_eq!(heard_about_the_pill(&next), 0);
+    // Nobody asked for it to be left out
+    assert_eq!(heard_about_the_pill(&rig(None)), 0);
 }

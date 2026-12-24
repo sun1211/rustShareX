@@ -55,6 +55,7 @@ studio-hud-audio = Audio
 studio-hud-camera = Camera
 studio-hud-countdown = Countdown
 studio-hud-no-countdown = No countdown
+studio-hud-hide-pill = Hide this bar from recordings
 studio-hud-seconds = { $seconds } s
 studio-hud-hide = Hide
 studio-hud-record = Record

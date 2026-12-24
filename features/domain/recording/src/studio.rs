@@ -35,6 +35,10 @@ const PCM_END: Duration = Duration::from_secs(1);
 /// What a Studio recording records besides the screen.
 #[derive(Clone)]
 pub struct StudioSetup {
+    /// The windows of this app that must not be in the video.
+    pub hidden: Vec<String>,
+    /// The user knows that this system cannot leave them out.
+    pub pill_told: Arc<AtomicBool>,
     /// The sounds FFmpeg records, in stream order.
     pub tracks: Vec<StudioTrack>,
     /// The FFmpeg input arguments of the camera.
@@ -57,6 +61,7 @@ pub struct StudioServices {
     telemetry: TelemetryDeps,
     system_audio: Arc<dyn SystemAudio>,
     screen: Arc<dyn ScreenStreamer>,
+    pill_told: Arc<AtomicBool>,
     time: Arc<dyn Clock>,
 }
 
@@ -74,12 +79,20 @@ impl StudioServices {
             },
             system_audio: Arc::clone(&platform.system_audio),
             screen: Arc::clone(&platform.screen_streamer),
+            pill_told: Arc::default(),
             time: Arc::new(sx_platform::time::SystemClock),
         }
     }
 
-    /// What one recording records: the sounds and the camera `settings` ask for, as far as `devices` has them.
-    pub fn setup(&self, settings: &SetupCapture, devices: Option<&DeviceCatalog>, os: Os) -> StudioSetup {
+    /// What one recording records: the sounds and the camera `settings` ask for, as far as `devices` has them. `hides_pill`: the windows of
+    /// the Studio stay out of the video.
+    pub fn setup(
+        &self,
+        settings: &SetupCapture,
+        devices: Option<&DeviceCatalog>,
+        os: Os,
+        hides_pill: bool,
+    ) -> StudioSetup {
         // Only macOS records its own sound without a device
         let native = os == Os::Macos && settings.system_audio && settings.system_audio_device_id.is_empty();
         let mut wanted = ExtrasSettings::from(settings);
@@ -124,6 +137,12 @@ impl StudioServices {
             left_out: missing,
             system_audio: native.then(|| Arc::clone(&self.system_audio)),
             screen: Some(Arc::clone(&self.screen)),
+            hidden: OWN_WINDOWS
+                .into_iter()
+                .filter(|_| hides_pill)
+                .map(str::to_owned)
+                .collect(),
+            pill_told: Arc::clone(&self.pill_told),
             telemetry: self.telemetry.clone(),
             time: Arc::clone(&self.time),
         }
@@ -136,6 +155,10 @@ struct PcmWriter {
     stop: Arc<AtomicBool>,
     done: Receiver<()>,
 }
+
+/// The windows of the Studio that a recording can leave out, by the title the shell gives them: the pill with its popovers and its
+/// countdown, and the floating picture of the camera.
+pub const OWN_WINDOWS: [&str; 2] = ["studio-hud", "studio-webcam"];
 
 /// The raw audio of one segment.
 #[derive(Clone, Debug)]
@@ -261,6 +284,14 @@ impl StudioRun {
                 tracing::warn!("the system audio did not start");
                 self.setup.left_out.system_audio = true;
             }
+        }
+    }
+
+    /// FFmpeg's own device records, which has every window: the user is told once in each run of the app.
+    pub fn records_with_device(&mut self) {
+        // A setting that is off promised nothing
+        if !self.setup.hidden.is_empty() && !self.setup.pill_told.swap(true, Ordering::SeqCst) {
+            self.setup.left_out.pill_shows = true;
         }
     }
 

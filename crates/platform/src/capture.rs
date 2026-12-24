@@ -157,12 +157,14 @@ pub trait WallpaperReader: Send + Sync {
 }
 
 /// A part of the screen to deliver as a stream of pictures.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ScreenStreamRequest {
     /// The part, on one display.
     pub area: Rect<Physical>,
     /// The most pictures per second.
     pub fps: u32,
+    /// Titles of windows of this app that are not in the pictures: what lies behind them is.
+    pub hidden: Vec<String>,
 }
 
 /// One picture of a stream.

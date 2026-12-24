@@ -55,6 +55,10 @@ impl HudHost for DesktopHud {
             preview: preview_look(view),
             // Two programs can read one camera at a time on macOS (measured, U-09); the others were not measured
             shares_camera: cfg!(target_os = "macos"),
+            hides_pill: view
+                .get::<AppConfigView>()
+                .and_then(|config| config.menu_settings.get("StudioHideHud")?.as_bool())
+                .unwrap_or(input.hides_pill),
             ..input
         }
     }
@@ -165,5 +169,20 @@ pub fn install_studio_windows(
         if let Err(error) = shell.windows_mut().register(kind, content) {
             log.info(&format!("studio window content: {error}"));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The recording leaves windows out by their title, and the shell gives every window the id of its kind. Covers: [F-RL-REC-09]
+    #[test]
+    fn the_recording_knows_the_windows_of_the_studio() {
+        let kinds = [ViewportKind::StudioHud, ViewportKind::StudioWebcam];
+        assert_eq!(
+            sx_feature_recording::studio::OWN_WINDOWS,
+            kinds.map(|kind| kind.id())
+        );
     }
 }

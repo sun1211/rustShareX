@@ -88,6 +88,8 @@ pub struct HudInput {
     pub preview: PreviewLook,
     /// The camera can be shown while it is recorded.
     pub shares_camera: bool,
+    /// The pill is left out of the recording.
+    pub hides_pill: bool,
 }
 
 impl HudInput {
@@ -111,6 +113,7 @@ impl Default for HudInput {
             listing: false,
             preview: PreviewLook::default(),
             shares_camera: false,
+            hides_pill: true,
         }
     }
 }

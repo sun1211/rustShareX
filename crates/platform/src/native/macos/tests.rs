@@ -796,7 +796,14 @@ fn the_screen_stream_leaves_the_pointer_out() {
     if !screen_allowed() {
         skipped("the screen stream");
         let area = Rect::new(0.0, 0.0, 64.0, 64.0);
-        let refused = ScreenStreamer::start(&MacPlatform, &ScreenStreamRequest { area, fps: 60 });
+        let refused = ScreenStreamer::start(
+            &MacPlatform,
+            &ScreenStreamRequest {
+                area,
+                fps: 60,
+                hidden: Vec::new(),
+            },
+        );
         assert!(matches!(refused, Err(PlatformError::Permission(_))));
         return; // the rest needs the pictures
     }
@@ -808,7 +815,15 @@ fn the_screen_stream_leaves_the_pointer_out() {
     MacPlatform.set_cursor_position(at).unwrap();
     // 201 is odd on purpose: the stream is even
     let area = Rect::new(at.x - 100.0, at.y - 60.0, 201.0, 120.0);
-    let mut stream = ScreenStreamer::start(&MacPlatform, &ScreenStreamRequest { area, fps: 60 }).unwrap();
+    let mut stream = ScreenStreamer::start(
+        &MacPlatform,
+        &ScreenStreamRequest {
+            area,
+            fps: 60,
+            hidden: Vec::new(),
+        },
+    )
+    .unwrap();
     assert_eq!(stream.size(), (200, 120));
     let picture = stream.next(std::time::Duration::from_secs(5)).unwrap().unwrap();
     let age = super::uptime_ms() - picture.time_ms;

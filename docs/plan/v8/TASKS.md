@@ -24,7 +24,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | U-03 | mark-zoom hotkey | RL-REC-06 | K-02, K-08 | recording, studio | DONE | 1 | — | — | logs/U-03-* | — |
 | U-04 | unified picker | RL-REC-08 | K-08 | capture overlay, capture-math | DONE | 1 | — | — | logs/U-04-* | — |
 | U-05 | HUD pill | RL-REC-07 | U-04 | studio ui/hud | DONE | 1 | the dashed frame was in the video, found by I-02 | fixed with a test | logs/U-05-* | — |
-| U-06 | hide HUD from capture | RL-REC-09 | U-05 | platform windows, studio | STUCK | 2 | the pill is still in FFmpeg pictures | FFmpeg on macOS 27.3 does not respect it; see D11 | logs/U-06-* | ask D11 |
+| U-06 | hide HUD from capture | RL-REC-09 | U-05 | platform windows, studio | DONE | 3 | — | macOS; elsewhere the user is told | logs/U-06-{red,break-it}.txt, logs/U-06-run/ | — |
 | U-07 | warm start under countdown | RL-REC-11 | K-04, U-05, U-06 | recording, studio-model | DONE | 1 | — | — | logs/U-07-* | — |
 | U-08 | missing audio toast | RL-REC-12 | K-04, U-05 | recording-model, studio | DONE | 1 | — | — | logs/U-08-* | — |
 | U-09 | floating webcam preview | RL-REC-10 | K-05, U-05 | ffmpeg, studio | PARTIAL | 1 | — | a whole recording with a real camera was not run | logs/U-09-* | NOT VERIFIED list |
@@ -66,7 +66,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | U-45 | import .recordly | RL-AP-10 | D12, K-03 | studio-model | DONE | 1 | — | import + save + export in the running app; the .recordly file is unchanged; both break-its red | logs/U-45-red.txt, U-45-breakit.txt, U-45-run | — |
 | U-46 | native capture backends | RL-REC-16 | D11, K-04 | platform, recording | DONE | 1 | — | macOS only; Windows (WGC) not built, no machine | logs/U-46-{red,break-it}.txt, logs/U-46-run/ | U-06 |
 | U-47 | Wayland portal capture | RL-REC-17 | D11, K-04 | platform | BLOCKED-BY D11 | 0 | — | owner decision | — | ask D11 |
-| I-01 | telemetry ↔ video sync (real) | RL-REC-02/03/04 | U-01, U-05, U-07, K-04 | xtask, E2E-REPORT | PARTIAL | 2 | the second run was stopped by a window of another app | first run: worst 14.6 ms of 33.3 | logs/I-01-run/ | one more run |
+| I-01 | telemetry ↔ video sync (real) | RL-REC-02/03/04 | U-01, U-05, U-07, K-04 | xtask, E2E-REPORT | DONE | 2 | — | two runs, 24 clicks, worst 14.6 ms of 33.3 | logs/I-01-run/, logs/U-46-red.txt | — |
 | I-02 | record → edit → export → tasks | RL-REC-01, RL-TL-04, RL-EX-01/06 | I-01, U-14, U-33, U-34, U-41 | e2e studio_export | DONE | 1 | — | — | logs/I-02-* | — |
 | I-03 | preview equals export | RL-EX-01 | K-09, U-16, U-21..U-28, U-38 | studio tests | DONE | 1 | — | — | logs/I-03-* | — |
 | I-04 | crash recovery | RL-REC-13 | U-10, U-39 | e2e studio_recording | DONE | 1 | — | — | logs/I-04-* | — |

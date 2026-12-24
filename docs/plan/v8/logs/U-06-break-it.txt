@@ -1,0 +1,8 @@
+--- features/domain/recording/src/screen_feed.rs: 'hidden: hidden.to_vec(),' -> 'hidden: Vec::new(),'
+thread 'the_pill_is_left_out_while_recording' (37053052) panicked at features/domain/recording/tests/studio.rs:888:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.02s
+error: test failed, to rerun pass `-p sx-feature-recording --test studio`
+--- features/domain/recording/src/studio.rs: '.pill_told.swap(true, Ordering::SeqCst)' -> '.pill_told.load(Ordering::SeqCst)'
+thread 'a_pill_that_stays_in_the_video_is_told_once' (37053463) panicked at features/domain/recording/tests/studio.rs:905:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.03s
+error: test failed, to rerun pass `-p sx-feature-recording --test studio`

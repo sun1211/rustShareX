@@ -319,7 +319,7 @@ impl RecordingDeps {
         method: StartMethod,
         output: RecordingOutput,
         config: &RecorderConfig,
-        settings: &Value,
+        (settings, hides_pill): (&Value, bool),
     ) -> Outcome {
         // Only the Studio has more to record than the screen
         let Some(studio) = self.studio.as_ref().filter(|_| output == RecordingOutput::Studio) else {
@@ -330,7 +330,7 @@ impl RecordingDeps {
         let devices = (wanted.system_audio || wanted.microphone || wanted.camera)
             .then(|| self.catalog(config.ffmpeg.as_deref()))
             .flatten();
-        let setup = studio.setup(&wanted, devices.as_ref(), self.ffmpeg.os);
+        let setup = studio.setup(&wanted, devices.as_ref(), self.ffmpeg.os, hides_pill);
         self.recorder.start_studio(method, config, setup)
     }
 
@@ -544,6 +544,7 @@ pub fn left_out_sink(sender: InboxSender) -> Listener {
                         "systemAudio": missing.system_audio,
                         "microphone": missing.microphone,
                         "camera": missing.camera,
+                        "pillShows": missing.pill_shows,
                     }),
                 },
                 origin: Origin::Job,
@@ -563,6 +564,8 @@ pub struct LeftOutParams {
     microphone: bool,
     /// The camera is missing.
     camera: bool,
+    /// The pill is in the video.
+    pill_shows: bool,
 }
 
 /// Tells the user what a Studio recording goes on without. One toast with a line per source, because a second toast would
@@ -592,6 +595,10 @@ impl Command for LeftOutTip {
                 "The microphone is not available. Recording without it.",
             ),
             (p.camera, "The camera is not available. Recording without it."),
+            (
+                p.pill_shows,
+                "The recording bar cannot be hidden here. Keep it outside the recorded area.",
+            ),
         ];
         let text: Vec<&str> = lines
             .into_iter()
@@ -775,6 +782,12 @@ fn start_inner(
     let run_settings = p.settings.clone();
     let fallback = ctx.read::<FfmpegSettings>().cloned().unwrap_or_default();
     let run = deps.next_run.fetch_add(1, Ordering::Relaxed);
+    // On unless the settings say otherwise
+    let hides_pill = ctx
+        .read::<AppConfigView>()
+        .ok()
+        .and_then(|config| config.menu_settings.get("StudioHideHud")?.as_bool())
+        .unwrap_or(true);
     // The run says whether it wants the mouse highlighter, for as long as it lasts
     let wants_highlighter = settings.mouse_highlighter;
     ctx.write::<RecordingState, _>(|s| {
@@ -798,7 +811,7 @@ fn start_inner(
                 config.encoders = config.ffmpeg.as_deref().and_then(|ffmpeg| deps.encoders(ffmpeg));
             }
             // Blocks until the recording ends
-            let outcome = deps.record(method, output, &config, &run_settings);
+            let outcome = deps.record(method, output, &config, (&run_settings, hides_pill));
             deps.pending
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)

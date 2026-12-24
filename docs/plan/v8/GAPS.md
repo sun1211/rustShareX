@@ -70,7 +70,7 @@ The command and its output for each row are added to `logs/gaps/G-xx.txt`. S0 me
 | G-05 | S3 | S0 | `logs/U-03-run` | — |
 | G-06 | S3 | S0 | `logs/U-05-run` | — |
 | G-07 | S2 | S0 | `logs/U-04-run` | — |
-| G-08 | S3 | S3 | `logs/U-06-run` | STUCK/D11: a window that asks to be left out is in the FFmpeg picture on macOS 27.3, so nothing was built |
+| G-08 | S3 | S0 on macOS | `logs/U-06-run` | the stream leaves the pill out (U-06); Windows and Linux: the user is told that it cannot be hidden |
 | G-09 | S3 | S0 | `logs/U-09-run` | a whole recording with a real camera is NOT VERIFIED |
 | G-10 | S2 | S0 | `logs/U-07-run` | — |
 | G-11 | S1 | S0 | `logs/U-08-run` | — |
@@ -88,4 +88,4 @@ The command and its output for each row are added to `logs/gaps/G-xx.txt`. S0 me
 | G-23 | S3 | S3 | `logs/U-46-run` | macOS built (U-46); Windows and the Wayland portal are open |
 | N-01 | — | S2 | `logs/U-31-run` | NEW: the preview has no sound |
 
-20 of 23 rows are S0 on macOS. G-08 is next (U-06), G-21 is U-37, G-23 is open for Windows and Wayland.
+21 of 23 rows are S0 on macOS. G-21 is U-37, G-23 is open for Windows and Wayland.

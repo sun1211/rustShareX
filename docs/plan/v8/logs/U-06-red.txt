@@ -1,0 +1,886 @@
+   Compiling sx-feature-studio v0.0.0 (/Users/tam/sharex-v8/features/domain/studio)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.42s
+     Running tests/studio.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/9170b671bdeb7f8e/out/studio-9170b671bdeb7f8e)
+
+running 17 tests
+test a_killed_recording_is_finished_later ... ok
+test a_cancelled_countdown_leaves_no_files ... ok
+test a_slow_hook_does_not_move_the_clicks ... ok
+test a_pill_that_stays_in_the_video_is_told_once ... FAILED
+test a_stream_refused_after_a_pause_keeps_the_first_segment ... ok
+test an_abort_leaves_nothing_behind ... ok
+test a_failure_keeps_what_was_recorded ... ok
+test a_refused_system_audio_is_told_once ... ok
+test a_paused_recording_becomes_one_session ... ok
+test the_pill_is_left_out_while_recording ... FAILED
+test the_countdown_can_be_skipped_and_ends_with_ffmpeg ... ok
+test the_session_is_written_with_the_first_frame ... ok
+test the_device_of_ffmpeg_is_the_fallback ... ok
+test the_screen_of_the_os_comes_first ... ok
+test the_second_segment_begins_where_the_telemetry_says ... ok
+test ffmpeg_starts_under_the_countdown ... ok
+test a_stream_that_ends_finishes_the_recording ... ok
+
+failures:
+
+---- a_pill_that_stays_in_the_video_is_told_once stdout ----
+
+thread 'a_pill_that_stays_in_the_video_is_told_once' (36952610) panicked at features/domain/recording/tests/studio.rs:898:5:
+assertion `left == right` failed
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- the_pill_is_left_out_while_recording stdout ----
+
+thread 'the_pill_is_left_out_while_recording' (36952665) panicked at features/domain/recording/tests/studio.rs:888:9:
+assertion `left == right` failed
+  left: [[]]
+ right: [["studio-hud", "studio-webcam"]]
+
+
+failures:
+    a_pill_that_stays_in_the_video_is_told_once
+    the_pill_is_left_out_while_recording
+
+test result: FAILED. 15 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+error: test failed, to rerun pass `-p sx-feature-recording --test studio`
+     Running tests/ui_hud.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/685ef1f4a8900f9c/out/ui_hud-685ef1f4a8900f9c)
+
+running 10 tests
+test a_popover_grows_the_window_away_from_the_pill ... ok
+test the_place_is_stored_once_after_the_move ... ok
+test the_pill_is_in_the_middle_of_its_window ... ok
+test the_pill_can_stay_in_the_recording ... FAILED
+test a_drag_moves_the_pill ... ok
+test the_countdown_popover_offers_four_lengths ... ok
+test the_idle_pill_names_the_source_and_records ... ok
+test the_recording_pill_shows_the_time_and_its_buttons ... ok
+test a_popover_fits_into_the_window ... FAILED
+test the_audio_popover_chooses_a_microphone ... ok
+
+failures:
+
+---- the_pill_can_stay_in_the_recording stdout ----
+
+thread 'the_pill_can_stay_in_the_recording' (36952709) panicked at features/domain/studio/tests/ui_hud.rs:74:7:
+No nodes found matching the query:
+By {
+    predicate: "<function>",
+}
+
+On node:
+Node {
+    id: FullNodeId(
+        TreeIndex(
+            0,
+        ),
+        #7939287130870537109,
+    ),
+    role: Window,
+    focused: true,
+    hidden: false,
+    disabled: false,
+    children: [
+        Node {
+            id: FullNodeId(
+                TreeIndex(
+                    0,
+                ),
+                #5664790958493619313,
+            ),
+            role: GenericContainer,
+            focused: false,
+            hidden: false,
+            disabled: false,
+            children: [
+                Node {
+                    id: FullNodeId(
+                        TreeIndex(
+                            0,
+                        ),
+                        #7413942951009005235,
+                    ),
+                    role: GenericContainer,
+                    focused: false,
+                    hidden: false,
+                    disabled: false,
+                    children: [
+                        Node {
+                            id: FullNodeId(
+                                TreeIndex(
+                                    0,
+                                ),
+                                #16244839596178778128,
+                            ),
+                            role: GenericContainer,
+                            focused: false,
+                            hidden: false,
+                            disabled: false,
+                            children: [
+                                Node {
+                                    id: FullNodeId(
+                                        TreeIndex(
+                                            0,
+                                        ),
+                                        #11393918716942528070,
+                                    ),
+                                    role: GenericContainer,
+                                    focused: false,
+                                    hidden: false,
+                                    disabled: false,
+                                    children: [
+                                        Node {
+                                            id: FullNodeId(
+                                                TreeIndex(
+                                                    0,
+                                                ),
+                                                #10132590042609430083,
+                                            ),
+                                            role: GenericContainer,
+                                            focused: false,
+                                            hidden: false,
+                                            disabled: false,
+                                            children: [
+                                                Node {
+                                                    id: FullNodeId(
+                                                        TreeIndex(
+                                                            0,
+                                                        ),
+                                                        #10338085031001743805,
+                                                    ),
+                                                    role: GenericContainer,
+                                                    focused: false,
+                                                    hidden: false,
+                                                    disabled: false,
+                                                    children: [
+                                                        Node {
+                                                            id: FullNodeId(
+                                                                TreeIndex(
+                                                                    0,
+                                                                ),
+                                                                #11975996948288976910,
+                                                            ),
+                                                            role: Unknown,
+                                                            focused: false,
+                                                            hidden: false,
+                                                            disabled: false,
+                                                            children: [],
+                                                        },
+                                                        Node {
+                                                            id: FullNodeId(
+                                                                TreeIndex(
+                                                                    0,
+                                                                ),
+                                                                #15002414160851938098,
+                                                            ),
+                                                            role: GenericContainer,
+                                                            focused: false,
+                                                            hidden: false,
+                                                            disabled: false,
+                                                            children: [
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #12277039162464767506,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "Source",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #8034082651237496745,
+                                                                    ),
+                                                                    role: Splitter,
+                                                                    label: "Separator",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #12439486382455761838,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "Audio",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #10608387595534227265,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "Camera",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #3181893639277699318,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "No countdown",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #9470509003975532477,
+                                                                    ),
+                                                                    role: Splitter,
+                                                                    label: "Separator",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #14248267545210864013,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "Home",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #8819592169005326845,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "Hide",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #996485099393631322,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "Record",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                            ],
+                                                        },
+                                                    ],
+                                                },
+                                                Node {
+                                                    id: FullNodeId(
+                                                        TreeIndex(
+                                                            0,
+                                                        ),
+                                                        #17186999222272406440,
+                                                    ),
+                                                    role: Unknown,
+                                                    focused: false,
+                                                    hidden: false,
+                                                    disabled: false,
+                                                    children: [],
+                                                },
+                                            ],
+                                        },
+                                        Node {
+                                            id: FullNodeId(
+                                                TreeIndex(
+                                                    0,
+                                                ),
+                                                #16970089556623819234,
+                                            ),
+                                            role: GenericContainer,
+                                            focused: false,
+                                            hidden: false,
+                                            disabled: false,
+                                            children: [
+                                                Node {
+                                                    id: FullNodeId(
+                                                        TreeIndex(
+                                                            0,
+                                                        ),
+                                                        #7611803088004231103,
+                                                    ),
+                                                    role: GenericContainer,
+                                                    focused: false,
+                                                    hidden: false,
+                                                    disabled: false,
+                                                    children: [
+                                                        Node {
+                                                            id: FullNodeId(
+                                                                TreeIndex(
+                                                                    0,
+                                                                ),
+                                                                #10589505287204931671,
+                                                            ),
+                                                            role: GenericContainer,
+                                                            focused: false,
+                                                            hidden: false,
+                                                            disabled: false,
+                                                            children: [
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #12136824578171326804,
+                                                                    ),
+                                                                    role: Label,
+                                                                    value: "Countdown",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [
+                                                                        Node {
+                                                                            id: FullNodeId(
+                                                                                TreeIndex(
+                                                                                    0,
+                                                                                ),
+                                                                                #1001127882390326175,
+                                                                            ),
+                                                                            role: TextRun,
+                                                                            value: "Countdown",
+                                                                            focused: false,
+                                                                            hidden: false,
+                                                                            disabled: false,
+                                                                            children: [],
+                                                                        },
+                                                                    ],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #17095122631414073049,
+                                                                    ),
+                                                                    role: RadioButton,
+                                                                    label: "No countdown",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    toggled: True,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #6384384691774287438,
+                                                                    ),
+                                                                    role: RadioButton,
+                                                                    label: "3 s",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    toggled: False,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #6029910895333761897,
+                                                                    ),
+                                                                    role: RadioButton,
+                                                                    label: "5 s",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    toggled: False,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #15796499376902124098,
+                                                                    ),
+                                                                    role: RadioButton,
+                                                                    label: "10 s",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    toggled: False,
+                                                                    children: [],
+                                                                },
+                                                            ],
+                                                        },
+                                                    ],
+                                                },
+                                            ],
+                                        },
+                                    ],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        },
+    ],
+}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_popover_fits_into_the_window stdout ----
+
+thread 'a_popover_fits_into_the_window' (36952704) panicked at features/domain/studio/tests/ui_hud.rs:330:24:
+No nodes found matching the query:
+By {
+    predicate: "<function>",
+}
+
+On node:
+Node {
+    id: FullNodeId(
+        TreeIndex(
+            0,
+        ),
+        #7939287130870537109,
+    ),
+    role: Window,
+    focused: true,
+    hidden: false,
+    disabled: false,
+    children: [
+        Node {
+            id: FullNodeId(
+                TreeIndex(
+                    0,
+                ),
+                #5664790958493619313,
+            ),
+            role: GenericContainer,
+            focused: false,
+            hidden: false,
+            disabled: false,
+            children: [
+                Node {
+                    id: FullNodeId(
+                        TreeIndex(
+                            0,
+                        ),
+                        #7413942951009005235,
+                    ),
+                    role: GenericContainer,
+                    focused: false,
+                    hidden: false,
+                    disabled: false,
+                    children: [
+                        Node {
+                            id: FullNodeId(
+                                TreeIndex(
+                                    0,
+                                ),
+                                #16244839596178778128,
+                            ),
+                            role: GenericContainer,
+                            focused: false,
+                            hidden: false,
+                            disabled: false,
+                            children: [
+                                Node {
+                                    id: FullNodeId(
+                                        TreeIndex(
+                                            0,
+                                        ),
+                                        #11393918716942528070,
+                                    ),
+                                    role: GenericContainer,
+                                    focused: false,
+                                    hidden: false,
+                                    disabled: false,
+                                    children: [
+                                        Node {
+                                            id: FullNodeId(
+                                                TreeIndex(
+                                                    0,
+                                                ),
+                                                #10132590042609430083,
+                                            ),
+                                            role: GenericContainer,
+                                            focused: false,
+                                            hidden: false,
+                                            disabled: false,
+                                            children: [
+                                                Node {
+                                                    id: FullNodeId(
+                                                        TreeIndex(
+                                                            0,
+                                                        ),
+                                                        #10338085031001743805,
+                                                    ),
+                                                    role: GenericContainer,
+                                                    focused: false,
+                                                    hidden: false,
+                                                    disabled: false,
+                                                    children: [
+                                                        Node {
+                                                            id: FullNodeId(
+                                                                TreeIndex(
+                                                                    0,
+                                                                ),
+                                                                #11975996948288976910,
+                                                            ),
+                                                            role: Unknown,
+                                                            focused: false,
+                                                            hidden: false,
+                                                            disabled: false,
+                                                            children: [],
+                                                        },
+                                                        Node {
+                                                            id: FullNodeId(
+                                                                TreeIndex(
+                                                                    0,
+                                                                ),
+                                                                #15002414160851938098,
+                                                            ),
+                                                            role: GenericContainer,
+                                                            focused: false,
+                                                            hidden: false,
+                                                            disabled: false,
+                                                            children: [
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #12277039162464767506,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "Source",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #8034082651237496745,
+                                                                    ),
+                                                                    role: Splitter,
+                                                                    label: "Separator",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #12439486382455761838,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "Audio",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #10608387595534227265,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "Camera",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #3181893639277699318,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "No countdown",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #9470509003975532477,
+                                                                    ),
+                                                                    role: Splitter,
+                                                                    label: "Separator",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #14248267545210864013,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "Home",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #8819592169005326845,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "Hide",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #996485099393631322,
+                                                                    ),
+                                                                    role: Button,
+                                                                    label: "Record",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [],
+                                                                },
+                                                            ],
+                                                        },
+                                                    ],
+                                                },
+                                                Node {
+                                                    id: FullNodeId(
+                                                        TreeIndex(
+                                                            0,
+                                                        ),
+                                                        #17186999222272406440,
+                                                    ),
+                                                    role: Unknown,
+                                                    focused: false,
+                                                    hidden: false,
+                                                    disabled: false,
+                                                    children: [],
+                                                },
+                                            ],
+                                        },
+                                        Node {
+                                            id: FullNodeId(
+                                                TreeIndex(
+                                                    0,
+                                                ),
+                                                #16970089556623819234,
+                                            ),
+                                            role: GenericContainer,
+                                            focused: false,
+                                            hidden: false,
+                                            disabled: false,
+                                            children: [
+                                                Node {
+                                                    id: FullNodeId(
+                                                        TreeIndex(
+                                                            0,
+                                                        ),
+                                                        #7611803088004231103,
+                                                    ),
+                                                    role: GenericContainer,
+                                                    focused: false,
+                                                    hidden: false,
+                                                    disabled: false,
+                                                    children: [
+                                                        Node {
+                                                            id: FullNodeId(
+                                                                TreeIndex(
+                                                                    0,
+                                                                ),
+                                                                #10589505287204931671,
+                                                            ),
+                                                            role: GenericContainer,
+                                                            focused: false,
+                                                            hidden: false,
+                                                            disabled: false,
+                                                            children: [
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #12136824578171326804,
+                                                                    ),
+                                                                    role: Label,
+                                                                    value: "Countdown",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    children: [
+                                                                        Node {
+                                                                            id: FullNodeId(
+                                                                                TreeIndex(
+                                                                                    0,
+                                                                                ),
+                                                                                #1001127882390326175,
+                                                                            ),
+                                                                            role: TextRun,
+                                                                            value: "Countdown",
+                                                                            focused: false,
+                                                                            hidden: false,
+                                                                            disabled: false,
+                                                                            children: [],
+                                                                        },
+                                                                    ],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #17095122631414073049,
+                                                                    ),
+                                                                    role: RadioButton,
+                                                                    label: "No countdown",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    toggled: True,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #6384384691774287438,
+                                                                    ),
+                                                                    role: RadioButton,
+                                                                    label: "3 s",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    toggled: False,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #6029910895333761897,
+                                                                    ),
+                                                                    role: RadioButton,
+                                                                    label: "5 s",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    toggled: False,
+                                                                    children: [],
+                                                                },
+                                                                Node {
+                                                                    id: FullNodeId(
+                                                                        TreeIndex(
+                                                                            0,
+                                                                        ),
+                                                                        #15796499376902124098,
+                                                                    ),
+                                                                    role: RadioButton,
+                                                                    label: "10 s",
+                                                                    focused: false,
+                                                                    hidden: false,
+                                                                    disabled: false,
+                                                                    toggled: False,
+                                                                    children: [],
+                                                                },
+                                                            ],
+                                                        },
+                                                    ],
+                                                },
+                                            ],
+                                        },
+                                    ],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        },
+    ],
+}
+
+
+failures:
+    a_popover_fits_into_the_window
+    the_pill_can_stay_in_the_recording
+
+test result: FAILED. 8 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+error: test failed, to rerun pass `-p sx-feature-studio --test ui_hud`
+error: 2 targets failed:
+    `-p sx-feature-recording --test studio`
+    `-p sx-feature-studio --test ui_hud`

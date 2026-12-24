@@ -188,8 +188,14 @@ fn render_preview_choices(ui: &mut Ui, look: &Look<'_>, preview: PreviewLook, ou
     });
 }
 
-/// No countdown, 3, 5 or 10 seconds.
-fn render_countdowns(ui: &mut Ui, look: &Look<'_>, hud: &mut Hud) {
+/// No countdown, 3, 5 or 10 seconds, and whether the pill is left out of the recording.
+fn render_countdowns(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    hud: &mut Hud,
+    input: &HudInput,
+    out: &mut Vec<HudAction>,
+) {
     ui.label(RichText::new(look.i18n.tr("studio-hud-countdown")).strong());
     // One row per length
     for seconds in COUNTDOWNS {
@@ -199,6 +205,22 @@ fn render_countdowns(ui: &mut Ui, look: &Look<'_>, hud: &mut Hud) {
         if radio(ui, look.theme, &id, &text, hud.countdown() == seconds, true).clicked() {
             hud.pick_countdown(seconds);
         }
+    }
+    ui.add_space(SPACE_4);
+    let (label, mut on) = (look.i18n.tr("studio-hud-hide-pill"), input.hides_pill);
+    // The setting changes, the switch follows it
+    if toggle(
+        ui,
+        look.theme,
+        "s-stu-01-hide-pill",
+        &label,
+        &mut on,
+        ToggleKind::Switch,
+        true,
+    )
+    .changed()
+    {
+        out.push(HudAction::Preview("StudioHideHud", json!(on)));
     }
 }
 
@@ -227,7 +249,7 @@ pub fn render_popover(
                 match popover {
                     Popover::Audio => render_audio(ui, look, hud, input, out),
                     Popover::Camera => render_camera(ui, look, hud, input, out),
-                    Popover::Countdown => render_countdowns(ui, look, hud),
+                    Popover::Countdown => render_countdowns(ui, look, hud, input, out),
                 }
             });
         });

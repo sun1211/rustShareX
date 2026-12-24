@@ -137,12 +137,14 @@ pub struct LeftOut {
     pub microphone: bool,
     /// The camera.
     pub camera: bool,
+    /// Not a source: the pill of the Studio cannot be kept out of the video.
+    pub pill_shows: bool,
 }
 
 impl LeftOut {
     /// Something is missing.
     pub fn any(self) -> bool {
-        self.system_audio || self.microphone || self.camera
+        self.system_audio || self.microphone || self.camera || self.pill_shows
     }
 }
 
@@ -171,6 +173,7 @@ pub fn left_out(settings: &ExtrasSettings, catalog: Option<&DeviceCatalog>) -> L
             catalog.map(|c| &c.cameras),
             &settings.camera_device_id,
         ),
+        pill_shows: false,
     }
 }
 

@@ -261,7 +261,8 @@ fn view(task: &J) -> J {
 }
 
 /// The keys of the Studio (deviation X19), which `$TS` does not have. Every other difference still fails.
-const STUDIO_KEYS: [&str; 6] = [
+const STUDIO_KEYS: [&str; 7] = [
+    "StudioHideHud",
     "StudioHudPosition",
     "StudioWebcamPreview",
     "StudioWebcamPreviewShape",

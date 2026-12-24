@@ -65,11 +65,11 @@ fn ctx() -> MigrationContext {
 /// Covers: [F-SET-01] [F-SET-02] [F-SET-03]
 #[test]
 fn covers_every_stored_key_of_the_reference() {
-    // Ported: $TS codec.test.ts "covers every stored key of the reference" (76 classes, 989 + 3 rebuild keys) and the 6 keys
+    // Ported: $TS codec.test.ts "covers every stored key of the reference" (76 classes, 989 + 3 rebuild keys) and the 7 keys
     // of the Studio, which `$TS` does not have (X19, plan v8)
     assert_eq!(generated::CLASSES.len(), 76);
     let keys: usize = generated::CLASSES.iter().map(|c| c.fields.len()).sum();
-    assert_eq!(keys, 992 + 6);
+    assert_eq!(keys, 992 + 7);
 }
 
 /// Covers: [F-SET-01]

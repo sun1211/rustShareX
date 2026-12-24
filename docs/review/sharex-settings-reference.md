@@ -214,6 +214,7 @@ Source: `$ORIG/ShareX/ApplicationConfig.cs`
 | Actions toolbar | `ActionsToolbarRunAtStartup` | `bool` | `false` |  |  | desktop only |  |
 | Actions toolbar | `ActionsToolbarPosition` | `Point` | `Point.Empty` |  |  |  |  |
 | Studio | `StudioHudPosition` | `Point` | `Point.Empty` |  |  |  | **Rebuild addition** (not in the original, X19): the middle of the upper edge of the Studio pill. |
+| Studio | `StudioHideHud` | `bool` | `true` |  |  |  | **Rebuild addition** (not in the original, X19): leaves the Studio pill and the floating camera picture out of the recording, where the system can do that. |
 | Studio | `StudioWebcamPreview` | `bool` | `true` |  |  |  | **Rebuild addition** (not in the original, X19): shows the floating camera picture while the camera is on. |
 | Studio | `StudioWebcamPreviewShape` | `string` | `"circle"` |  |  |  | **Rebuild addition** (not in the original, X19): outline of the floating camera picture: `circle`, `squircle` or `rectangle`. |
 | Studio | `StudioWebcamPreviewDocked` | `bool` | `true` |  |  |  | **Rebuild addition** (not in the original, X19): keeps the floating camera picture above the Studio pill. |

@@ -364,10 +364,33 @@ fn supports_audio_capture() -> bool {
     class.instance_method(sel!(setCapturesAudio:)).is_some()
 }
 
-/// The content filter of a display with no window excluded: the one with the number `wanted`, else the first (the helper's
+/// The windows in `content` that belong to this process and have one of the `titles`.
+fn own_windows(content: &SCShareableContent, titles: &[String]) -> Retained<NSArray<SCWindow>> {
+    let process = std::process::id().cast_signed();
+    // SAFETY: `windows` is a getter returning an array of the content's windows.
+    let all = unsafe { content.windows() };
+    let is_wanted = |window: &SCWindow| {
+        // SAFETY: getters of a window and of its application.
+        let (title, owner) = unsafe {
+            (
+                window.title(),
+                window.owningApplication().map(|app| app.processID()),
+            )
+        };
+        owner == Some(process) && title.is_some_and(|title| titles.contains(&title.to_string()))
+    };
+    let own: Vec<Retained<SCWindow>> = all.iter().filter(|window| is_wanted(window)).collect();
+    NSArray::from_retained_slice(&own)
+}
+
+/// The content filter of a display without the windows of this app titled as in `hidden`: the one with the number `wanted`, else the first (the helper's
 /// `content.displays.first`).
-pub(super) fn display_filter(wanted: Option<u32>) -> PlatformResult<Retained<SCContentFilter>> {
+pub(super) fn display_filter(
+    wanted: Option<u32>,
+    hidden: &[String],
+) -> PlatformResult<Retained<SCContentFilter>> {
     let (sender, receiver) = mpsc::channel::<Result<Handoff<Retained<SCContentFilter>>, PlatformError>>();
+    let hidden = hidden.to_vec();
     let block = RcBlock::new(move |content: *mut SCShareableContent, error: *mut NSError| {
         // SAFETY: the pointer is the handler's argument: nil or a valid object for the duration of the call.
         let answer = match unsafe { content.as_ref() } {
@@ -385,13 +408,13 @@ pub(super) fn display_filter(wanted: Option<u32>) -> PlatformResult<Retained<SCC
                 // A Mac without a display has nothing to attach the stream to
                 match display {
                     Some(display) => {
-                        let none: Retained<NSArray<SCWindow>> = NSArray::new();
-                        // SAFETY: the filter is built from a display of this content and an empty exclusion list.
+                        let own = own_windows(content, &hidden);
+                        // SAFETY: the filter is built from a display and windows of this content.
                         let filter = unsafe {
                             SCContentFilter::initWithDisplay_excludingWindows(
                                 SCContentFilter::alloc(),
                                 &display,
-                                &none,
+                                &own,
                             )
                         };
                         Ok(Handoff(filter))
@@ -411,7 +434,8 @@ pub(super) fn display_filter(wanted: Option<u32>) -> PlatformResult<Retained<SCC
     // SAFETY: the block lives until the call returns and ScreenCaptureKit copies it if it keeps it.
     unsafe {
         SCShareableContent::getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler(
-            false, true, &block,
+            // Also the windows that are off the screen now: one of them may come back while the stream runs
+            false, false, &block,
         );
     }
     // The answer of the callback, or nothing within the deadline
@@ -470,7 +494,7 @@ impl SystemAudio for MacPlatform {
             return Err(PlatformError::Unsupported("record.systemAudio"));
         }
         // 3. The display to attach to, then the stream with the sink as delegate and as audio and screen output
-        let filter = display_filter(None)?;
+        let filter = display_filter(None, &[])?;
         let shared = Arc::new(Shared::new());
         let sink = AudioSink::new(shared.clone());
         let delegate = ProtocolObject::from_ref(&*sink);

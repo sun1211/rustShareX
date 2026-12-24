@@ -5,6 +5,7 @@
 use egui::{Rect, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use serde_json::json;
 use sx_contracts::os::Os;
 use sx_feature_studio::STUDIO_EN;
 use sx_feature_studio::hud_model::{Hud, HudInput, Popover};
@@ -322,12 +323,28 @@ fn a_popover_fits_into_the_window() {
     for (button, last) in [
         ("s-stu-01-audio", "s-stu-01-mic-refresh"),
         ("s-stu-01-camera", "s-stu-01-preview-rectangle"),
-        ("s-stu-01-countdown", "s-stu-01-countdown-10"),
+        ("s-stu-01-countdown", "s-stu-01-hide-pill"),
     ] {
         let mut h = pill(input.clone());
         click(&mut h, button);
         let bottom = h.get_by(|n| n.author_id() == Some(last)).rect().bottom();
         let window = h.ctx.content_rect().bottom();
         assert!(bottom < window, "{last} ends at {bottom} of {window}");
+    }
+}
+
+/// "Hide this bar from recordings" stands with the countdown, on as the settings say, and a press asks for the other value.
+/// Covers: [F-RL-REC-09][S-STU-01]
+#[test]
+fn the_pill_can_stay_in_the_recording() {
+    // As the settings say
+    for on in [true, false] {
+        let mut h = pill(HudInput {
+            hides_pill: on,
+            ..HudInput::default()
+        });
+        click(&mut h, "s-stu-01-countdown");
+        click(&mut h, "s-stu-01-hide-pill");
+        assert_eq!(h.state().asked, [HudAction::Preview("StudioHideHud", json!(!on))]);
     }
 }

@@ -574,9 +574,14 @@ impl Recorder {
         let area = self.lock().live_rect.unwrap_or(plan.rect);
         let services = (Arc::clone(&studio.setup.time), stop.clone());
         // FFmpeg's own device records then
-        ScreenFeed::open(&**streamer, self.runner.as_ref(), area, services)
-            .inspect_err(|error| tracing::warn!("the OS does not deliver the screen: {error}"))
-            .ok()
+        ScreenFeed::open(
+            &**streamer,
+            self.runner.as_ref(),
+            (area, &studio.setup.hidden),
+            services,
+        )
+        .inspect_err(|error| tracing::warn!("the OS does not deliver the screen: {error}"))
+        .ok()
     }
 
     /// The start delay: one announced second at a time. A start command skips the rest, a restart counts again, an abort
@@ -758,6 +763,10 @@ impl Recorder {
                 break;
             }
             own_screen = feed.is_some();
+            // The device of FFmpeg cannot leave a window out
+            if let Some(studio) = studio.as_mut().filter(|_| !own_screen) {
+                studio.records_with_device();
+            }
             // The arguments differ per segment
             let screen = feed.as_ref().map(ScreenFeed::input);
             let parts = (studio.as_ref(), lead);

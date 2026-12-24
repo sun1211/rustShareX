@@ -398,6 +398,15 @@ Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo bui
   and that a picture can be stamped with the next refresh of the display. My first pointer test proved nothing, because the pointer was not on
   the display; it now puts the pointer into the area, and the fault turns it red.
 
+- **U-06 hide the pill from recordings (macOS).** The stream of the OS is asked to leave out the pill with its popovers and countdown, and the
+  camera preview. Real run with the pill inside the recorded area (`logs/U-06-run/compare.png`: screen left, video right; above on, below
+  off): on = 0 foreign pixels in every tenth picture, off = the pill is there. The switch stands with the countdown and is on by default, as in
+  Recordly (`DashboardSettings.tsx:267`). **Other than the card says:** there is no `set_capture_excluded` on the windows, because macOS 27.3
+  ignores that flag (`logs/U-06-run/exclusion.txt`); the exclusion belongs to the stream, so it ends with it. Where the device of FFmpeg records
+  (Windows, Linux, the fallback) the user reads once per run of the app that the bar cannot be hidden. Not tested: a pill that is closed and
+  opened again while a recording runs.
+- **I-01 sync is complete.** Two runs, 24 clicks, with a pause and with a countdown: worst 14.6 and 12.4 ms of 33.3 (`logs/I-01-run/`).
+
 ## Owner sign-off (C-03)
 
 Waiting for a written yes.

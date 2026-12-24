@@ -248,7 +248,7 @@ impl ScreenStreamer for MacPlatform {
         if size.0 == 0 || size.1 == 0 {
             return Err(PlatformError::Invalid("the area is empty".to_owned()));
         }
-        let filter = display_filter(Some(screen.cg_id))?;
+        let filter = display_filter(Some(screen.cg_id), &request.hidden)?;
         let shared = Arc::new(Shared::default());
         let sink = ScreenSink::new(Arc::clone(&shared), size);
         // SAFETY: the filter and the configuration are valid; the delegate is kept alive by the stream below.

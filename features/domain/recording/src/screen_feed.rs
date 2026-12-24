@@ -47,12 +47,13 @@ impl ScreenFeed {
     pub fn open(
         streamer: &dyn ScreenStreamer,
         runner: &dyn ProcessRunner,
-        area: Rect<Physical>,
+        (area, hidden): (Rect<Physical>, &[String]),
         (time, stop): (Arc<dyn Clock>, CancelToken),
     ) -> PlatformResult<Self> {
         let request = ScreenStreamRequest {
             area,
             fps: STUDIO_FPS,
+            hidden: hidden.to_vec(),
         };
         let mut stream = streamer.start(&request)?;
         let last = stream.next(FIRST_PICTURE)?.ok_or(PlatformError::TimedOut)?;
