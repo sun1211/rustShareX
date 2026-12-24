@@ -329,3 +329,16 @@ Suites and numbers: `apps/desktop/tests/e2e/E2E-REPORT.md` and the last section 
 - I marked U-17, U-28 and U-34 DONE while parts were missing. They were set back to PARTIAL, then built and run.
 - I blamed macOS for blank pictures of a covered window without proof. Cause: the app skips drawing while its window is covered, as intended,
   and my picture command does not work for this kind of window. The window fills itself when it is uncovered.
+
+## NOT VERIFIED (what the owner has to run)
+
+Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo build --release -p sharex-desktop`
+
+| Card | What | How |
+|---|---|---|
+| U-01 | a picture of the open tray menu | start the app, open the tray menu: the Studio entry is there |
+| U-09 | a whole recording with a real camera | start a Studio recording with the camera on, record 10 s, stop: the bubble in the editor shows you, in time with the sound |
+| U-11 | the macOS dialog for seeing clicks | on a Mac or user where the app has no Accessibility permission: start a Studio recording |
+| U-02 | pointer shapes on Windows and Linux X11 | on that system: `cargo test --workspace`, then a Studio recording over a text field and a link |
+| all | Studio on Windows and Linux | on that system: `cargo xtask ci`, then `cargo xtask e2e` |
+| U-39 | the real close button of the window with unsaved changes | change something in the editor, press the red button: the app asks |
