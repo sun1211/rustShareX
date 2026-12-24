@@ -1,0 +1,3 @@
+real run, area 560x340 on the pattern window, no countdown, e2e build of fb721573
+frame window: X 97, Y 957, 566x346 (area starts at 100, 960); before the fix Y was 1211
+pictures with a dashed row (dash.py): 0 of 107; before the fix 332 of 332
