@@ -1,0 +1,3 @@
+one zoom added, not saved: [(1000, 1501)]
+close button: pressed true
+the app asks: ['Save', "Don't Save", 'Cancel'] | window still there: True

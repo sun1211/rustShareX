@@ -1,0 +1,24 @@
+cargo xtask ci at b3d49498, all steps before the E2E suites:
+$ cargo fmt --all -- --check
+$ cargo clippy --workspace --all-targets -- -D warnings
+xtask orig-check: ok (6f1119d1:docs/reseach/shareX_old = f40d43e760a10967eddce19db2e0e79b0cc0bd23)
+xtask layers: ok (85 scanned)
+xtask boundaries: ok (85 scanned)
+xtask contracts: ok (33 scanned)
+xtask duplicates: ok (1 scanned)
+xtask comments: ok (2280 files, 0 baseline exceptions)
+xtask ui-rule: ok (315 files)
+xtask settings-readers: ok (261 paths, 1467 files, 6 allowed)
+xtask resource-rules: ok (2237 files; no-file-uri 0 (0 allowed, enforce), no-bare-repaint 0 (0 allowed, enforce), no-stored-context 0 (0 allowed, enforce), idle
+xtask i18n: ok (2 crate(s), 56 key(s))
+trace (enforce, unit): 852 ids checked, 0 with gaps
+xtask status: up to date
+xtask fixtures: ok (402 files, 70 rows)
+xtask fixtures --check-oracle: ok (320 files, 39 rows)
+$ cargo clippy -p sharex-desktop --all-targets --features e2e -- -D warnings
+$ cargo test -p sharex-desktop --features e2e --lib --test control --test startup
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.02s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+stopped inside the E2E suites; those ran in full before (checkpoint-C.txt)
+sx-control in a normal build: 0

@@ -74,8 +74,8 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | I-06 | GIF export + upload | RL-EX-03/06 | U-42, I-02 | e2e studio_export | DONE | 1 | — | — | logs/I-06-* | — |
 | N-01 | sound in the preview | RL-LK-14 | U-31 | platform (new sound output), studio | NEW | 0 | — | `SoundPlayer` can start a sound but not stop or seek; plan card U-31 asks for this row | logs/U-31-* | owner: build it? |
 | C-01 | re-run gap check | §6 | I-01..I-06 | GAPS.md | DONE | 1 | — | all rows checked again; five wait for D7, D11 or N-01 | GAPS.md 6.4, logs/gaps | C-02 |
-| C-02 | gates, trace, report, NOT VERIFIED | D2 | C-01 | REPORT.md, E2E-REPORT | NOT STARTED | 0 | — | — | — | |
-| C-03 | owner sign-off | R14 | C-02 | REPORT.md | NOT STARTED | 0 | — | — | — | |
+| C-02 | gates, trace, report, NOT VERIFIED | D2 | C-01 | REPORT.md, E2E-REPORT | PARTIAL | 1 | ci not green | 12 E2E tests and one OCR test were red before v8 too | REPORT.md closing checks, logs/checkpoint-C*.txt, C-02-gates.txt | owner: fix the old red tests in another plan? |
+| C-03 | owner sign-off | R14 | C-02 | REPORT.md | BLOCKED-BY | 0 | — | needs the written yes of the owner | REPORT.md | owner |
 
 ### 11.1 Checkpoint 0
 

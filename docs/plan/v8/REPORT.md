@@ -284,7 +284,8 @@ Suites and numbers: `apps/desktop/tests/e2e/E2E-REPORT.md` and the last section 
 - **U-38 caption styles and files.** Run: three cues, the caption in the picture, `.srt` and `.vtt` beside the MP4 with the right times. Different:
   round corners instead of "squircle", the font of the system only.
 - **U-39 project files.** Closing asks for a project without a name or with changes; Open and Quit ask for changes only, as the plan says.
-  Assumed: projects go to `StudioProjects` in the personal folder. Run: I-05.
+  Assumed: projects go to `StudioProjects` in the personal folder. Run: I-05. Run: the real close button with a zoom not saved: the app asks Save,
+  Don't Save or Cancel and the window stays (`logs/U-39-run/close-button.txt`).
 - **U-40, U-43 recent projects and Home.** Run: Home with three projects in two folders, a click opens one. Run: the menu names the last projects,
   newest first. **Found by the run and fixed:** the cards ran down like stairs; menus were 600 px wide and
   showed `CmdOrCtrl`. Both tests failed first. Assumed: "created" uses the last change, the file layer has no time of creation.
@@ -344,4 +345,23 @@ Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo bui
 | U-11 | the macOS dialog for seeing clicks | on a Mac or user where the app has no Accessibility permission: start a Studio recording |
 | U-02 | pointer shapes on Windows and Linux X11 | on that system: `cargo test --workspace`, then a Studio recording over a text field and a link |
 | all | Studio on Windows and Linux | on that system: `cargo xtask ci`, then `cargo xtask e2e` |
-| U-39 | the real close button of the window with unsaved changes | change something in the editor, press the red button: the app asks |
+
+## Closing checks (C-02, 2026-12-25)
+
+| Check | Result | Evidence |
+|---|---|---|
+| every gate of `cargo xtask ci` before the E2E suites | green | `logs/C-02-gates.txt` |
+| no test channel in a normal build | green | same file |
+| `cargo test --workspace` | 5795 passed, 1 failed, 10 ignored (before v8: 5493, 0, 8) | below |
+| all 147 E2E suites | 1105 passed, 12 failed, 14 ignored (before v8: 1119, 12, 14) | `logs/checkpoint-C.txt` |
+| trace of the v8 cards | no gap except U-06, U-45, U-46, U-47 (stuck or blocked) | `cargo xtask trace --card <id>` |
+
+- **`cargo xtask ci` as a whole is not green**, and was not before v8.
+- The 12 red E2E tests are red with the same messages on the code before v8, on the same display (`logs/checkpoint-C-control.txt`).
+- The red workspace test is `select_region_recognizes_again_and_cancel_changes_nothing` (OCR window). It fails now and then: 5 of 30 runs before v8,
+  3 of 30 on v8. v8 does not touch that crate. Not fixed, it is not part of this plan.
+- After the E2E run started (`05237984`) only tests, reference pictures and documents changed.
+
+## Owner sign-off (C-03)
+
+Waiting for a written yes.
