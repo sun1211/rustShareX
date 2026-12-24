@@ -32,6 +32,8 @@ ffmpeg -y -f lavfi -i "testsrc2=size=1920x1080:rate=30:duration=10" -c:v libx264
 |---|---|
 | `clicks.cursor.json` | telemetry version 2: a move every 33 ms for 10 s; presses at 1000, 1200, 4000 and 8000 ms (released 80 ms later); `manual-zoom` at 6000 ms; a pause of 2000 ms at recording time 5000 ms (paused time is not recording time, so it shows only as a jump of the pointer) |
 | `project-v1.sxstudio` | a full project: two clips (the second at 2x), a zoom, a text, a caption, a webcam |
+| `project-v2.recordly` | a Recordly project, written by hand from the fields of the spec: old webcam `corner` and `size`, a picture inside the file, `file://` paths, undo steps |
+| `project-v2-imported.sxstudio` | what the import must make of it, written by hand |
 | `project-gaps-legacy.json` | an old project whose clips have gaps on the timeline |
 | `session.recordly-like.json` | a session manifest of a window recording |
 

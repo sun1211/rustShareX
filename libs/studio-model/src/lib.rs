@@ -14,6 +14,7 @@ mod cursor;
 mod export_prefs;
 mod frame;
 mod history;
+mod import_recordly;
 mod mapping;
 mod motion_presets;
 mod placing;

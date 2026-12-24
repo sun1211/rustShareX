@@ -1,0 +1,6 @@
+opened {'status': 'ready', 'name': None, 'durationMs': 6000}
+blocks [('clip', 0, 4000), ('clip', 4000, 6000), ('zoom', 500, 2500), ('speed', 3000, 4000), ('annotation', 1000, 3000), ('annotation', 2000, 5000), ('caption', 0, 500), ('audio', 0, 5000)]
+picture U-45-run/imported.png 274586 bytes
+saved ['editor', 'projectId', 'sourceDurationMs', 'version', 'videoPath'] | the file of Recordly a10767e54f2b0228 -> a10767e54f2b0228
+export {'resolution': 'original'} -> done 7.9 s
+ffprobe trip.mp4 | codec_name=h264|codec_type=video|width=1024|height=576|r_frame_rate=30/1|nb_frames=170 | codec_name=aac|codec_type=audio|r_frame_rate=0/0|nb_frames=267 | duration=5.667000

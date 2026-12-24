@@ -236,6 +236,35 @@ fn each_kind_of_file_opens_where_it_belongs() {
     }
 }
 
+/// U-45: a Recordly project opens with its edits, the picture inside it becomes a file, and saving asks for a new name: the file of
+/// Recordly is never written. Covers: [F-RL-AP-10]
+#[test]
+fn a_recordly_project_opens_and_stays_as_it_is() {
+    // Nothing to test without FFmpeg
+    let Some(mut r) = rig("recordly") else { return };
+    let text = std::fs::read_to_string(fixture("project-v2.recordly")).unwrap();
+    let path = r.folder.join("trip.recordly");
+    std::fs::write(&path, text.replace("screen-720p30-10s.mkv", "take.mkv")).unwrap();
+    let before = std::fs::read(&path).unwrap();
+    r.dialogs.answer_open(vec![path.clone()]);
+    r.run("studio.open_dialog", json!({}));
+    let state = r.state();
+    assert_eq!(
+        (state.status, state.file.path.clone()),
+        (StudioStatus::Ready, None)
+    );
+    assert_eq!(state.name, "trip");
+    let editor = state.project.unwrap().editor.clone();
+    assert_eq!((editor.clips.len(), editor.zooms.len()), (2, 1));
+    // The picture is a file now, with the bytes of the project
+    let picture = std::fs::read(&editor.annotations[1].content).unwrap();
+    assert!(picture.starts_with(b"\x89PNG"));
+    r.split(1000);
+    let saved = r.name_it("trip.sxstudio");
+    assert_eq!(clip_count(&saved), 3);
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+}
+
 /// A project gets its name once and is then saved by itself, 300 ms after a change; opened again it is as it was, also with its steps.
 /// The recording beside it is named without its folder. Covers: [F-RL-AP-02]
 #[test]

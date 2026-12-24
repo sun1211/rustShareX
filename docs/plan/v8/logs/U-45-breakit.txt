@@ -1,0 +1,8 @@
+--- libs/studio-model/src/project.rs: '"trimRegions"),' -> '"removed"),'
+thread 'removed_parts_become_clips' (36246013) panicked at libs/studio-model/tests/import_recordly.rs:65:55:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p sx-studio-model --test import_recordly`
+--- features/domain/studio/src/files.rs: 'one.content.starts_with("data:")' -> 'one.content.starts_with("none:")'
+thread 'a_recordly_project_opens_and_stays_as_it_is' (36250646) panicked at features/domain/studio/tests/project_file.rs:260:65:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.07s
+error: test failed, to rerun pass `-p sx-feature-studio --test project_file`

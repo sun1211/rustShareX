@@ -38,3 +38,10 @@ The owner's words: "For all question yes". Read as:
 | Q-QHD, D17, Q-U06 | as recommended: the source; multiply; solved by D11 | nothing to change |
 
 Not a sign-off of C-03: that was not one of the questions.
+
+## Q-IMPORT-SOUND (2026-12-25, U-45)
+
+Recordly on macOS and Windows keeps the sound of the recording in files beside the video (`<name>.system.m4a`, `<name>.mic.m4a`, on Windows
+`.wav`); the card maps only the fields of the project. An imported project of such a recording is therefore silent unless the video itself has
+sound. Recommended: at import, join video and sounds without a new encoding into one file `<name>.mkv` beside the project (the Studio's own
+format), so that clips cut the sound too. Not built, because the card does not ask for it.

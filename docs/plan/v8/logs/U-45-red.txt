@@ -1,0 +1,106 @@
+   Compiling sx-studio-model v0.0.0 (/Users/tam/sharex-v8/libs/studio-model)
+   Compiling sx-studio-motion v0.0.0 (/Users/tam/sharex-v8/libs/studio-motion)
+   Compiling sx-studio-scene v0.0.0 (/Users/tam/sharex-v8/libs/studio-scene)
+   Compiling sx-feature-studio v0.0.0 (/Users/tam/sharex-v8/features/domain/studio)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.05s
+     Running tests/project_file.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/a369e35ed5cb4564/out/project_file-a369e35ed5cb4564)
+
+running 1 test
+test a_recordly_project_opens_and_stays_as_it_is ... FAILED
+
+failures:
+
+---- a_recordly_project_opens_and_stays_as_it_is stdout ----
+
+thread 'a_recordly_project_opens_and_stays_as_it_is' (36194794) panicked at features/domain/studio/tests/project_file.rs:252:5:
+assertion `left == right` failed
+  left: (Failed("studio-failed-video"), None)
+ right: (Ready, None)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_recordly_project_opens_and_stays_as_it_is
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.06s
+
+error: test failed, to rerun pass `-p sx-feature-studio --test project_file`
+     Running tests/import_recordly.rs (/Users/tam/sharex-v8-target/debug/build/sx-studio-model/29b7c539b6595392/out/import_recordly-29b7c539b6595392)
+
+running 2 tests
+test what_only_recordly_has_gets_the_default ... FAILED
+test a_recordly_project_becomes_one_of_ours ... FAILED
+
+failures:
+
+---- what_only_recordly_has_gets_the_default stdout ----
+
+thread 'what_only_recordly_has_gets_the_default' (36194802) panicked at libs/studio-model/tests/import_recordly.rs:72:9:
+assertion `left == right` failed: /wallpapers/tahoe-light.jpg
+  left: "/wallpapers/tahoe-light.jpg"
+ right: "linear-gradient(135deg, #1E3A8A, #9333EA)"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_recordly_project_becomes_one_of_ours stdout ----
+
+thread 'a_recordly_project_becomes_one_of_ours' (36194801) panicked at libs/studio-model/tests/import_recordly.rs:44:5:
+assertion `left == right` failed
+  left: Some(Object {"future": Array [], "past": Array [Object {"editor": Object {}}], "version": Number(1)})
+ right: None
+
+
+failures:
+    a_recordly_project_becomes_one_of_ours
+    what_only_recordly_has_gets_the_default
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sx-studio-model --test import_recordly`
+error: 2 targets failed:
+    `-p sx-feature-studio --test project_file`
+    `-p sx-studio-model --test import_recordly`
+   Compiling sx-studio-model v0.0.0 (/Users/tam/sharex-v8/libs/studio-model)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.97s
+     Running tests/import_recordly.rs (/Users/tam/sharex-v8-target/debug/build/sx-studio-model/6faf0880bdd1c0a1/out/import_recordly-6faf0880bdd1c0a1)
+
+running 4 tests
+test removed_parts_become_clips ... ok
+test only_a_file_without_a_recording_is_refused ... FAILED
+test what_only_recordly_has_gets_the_default ... FAILED
+test a_recordly_project_becomes_one_of_ours ... FAILED
+
+failures:
+
+---- only_a_file_without_a_recording_is_refused stdout ----
+
+thread 'only_a_file_without_a_recording_is_refused' (36195462) panicked at libs/studio-model/tests/import_recordly.rs:86:5:
+assertion `left == right` failed
+  left: "file:///C:/My%20Videos/a.mp4"
+ right: "C:/My Videos/a.mp4"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- what_only_recordly_has_gets_the_default stdout ----
+
+thread 'what_only_recordly_has_gets_the_default' (36195464) panicked at libs/studio-model/tests/import_recordly.rs:72:9:
+assertion `left == right` failed: /wallpapers/tahoe-light.jpg
+  left: "/wallpapers/tahoe-light.jpg"
+ right: "linear-gradient(135deg, #1E3A8A, #9333EA)"
+
+---- a_recordly_project_becomes_one_of_ours stdout ----
+
+thread 'a_recordly_project_becomes_one_of_ours' (36195461) panicked at libs/studio-model/tests/import_recordly.rs:44:5:
+assertion `left == right` failed
+  left: Some(Object {"future": Array [], "past": Array [Object {"editor": Object {}}], "version": Number(1)})
+ right: None
+
+
+failures:
+    a_recordly_project_becomes_one_of_ours
+    only_a_file_without_a_recording_is_refused
+    what_only_recordly_has_gets_the_default
+
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sx-studio-model --test import_recordly`
+error: 1 target failed:
+    `-p sx-studio-model --test import_recordly`

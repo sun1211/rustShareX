@@ -63,7 +63,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | U-42 | GIF export + optimize | RL-EX-03 | K-09, U-41 | ffmpeg, studio | DONE | 1 | — | — | logs/U-42-* | — |
 | U-43 | Home dashboard | RL-AP-04 | U-39, U-40 | studio | DONE | 1 | — | — | logs/U-43-* | — |
 | U-44 | clips library | RL-AP-05 | U-20, U-43 | studio | DONE | 1 | — | — | logs/U-44-* | — |
-| U-45 | import .recordly | RL-AP-10 | D12, K-03 | studio-model | NOT STARTED | 0 | — | owner decision | — | ask D12 |
+| U-45 | import .recordly | RL-AP-10 | D12, K-03 | studio-model | DONE | 1 | — | import + save + export in the running app; the .recordly file is unchanged; both break-its red | logs/U-45-red.txt, U-45-breakit.txt, U-45-run | — |
 | U-46 | native capture backends | RL-REC-16 | D11, K-04 | platform, recording | BLOCKED-BY D11 | 0 | — | owner decision | — | ask D11 |
 | U-47 | Wayland portal capture | RL-REC-17 | D11, K-04 | platform | BLOCKED-BY D11 | 0 | — | owner decision | — | ask D11 |
 | I-01 | telemetry ↔ video sync (real) | RL-REC-02/03/04 | U-01, U-05, U-07, K-04 | xtask, E2E-REPORT | PARTIAL | 1 | 2 of 24 clicks over the limit in one of two runs | the real pointer can be in the video (K-04, D11) | logs/I-01-* | ask D11 |

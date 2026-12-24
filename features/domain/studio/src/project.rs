@@ -6,7 +6,7 @@ use crate::commands::{NoParams, StudioEnv, StudioState, StudioStatus, chosen_ffm
 use crate::files::{FileUse, length_of};
 use crate::hub::StudioHub;
 use crate::library::{keep_picture, plan_picture, remember};
-use crate::open::{PROJECT, display_name, is_project};
+use crate::open::{PROJECT, RECORDLY, display_name, is_project};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -520,12 +520,12 @@ impl Command for OpenDialog {
             return Ok(());
         };
         let projects = ctx.read::<StudioEnv>()?.projects.clone();
-        let own = PROJECT.trim_start_matches('.').to_owned();
+        let own = [PROJECT, RECORDLY].map(|end| end.trim_start_matches('.').to_owned());
         let videos = FileUse::Webcam.extensions().iter().map(|one| (*one).to_owned());
         let options = FileDialogOptions {
             title: TITLE.to_owned(),
             directory: projects,
-            extensions: [own].into_iter().chain(videos).collect(),
+            extensions: own.into_iter().chain(videos).collect(),
             file_name: None,
         };
         ctx.effect(Effect {

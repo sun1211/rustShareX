@@ -14,13 +14,14 @@ use sx_contracts::shared::app_config_view::AppConfigView;
 use sx_ffmpeg::parse::media::parse_media_info;
 use sx_kernel::effects::Effect;
 use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
+use sx_native_message::{ImageFormat as Inside, decode_image_data_url};
 use sx_platform::capture::WallpaperReader;
 use sx_platform::dialogs::FileDialogOptions;
 use sx_platform::fs::FileSystem;
 use sx_platform::process::{ProcessRunner, SpawnRequest};
-use sx_studio_model::{AnnotationKind, Wallpaper};
+use sx_studio_model::{Annotation, AnnotationKind, Wallpaper};
 
-/// The folder in the personal folder with the desktop pictures that projects use.
+/// The folder in the personal folder with the pictures that projects use: those of the desktop and of imported projects.
 const WALLPAPERS: &str = "StudioWallpapers";
 
 /// What a file is for.
@@ -234,16 +235,55 @@ fn extension_of(format: ImageFormat) -> &'static str {
 /// picture is kept once.
 fn keep_wallpaper(fs: &dyn FileSystem, reader: &dyn WallpaperReader, folder: &Path) -> Option<PathBuf> {
     let image = reader.read().ok()??.image;
-    let digest = Sha256::digest(&image.bytes);
+    keep_picture(fs, &image.bytes, extension_of(image.format), folder)
+}
+
+/// Writes a picture into `folder` under the name of its content; a second time it is there already.
+fn keep_picture(fs: &dyn FileSystem, bytes: &[u8], ending: &str, folder: &Path) -> Option<PathBuf> {
+    let digest = Sha256::digest(bytes);
     let name: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
-    let path = folder.join(format!("{name}.{}", extension_of(image.format)));
+    let path = folder.join(format!("{name}.{ending}"));
     // There from before
     if fs.stat(&path).is_ok() {
         return Some(path);
     }
     fs.create_dir_all(folder).ok()?;
-    fs.write_atomic(&path, &image.bytes, false).ok()?;
+    fs.write_atomic(&path, bytes, false).ok()?;
     Some(path)
+}
+
+/// The ending for a picture that was inside a project.
+fn ending_inside(format: Inside) -> &'static str {
+    // One ending each
+    match format {
+        Inside::Png => "png",
+        Inside::Jpeg => "jpg",
+        Inside::Gif => "gif",
+        Inside::Bmp => "bmp",
+        Inside::Webp => "webp",
+        Inside::Tiff => "tiff",
+    }
+}
+
+/// Writes the pictures that an imported project carries inside itself into files beside the folder `projects`. One that cannot be read
+/// leaves an empty block, for which the user can choose a file.
+pub(crate) fn unpack_pictures(fs: &dyn FileSystem, projects: Option<&Path>, annotations: &mut [Annotation]) {
+    let inside =
+        |one: &&mut Annotation| one.kind == AnnotationKind::Image && one.content.starts_with("data:");
+    // Pictures that are files already stay
+    for annotation in annotations.iter_mut().filter(inside) {
+        let path = decode_image_data_url(&annotation.content)
+            .zip(projects)
+            .and_then(|(image, projects)| {
+                keep_picture(
+                    fs,
+                    &image.bytes,
+                    ending_inside(image.format),
+                    &projects.with_file_name(WALLPAPERS),
+                )
+            });
+        annotation.content = path.unwrap_or_default().to_string_lossy().into_owned();
+    }
 }
 
 /// Puts the picture of the desktop behind the recording.

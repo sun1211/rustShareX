@@ -7521,6 +7521,7 @@ dependencies = [
  "sx-geometry",
  "sx-hotkeys-model",
  "sx-kernel",
+ "sx-native-message",
  "sx-pipeline-plan",
  "sx-platform",
  "sx-raster",
@@ -7992,6 +7993,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sx-cursor-telemetry",
+ "sx-http-codec",
  "thiserror 2.0.21",
 ]
 

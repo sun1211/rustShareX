@@ -374,6 +374,10 @@ Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo bui
 - **N-03 longer suggested zooms.** A suggested zoom lasts at least as long as its way in and its way out together (2.54 s with the usual
   settings); where clicks are close it takes the room there is and the camera glides from one to the next. Exported and measured: 1.76, 1.81 and
   1.79 of 1.8 at the three clicks (`logs/N-03-run/`). The model test failed first (`logs/N-03-red.txt`).
+- **U-45 import of `.recordly`.** Open → a Recordly project: clips, zooms, speeds, texts, pictures, sounds, captions, webcam and look arrive
+  (`logs/U-45-run/imported.png`). A picture inside the file becomes a file in `StudioWallpapers`. Save asks for a new name; the file of Recordly
+  kept its hash. Not taken over: undo steps, the wallpapers and cursors that belong to Recordly (the default is used). Only the hand-written
+  fixture was tried, no file written by Recordly itself (NOT VERIFIED). Open: Q-IMPORT-SOUND.
 
 ## Owner sign-off (C-03)
 

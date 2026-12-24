@@ -9,6 +9,8 @@ use sx_studio_model::{Editor, Project, SessionManifest, Trim};
 const SESSION: &str = ".session.json";
 /// The end of a project file's name (ADR 0025).
 pub const PROJECT: &str = ".sxstudio";
+/// The end of the name of a Recordly project; it is only read (RL-AP-10).
+pub const RECORDLY: &str = ".recordly";
 
 /// The name shown for `path`: the file name without its ending.
 pub fn display_name(path: &str) -> String {
@@ -96,6 +98,13 @@ pub fn read_project(fs: &dyn FileSystem, path: &str) -> Option<Project> {
         let mut project = Project::from_json(&text()?).ok()?;
         project.video_path = beside(path, &project.video_path);
         // The path of its video is absolute now
+        return Some(project);
+    }
+    // One of Recordly brings its edits too, but it is not a file to save into
+    if path.ends_with(RECORDLY) {
+        let mut project = Project::from_recordly(&text()?).ok()?;
+        project.video_path = beside(path, &project.video_path);
+        // Its length is not in the file
         return Some(project);
     }
     // A new recording starts with the frame that suits what was recorded

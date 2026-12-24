@@ -1,6 +1,7 @@
 //! The commands of the Studio editor (plan v8 K-08).
 
 use crate::export_choices::ChoiceStore;
+use crate::files::unpack_pictures;
 use crate::hub::{CropOf, StudioHub};
 use crate::insert::Combined;
 use crate::jobs::{ExportShared, ExportStatus};
@@ -267,6 +268,11 @@ impl StudioEnv {
     fn read(&self, path: &str, chosen: Option<&str>, auto_zoom: bool) -> Opened {
         let mut project =
             read_project(&*self.hub.fs, path).ok_or(StudioStatus::Failed("studio-failed-read"))?;
+        unpack_pictures(
+            &*self.hub.fs,
+            self.projects.as_deref(),
+            &mut project.editor.annotations,
+        );
         let ffmpeg = (self.hub.ffmpeg)(chosen).ok_or(StudioStatus::Failed("studio-failed-ffmpeg"))?;
         let opened = self.hub.open(&ffmpeg, &mut project);
         let duration = opened.map_err(|_| self.why_not(path, &project.video_path))?;
