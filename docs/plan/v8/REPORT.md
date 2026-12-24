@@ -93,3 +93,18 @@ green on it (see above).
   keeps the whole output in memory). Its two tests run only with `--all-features` of `sx-platform`.
 - **Assumed:** 64 cached frames as the plan says: up to 132 MB at 960x540 and 530 MB at 1080p; only seeks fill it.
 - **Open:** the tests print `skipped` and pass on a machine without FFmpeg; Windows kill by `taskkill` was not run (no Windows machine).
+
+## K-06 · Per-side padding and background blur
+
+- **Tested:** five goldens written by the renderer before the change (one per background type, uneven sizes, smart padding, 16:9) match
+  without a single different byte; padding 3/5/7/11 puts the picture at (3, 5) in a 50x46 output; blur 10 changes more than 5000 of the
+  6000 background pixels and none inside the card. With the blur also on the content that test is red (`logs/K-06-breakit.txt`).
+- **Real run:** the Background panel of the image editor looks the same before and after (`logs/K-06-run/`). E2E `cov_e_editor_panels` 11
+  and `editor_background` 2 passed, the baseline counts.
+- **Assumed:** the blur value is the standard deviation in pixels; the "linked" flag stays in the Studio project, here no per-side value
+  means linked. The goldens are from macOS; another system may differ in the last bit.
+
+## Mistake while preparing K-04
+
+- To measure FFmpeg's delay I opened avfoundation device 0, which on this Mac is the USB camera and not the screen. The camera ran four
+  times for about 4 seconds. The runs wrote one scratch file, which was not viewed and is deleted. Devices are now chosen by name.

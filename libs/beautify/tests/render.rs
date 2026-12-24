@@ -3,9 +3,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use sx_beautify::{
-    BackgroundSources, BackgroundType, BeautifyOptions, ThumbnailSettings, WallpaperLayout, WatermarkOptions,
-    WatermarkPosition, WatermarkResources, WatermarkType, apply_watermark, beautify_image, create_thumbnail,
-    plan_beautify,
+    BackgroundSources, BackgroundType, BeautifyOptions, Thickness, ThumbnailSettings, WallpaperLayout,
+    WatermarkOptions, WatermarkPosition, WatermarkResources, WatermarkType, apply_watermark, beautify_image,
+    create_thumbnail, plan_beautify,
 };
 use sx_raster::{RasterError, RgbaImage, Typeface};
 use sx_test_support::images::{Rgba as GoldenRgba, Tolerance};
@@ -218,6 +218,118 @@ fn beautify_matches_its_golden() {
     let out = beautify_image(&picture(), &o, &BackgroundSources::default()).unwrap();
     let golden = GoldenRgba::new(out.width(), out.height(), out.data().to_vec()).unwrap();
     sx_test_support::assert_golden!("beautify/gradient_card_shadow", &golden, Tolerance::FLOAT);
+}
+
+/// Settings from before per-side padding and background blur: every background type with smart padding, ratio, uneven sizes.
+/// The golden was written by the renderer before plan v8 K-06, so not one byte may differ. Covers: [F-RL-LK-01][F-RL-LK-02]
+#[test]
+fn old_settings_render_the_same_bytes() {
+    let mut data = solid(41, 30, [250, 250, 250, 255]).data().to_vec();
+    // A block of changing colours inside a uniform border, so that smart padding has something to cut
+    for (index, pixel) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let (x, y) = (index % 41, index / 41);
+        // The border stays 5 pixels wide
+        if (5..36).contains(&x) && (5..25).contains(&y) {
+            *pixel = [(x * 6) as u8, (y * 9) as u8, 90, 255];
+        }
+    }
+    let picture = RgbaImage::new(41, 30, data).unwrap();
+    let sources = BackgroundSources {
+        image: Some(picture.clone()),
+        wallpaper: Some((picture.clone(), WallpaperLayout::Tile)),
+    };
+    let kinds = [
+        ("transparent", BackgroundType::Transparent),
+        ("color", BackgroundType::Color),
+        ("gradient", BackgroundType::Gradient),
+        ("image", BackgroundType::Image),
+        ("wallpaper", BackgroundType::Wallpaper),
+    ];
+    // One golden per type
+    for (name, kind) in kinds {
+        let options = options(|o| {
+            o.kind = kind;
+            o.smart_padding = true;
+            o.padding = 7.5;
+            o.output_ratio = "16:9".into();
+        });
+        let out = beautify_image(&picture, &options, &sources).unwrap();
+        let actual = GoldenRgba::new(out.width(), out.height(), out.data().to_vec()).unwrap();
+        sx_test_support::assert_golden!(&format!("beautify/before_k06_{name}"), &actual, Tolerance::EXACT);
+    }
+}
+
+/// U-K06-2. Covers: [F-RL-LK-02]
+#[test]
+fn padding_per_side_moves_the_picture_and_grows_the_card() {
+    let o = options(|o| {
+        o.margin = 0.0;
+        o.rounded_corner = 0.0;
+        o.shadow_radius = 0.0;
+        o.padding_sides = Some(Thickness {
+            left: 3.0,
+            top: 5.0,
+            right: 7.0,
+            bottom: 11.0,
+        });
+    });
+    // The first pixel sets the card colour, so the picture starts with a white one and is red elsewhere
+    let mut data = solid(40, 30, [255, 0, 0, 255]).data().to_vec();
+    data[..4].copy_from_slice(&[255; 4]);
+    let out = beautify_image(
+        &RgbaImage::new(40, 30, data).unwrap(),
+        &o,
+        &BackgroundSources::default(),
+    )
+    .unwrap();
+    // 40 + 3 + 7 by 30 + 5 + 11
+    assert_eq!((out.width(), out.height()), (50, 46));
+    let red = |x, y| px(&out, x, y) == [255, 0, 0, 255];
+    // Just inside each edge of the picture, then just outside
+    assert!(red(4, 5) && red(3, 6) && red(42, 34));
+    assert!(!red(2, 20) && !red(20, 4) && !red(43, 20) && !red(20, 35));
+}
+
+/// U-K06-3. Covers: [F-RL-LK-01]
+#[test]
+fn the_blur_changes_the_background_and_not_the_picture() {
+    // Stripes one pixel wide: any blur turns them grey
+    let stripes: Vec<u8> = (0..40 * 30)
+        // Even columns are black
+        .flat_map(|i| if i % 40 % 2 == 0 { [0, 0, 0, 255] } else { [255; 4] })
+        .collect();
+    let picture = RgbaImage::new(40, 30, stripes).unwrap();
+    let sources = BackgroundSources {
+        image: Some(picture.clone()),
+        wallpaper: None,
+    };
+    let render = |blur: f64| {
+        let o = options(|o| {
+            o.kind = BackgroundType::Image;
+            o.rounded_corner = 0.0;
+            o.shadow_radius = 0.0;
+            o.shadow_color_hex = "#00000000".into();
+            o.background_blur = blur;
+        });
+        beautify_image(&picture, &o, &sources).unwrap()
+    };
+    let (sharp, blurred) = (render(0.0), render(10.0));
+    let mut changed = 0;
+    // The card covers 60x50 pixels from (20, 20)
+    for y in 0..sharp.height() {
+        for x in 0..sharp.width() {
+            let same = px(&sharp, x, y) == px(&blurred, x, y);
+            // Inside the card every pixel stays
+            if (20..80).contains(&x) && (20..70).contains(&y) {
+                assert!(same, "content pixel {x},{y}");
+            }
+            changed += u32::from(!same);
+        }
+    }
+    // 100 x 90 minus the card is 6000 background pixels
+    assert!(changed > 5000, "{changed} background pixels changed");
+    // The blur does not fade the edge of the canvas
+    assert_eq!(px(&blurred, 0, 0)[3], 255);
 }
 
 fn text_options(f: impl FnOnce(&mut WatermarkOptions)) -> WatermarkOptions {

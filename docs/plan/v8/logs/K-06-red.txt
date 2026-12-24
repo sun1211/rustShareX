@@ -1,0 +1,3 @@
+error[E0609]: no field `padding_sides` on type `&mut BeautifyOptions`
+error[E0609]: no field `background_blur` on type `&mut BeautifyOptions`
+error: could not compile `sx-beautify` (test "render") due to 2 previous errors

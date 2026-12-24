@@ -49,6 +49,8 @@ pub struct BeautifyOptions {
     pub margin: f64,
     /// Space between the frame edge and the picture (`BackgroundPadding`).
     pub padding: f64,
+    /// A padding of its own for each side; `None` uses `padding` on all of them. Only the Studio sets it (X19).
+    pub padding_sides: Option<Thickness>,
     /// Crop away the uniform border around the content first (`BackgroundSmartPadding`).
     pub smart_padding: bool,
     /// Frame corner radius (`BackgroundRoundedCorner`).
@@ -65,10 +67,30 @@ pub struct BeautifyOptions {
     pub color_hex: String,
     /// Path of the background picture (the host reads the file).
     pub image_path: String,
+    /// Blur of the layer behind the frame, as the standard deviation in pixels; 0 is off. Only the Studio sets it (X19).
+    pub background_blur: f64,
     /// The editor shadow colour; the frame shadow derives from it.
     pub shadow_color_hex: String,
     /// One of [`OUTPUT_RATIOS`].
     pub output_ratio: String,
+}
+
+impl BeautifyOptions {
+    /// The space between the frame edge and the picture on each side, never negative.
+    pub(crate) fn frame_padding(&self) -> Thickness {
+        let sides = self.padding_sides.unwrap_or(Thickness {
+            left: self.padding,
+            top: self.padding,
+            right: self.padding,
+            bottom: self.padding,
+        });
+        Thickness {
+            left: non_negative(sides.left),
+            top: non_negative(sides.top),
+            right: non_negative(sides.right),
+            bottom: non_negative(sides.bottom),
+        }
+    }
 }
 
 impl Default for BeautifyOptions {
@@ -76,6 +98,7 @@ impl Default for BeautifyOptions {
         Self {
             margin: 80.0,
             padding: 40.0,
+            padding_sides: None,
             smart_padding: true,
             rounded_corner: 20.0,
             shadow_radius: 30.0,
@@ -84,6 +107,7 @@ impl Default for BeautifyOptions {
             gradient_color2_hex: "#FFFF512F".into(),
             color_hex: "#FF222222".into(),
             image_path: String::new(),
+            background_blur: 0.0,
             shadow_color_hex: "#80000000".into(),
             output_ratio: "Auto".into(),
         }
@@ -279,6 +303,7 @@ pub fn beautify_options_from_editor(options: &EditorBackgroundFields, output_rat
     BeautifyOptions {
         margin: non_negative(options.margin),
         padding: non_negative(options.padding),
+        padding_sides: None,
         smart_padding: options.smart_padding,
         rounded_corner: non_negative(options.rounded_corner),
         shadow_radius: non_negative(options.shadow_radius),
@@ -311,6 +336,7 @@ pub fn beautify_options_from_editor(options: &EditorBackgroundFields, output_rat
             },
         )),
         image_path: options.image_path.clone(),
+        background_blur: 0.0,
         shadow_color_hex: options.shadow_color_hex.clone(),
         output_ratio: output_ratio.into(),
     }

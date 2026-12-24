@@ -1,0 +1,47 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test adds_ratio_padding_on_two_sides_only ... ok
+test defaults_are_the_image_editor_options_values ... ok
+test places_the_watermark_on_nine_positions_with_integer_division ... ok
+test reads_colors_types_and_ratios ... ok
+test previews_at_most_1600_px_and_scales_margin_and_text_size ... ok
+test plan_survives_extreme_and_non_finite_options ... ok
+test scales_the_editor_shadow_alpha_by_80_over_128 ... ok
+test lists_the_sixty_gradient_presets_first_sunset_glow ... ok
+test starts_from_the_saved_editor_options ... ok
+test thumbnail_rules_size_name_and_skip ... ok
+test smart_padding_finds_the_content_box_within_a_tolerance_of_30 ... ok
+test smart_padding_tolerance_boundary_and_alpha ... ok
+test plans_the_output_size ... ok
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test option_parsers_match_the_ts_results ... ok
+test thumbnail_rules_match_the_ts_results ... ok
+test output_padding_matches_the_ts_results ... ok
+test tile_sizes_and_downscales_match_the_ts_results ... ok
+test smart_padding_and_layouts_match_the_ts_results ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test padding_per_side_moves_the_picture_and_grows_the_card ... ok
+test refuses_an_empty_picture_and_an_output_too_large_to_allocate ... ok
+test rounds_the_card_corners_and_fills_with_the_top_left_colour ... ok
+test draws_a_transparent_background_card_picture_and_shadow ... ok
+test fills_a_flat_colour_or_a_diagonal_gradient ... ok
+test thumbnail_of_the_same_size_is_a_flattened_copy ... ok
+test draws_an_image_watermark_scaled_faded_and_rotated ... ok
+test thumbnail_skips_without_a_size_or_when_not_bigger ... ok
+test smart_padding_crops_first_and_the_ratio_widens_the_canvas ... ok
+test uses_a_background_picture_and_the_wallpaper_layouts ... ok
+test watermark_edge_cases_do_not_fail ... ok
+test the_blur_changes_the_background_and_not_the_picture ... ok
+test beautify_matches_its_golden ... ok
+test old_settings_render_the_same_bytes ... ok
+test thumbnail_resizes_keeping_the_ratio_and_flattens_on_white ... ok
+test draws_a_text_watermark_at_the_position_with_the_opacity ... ok
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test fit_within_edge_cases ... ok
+test fit_within_keeps_proportions_and_never_enlarges ... ok
+test scale_to_fit_averages_the_covered_area ... ok
+test tile_box_is_320_by_240 ... ok
+test scale_to_fit_keeps_transparency ... ok
+test scale_to_fit_returns_a_fitting_picture_unchanged ... ok
+test scale_to_fit_keeps_a_flat_screen_flat ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

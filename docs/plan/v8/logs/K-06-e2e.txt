@@ -1,0 +1,17 @@
+test an_effect_with_parameters_opens_the_dialog_with_its_controls_over_a_modal_scrim_a_click_on_the_scrim_cancels ... ok
+test auto_crop_the_tolerance_slider_is_in_the_dialog_apply_crops_the_uniform_border ... ok
+test browse_shows_the_chosen_picture_s_path ... ok
+test lists_the_groups_right_click_adds_removes_a_favourite_and_removes_a_recent_entry ... ok
+test move_down_puts_a_tool_below_its_successor_the_last_row_s_button_is_disabled ... ok
+test resize_canvas_the_side_fields_and_the_colour_grow_the_canvas ... ok
+test resize_image_keep_ratio_ties_height_to_width_off_decouples_them_cancel_changes_nothing ... ok
+test rotate_custom_angle_the_angle_and_the_resize_to_fit_switch_decide_the_new_size ... ok
+test the_emoji_summary_follows_the_search_and_the_group_the_insert_dialog_closes_with_its_x ... ok
+test the_manipulations_panel_of_the_old_design_is_not_mounted_operations_run_from_the_effects_browser ... ok
+test with_no_recent_files_the_hint_shows_the_x_closes_the_editor ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 42.10s
+test opens_from_the_toolbar_continue_returns_the_picture_framed_by_a_red_margin ... ok
+test opens_the_panel_by_itself_every_type_slider_smart_padding_and_ratio_drives_core_continue_saves_the_framed_picture ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.78s
+baseline cov_e_editor_panels: test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 41.89s
+baseline editor_background: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.67s

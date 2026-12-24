@@ -630,18 +630,18 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| an effect with parameters opens the dialog with its controls over a modal scrim a click on the scrim cancels | | | pass | not run | not run | 2026-12-23 |
-| auto crop the tolerance slider is in the dialog apply crops the uniform border | | | pass | not run | not run | 2026-12-23 |
+| an effect with parameters opens the dialog with its controls over a modal scrim a click on the scrim cancels | | | pass | not run | not run | 2026-12-24 |
+| auto crop the tolerance slider is in the dialog apply crops the uniform border | | | pass | not run | not run | 2026-12-24 |
 | browse shows the chosen picture s path the colour picker offers pick color from screen | | | not run | not run | not run | |
-| lists the groups right click adds removes a favourite and removes a recent entry | | | pass | not run | not run | 2026-12-23 |
-| move down puts a tool below its successor the last row s button is disabled | | | pass | not run | not run | 2026-12-23 |
-| resize canvas the side fields and the colour grow the canvas | | | pass | not run | not run | 2026-12-23 |
-| resize image keep ratio ties height to width off decouples them cancel changes nothing | | | pass | not run | not run | 2026-12-23 |
-| rotate custom angle the angle and the resize to fit switch decide the new size | | | pass | not run | not run | 2026-12-23 |
-| the emoji summary follows the search and the group the insert dialog closes with its x | | | pass | not run | not run | 2026-12-23 |
-| the manipulations panel of the old design is not mounted operations run from the effects browser | | | pass | not run | not run | 2026-12-23 |
-| with no recent files the hint shows the x closes the editor | | | pass | not run | not run | 2026-12-23 |
-| browse shows the chosen picture s path | | | pass | not run | not run | 2026-12-23 |
+| lists the groups right click adds removes a favourite and removes a recent entry | | | pass | not run | not run | 2026-12-24 |
+| move down puts a tool below its successor the last row s button is disabled | | | pass | not run | not run | 2026-12-24 |
+| resize canvas the side fields and the colour grow the canvas | | | pass | not run | not run | 2026-12-24 |
+| resize image keep ratio ties height to width off decouples them cancel changes nothing | | | pass | not run | not run | 2026-12-24 |
+| rotate custom angle the angle and the resize to fit switch decide the new size | | | pass | not run | not run | 2026-12-24 |
+| the emoji summary follows the search and the group the insert dialog closes with its x | | | pass | not run | not run | 2026-12-24 |
+| the manipulations panel of the old design is not mounted operations run from the effects browser | | | pass | not run | not run | 2026-12-24 |
+| with no recent files the hint shows the x closes the editor | | | pass | not run | not run | 2026-12-24 |
+| browse shows the chosen picture s path | | | pass | not run | not run | 2026-12-24 |
 | the colour picker offers pick color from screen | | | not run | not run | not run | |
 
 ## cov-e-navigation  (Rust: apps/desktop/tests/e2e/cov_e_navigation.rs · card R5-20 · $TS: apps/desktop/e2e/cov-e-navigation.test.ts)
@@ -822,8 +822,8 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| opens from the toolbar continue returns the picture framed by a red margin | | | pass | not run | not run | 2026-12-23 |
-| opens the panel by itself every type slider smart padding and ratio drives core continue saves the framed picture | | | pass | not run | not run | 2026-12-23 |
+| opens from the toolbar continue returns the picture framed by a red margin | | | pass | not run | not run | 2026-12-24 |
+| opens the panel by itself every type slider smart padding and ratio drives core continue saves the framed picture | | | pass | not run | not run | 2026-12-24 |
 
 ## editor-canvas  (Rust: apps/desktop/tests/e2e/editor_canvas.rs · card R6-07 · $TS: apps/desktop/e2e/editor-canvas.test.ts)
 

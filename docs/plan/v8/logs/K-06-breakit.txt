@@ -1,0 +1,5 @@
+test the_blur_changes_the_background_and_not_the_picture ... FAILED
+thread 'the_blur_changes_the_background_and_not_the_picture' (29959193) panicked at libs/beautify/tests/render.rs:323:17:
+content pixel 20,20
+test result: FAILED. 15 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+error: test failed, to rerun pass `-p sx-beautify --test render`

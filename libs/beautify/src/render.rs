@@ -61,7 +61,7 @@ pub fn plan_beautify(image: &RgbaImage, options: &BeautifyOptions) -> BeautifyLa
     let view_width = image.width().saturating_sub(insets.left + insets.right);
     let view_height = image.height().saturating_sub(insets.top + insets.bottom);
     let margin = non_negative(options.margin);
-    let padding = non_negative(options.padding);
+    let padding = options.frame_padding();
     // 2. The margin grows on two sides when an output ratio is chosen
     let canvas_padding = calculate_output_padding(
         margin,
@@ -70,8 +70,8 @@ pub fn plan_beautify(image: &RgbaImage, options: &BeautifyOptions) -> BeautifyLa
         parse_aspect_ratio(&options.output_ratio),
     );
     // 3. The framed card is the picture plus the frame padding; the output adds the canvas padding
-    let card_width = f64::from(view_width) + padding * 2.0;
-    let card_height = f64::from(view_height) + padding * 2.0;
+    let card_width = f64::from(view_width) + (padding.left + padding.right);
+    let card_height = f64::from(view_height) + (padding.top + padding.bottom);
     BeautifyLayout {
         width: output_size(card_width + canvas_padding.left + canvas_padding.right),
         height: output_size(card_height + canvas_padding.top + canvas_padding.bottom),
@@ -200,6 +200,29 @@ fn draw_background(
     }
 }
 
+/// The background, blurred when the options ask for it. The blur works on a layer of its own, so it cannot reach the card.
+fn draw_blurred_background(
+    surface: &mut Surface,
+    options: &BeautifyOptions,
+    sources: &BackgroundSources,
+    layout: &BeautifyLayout,
+) -> Result<(), RasterError> {
+    let (width, height) = (f64::from(layout.width), f64::from(layout.height));
+    let sigma = non_negative(options.background_blur);
+    // Off: straight onto the output, as before the option existed
+    if sigma == 0.0 {
+        return draw_background(surface, options, sources, width, height);
+    }
+    let mut layer = Surface::new(layout.width, layout.height)?;
+    draw_background(&mut layer, options, sources, width, height)?;
+    // Clamp repeats the edge pixels outwards: the border of the output stays opaque
+    let paint = Paint {
+        image_filter: Some(ImageFilter::blur(sigma, sigma, TileMode::Clamp)?),
+        ..Paint::default()
+    };
+    surface.draw_image(&layer.snapshot(), 0.0, 0.0, Some(&paint))
+}
+
 /// The card rectangle in output pixels.
 fn card_rect(layout: &BeautifyLayout) -> Rect<ImageSpace> {
     Rect::new(
@@ -266,7 +289,7 @@ fn draw_card(
     image: &RgbaImage,
     card: Rect<ImageSpace>,
     radius: f64,
-    padding: f64,
+    padding: Thickness,
     layout: &BeautifyLayout,
 ) -> Result<(), RasterError> {
     let mut shape = Path::new();
@@ -292,13 +315,18 @@ fn draw_card(
         // The picture sits inside the frame padding; only the (smart-cropped) viewport is visible
         let (vx, vy, vw, vh) = layout.viewport;
         surface.clip_rect(
-            Rect::new(card.x + padding, card.y + padding, f64::from(vw), f64::from(vh)),
+            Rect::new(
+                card.x + padding.left,
+                card.y + padding.top,
+                f64::from(vw),
+                f64::from(vh),
+            ),
             false,
         )?;
         surface.draw_image(
             picture,
-            card.x + padding - f64::from(vx),
-            card.y + padding - f64::from(vy),
+            card.x + padding.left - f64::from(vx),
+            card.y + padding.top - f64::from(vy),
             None,
         )
     })();
@@ -319,13 +347,7 @@ pub fn beautify_image(
     let mut surface = Surface::new(layout.width, layout.height)?;
     let picture = Image::from_rgba(image)?;
     // 1. Background over the whole output
-    draw_background(
-        &mut surface,
-        options,
-        sources,
-        f64::from(layout.width),
-        f64::from(layout.height),
-    )?;
+    draw_blurred_background(&mut surface, options, sources, &layout)?;
     let card = card_rect(&layout);
     // Avalonia clamps the corner radius to half of the shorter side
     let radius = layout.corner_radius.min(card.width / 2.0).min(card.height / 2.0);
@@ -338,7 +360,7 @@ pub fn beautify_image(
         image,
         card,
         radius,
-        non_negative(options.padding),
+        options.frame_padding(),
         &layout,
     )?;
     surface.read_rgba()
