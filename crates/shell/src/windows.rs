@@ -259,8 +259,12 @@ pub fn is_close_requested(ui: &Ui) -> bool {
 
 /// Draws one window's content on the window background.
 fn render_content(ui: &mut Ui, content: &mut dyn WindowContent, cx: &mut WindowCx<'_>) {
-    // The background goes down first, so the content draws on it and not on the clear colour
-    render_window_background(ui, cx.theme);
+    let builder = content.configure_with(ViewportBuilder::default(), cx.view);
+    // The background goes down first, so the content draws on it and not on the clear colour. A see-through window has none:
+    // the frame of the recorder lies on the pixels that are recorded
+    if builder.transparent != Some(true) {
+        render_window_background(ui, cx.theme);
+    }
     content.show(ui, cx);
 }
 

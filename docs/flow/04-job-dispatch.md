@@ -129,6 +129,7 @@ sequenceDiagram
 | `StopScreenRecording` | stop | — | 11 §5 |
 | `PauseScreenRecording` | pause/resume | — | 11 §5 |
 | `AbortScreenRecording` | abort | — | 11 §5 |
+| `StudioRecording` (addition, deviation X19) | raw tracks, then the Studio editor | region | plan v8 K-08 |
 
 A recording job while recording is active acts as start/stop toggle (flow 11 §1). *Verified:* `recording-service.ts` `START_JOBS` -> `toggle`; a start problem or failure is shown in an output box. `PauseScreenRecording` toggles pause/resume by the current state.
 

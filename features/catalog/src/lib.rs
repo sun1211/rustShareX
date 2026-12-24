@@ -8,11 +8,13 @@
 
 pub mod capabilities;
 mod pending;
+mod studio;
 mod video;
 
 pub mod editor_tasks;
 
 pub use pending::{PENDING, pending_requests};
+pub use studio::studio_hub;
 pub use video::RecordingLocator;
 
 use std::path::PathBuf;
@@ -42,6 +44,8 @@ use sx_feature_recording::ffmpeg::source::Arch;
 use sx_feature_recovery::Recovery;
 use sx_feature_scrolling::{Scrolling, ScrollingSignal};
 use sx_feature_settings::{Settings, SettingsDeps};
+use sx_feature_studio::Studio;
+use sx_feature_studio::hub::StudioHub;
 use sx_feature_tasks::Tasks;
 use sx_feature_tools_data::{DataTools, DataToolsFeature, Ocr, OcrHost};
 use sx_feature_tools_image::host::{ImageToolsHost, ToolsImageWindows};
@@ -135,6 +139,8 @@ pub struct OptionalFeatures {
     pub screen_host: Option<ScreenToolsHost>,
     /// The recorder's host (windows and questions); `None` records headless.
     pub recording_host: Option<Arc<dyn sx_feature_recording::recorder::RecorderHost>>,
+    /// The hub the Studio window draws; `None` builds a private one (headless runs).
+    pub studio: Option<Arc<StudioHub>>,
     /// The signal the scrolling capture window reads; `None` builds a private one nobody listens to.
     pub scrolling: Option<Arc<ScrollingSignal>>,
     /// The upload feature the root built, when it needs the engine handle (the task pipeline uploads through it).
@@ -225,6 +231,10 @@ pub fn all_with(
         .add(Viewer::new(platform, cfg.viewer.unwrap_or_default()))
         .add(Editor::new(platform, cfg.editor.unwrap_or_default()))
         .add(Capture::new(platform, cfg.capture))
+        // The Studio opens what the recorder's Studio job leaves
+        .add(Studio::new(optional.studio.take().unwrap_or_else(|| {
+            studio_hub(platform, cfg.os, cfg.arch, &cfg.path_env)
+        })))
         // The recorder is built with the host's windows when a host was given
         .add(match optional.recording_host.clone() {
             // A host with windows answers the recorder's questions

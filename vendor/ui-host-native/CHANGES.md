@@ -19,3 +19,6 @@
   and the lifecycle look at the start of `check_redraw_requests`; `src/native/epi_integration.rs`: `EpiIntegration::new` takes
   `Option<&Arc<Window>>`; `src/native/winit_integration.rs`: the `WinitApp` trait gets default `lifecycle`, `is_down`,
   `run_down_logic`, `lifecycle_wake`.
+- v8 K-08: `src/native/wgpu_integration.rs`: the painter allows see-through surfaces for every window (eframe takes the flag of the root
+  window), and `clear_color_of` clears a window with `transparent` to nothing and any other to the opaque colour. Without it the frame
+  of the recorder was an opaque black panel over the recorded region.

@@ -23,6 +23,7 @@ use ffmpeg::source::Arch;
 use ffmpeg::state::{FfmpegDeps, FfmpegEnv, FfmpegSettings, FfmpegState};
 use recorder::RecorderHost;
 use std::sync::Arc;
+use studio::StudioServices;
 use sx_contracts::contrib::job_handler::JobHandler;
 use sx_contracts::jobs::JobKind;
 use sx_contracts::os::Os;
@@ -51,7 +52,8 @@ impl Recording {
         host: Arc<dyn RecorderHost>,
     ) -> Self {
         let deps = Arc::new(FfmpegDeps::new(platform, os, arch, path_env));
-        let recording = Arc::new(RecordingDeps::new(Arc::clone(&deps), host));
+        let services = StudioServices::new(platform);
+        let recording = Arc::new(RecordingDeps::new(Arc::clone(&deps), host).with_studio(services));
         Self { deps, recording }
     }
 
@@ -115,6 +117,8 @@ impl Feature for Recording {
                 "recording.gif_custom_region",
             ),
             (JobKind::StartScreenRecorderGIF, "recording.gif_start"),
+            // Not in the original (X19): records raw tracks and opens the Studio editor
+            (JobKind::StudioRecording, "recording.studio"),
             (JobKind::StopScreenRecording, "recording.stop"),
             (JobKind::PauseScreenRecording, "recording.pause"),
             (JobKind::AbortScreenRecording, "recording.abort"),

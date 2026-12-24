@@ -1231,6 +1231,7 @@ pub mod enums {
         ToggleTrayMenu,
         ExitShareX,
         AnimatedGifTrimmer,
+        StudioRecording,
     }
 
     impl NamedEnum for HotkeyType {
@@ -1317,6 +1318,7 @@ pub mod enums {
             ("ToggleTrayMenu", 79, Self::ToggleTrayMenu),
             ("ExitShareX", 80, Self::ExitShareX),
             ("AnimatedGifTrimmer", 81, Self::AnimatedGifTrimmer),
+            ("StudioRecording", 82, Self::StudioRecording),
         ];
 
         fn name(self) -> &'static str {
@@ -1403,6 +1405,7 @@ pub mod enums {
                 Self::ToggleTrayMenu => "ToggleTrayMenu",
                 Self::ExitShareX => "ExitShareX",
                 Self::AnimatedGifTrimmer => "AnimatedGifTrimmer",
+                Self::StudioRecording => "StudioRecording",
             }
         }
     }

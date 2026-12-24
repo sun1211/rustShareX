@@ -9,7 +9,8 @@
 
 use crate::ffmpeg::state::{FfmpegDeps, FfmpegSettings};
 use crate::recorder::{NotStarted, Note, Outcome, Recorder, RecorderConfig, RecorderHost, StartMethod};
-use crate::settings::RecordingSettings;
+use crate::settings::{RecordingSettings, setup_capture};
+use crate::studio::StudioServices;
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -26,6 +27,7 @@ use sx_kernel::jobs::{JobSpec, Pool};
 use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
 use sx_recording_model::plan::RecordingOutput;
 use sx_recording_model::state_machine::{RecorderState, is_recording_active};
+use sx_studio_model::SessionManifest;
 
 /// What the recorder asks the app, plus the two things the commands need to see of a run: the rectangle of the
 /// settings' custom region and the file the recorder handed to the file task.
@@ -155,7 +157,7 @@ pub struct RecordingDeps {
     /// The host the recorder talks to.
     pub relay: Arc<Relay>,
     /// Outcomes of finished runs waiting for their completion command.
-    pending: Mutex<HashMap<u64, Outcome>>,
+    pending: Mutex<HashMap<u64, (Outcome, RecordingOutput)>>,
     next_run: AtomicU64,
     next_task: AtomicU64,
     /// The start the setup bar waits to continue (method, output, task settings).
@@ -166,6 +168,8 @@ pub struct RecordingDeps {
     listing: Mutex<Option<Arc<dyn crate::devices::DeviceListingSource>>>,
     /// What the listing job found, until `recording.devices_done` puts it into the state.
     listed: Mutex<Option<Listed>>,
+    /// The services of a Studio recording; `None` in an app without the Studio.
+    studio: Option<StudioServices>,
 }
 
 /// The answer of a listing job.
@@ -239,7 +243,68 @@ impl RecordingDeps {
             live,
             listing: Mutex::new(None),
             listed: Mutex::new(None),
+            studio: None,
         }
+    }
+
+    /// Adds what a Studio recording needs besides the recorder.
+    #[must_use]
+    pub fn with_studio(mut self, services: StudioServices) -> Self {
+        self.studio = Some(services);
+        self
+    }
+
+    /// Asks the injected source, or FFmpeg, which devices there are; `None` when nobody can tell.
+    fn catalog(&self, ffmpeg: Option<&str>) -> Option<sx_recording_model::devices::DeviceCatalog> {
+        // The listing a host injected, or FFmpeg's own (Linux asks the OS and needs no FFmpeg)
+        let injected = self
+            .listing
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        // Linux lists its devices without FFmpeg
+        let program = match ffmpeg {
+            Some(program) => Some(program),
+            None => (self.ffmpeg.os == sx_contracts::os::Os::Linux).then_some("ffmpeg"),
+        };
+        // An injected source wins; without any source there is no list
+        let source: Arc<dyn crate::devices::DeviceListingSource> = match (injected, program) {
+            (Some(source), _) => source,
+            (None, Some(program)) => Arc::new(crate::devices::ProcessListingSource::new(
+                self.ffmpeg.os,
+                Arc::clone(&self.ffmpeg.process),
+                Arc::clone(&self.ffmpeg.fs),
+                program,
+            )),
+            // Nobody to ask
+            (None, None) => return None,
+        };
+        let listings = source.listings().ok()?;
+        Some(sx_recording_model::devices::build_device_catalog(
+            self.ffmpeg.os,
+            &listings,
+        ))
+    }
+
+    /// Runs one recording to its end on the calling thread.
+    fn record(
+        &self,
+        method: StartMethod,
+        output: RecordingOutput,
+        config: &RecorderConfig,
+        settings: &Value,
+    ) -> Outcome {
+        // Only the Studio has more to record than the screen
+        let Some(studio) = self.studio.as_ref().filter(|_| output == RecordingOutput::Studio) else {
+            return self.recorder.start(method, output, config);
+        };
+        let wanted = setup_capture(settings);
+        // The devices are only asked for when one is wanted
+        let devices = (wanted.system_audio || wanted.microphone || wanted.camera)
+            .then(|| self.catalog(config.ffmpeg.as_deref()))
+            .flatten();
+        let setup = studio.setup(&wanted, devices.as_ref(), self.ffmpeg.os);
+        self.recorder.start_studio(method, config, setup)
     }
 
     /// Lists devices from `source` instead of asking FFmpeg.
@@ -473,8 +538,12 @@ fn start_inner(
         deps.recorder.stop();
         return Ok(Started { run: None });
     }
-    // The setup bar comes first when the settings ask for it; Record continues the start
-    if !skip_setup && wants_setup_bar(&p.settings) && !is_recording_active(deps.recorder.state()) {
+    // The setup bar comes first when the settings ask for it; Record continues the start. The Studio has its own (U-05)
+    if !skip_setup
+        && output != RecordingOutput::Studio
+        && wants_setup_bar(&p.settings)
+        && !is_recording_active(deps.recorder.state())
+    {
         let shown = p.settings.clone();
         *deps.setup_pending.lock().unwrap_or_else(PoisonError::into_inner) =
             Some((method, output, p.settings));
@@ -527,11 +596,11 @@ fn start_inner(
                 config.encoders = config.ffmpeg.as_deref().and_then(|ffmpeg| deps.encoders(ffmpeg));
             }
             // Blocks until the recording ends
-            let outcome = deps.recorder.start(method, output, &config);
+            let outcome = deps.record(method, output, &config, &run_settings);
             deps.pending
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
-                .insert(run, outcome);
+                .insert(run, (outcome, output));
             CommandRequest {
                 id: "recording.done".into(),
                 params: json!({ "run": run }),
@@ -629,6 +698,15 @@ start_command!(
     "cmd.recording.gif_start",
     StartMethod::LastRegion,
     RecordingOutput::Gif,
+    true
+);
+
+start_command!(
+    Studio,
+    "recording.studio",
+    "cmd.recording.studio",
+    StartMethod::Region,
+    RecordingOutput::Studio,
     true
 );
 
@@ -837,7 +915,7 @@ impl Command for RecordingDone {
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&p.run);
         // Run 0 (a closed control job) and a panicked job have no outcome: only the flag goes down
-        let Some(outcome) = outcome else {
+        let Some((outcome, output)) = outcome else {
             // The flag stays up while a recording still runs (an abort job can end before it)
             let idle = !is_recording_active(deps.recorder.state());
             ctx.write::<RecordingState, _>(|s| {
@@ -856,6 +934,11 @@ impl Command for RecordingDone {
         let mut task = None;
         // Only a finished file starts a task; the other outcomes only count
         match &outcome {
+            // The Studio's files are complete on the disk: the editor opens on them, no file task runs
+            Outcome::Done { path } if output == RecordingOutput::Studio => ctx.enqueue(CommandRequest {
+                id: "studio.open".into(),
+                params: json!({ "path": SessionManifest::path_for(path) }),
+            }),
             Outcome::Done { .. } => {
                 // The after-capture window's Cancel keeps the file but starts no task
                 if let Some(path) = delivered {
@@ -972,35 +1055,8 @@ impl Command for Devices {
                     crate::ffmpeg::locate::FfmpegStatus::Missing
                     | crate::ffmpeg::locate::FfmpegStatus::Unusable { .. } => None,
                 };
-                // The listing a host injected, or FFmpeg's own (Linux asks the OS and needs no FFmpeg)
-                let injected = deps
-                    .listing
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .clone();
-                // An injected source wins; FFmpeg's listing needs the program, the Linux one does not
-                let source: Option<Arc<dyn crate::devices::DeviceListingSource>> = match (injected, &ffmpeg) {
-                    (Some(source), _) => Some(source),
-                    (None, Some(program)) => Some(Arc::new(crate::devices::ProcessListingSource::new(
-                        deps.ffmpeg.os,
-                        Arc::clone(&deps.ffmpeg.process),
-                        Arc::clone(&deps.ffmpeg.fs),
-                        program,
-                    ))),
-                    (None, None) if deps.ffmpeg.os == sx_contracts::os::Os::Linux => {
-                        Some(Arc::new(crate::devices::ProcessListingSource::new(
-                            deps.ffmpeg.os,
-                            Arc::clone(&deps.ffmpeg.process),
-                            Arc::clone(&deps.ffmpeg.fs),
-                            "ffmpeg",
-                        )))
-                    }
-                    (None, None) => None,
-                };
                 // Without a source or with a failing one nothing is left behind, and the done command only ends the listing
-                if let Some(listings) = source.and_then(|s| s.listings().ok()) {
-                    let devices =
-                        sx_recording_model::devices::build_device_catalog(deps.ffmpeg.os, &listings);
+                if let Some(devices) = deps.catalog(ffmpeg.as_deref()) {
                     let encoders = ffmpeg.as_deref().and_then(|program| deps.encoders(program));
                     *deps.listed.lock().unwrap_or_else(PoisonError::into_inner) =
                         Some(Listed { devices, encoders });
@@ -1061,6 +1117,8 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<GifActiveWindow>()?;
     ins.command::<GifCustomRegion>()?;
     ins.command::<GifStart>()?;
+    // Not in the original: the Studio recording (X19)
+    ins.command::<Studio>()?;
     // The controls of the running recording
     ins.command::<Stop>()?;
     ins.command::<Pause>()?;

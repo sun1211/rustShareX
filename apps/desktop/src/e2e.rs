@@ -1234,6 +1234,7 @@ pub fn start(
         ViewportKind::VideoPlayer,
         ViewportKind::GifMaker,
         ViewportKind::GifTrimmer,
+        ViewportKind::Studio,
         ViewportKind::ScrollingCapture,
         ViewportKind::AutoCapture,
         // The toolbar windows (S-SHELL-09, S-SHELL-10, S-SHELL-13): the strip, its editor and the quick task editor

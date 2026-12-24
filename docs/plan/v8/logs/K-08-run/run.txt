@@ -1,0 +1,60 @@
+app 38134 runs
+sent 25 ctrl,alt
+600 1240
+/opt/homebrew/bin/ffmpeg -f avfoundation -framerate 30 -capture_cursor 0 -i 1:none -map 0:v -vf crop=500:300:100:940 -c:v h264_videotoolbox -r 30 -ss 0 -y <scratch>/rr-k08/d/ShareX/Screenshots/ScreenRecording-1.part0.mkv
+-- 1.5 s after the drag
+level 2147483630 other alpha 1 589 1229 22 22
+level 20 other alpha 1 0 0 2560 1440
+level 3 app 'recorder-border' alpha 1 97 937 506 306
+level 3 PATTERN alpha 1 60 900 640 440
+150 1050
+250 1050
+350 1050
+450 1050
+450 1050
+455 1050
+sent 25 ctrl,alt
+windows:
+0 dialog 0 {    Height = 252;    Width = 480;    X = 1040;    Y = 303;}
+0 Studio 1 {    Height = 832;    Width = 1280;    X = 640;    Y = 158;}
+0  0 {    Height = 500;    Width = 500;    X = 0;    Y = 940;}
+0 ShareX 0 {    Height = 752;    Width = 900;    X = 830;    Y = 360;}
+-rw-r--r--  1 tam  wheel  17992 Dec 24 14:50 <scratch>/rr-k08/d/ShareX/Screenshots/ScreenRecording-1.mkv
+-rw-r--r--  1 tam  wheel  15173 Dec 24 14:50 <scratch>/rr-k08/d/ShareX/Screenshots/ScreenRecording-1.mkv.cursor.json
+-rw-r--r--  1 tam  wheel    142 Dec 24 14:50 <scratch>/rr-k08/d/ShareX/Screenshots/ScreenRecording-1.session.json
+mouse was at 450 1050
+--- pixels that are not the pattern
+frame 0 other 55 x 492 499 y 292 299 inside border 16
+frame 1 other 53 x 492 499 y 292 299 inside border 16
+frame 12 other 54 x 492 499 y 292 299 inside border 16
+frame 29 other 0 x 9999 -1 y 9999 -1 inside border 0
+frame 82 other 134 x 349 359 y 108 125 inside border 134
+frame 83 other 132 x 349 359 y 108 125 inside border 132
+frame 98 other 0 x 9999 -1 y 9999 -1 inside border 0
+frame 113 other 124 x 354 365 y 108 125 inside border 124
+frame 120 other 124 x 354 364 y 108 125 inside border 124
+181 frames 500 300
+--- ffprobe
+stream|codec_name=h264|width=500|height=300|r_frame_rate=30/1
+format|duration=6.033000
+--- manifest
+{
+  "version": 2,
+  "videoFileName": "ScreenRecording-1.mkv",
+  "webcamFileName": null,
+  "timeOffsetMs": 0,
+  "captureSourceKind": "screen"
+}
+--- clicks
+172 samples
+click 2586 ms at 450 1050
+mouseup 2709 ms at 450 1050
+click 3241 ms at 455 1050
+mouseup 3357 ms at 455 1050
+--- app log
+{"level":"info","message":"ShareX 17.0.0 starting","time":"2026-12-24T07:50:20Z"}
+{"level":"info","message":"personal folder: None","time":"2026-12-24T07:50:20Z"}
+{"level":"info","message":"start-up: 6 steps ran","time":"2026-12-24T07:50:20Z"}
+{"level":"info","message":"ui: down","time":"2026-12-24T07:50:20Z"}
+{"level":"info","message":"main window: silent start, hidden","time":"2026-12-24T07:50:20Z"}
+{"level":"info","message":"ui: warming","time":"2026-12-24T07:50:27Z"}

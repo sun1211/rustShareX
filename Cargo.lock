@@ -6507,6 +6507,7 @@ dependencies = [
  "sx-feature-remote-storage",
  "sx-feature-scrolling",
  "sx-feature-settings",
+ "sx-feature-studio",
  "sx-feature-tasks",
  "sx-feature-tools-data",
  "sx-feature-tools-image",
@@ -6531,6 +6532,8 @@ dependencies = [
  "sx-shell",
  "sx-shell-core",
  "sx-stitching",
+ "sx-studio-model",
+ "sx-studio-scene",
  "sx-tools-data",
  "sx-ui-host",
  "sx-ui-kit",
@@ -6972,6 +6975,7 @@ dependencies = [
  "sx-feature-remote-storage",
  "sx-feature-scrolling",
  "sx-feature-settings",
+ "sx-feature-studio",
  "sx-feature-tasks",
  "sx-feature-tools-data",
  "sx-feature-tools-image",
@@ -7496,8 +7500,21 @@ dependencies = [
 name = "sx-feature-studio"
 version = "0.0.0"
 dependencies = [
+ "egui",
+ "egui_kittest",
+ "serde",
+ "serde_json",
+ "sx-beautify",
+ "sx-contracts",
+ "sx-feature-studio",
  "sx-ffmpeg",
+ "sx-kernel",
  "sx-platform",
+ "sx-raster",
+ "sx-shell",
+ "sx-studio-model",
+ "sx-studio-scene",
+ "sx-ui-kit",
  "thiserror 2.0.21",
 ]
 

@@ -1210,7 +1210,7 @@ tests/contract/  one contract suite per trait, run against the fake and the nati
 | `effects` | `features/image-effects` (232 + 51 legacy, presets, `.sxie`) | yes |
 | `annotations` | `features/editor/annotations`, `features/editor/render` | yes |
 | `editor-core` | `features/editor` (core, tools, handles, history, image operations) | yes |
-| `beautify` | `features/beautifier`, `features/watermark`, `features/thumbnails` | yes |
+| `beautify` | `features/beautifier`, `features/watermark`, `features/thumbnails`, `features/studio` (backgrounds) | yes |
 | `capture-math` | `features/capture`, `features/pin`, `features/imaging` | yes |
 | `stitching` | `features/scrolling-capture` | yes |
 | `pipeline-plan` | `features/pipeline`, `features/task-actions`, `features/jobs` | yes |
@@ -1256,7 +1256,7 @@ features/
 └─ domain/
    jobs · hotkeys · workflows · capture · tasks · upload · history · editor · effects · pin · viewer ·
    recording · scrolling · auto-capture · watch-folders · actions · tools-image · tools-video · tools-data ·
-   tools-screen · remote-storage · integration · update · main-window · tray · actions-toolbar · print
+   tools-screen · remote-storage · integration · update · main-window · tray · actions-toolbar · print · studio
 ```
 
 Every feature crate has this shape: `lib.rs` (the `Feature` impl), `state.rs` (slices), `commands/` (one file per

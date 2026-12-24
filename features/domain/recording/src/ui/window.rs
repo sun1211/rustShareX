@@ -25,6 +25,7 @@ use sx_kernel::{ReadView, Request};
 use sx_platform::dialogs::{Dialogs, FileDialogOptions};
 use sx_recording_model::options_model::DeviceStatus;
 use sx_recording_model::state_machine::RecorderState;
+use sx_recording_model::windows::BORDER_WIDTH;
 use sx_shell::intents::{Intent, Intents};
 use sx_shell::windows::{WindowContent, WindowCx, is_close_requested};
 
@@ -180,18 +181,23 @@ impl RecorderBorderWindow {
             return;
         }
         self.placed = Some(key);
-        // The region is in physical pixels, the window in points
-        let pos = Pos2::new(
-            (rect.0 / f64::from(scale)) as f32,
-            (rect.1 / f64::from(scale)) as f32,
-        );
-        let size = Vec2::new(
-            (rect.2 / f64::from(scale)) as f32,
-            (rect.3 / f64::from(scale)) as f32,
-        );
-        ctx.send_viewport_cmd(ViewportCommand::OuterPosition(pos));
-        ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
+        let (x, y, width, height) = get_border_bounds(rect, scale);
+        ctx.send_viewport_cmd(ViewportCommand::OuterPosition(Pos2::new(x, y)));
+        ctx.send_viewport_cmd(ViewportCommand::InnerSize(Vec2::new(width, height)));
     }
+}
+
+/// The window just outside `rect`, in points, so that the frame is not in the picture; `rect` is in physical pixels.
+fn get_border_bounds(rect: (f64, f64, f64, f64), scale: f32) -> (f32, f32, f32, f32) {
+    let points = |pixels: f64| (pixels / f64::from(scale)) as f32;
+    let line = BORDER_WIDTH as f32;
+    // The line on both sides: size + 2 x line
+    (
+        points(rect.0) - line,
+        points(rect.1) - line,
+        points(rect.2) + 2.0 * line,
+        points(rect.3) + 2.0 * line,
+    )
 }
 
 impl WindowContent for RecorderBorderWindow {
@@ -682,5 +688,24 @@ impl WindowContent for FfmpegPromptWindow {
     fn wants_open(&self, view: &ReadView) -> Option<bool> {
         let phase = view.get::<FfmpegState>().map(|s| s.phase);
         Some(matches!(phase, Some(Phase::Prompting)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+    use super::*;
+
+    /// The frame lies 3 points outside the region ($TS `recorderWindows`), so that it is not in the picture.
+    /// Covers: [F-RL-REC-01][S-REC-01]
+    #[test]
+    fn the_frame_lies_outside_the_recorded_region() {
+        let (x, y, width, height) = get_border_bounds((100.0, 940.0, 500.0, 300.0), 1.0);
+        assert_eq!((x, y, width, height), (97.0, 937.0, 506.0, 306.0));
+        // On a screen with two pixels per point the region is half as large in points, the frame is not
+        assert_eq!(
+            get_border_bounds((100.0, 940.0, 500.0, 300.0), 2.0),
+            (47.0, 467.0, 256.0, 156.0)
+        );
     }
 }

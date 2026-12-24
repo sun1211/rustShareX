@@ -309,7 +309,8 @@ impl<'app> WgpuWinitApp<'app> {
         let mut painter = pollster::block_on(egui_wgpu::winit::Painter::new(
             egui_ctx.clone(),
             wgpu_options,
-            self.native_options.viewport.transparent.unwrap_or(false),
+            // One switch for all windows, but only some are see-through: `clear_color_of` keeps the others opaque
+            true,
             egui_wgpu::RendererOptions {
                 msaa_samples: self.native_options.multisampling as _,
                 depth_stencil_format: egui_wgpu::depth_format_from_bits(
@@ -1212,6 +1213,7 @@ impl WgpuWinitRunning<'_> {
         viewport.info.events.clear(); // they should have been processed
 
         let Viewport {
+            builder,
             window: Some(window),
             egui_winit: Some(egui_winit),
             ..
@@ -1237,7 +1239,10 @@ impl WgpuWinitRunning<'_> {
             let vsync_secs = painter.paint_and_update_textures(
                 viewport_id,
                 pixels_per_point,
-                app.clear_color(&egui_ctx.global_style().visuals),
+                clear_color_of(
+                    builder.transparent == Some(true),
+                    app.clear_color(&egui_ctx.global_style().visuals),
+                ),
                 &clipped_primitives,
                 pending_deltas,
                 screenshot_commands,
@@ -1846,5 +1851,16 @@ fn initialize_or_update_viewport<'a>(
 
             entry.into_mut()
         }
+    }
+}
+
+/// What a window is cleared with: nothing when it is see-through, otherwise the opaque colour of the app, because every
+/// surface is composed with its alpha.
+fn clear_color_of(transparent: bool, color: [f32; 4]) -> [f32; 4] {
+    // Premultiplied zero lets everything behind the window through
+    if transparent {
+        [0.0; 4]
+    } else {
+        [color[0], color[1], color[2], 1.0]
     }
 }

@@ -75,6 +75,7 @@ const RECORDING: &[&str] = &[
     "StopScreenRecording",
     "PauseScreenRecording",
     "AbortScreenRecording",
+    "StudioRecording",
 ];
 
 const OTHER: &[&str] = &[

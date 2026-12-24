@@ -150,3 +150,36 @@ green on it (see above).
   the recording (only on the camera, U-28).
 - **Changed outside the listed files:** `draw_background` of `sx-beautify` is public and draws on any surface; its goldens are the same.
 - **Not tested:** the interactive crop editor (RL-LK-04) and the wallpaper choices (RL-LK-01) are U cards; here only the drawing is.
+
+## K-08 · Studio job and editor window
+
+- **Tested (E2E, real app, fake encoder):** hotkey job → region → recording → second press → session files on the disk, then the editor
+  opens with the name of the session (E-K08-1); a seek to 2.0 s shows exactly the picture drawn from frame 60, compared by a hash of
+  all pixels (E-K08-2); Space plays and pauses; `recording_bar` 10 of 10 as in the baseline (E-K08-3). The job kind is read from and
+  written to the settings (U-K08-4).
+- **Real run (macOS, `logs/K-08-run/`):** job started and stopped with a hotkey, region dragged with the mouse, 500x300 at 30 fps for 6 s.
+  The editor opened in front with the recording, Play ran in real time, 0.0 % CPU when paused. The two clicks of the test are in the
+  telemetry at the right place and time.
+- **Four faults that only the real run showed, all fixed with a test that failed first:**
+  1. FFmpeg's description `500x300, 30 fps` was read as 500x30, so recordings without an aspect ratio in the file were squashed.
+  2. Every window got an opaque background, also those that ask to be see-through (since `99133592`), and the frame loop took the
+     see-through flag of the main window for all. The frame of the recorder was a dark panel over the recorded region, in the
+     **classic recorder too**. Changed: `crates/shell/src/windows.rs`, `vendor/ui-host-native`.
+  3. The dashed frame lay on the recorded pixels; it is now 3 points outside, as in `$TS`.
+  4. The editor opened behind the windows of other apps.
+- **Not met:** the pointer is in the video on this macOS although FFmpeg is told to leave it out. It is a fault of the system's capture
+  device, reproduced without this app. K-04 is PARTIAL for that reason; the way out is question D11.
+- **Assumed:** Studio skips the classic setup bar until its own HUD (U-05); the preview has no sound yet; the timeline is the raw recording
+  until clips exist (K-09, U-12); playback without a viewer pauses after 2 s.
+- **Open:** the classic region job did not stop on a second key press in my run, and an app that is killed leaves its FFmpeg running; both
+  were so before. F9 with Ctrl+Shift did not fire as a test hotkey, Ctrl+Alt+9 did; not looked into. Windows and Linux are not run.
+
+## Mistakes while testing K-08
+
+- The first E2E run did not hand my settings to the job, so the **real** FFmpeg recorded a 200x120 px corner of the owner's screen and,
+  for a moment, system sound, for about six minutes until I noticed. The files were deleted unopened. The test now gives the app no
+  way to the real encoder.
+- A few real runs recorded a small area that was not my pattern, because the drag went wrong; those files were deleted. One picture of the
+  editor showed a 24 px piece of the screen, enlarged and unreadable; deleted as well.
+- Three clicks meant for the Play button went to another app's window that lay in front (near x 1023, y 965 on the main display). Clicks
+  now go through a check that the window on top is mine.

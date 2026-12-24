@@ -69,6 +69,7 @@ job-StartScreenRecorderGIF = Start screen recording (GIF)
 job-StopScreenRecording = Stop screen recording
 job-PauseScreenRecording = Pause screen recording
 job-AbortScreenRecording = Abort screen recording
+job-StudioRecording = Studio recording
 job-PinToScreenFromScreen = Pin to screen (from screen)
 job-PinToScreenFromClipboard = Pin to screen (from clipboard)
 job-PinToScreenFromFile = Pin to screen (from file)

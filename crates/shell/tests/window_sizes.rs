@@ -663,3 +663,9 @@ fn ui_p_4_01_the_windows_open_at_the_ts_default_size() {
         assert_size(kind, size);
     }
 }
+
+/// Covers: [F-RL-AP-07] S-STU-10 (plan v8 K-08): the Studio editor 1280 × 800, min 960 × 600.
+#[test]
+fn studio_opens_1280_by_800_with_minimum_960_by_600() {
+    assert_window(ViewportKind::Studio, (1280, 800), (960, 600));
+}

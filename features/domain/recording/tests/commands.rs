@@ -223,8 +223,50 @@ impl Feature for StartFileProbe {
     }
 }
 
+/// What `studio.open` received, with whether the file existed then (the studio feature is not part of this kernel).
+#[derive(Clone, Default, serde::Serialize)]
+struct StudioOpens {
+    calls: Vec<String>,
+}
+
+/// Stands in for the studio feature's `studio.open`.
+struct StudioProbe;
+
+impl Command for StudioProbe {
+    const ID: &'static str = "studio.open";
+    type Params = serde_json::Value;
+    type Output = ();
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: &Origin::ALL,
+            reaction_safe: true,
+            ..CommandMeta::new("cmd.studio.open")
+        }
+    }
+    fn run(ctx: &mut Ctx, p: serde_json::Value) -> Result<(), CommandError> {
+        ctx.write::<StudioOpens, _>(|r| r.calls.push(p["path"].as_str().unwrap_or_default().to_owned()))
+    }
+}
+
+impl Feature for StudioProbe {
+    fn id(&self) -> &'static str {
+        "studio-probe"
+    }
+    fn kind(&self) -> FeatureKind {
+        FeatureKind::Domain
+    }
+    fn requires(&self) -> &'static [&'static str] {
+        &[]
+    }
+    fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
+        ins.slice(true, StudioOpens::default())?;
+        ins.command::<StudioProbe>()
+    }
+}
+
 struct Rig {
     k: TestKernel,
+    fs: Arc<MemoryFileSystem>,
     files: Files,
     host: Arc<Host>,
     recorder: Arc<Recorder>,
@@ -240,7 +282,7 @@ fn rig(region: Option<Rect<Physical>>, ffmpeg: bool) -> Rig {
     }
     let mut platform = fake_platform();
     platform.fs = Arc::clone(&fs) as Arc<dyn FileSystem>;
-    platform.process = Arc::new(Runner { fs });
+    platform.process = Arc::new(Runner { fs: Arc::clone(&fs) });
     let host = Arc::new(Host {
         region,
         files: Mutex::default(),
@@ -258,6 +300,7 @@ fn rig(region: Option<Rect<Physical>>, ffmpeg: bool) -> Rig {
         KernelBuilder::new()
             .add(files.clone())
             .add(StartFileProbe)
+            .add(StudioProbe)
             .add(recording),
     )
     .platform(platform)
@@ -265,6 +308,7 @@ fn rig(region: Option<Rect<Physical>>, ffmpeg: bool) -> Rig {
     .unwrap();
     Rig {
         k,
+        fs,
         files,
         host,
         recorder,
@@ -585,4 +629,51 @@ fn a_gif_run_that_asks_for_the_window_starts_the_file_task_with_review_on_the_gi
     record_once(&mut r, "recording.gif", settings());
     assert_eq!(r.files.0.lock().unwrap().len(), 1);
     assert_eq!(start_file_calls(&r).len(), 1);
+}
+
+/// The Studio job records its own files, a second press stops it, and the editor opens on the session: no file task runs, so
+/// the after-capture tasks of the classic recorder stay out of it.
+/// Covers: [F-RL-REC-01]
+#[test]
+fn the_studio_job_opens_the_editor_on_the_saved_session() {
+    let mut r = rig(region(), true);
+    let press = |r: &mut Rig| {
+        r.k.dispatch_as(
+            Origin::Job,
+            "recording.studio",
+            json!({ "taskSettings": settings() }),
+        )
+        .unwrap();
+    };
+    // The first press records, the second one stops
+    press(&mut r);
+    until("recording", || r.recorder.state() == RecorderState::Recording);
+    press(&mut r);
+    r.k.settle().unwrap();
+    let opened = r.k.view().get::<StudioOpens>().unwrap().calls.clone();
+    assert_eq!(opened.len(), 1, "{:?}", state(&r).notice);
+    assert!(opened[0].ends_with(".session.json"), "{opened:?}");
+    // The manifest is on the disk and names the video, which is there too
+    let manifest = r.fs.read(Path::new(&opened[0])).unwrap();
+    let manifest: serde_json::Value = serde_json::from_slice(&manifest).unwrap();
+    let video = Path::new(&opened[0]).with_file_name(manifest["videoFileName"].as_str().unwrap());
+    assert!(r.fs.stat(&video).is_ok(), "{video:?}");
+    assert!(r.files.0.lock().unwrap().is_empty());
+    assert_eq!(state(&r).finished, 1);
+}
+
+/// A cancelled region opens nothing. Covers: [F-RL-REC-01]
+#[test]
+fn a_cancelled_studio_job_opens_nothing() {
+    let mut r = rig(None, true);
+    // The region selection answers nothing
+    r.k.dispatch_as(
+        Origin::Job,
+        "recording.studio",
+        json!({ "taskSettings": settings() }),
+    )
+    .unwrap();
+    r.k.settle().unwrap();
+    assert!(r.k.view().get::<StudioOpens>().unwrap().calls.is_empty());
+    assert_eq!(state(&r).last_not_started, Some("cancelled"));
 }

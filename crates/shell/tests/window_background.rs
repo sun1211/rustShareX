@@ -58,6 +58,8 @@ struct Capture {
 /// Window content that draws one label and remembers what was under it.
 struct Probe {
     seen: Rc<RefCell<Option<Capture>>>,
+    /// It asks for a see-through window, as the frame of the recorder does.
+    see_through: bool,
 }
 
 /// Adds `shape` to `out`, unpacking nested lists.
@@ -84,6 +86,10 @@ fn painted_so_far(ui: &Ui) -> Vec<Shape> {
 }
 
 impl WindowContent for Probe {
+    fn configure(&self, builder: egui::ViewportBuilder) -> egui::ViewportBuilder {
+        builder.with_transparent(self.see_through)
+    }
+
     fn show(&mut self, ui: &mut Ui, _cx: &mut WindowCx<'_>) {
         // What is under the content: everything painted before the first widget
         let before = painted_so_far(ui);
@@ -150,6 +156,11 @@ fn frame(ctx: &Context, shell: &mut Shell, created: &[ViewportId]) {
 
 /// Opens `kind` in a real shell (dark or light) with the probe as its content and returns what the probe saw.
 fn open(kind: ViewportKind, dark: bool) -> Capture {
+    open_with(kind, dark, false)
+}
+
+/// [`open`], with a probe that asks for a see-through window or not.
+fn open_with(kind: ViewportKind, dark: bool, see_through: bool) -> Capture {
     let ctx = desktop_context();
     let mut shell = shell_with(&ctx, &FakeClock::new());
     shell.set_dark(dark);
@@ -160,6 +171,7 @@ fn open(kind: ViewportKind, dark: bool) -> Capture {
             kind,
             Box::new(Probe {
                 seen: Rc::clone(&seen),
+                see_through,
             }),
         )
         .expect("first registration of the kind");
@@ -318,4 +330,14 @@ fn every_window_is_filled_with_the_theme_background_from_corner_to_corner() {
         }
     }
     assert!(wrong.is_empty(), "windows not filled:\n{}", wrong.join("\n"));
+}
+
+/// A see-through window shows what is behind it: the frame around a recorded region lies on the recorded pixels, so any
+/// background in it would be in the recording.
+/// Covers: [F-RL-REC-01][F-APP-01]
+#[test]
+fn a_see_through_window_gets_no_background() {
+    let seen = open_with(ViewportKind::RecorderBorder, true, true);
+    let found = colour_beneath(&seen.before, seen.area.center());
+    assert_eq!(found, None, "the shell painted {}", describe(found));
 }

@@ -70,6 +70,8 @@ pub struct Composed {
     pub overlay: Arc<sx_feature_capture::overlay::hub::OverlayHub>,
     /// What the recorder windows draw and answer.
     pub recorder: Arc<sx_feature_recording::hub::RecorderHub>,
+    /// What the Studio window draws.
+    pub studio: Arc<sx_feature_studio::hub::StudioHub>,
     /// What the `ScrollingCapture` job tells the scrolling window.
     pub scrolling: Arc<sx_feature_scrolling::ScrollingSignal>,
     /// The sink of the auto capture, set once the shell exists.
@@ -444,6 +446,8 @@ pub fn compose_in(
     let recorder = sx_feature_recording::hub::RecorderHub::new(Arc::new(
         crate::recorder_host::DesktopScreens::new(&platform, Arc::clone(&overlay)),
     ));
+    // The Studio's window and commands share one hub
+    let studio = sx_catalog::studio_hub(&platform, os, arch, &env("PATH").unwrap_or_default());
     let scrolling = sx_feature_scrolling::ScrollingSignal::new();
     // The actions toolbar and print windows over the platform's displays
     let toolbar = crate::toolbar_host::build(
@@ -475,6 +479,7 @@ pub fn compose_in(
         print: Some(Arc::clone(&toolbar.print)),
         screen_host: Some(screen_tools.clone()),
         recording_host: Some(recorder.clone()),
+        studio: Some(Arc::clone(&studio)),
         upload: Some(upload),
         watch_folders: Some(watch_folders),
         remote_storage: Some(remote_storage),
@@ -517,6 +522,7 @@ pub fn compose_in(
         presets,
         overlay,
         recorder,
+        studio,
         scrolling,
         shot_sink: late_sink,
         watch_inbox,

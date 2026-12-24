@@ -7,12 +7,19 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
+use sx_contracts::os::Os;
 use sx_ffmpeg::parse::parse_stderr_time;
+use sx_ffmpeg::recording::RecordingExtras;
 use sx_ffmpeg::studio::{FirstFrame, StudioTrack};
 use sx_geometry::{Physical, Rect};
+use sx_kernel::scheduler::SystemClock;
+use sx_platform::bundle::Platform;
 use sx_platform::fs::FileSystem;
 use sx_platform::media::{PcmStream, SystemAudio};
 use sx_platform::time::Clock;
+use sx_recording_model::devices::DeviceCatalog;
+use sx_recording_model::extras::{ExtrasSettings, build_recording_extras};
+use sx_recording_model::setup_bar::SetupCapture;
 use sx_studio_model::CaptureSourceKind;
 
 /// Bytes of PCM audio per millisecond: 48 kHz, two channels, two bytes.
@@ -37,6 +44,88 @@ pub struct StudioSetup {
     pub telemetry: TelemetryDeps,
     /// The clocks a capture device can use.
     pub time: Arc<dyn Clock>,
+}
+
+/// The OS services every Studio recording uses.
+#[derive(Clone)]
+pub struct StudioServices {
+    telemetry: TelemetryDeps,
+    system_audio: Arc<dyn SystemAudio>,
+    time: Arc<dyn Clock>,
+}
+
+impl StudioServices {
+    /// The services of this platform.
+    pub fn new(platform: &Platform) -> Self {
+        Self {
+            telemetry: TelemetryDeps {
+                hooks: Arc::clone(&platform.hooks),
+                cursor: Arc::clone(&platform.cursor),
+                windows: Arc::clone(&platform.windows),
+                fs: Arc::clone(&platform.fs),
+                clock: Arc::new(SystemClock::new()),
+            },
+            system_audio: Arc::clone(&platform.system_audio),
+            time: Arc::new(sx_platform::time::SystemClock),
+        }
+    }
+
+    /// What one recording records: the sounds and the camera `settings` ask for, as far as `devices` has them.
+    pub fn setup(&self, settings: &SetupCapture, devices: Option<&DeviceCatalog>, os: Os) -> StudioSetup {
+        // Only macOS records its own sound without a device
+        let native = os == Os::Macos && settings.system_audio && settings.system_audio_device_id.is_empty();
+        let wanted = ExtrasSettings {
+            system_audio: settings.system_audio && !native,
+            system_audio_device_id: settings.system_audio_device_id.clone(),
+            system_audio_gain: settings.system_audio_gain,
+            microphone: settings.microphone,
+            microphone_device_id: settings.microphone_device_id.clone(),
+            microphone_gain: settings.microphone_gain,
+            camera: settings.camera,
+            camera_device_id: settings.camera_device_id.clone(),
+            camera_resolution: settings.camera_resolution.clone(),
+            camera_fps: u32::try_from(settings.camera_fps).unwrap_or(30),
+            camera_position: settings.camera_position.clone(),
+            camera_shape: settings.camera_shape.clone(),
+            camera_width_percent: settings.camera_width_percent as f64,
+            camera_margin: settings.camera_margin as f64,
+        };
+        let only = |system_audio: bool, microphone: bool, camera: bool| {
+            let one = ExtrasSettings {
+                system_audio: wanted.system_audio && system_audio,
+                microphone: wanted.microphone && microphone,
+                camera: wanted.camera && camera,
+                ..wanted.clone()
+            };
+            build_recording_extras(&one, devices, os, false)
+        };
+        // Each sound on its own, so that a missing device cannot give its name to the other
+        let track = |title: &str, extras: Option<RecordingExtras>| {
+            extras
+                .and_then(|extras| extras.audio.into_iter().next())
+                .map(|input| StudioTrack {
+                    title: title.to_owned(),
+                    input_args: input.input_args,
+                    gain: input.gain,
+                })
+        };
+        StudioSetup {
+            tracks: [
+                track("system", only(true, false, false)),
+                track("mic", only(false, true, false)),
+            ]
+            .into_iter()
+            .flatten()
+            .collect(),
+            camera: only(false, false, true)
+                .and_then(|extras| extras.camera)
+                .map(|camera| camera.input_args),
+            system_audio: native.then(|| Arc::clone(&self.system_audio)),
+            source_kind: CaptureSourceKind::Screen,
+            telemetry: self.telemetry.clone(),
+            time: Arc::clone(&self.time),
+        }
+    }
 }
 
 /// System audio written to a raw file while a segment runs. FFmpeg could read it from a pipe, but then its standard input

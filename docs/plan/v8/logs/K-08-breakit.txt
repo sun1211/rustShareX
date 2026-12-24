@@ -1,0 +1,14 @@
+--- studio.open is asked for before the session is on the disk (first try: the test did not notice)
+test a_seek_shows_the_scene_of_that_frame ... ok
+test space_plays_and_pauses ... ok
+test the_job_records_and_the_editor_opens_on_the_session ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.79s
+
+--- the same break with the stronger test (the editor is opened once)
+test a_seek_shows_the_scene_of_that_frame ... ok
+test space_plays_and_pauses ... ok
+test the_job_records_and_the_editor_opens_on_the_session ... FAILED
+thread 'the_job_records_and_the_editor_opens_on_the_session' (30706573) panicked at apps/desktop/tests/e2e/studio_recording.rs:166:9:
+  left: Number(2)
+ right: 1
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.75s

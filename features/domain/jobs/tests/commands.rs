@@ -132,7 +132,8 @@ fn every_handled_job_dispatches_to_its_handler() {
         assert_eq!(out["handler"], "stub.handle");
         count += 1;
     }
-    assert_eq!(count, 82 - 1 - 1 - 7);
+    // 82 original members and the Studio job, without the ones skipped above
+    assert_eq!(count, 82 + 1 - 1 - 1 - 7);
     assert_eq!(r.state()["dispatched"], count);
 }
 

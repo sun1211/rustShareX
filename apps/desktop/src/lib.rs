@@ -39,6 +39,7 @@ pub mod secrets_cipher;
 pub mod settings_host;
 pub mod shell_jobs;
 pub mod startup;
+pub mod studio_host;
 pub mod task_lists;
 pub mod tip_sink;
 pub mod tool_options;
@@ -505,6 +506,7 @@ fn show(
         presets,
         overlay,
         recorder,
+        studio,
         scrolling,
         shot_sink,
         watch_inbox,
@@ -717,6 +719,7 @@ fn show(
                 editor_uploads.clone(),
             );
             video_host::install_video_windows(&mut shell, &app_log, video_host_slot.clone());
+            studio_host::install_studio_window(&mut shell, &app_log, Arc::clone(&studio), waker.as_fn());
             // A recorder note off the UI thread wakes it
             recorder.set_waker(waker.as_fn());
             // A picture queued off the UI thread (auto capture, scrolling capture) wakes it the same way

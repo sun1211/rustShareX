@@ -60,7 +60,7 @@ pub fn parse_media_info(output: &str) -> Option<MediaInfo> {
     // FFmpeg 5+ adds a stream id ("#0:0[0x1](und)")
     let video_re = cached(
         &VIDEO,
-        r"(?i)Stream #\d+:\d+(?:\[\w+\])?(?:\(.+?\))?: Video: (.+?) \(.+?,.+?, (\d+)x(\d+).+?, (\d+(?:\.\d+)?) fps",
+        r"(?i)Stream #\d+:\d+(?:\[\w+\])?(?:\(.+?\))?: Video: (.+?) \(.+?,.+?, (\d+)x(\d+)\b.*?, (\d+(?:\.\d+)?) fps",
     );
     // Streams without a video line (audio-only files) leave the video fields empty
     if let Some(video) = video_re.and_then(|re| re.captures(output)) {
@@ -90,6 +90,21 @@ pub fn parse_media_info(output: &str) -> Option<MediaInfo> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A picture size directly before the frame rate keeps all its digits (a recording written by the Studio).
+    /// Covers: [F-RL-AP-07]
+    #[test]
+    fn a_size_without_an_aspect_ratio_is_read_whole() {
+        let info = parse_media_info(
+            "  Duration: 00:00:06.03, start: 0.000000, bitrate: 12 kb/s\n\
+             \x20 Stream #0:0: Video: h264 (Main), yuv420p(tv, progressive), 500x300, 30 fps, 30 tbr, 1k tbn",
+        )
+        .unwrap();
+        assert_eq!(
+            (info.width, info.height, info.fps),
+            (Some(500), Some(300), Some(30.0))
+        );
+    }
 
     fn expected(duration_ms: u64, bitrate_kbps: u64, w: u32, h: u32, fps: f64) -> MediaInfo {
         MediaInfo {

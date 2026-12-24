@@ -35,6 +35,7 @@ sx-feature-recent = { path = "../core/recent", version = "0.0.0" }
 sx-feature-effects = { path = "../domain/effects", version = "0.0.0" }
 sx-feature-pin = { path = "../domain/pin", version = "0.0.0" }
 sx-feature-scrolling = { path = "../domain/scrolling", version = "0.0.0" }
+sx-feature-studio = { path = "../domain/studio", version = "0.0.0" }
 sx-feature-recording = { path = "../domain/recording", version = "0.0.0" }
 sx-feature-recovery = { path = "../core/recovery", version = "0.0.0" }
 sx-feature-settings = { path = "../core/settings", version = "0.0.0" }

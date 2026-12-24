@@ -13,11 +13,11 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | K-01 | cursor-telemetry lib | RL-REC-03/04 | P-02, P-03 | libs/cursor-telemetry | DONE | 1 | — | — | logs/K-01-{red,green,breakit,gate}.txt | K-02 |
 | K-02 | telemetry recorder service | RL-REC-03/04/14 | K-01 | features/domain/recording | DONE | 1 | — | — | logs/K-02-{red,green,breakit,gate}.txt | K-04 |
 | K-03 | studio-model: project, session, mapping | RL-AP-01, RL-TL-02 | P-02, P-03 | libs/studio-model | DONE | 1 | — | — | logs/K-03-{red,green,breakit,gate}.txt | K-04, K-07, U-12 |
-| K-04 | raw multi-track capture | RL-REC-02/04/05 | K-02, K-03 | libs/ffmpeg, recording-model, recording, fake-ffmpeg | DONE | 1 | — | — | logs/K-04-{red,green,breakit,gate}.txt, logs/K-04-run/ | K-08 |
+| K-04 | raw multi-track capture | RL-REC-02/04/05 | K-02, K-03 | libs/ffmpeg, recording-model, recording, fake-ffmpeg | PARTIAL | 1 | resting pointer in the video on macOS 27.3 | FFmpeg device ignores the flag; needs D11 | logs/K-04-{red,green,breakit,gate}.txt, logs/K-04-run/ | K-08 |
 | K-05 | frame decoder | RL-EX-01 | P-02 | libs/ffmpeg, features/domain/studio | DONE | 1 | — | — | logs/K-05-{red,green,breakit,gate}.txt | K-07, K-08 |
 | K-06 | beautify per-side padding + blur | RL-LK-01/02 | P-01 | libs/beautify | DONE | 1 | — | — | logs/K-06-{red,green,breakit,gate,e2e}.txt, logs/K-06-run/ | K-07 |
 | K-07 | scene core | RL-EX-01, RL-LK-01..04 | K-03, K-06 | libs/studio-scene | DONE | 1 | — | — | logs/K-07-{red,green,breakit,timing,gate}.txt | K-08 |
-| K-08 | studio job + editor shell | RL-REC-01, RL-AP-07/08 | K-04, K-05, K-07 | contracts, studio, apps/desktop | NOT STARTED | 0 | — | — | — | |
+| K-08 | studio job + editor shell | RL-REC-01, RL-AP-07/08 | K-04, K-05, K-07 | contracts, studio, apps/desktop | DONE | 1 | — | — | logs/K-08-{red,green,breakit,gate}.txt, logs/K-08-run/ | K-09 |
 | K-09 | export pipeline | RL-EX-01/06/07/08 | K-07, K-08 | libs/ffmpeg, studio | NOT STARTED | 0 | — | — | — | |
 | U-01 | studio entry points | RL-REC-01 | K-08 | menu-model, hotkeys-model | NOT STARTED | 0 | — | — | — | |
 | U-02 | cursor shape per OS | RL-REC-03 | K-02 | platform, recording | NOT STARTED | 0 | — | — | — | |

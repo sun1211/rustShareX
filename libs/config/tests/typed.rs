@@ -147,3 +147,23 @@ fn the_default_image_effect_preset_is_a_canvas_strip_and_a_gradient_text() {
         ]
     );
 }
+
+/// U-K08-4: the Studio job is stored under its name and read back; the original jobs keep their numbers.
+/// Covers: [F-RL-REC-01]
+#[test]
+fn the_studio_job_survives_the_settings_file() {
+    let read = |text: &str| {
+        let typed: ApplicationConfig = decode(text).unwrap_or_else(|e| panic!("{e}"));
+        let back = encode(&typed).unwrap_or_else(|e| panic!("{e}"));
+        (
+            typed.default_task_settings.job,
+            encode_text(&back).unwrap_or_default(),
+        )
+    };
+    let (job, text) = read(r#"{ "DefaultTaskSettings": { "Job": "StudioRecording" } }"#);
+    assert_eq!(job, KnownOrRaw::Known(enums::HotkeyType::StudioRecording));
+    assert!(text.contains(r#""Job": "StudioRecording""#));
+    // The last original job is still 81
+    let (last, _) = read(r#"{ "DefaultTaskSettings": { "Job": 81 } }"#);
+    assert_eq!(last, KnownOrRaw::Known(enums::HotkeyType::AnimatedGifTrimmer));
+}

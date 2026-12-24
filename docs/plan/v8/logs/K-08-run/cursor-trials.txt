@@ -1,0 +1,9 @@
+Is the pointer in the recording although FFmpeg gets -capture_cursor 0? macOS 27.3, FFmpeg 9.0.2, pattern window 500x300 px.
+"other" = pixels of a frame that are not the pattern colour (the arrow has about 130). The pointer moves, then rests.
+
+FFmpeg avfoundation, nothing else redraws: moving / clicking / resting        other 0 in all frames (4 runs)
+FFmpeg avfoundation + a mouse hook                                            other 0 in all 164 frames
+FFmpeg avfoundation + a window elsewhere that redraws 10 times a second       other 132 from frame 86 on (pointer at rest)
+FFmpeg avfoundation started by the app (recorder bar visible)                 other 132 from frame 84-88 on, with and without clicks
+ScreenCaptureKit, showsCursor = false + the same redrawing window             other 0
+ScreenCaptureKit, showsCursor = true  + the same redrawing window             other 123 (control)

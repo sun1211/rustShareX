@@ -1,6 +1,7 @@
 //! The job catalog: the original `HotkeyType` members, same names and order (research §6, D10) with a data row each.
 //!
 //! Original: `ShareX/Enums.cs` `HotkeyType`. Ported from: `$TS domain/jobs/{job-type,catalog}.ts`.
+//! `StudioRecording` is an addition (deviation X19) and comes last, so the original members keep their numbers.
 //! Contract: the serde names are the strings stored in `HotkeyConfig` / workflow files; never rename them.
 
 use crate::capabilities::PlatformFeature;
@@ -215,11 +216,13 @@ pub enum JobKind {
     ExitShareX,
     /// `AnimatedGifTrimmer`.
     AnimatedGifTrimmer,
+    /// `StudioRecording`: records raw tracks and opens the Studio editor (X19).
+    StudioRecording,
 }
 
 impl JobKind {
     /// Every job in original order (`None` first).
-    pub const ALL: [JobKind; 82] = [
+    pub const ALL: [JobKind; 83] = [
         JobKind::None,
         JobKind::FileUpload,
         JobKind::FolderUpload,
@@ -302,6 +305,7 @@ impl JobKind {
         JobKind::ToggleTrayMenu,
         JobKind::ExitShareX,
         JobKind::AnimatedGifTrimmer,
+        JobKind::StudioRecording,
     ];
 
     /// The data row of this job.
@@ -310,11 +314,11 @@ impl JobKind {
     }
 }
 
-/// Jobs other than `None`: the 81 original hotkey types.
-pub const REAL_JOB_COUNT: usize = 81;
+/// Jobs other than `None`: the 81 original hotkey types and the Studio job.
+pub const REAL_JOB_COUNT: usize = 82;
 
 /// One row per job, indexed by the enum discriminant (a unit test checks the order).
-pub const JOB_TABLE: [JobRow; 82] = [
+pub const JOB_TABLE: [JobRow; 83] = [
     JobRow {
         name: "None",
         category: JobCategory::Unassigned,
@@ -1225,18 +1229,30 @@ pub const JOB_TABLE: [JobRow; 82] = [
         requires: &[PlatformFeature::Ffmpeg],
         default_workflow: false,
     },
+    JobRow {
+        name: "StudioRecording",
+        category: JobCategory::Record,
+        is_capture_job: false,
+        is_recording_job: true,
+        opens_tool: false,
+        i18n_key: "job.StudioRecording",
+        icon_key: "studio-recording",
+        requires: &[PlatformFeature::RecordVideo, PlatformFeature::Ffmpeg],
+        default_workflow: false,
+    },
 ];
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Original order: `None`, `FileUpload` … `AnimatedGifTrimmer`.
+    /// Original order: `None`, `FileUpload` … `AnimatedGifTrimmer`; the Studio job (deviation X19) follows them.
     #[test]
     fn has_82_job_kinds_in_original_order() {
         // 82 members = None + the 81 original hotkey types, in the original order.
-        assert_eq!(JobKind::ALL.len(), 82);
+        assert_eq!(JobKind::ALL.len(), 82 + 1);
         assert_eq!(JobKind::ALL.len() - 1, REAL_JOB_COUNT);
+        assert_eq!(JobKind::ALL[82], JobKind::StudioRecording);
         assert_eq!(JobKind::ALL[0], JobKind::None);
         assert_eq!(JobKind::ALL[1], JobKind::FileUpload);
         assert_eq!(JobKind::ALL[81], JobKind::AnimatedGifTrimmer);
@@ -1261,7 +1277,7 @@ mod tests {
         assert!(JobKind::ColorPicker.row().opens_tool);
         let count = |c: JobCategory| JobKind::ALL.iter().filter(|k| k.row().category == c).count();
         assert_eq!(count(JobCategory::Upload), 9);
-        assert_eq!(count(JobCategory::Record), 11);
+        assert_eq!(count(JobCategory::Record), 12);
     }
 
     #[test]

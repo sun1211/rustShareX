@@ -2363,16 +2363,16 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 - Not ported: start delay/countdown, GIF, recorder tray (no separate recorder tray in Rust), recording-options, recorder-setup, cov-b-recorder, cov-c-ffmpeg-options, ffmpeg-missing, w3-tools-b-ffmpeg-download.
 | abort asks inline cancel keeps recording abort ends it | | | fail | not run | not run | 2026-11-29 |
 | abort removes the recording and closes the bar | | | fail | not run | not run | 2026-11-29 |
-| controls argv pause resume and a joined file | | | pass | not run | not run | 2026-12-23 |
-| restart records again from scratch | | | pass | not run | not run | 2026-12-23 |
-| stop keeps the recorded file and closes the bar | | | pass | not run | not run | 2026-12-23 |
-| abort asks inline cancel keeps recording abort ends it | | | pass | not run | not run | 2026-12-23 |
-| abort removes the recording and closes the bar | | | pass | not run | not run | 2026-12-23 |
-| a finished recording follows the after capture flags of its run | F-REC-22, F-PIPE-17 | G-1 (ADR 0023): a recording whose run only saves copies nothing, a recording whose run asks for CopyFilePathToClipboard puts the path of its own joined file on the clipboard | pass | not run | not run | 2026-12-23 |
-| exit while recording and yes aborts the recording but the app stays | FS-01-05, S-REC-01 | ExitShareX during a recording asks on the bar; Yes aborts: the bar goes, no media file is left, and the app still answers `window.state` 1.5 s later | pass | not run | not run | 2026-12-23 |
-| exit while recording asks and no keeps both running | FS-01-05, S-REC-01 | ExitShareX during a recording asks on the bar; No: the question goes, the bar still reads Recording, the app answers; Stop then ends the recording | pass | not run | not run | 2026-12-23 |
-| a finished recording shows the after capture window and its answer decides the file | F-REC-22, S-PIPE-01 | R-09: a recording whose run has `ShowAfterCaptureWindow` shows the `after-capture` window on stop, with the recording's own name (`ScreenRecording-…`) while its file is on disk under that name; Continue with the name `Holiday` renames the file to `Holiday.mp4`; a second recording's Cancel leaves its file in place and adds no task row | pass | not run | not run | 2026-12-23 |
-| a recording with the highlighter flag turns it on and off | F-T-27 S-TOOL-25 | A recording whose settings have `ScreenRecordMouseHighlighter`: while it records the highlighter window offers "Keep highlighting after recording"; after Stop it offers "Start highlighting" again. Ends with a message when the Input Monitoring grant is missing (NOT VERIFIED there) | pass | not run | not run | 2026-12-23 |
+| controls argv pause resume and a joined file | | | pass | not run | not run | 2026-12-24 |
+| restart records again from scratch | | | pass | not run | not run | 2026-12-24 |
+| stop keeps the recorded file and closes the bar | | | pass | not run | not run | 2026-12-24 |
+| abort asks inline cancel keeps recording abort ends it | | | pass | not run | not run | 2026-12-24 |
+| abort removes the recording and closes the bar | | | pass | not run | not run | 2026-12-24 |
+| a finished recording follows the after capture flags of its run | F-REC-22, F-PIPE-17 | G-1 (ADR 0023): a recording whose run only saves copies nothing, a recording whose run asks for CopyFilePathToClipboard puts the path of its own joined file on the clipboard | pass | not run | not run | 2026-12-24 |
+| exit while recording and yes aborts the recording but the app stays | FS-01-05, S-REC-01 | ExitShareX during a recording asks on the bar; Yes aborts: the bar goes, no media file is left, and the app still answers `window.state` 1.5 s later | pass | not run | not run | 2026-12-24 |
+| exit while recording asks and no keeps both running | FS-01-05, S-REC-01 | ExitShareX during a recording asks on the bar; No: the question goes, the bar still reads Recording, the app answers; Stop then ends the recording | pass | not run | not run | 2026-12-24 |
+| a finished recording shows the after capture window and its answer decides the file | F-REC-22, S-PIPE-01 | R-09: a recording whose run has `ShowAfterCaptureWindow` shows the `after-capture` window on stop, with the recording's own name (`ScreenRecording-…`) while its file is on disk under that name; Continue with the name `Holiday` renames the file to `Holiday.mp4`; a second recording's Cancel leaves its file in place and adds no task row | pass | not run | not run | 2026-12-24 |
+| a recording with the highlighter flag turns it on and off | F-T-27 S-TOOL-25 | A recording whose settings have `ScreenRecordMouseHighlighter`: while it records the highlighter window offers "Keep highlighting after recording"; after Stop it offers "Start highlighting" again. Ends with a message when the Input Monitoring grant is missing (NOT VERIFIED there) | pass | not run | not run | 2026-12-24 |
 
 ## remote-storage-window  (Rust: apps/desktop/tests/e2e/remote_storage_window.rs · card R7-15 · $TS: apps/desktop/e2e/remote-storage.test.ts; 3 cases: the empty browser, the controls and the reopen case on a real SFTP server (`sx_e2e_client::sftp_host`))
 
@@ -2578,3 +2578,9 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | the idle video trimmer draws no frames | RC1 R-01 T2c | The video trimmer window open and idle: 0 passes in 4 s once quiet (it used to poll every 200 ms) | pass | not run | not run | 2026-12-23 |
 | the paused network monitor draws no frames | RC1 R-01 T2c | The network monitor window after Pause: 0 passes in 4 s once quiet (it used to poll every second while open) | pass | not run | not run | 2026-12-23 |
 The pass counter of `ui.inspect` (every viewport) stays still while nothing on screen moves; a toast draws a frame every 33 ms only while it fades.
+
+## studio-recording  (Rust: apps/desktop/tests/e2e/studio_recording.rs · card K-08 of plan v8 · no `$TS` counterpart, X19)
+- 3 cases pass, macOS, 2026-12-24: `cargo xtask e2e --suite studio_recording` = `3 passed; 0 failed; finished in 3.69s` (fake FFmpeg records, the FFmpeg of the machine decodes the fixture). Windows and Linux: not run.
+- The `StudioRecording` job records, the second press stops it, and the editor opens after the session is on the disk (F-RL-REC-01, S-STU-10).
+- A seek to 2.0 s shows exactly the scene of frame 60 (F-RL-AP-07, F-RL-AP-08, S-STU-12). Space plays and pauses (F-RL-AP-07).
+- Same day, `capture_overlay` 31 passed, 2 ignored; `visual_capture` 1 passed: `s_cap_01` was red before see-through windows lost their background fill.

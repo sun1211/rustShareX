@@ -1,0 +1,1079 @@
+   Compiling sx-shell-core v0.0.0 (/Users/tam/sharex-v8/crates/shell-core)
+   Compiling sx-studio-scene v0.0.0 (/Users/tam/sharex-v8/libs/studio-scene)
+warning: unused import: `thumbs::PREVIEW_EDGE`
+  --> features/domain/tasks/src/pipeline/mod.rs:30:16
+   |
+30 | pub(crate) use thumbs::PREVIEW_EDGE;
+   |                ^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `sx-feature-tasks` (lib) generated 1 warning (run `cargo fix --lib -p sx-feature-tasks` to apply 1 suggestion)
+   Compiling sx-feature-jobs v0.0.0 (/Users/tam/sharex-v8/features/domain/jobs)
+   Compiling sx-config v0.0.0 (/Users/tam/sharex-v8/libs/config)
+   Compiling sx-shell v0.0.0 (/Users/tam/sharex-v8/crates/shell)
+   Compiling sx-feature-recording v0.0.0 (/Users/tam/sharex-v8/features/domain/recording)
+   Compiling sx-feature-workflows v0.0.0 (/Users/tam/sharex-v8/features/domain/workflows)
+   Compiling sx-feature-main-window v0.0.0 (/Users/tam/sharex-v8/features/domain/main-window)
+   Compiling sx-feature-studio v0.0.0 (/Users/tam/sharex-v8/features/domain/studio)
+   Compiling sx-catalog v0.0.0 (/Users/tam/sharex-v8/features/catalog)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 24.25s
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-catalog/8098829a4dbde966/out/sx_catalog-8098829a4dbde966)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/build.rs (/Users/tam/sharex-v8-target/debug/build/sx-catalog/b43b6b6a3bb99974/out/build-b43b6b6a3bb99974)
+
+running 2 tests
+test a_duplicate_feature_fails_at_start_up ... ok
+test all_features_install_in_order ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/desktop_ports.rs (/Users/tam/sharex-v8-target/debug/build/sx-catalog/a5fe36c2d4a3466d/out/desktop_ports-a5fe36c2d4a3466d)
+
+running 19 tests
+test an_answer_of_yes_changes_nothing_and_announces_nothing ... ok
+test declares_every_recording_and_tool_feature_on_every_os ... ok
+test macos_with_the_helper_refuses_no_job ... ok
+test an_answer_of_no_turns_the_cursor_off_in_the_very_same_table_object_announces_it_once_and_leaves_every_other_row_as_it_was ... ok
+test linux_x11_refuses_the_same_jobs_as_windows ... ok
+test logs_intents_that_later_cards_handle ... ok
+test system_audio_is_off_before_macos_13_and_on_from_13_the_version_text_gives_the_major_number ... ok
+test every_command_id_is_unique_and_documented ... ok
+test system_audio_macos_needs_the_helper_linux_is_partial_windows_waits_for_wasapi ... ok
+test the_cursor_is_offered_only_when_the_helper_answered_the_cursor_command ... ok
+test wayland_additionally_refuses_the_jobs_that_need_the_region_overlay_or_global_hotkeys ... ok
+test skips_a_job_whose_file_is_missing_and_logs_the_skip ... ok
+test runs_a_job_command_with_the_default_settings_and_an_existing_file ... ok
+test windows_without_the_helper_refuses_only_the_window_and_scrolling_jobs ... ok
+test a_disable_hotkeys_workflows_own_notification_settings_travel_with_the_toggled_event ... ok
+test create_pipeline_receives_pin_print_ocr_analyze_image_and_open_qr_code_so_those_steps_never_fall_back_to_not_available ... ok
+test the_drag_and_drop_upload_job_opens_the_drop_window ... ok
+test runs_a_workflow_by_exact_description_with_its_own_settings_an_unknown_one_runs_nothing ... ok
+test a_job_outside_the_shell_set_is_not_handled ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/flows/main.rs (/Users/tam/sharex-v8-target/debug/build/sx-catalog/77386eb6c745d206/out/flows-77386eb6c745d206)
+
+running 25 tests
+test fs05_capture::every_capture_job_has_a_handler_and_none_is_left_pending ... ok
+test fs06_after_capture::image_task_saves_first_and_appends_history ... ok
+test fs06_after_capture::the_flags_decide_what_happens_after_the_save ... ok
+test fs14_editor::cancelling_the_editor_stops_the_task_without_a_file ... ok
+test fs14_editor::capture_edit_continue_saves_the_edited_picture ... ok
+test fs16_notifications::a_completed_task_shows_its_toast_with_the_saved_file ... ok
+test fs16_notifications::the_completion_sound_plays_when_asked ... ok
+test fs01_settings_lifecycle::a_changed_setting_reaches_the_disk_after_the_debounce ... ok
+test fs05_capture::the_capture_blob_is_released_once_the_pipeline_holds_the_pixels ... ok
+test fs17_history::a_deleted_row_leaves_the_database ... ok
+test hotkeys_workflows_jobs::a_press_of_an_unbound_workflow_runs_nothing ... ok
+test recovery_tasks::a_failed_upload_leaves_the_capture_in_the_recovery_folder_and_it_can_be_restored ... ok
+test fs17_history::finished_tasks_are_listed_newest_first ... ok
+test recovery_tasks::a_name_that_was_never_offered_is_not_restored ... ok
+test hotkeys_workflows_jobs::a_pressed_workflow_hotkey_dispatches_its_job ... ok
+test fs05_capture::the_after_capture_flags_of_the_run_decide_the_task_not_the_global_settings ... ok
+test upload_settings_bridge::a_custom_uploader_created_on_the_page_survives_in_the_settings_document ... ok
+test fs05_capture::the_print_screen_job_captures_the_screen_and_the_task_saves_the_picture ... ok
+test upload_settings_bridge::an_upload_edit_reaches_the_uploaders_file_through_the_settings_save ... ok
+test fs01_settings_lifecycle::the_saved_value_is_there_after_a_restart ... ok
+test workflows_settings_bridge::loading_the_settings_fills_the_workflow_list ... ok
+test workflows_settings_bridge::a_changed_default_reaches_the_workflows ... ok
+test upload_settings_bridge::a_settings_edit_is_what_the_upload_page_shows ... ok
+test workflows_settings_bridge::a_workflow_edit_is_written_back_to_the_hotkeys_document ... ok
+test fs05_capture::a_workflow_with_its_own_image_format_saves_in_that_format_and_a_default_run_does_not ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/job_handlers.rs (/Users/tam/sharex-v8-target/debug/build/sx-catalog/3800154294a0b357/out/job_handlers-3800154294a0b357)
+
+running 5 tests
+test no_job_is_pending_and_jobs_status_reports_every_job_handled ... ok
+test the_disable_hotkeys_job_obeys_the_notification_settings_of_its_workflow ... ok
+test each_of_the_five_jobs_reaches_its_own_handler ... ok
+test the_disable_hotkeys_job_toggles_the_hotkeys_with_the_sound_and_the_tip ... ok
+test the_four_video_jobs_ask_their_window_to_open_once_per_run ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/optional_features.rs (/Users/tam/sharex-v8-target/debug/build/sx-catalog/704951af5fe1e292/out/optional_features-704951af5fe1e292)
+
+running 1 test
+test the_optional_features_register_their_commands_only_when_passed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/pin_options.rs (/Users/tam/sharex-v8-target/debug/build/sx-catalog/8a3900edac8beed6/out/pin_options-8a3900edac8beed6)
+
+running 1 test
+test saved_pin_options_land_in_the_application_settings_file ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/restart.rs (/Users/tam/sharex-v8-target/debug/build/sx-catalog/976860ad45987751/out/restart-976860ad45987751)
+
+running 3 tests
+test a_history_row_added_before_quit_is_listed_after_restart ... ok
+test a_capture_cut_off_before_its_upload_is_offered_for_recovery_after_restart ... ok
+test a_setting_changed_before_quit_is_still_changed_after_restart ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/robustness.rs (/Users/tam/sharex-v8-target/debug/build/sx-catalog/19942a346ecbb69e/out/robustness-19942a346ecbb69e)
+
+running 1 test
+test the_full_catalog_survives_junk_from_every_origin has been running for over 60 seconds
+test the_full_catalog_survives_junk_from_every_origin ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 86.62s
+
+     Running tests/unhandled_jobs.rs (/Users/tam/sharex-v8-target/debug/build/sx-catalog/d9bcafe97cb79468/out/unhandled_jobs-d9bcafe97cb79468)
+
+running 1 test
+test every_job_is_handled_or_marked_pending ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-config/644e820f7772dad6/out/sx_config-644e820f7772dad6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/application.rs (/Users/tam/sharex-v8-target/debug/build/sx-config/243a2899a857e6dc/out/application-243a2899a857e6dc)
+
+running 25 tests
+test covers_every_stored_key_of_the_reference ... ok
+test compares_versions_with_missing_components_as_0 ... ok
+test an_integer_stored_for_a_float_key_is_written_with_a_fraction ... ok
+test every_class_name_resolves_and_every_object_type_names_a_class ... ok
+test falls_back_to_the_default_on_a_wrong_typed_value_and_reports_it ... ok
+test has_unique_keys_per_class ... ok
+test detects_upgrades_and_a_file_written_by_this_build_triggers_no_migration ... ok
+test keeps_opaque_system_drawing_values_untouched ... ok
+test clamps_hotkey_repeat_limit_to_at_least_200 ... ok
+test marks_secret_fields ... ok
+test accepts_numeric_flag_masks_and_enum_indexes ... ok
+test an_unknown_class_and_malformed_text_are_errors ... ok
+test matches_known_defaults ... ok
+test migration_14_1_2_forces_the_custom_ffmpeg_cli_path_on_a_32_bit_os_only ... ok
+test list_items_of_the_wrong_type_are_dropped_and_reported_with_their_index ... ok
+test runs_the_disable_upload_strip_and_the_15_0_1_reset_on_every_workflow ... ok
+test migration_15_0_1_resets_scrolling_capture_options_and_fixes_ffmpeg_sources ... ok
+test strips_upload_under_policy_disable_upload ... ok
+test reads_null_as_absent_and_nested_objects_leniently ... ok
+test writes_floats_as_3_0_like_newtonsoft_and_nulls_for_missing_reference_values ... ok
+test migration_16_0_2_turns_check_pre_release_updates_into_the_update_channel ... ok
+test keeps_unknown_keys_unknown_enum_strings_and_unknown_shapes ... ok
+test creates_defaults_for_every_class ... ok
+test round_trips_defaults_for_all_three_files ... ok
+test every_key_has_a_default_and_round_trips_alone ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/backup_secrets_cipher.rs (/Users/tam/sharex-v8-target/debug/build/sx-config/dd49c178ac82bb2f/out/backup_secrets_cipher-dd49c178ac82bb2f)
+
+running 6 tests
+test a_blob_sealed_in_rust_equals_the_blob_the_ts_cipher_makes_with_the_same_salt_and_iv ... ok
+test a_sealed_blob_opens_with_the_password_and_never_shows_the_plain_text ... ok
+test the_password_is_its_utf8_bytes_so_another_unicode_form_of_it_is_a_wrong_password ... ok
+test a_blob_made_by_the_ts_cipher_opens_in_rust ... ok
+test an_empty_plain_text_seals_to_exactly_the_44_byte_header_and_opens_to_nothing ... ok
+test a_wrong_password_a_changed_byte_and_a_cut_blob_are_refused ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.88s
+
+     Running tests/import_report.rs (/Users/tam/sharex-v8-target/debug/build/sx-config/660633a65eb10b03/out/import_report-660633a65eb10b03)
+
+running 4 tests
+test windows_paths_are_told_from_the_others ... ok
+test the_walk_finds_path_device_and_font_members_below_nested_classes_and_list_items ... ok
+test a_signed_in_oauth2_member_is_an_account_to_reconnect ... ok
+test the_report_text_lists_each_non_empty_section ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/oracle.rs (/Users/tam/sharex-v8-target/debug/build/sx-config/f2009019233f1b25/out/oracle-f2009019233f1b25)
+
+running 4 tests
+test version_rules_match_ts ... ok
+test damaged_text_reads_and_writes_like_ts ... ok
+test application_migrations_match_ts ... ok
+test hotkey_migrations_match_ts ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.54s
+
+     Running tests/paths_folders.rs (/Users/tam/sharex-v8-target/debug/build/sx-config/2e83c6c743dc5266/out/paths_folders-2e83c6c743dc5266)
+
+running 26 tests
+test computes_first_day_monday_weeks_including_partial_first_weeks ... ok
+test builds_the_name_clock_with_zone_offsets_across_day_boundaries ... ok
+test dirname_basename_and_is_absolute ... ok
+test falls_back_to_the_default_when_the_chosen_folder_cannot_be_created ... ok
+test joins_and_normalizes_per_platform ... ok
+test keeps_an_existing_new_config_when_migrating ... ok
+test lists_load_candidates_and_picks_the_newest_weekly_backup ... ok
+test expands_folder_variables_case_insensitively_and_leaves_unknown_ones ... ok
+test layers_machine_over_user_and_defaults_to_false ... ok
+test migrates_the_legacy_local_app_data_config_once ... ok
+test names_weekly_backups_like_the_original ... ok
+test cleans_temp_backups_and_logs_per_the_settings ... ok
+test parses_the_linux_policy_file_leniently ... ok
+test paths_handle_roots_unc_relative_dots_and_empty_input ... ok
+test platforms_without_a_source_or_a_failing_source_have_no_policies ... ok
+test row_1_sandbox_has_no_folder ... ok
+test row_2_portable_flag_uses_exe_dir_sharex ... ok
+test row_3_a_portable_file_next_to_the_executable ... ok
+test row_4_the_personal_path_policy_beats_the_config_file ... ok
+test row_5_personal_path_cfg_in_the_default_folder_with_relative_paths_against_the_exe_dir ... ok
+test row_5_personal_path_cfg_next_to_the_exe_wins_over_the_default_folders ... ok
+test row_6_default_documents_sharex_created ... ok
+test selects_files_to_delete_by_newest_first_keep_count ... ok
+test variables_ignore_stray_percent_signs_and_prefer_special_folders_over_the_environment ... ok
+test weeks_months_and_leap_days_and_negative_keep_counts_hold_at_boundaries ... ok
+test write_config_is_a_no_op_when_unchanged ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/runtime_apply.rs (/Users/tam/sharex-v8-target/debug/build/sx-config/c7f5cb275958c4ed/out/runtime_apply-c7f5cb275958c4ed)
+
+running 7 tests
+test browser_path_argv_passes_the_url_alone_and_opens_macos_bundles_through_open_a ... ok
+test browser_path_opens_links_in_the_chosen_browser_read_on_every_request ... ok
+test covers_the_helper_globals_of_apply_core ... ok
+test re_applies_only_the_changed_subsystems_after_a_settings_save ... ok
+test applies_everything_at_boot_hotkeys_edits_re_register_uploader_edits_do_nothing ... ok
+test a_failing_applier_is_reported_and_the_others_still_run ... ok
+test maps_each_changed_key_to_its_subsystem_and_always_refreshes_the_menus ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/secrets.rs (/Users/tam/sharex-v8-target/debug/build/sx-config/9fc947125c0bfb4a/out/secrets-9fc947125c0bfb4a)
+
+running 13 tests
+test falls_back_to_the_shared_file_for_an_unusable_machine_name ... ok
+test a_missing_secret_leaves_the_empty_public_value_and_empty_dict_and_object_secrets_are_not_stored ... ok
+test covers_every_secret_field_of_the_reference_rooted_at_the_three_files ... ok
+test lower_cases_and_sanitizes_the_machine_name_and_copies_the_shared_file_once ... ok
+test moves_ai_keys_out_of_the_task_settings_and_back ... ok
+test uses_the_shared_file_unless_machine_specific_is_on ... ok
+test sanitizing_follows_each_platform_and_never_returns_an_empty_name ... ok
+test an_unknown_class_is_an_error_and_a_split_value_still_decodes_cleanly ... ok
+test custom_uploader_dictionaries_keep_ordinary_entries_in_the_json_and_move_only_credential_names ... ok
+test leaves_the_public_value_alone_when_there_is_nothing_secret ... ok
+test handles_secrets_inside_lists_and_secret_objects_in_uploaders_config ... ok
+test never_writes_secrets_into_the_encoded_json ... ok
+test every_settings_fixture_splits_without_leaking_and_joins_back_losslessly ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/task.rs (/Users/tam/sharex-v8-target/debug/build/sx-config/6fda4b20cfb760a2/out/task-6fda4b20cfb760a2)
+
+running 8 tests
+test copies_deeply_so_edits_never_leak_back_into_the_defaults ... ok
+test picks_the_file_destination_by_data_type ... ok
+test returns_the_defaults_for_a_workflow_that_overrides_nothing_keeping_description_and_job ... ok
+test drops_default_using_sections_when_saving_and_writes_them_as_null ... ok
+test a_missing_flag_counts_as_its_schema_default_and_inputs_stay_unchanged ... ok
+test each_use_default_flag_of_a_scalar_group_switches_on_and_off ... ok
+test every_override_alone_makes_a_workflow_edited ... ok
+test each_use_default_flag_of_a_section_group_switches_on_and_off ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/typed.rs (/Users/tam/sharex-v8-target/debug/build/sx-config/e7914f964d76db33/out/typed-e7914f964d76db33)
+
+running 7 tests
+test the_default_image_effect_preset_is_a_canvas_strip_and_a_gradient_text ... ok
+test typed_access_reads_the_original_defaults ... ok
+test a_wrong_typed_value_reads_as_the_default_and_a_dictionary_keeps_its_order ... ok
+test unknown_keys_and_unknown_enum_names_survive_a_round_trip ... ok
+test the_studio_job_survives_the_settings_file ... ok
+test every_class_has_typed_defaults_that_write_back_as_the_schema_defaults ... ok
+test round_trip_over_every_fixture_keeps_every_key ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/workflows.rs (/Users/tam/sharex-v8-target/debug/build/sx-config/bc7d926e0d5e416f/out/workflows-bc7d926e0d5e416f)
+
+running 12 tests
+test bindings_parse_names_numbers_and_unknown_parts_and_format_in_enum_order ... ok
+test flags_edited_workflows ... ok
+test finds_by_exact_case_sensitive_description ... ok
+test a_workflow_without_task_settings_is_unedited_and_cleanup_leaves_it_alone ... ok
+test quick_task_labels_fall_back_to_the_task_names_and_unknown_names_are_ignored ... ok
+test has_the_nine_original_presets_with_one_separator ... ok
+test decoding_a_workflow_with_a_null_section_keeps_the_null ... ok
+test creates_the_default_list_per_os_with_matching_bindings ... ok
+test list_operations_keep_their_input_and_handle_empty_and_boundary_indexes ... ok
+test adds_duplicates_clearing_the_hotkey_moves_and_removes ... ok
+test round_trips_the_default_workflow_file ... ok
+test every_workflow_fixture_round_trips_and_the_default_files_match_the_defaults ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-contracts/1fb5a34be0df98ce/out/sx_contracts-1fb5a34be0df98ce)
+
+running 19 tests
+test cancel::tests::clones_share_the_flag ... ok
+test flags::tests::bit_values_match_the_original ... ok
+test flags::tests::has_22_after_capture_and_6_after_upload_flags ... ok
+test capabilities::tests::unlisted_support_defaults_to_none ... ok
+test flags::tests::numeric_masks_decode_and_unknown_bits_are_dropped ... ok
+test cancel::tests::works_through_a_trait_object_across_threads ... ok
+test flags::tests::toast_and_file_exist_names_match_the_ts_enums ... ok
+test flags::tests::names_are_in_bit_order ... ok
+test ids::tests::ids_serialize_transparently_as_their_value ... ok
+test jobs::tests::categorises_jobs ... ok
+test capabilities::tests::features_serialize_as_the_ts_strings ... ok
+test jobs::tests::has_82_job_kinds_in_original_order ... ok
+test image::tests::formats_use_the_original_names ... ok
+test capabilities::tests::all_52_features_round_trip_and_are_unique ... ok
+test jobs::tests::unknown_names_do_not_deserialize ... ok
+test message::tests::message_round_trips_through_json ... ok
+test origin::tests::there_are_eleven_origins_with_camel_case_names ... ok
+test os::tests::versions_compare_by_major_then_minor_then_patch ... ok
+test jobs::tests::table_rows_match_their_kind_and_serde_name ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-jobs/067155a6b9e0779e/out/sx_feature_jobs-067155a6b9e0779e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/commands.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-jobs/449e784c3a416ddb/out/commands-449e784c3a416ddb)
+
+running 8 tests
+test unhandled_job_fails_and_markers_explain_it ... ok
+test launch_turns_arguments_into_runs ... ok
+test platform_gate_rejects_missing_features ... ok
+test shell_jobs_raise_an_event ... ok
+test none_does_nothing_and_unknown_is_invalid ... ok
+test handler_gets_settings_with_job_forced_and_origin_pass_through ... ok
+test unsupported_lists_what_the_table_refuses_and_says_when_there_is_no_table ... ok
+test every_handled_job_dispatches_to_its_handler ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/robustness.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-jobs/5548a6288cdc74a4/out/robustness-5548a6288cdc74a4)
+
+running 1 test
+test junk_params_never_panic_or_change_state_on_error ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-main-window/e2574637d6a5e96c/out/sx_feature_main_window-e2574637d6a5e96c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/capture_menu.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-main-window/b91874b43c621118/out/capture_menu-b91874b43c621118)
+
+running 3 tests
+test each_settings_window_row_opens_its_own_window ... ok
+test a_recent_item_copy_and_open_run_their_commands_with_the_position ... ok
+test a_picked_window_and_a_picked_monitor_start_their_capture_commands ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/logic.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-main-window/64f14004249809da/out/logic-64f14004249809da)
+
+running 9 tests
+test macos_uses_the_command_key_and_plain_letters_are_not_shortcuts ... ok
+test only_configured_hotkeys_are_listed_with_the_workflow_description_and_status ... ok
+test right_click_keeps_a_selected_tiles_selection_and_vanished_tasks_leave_the_selection ... ok
+test maps_the_documented_keys_ctrl_on_windows_and_linux ... ok
+test the_accent_colour_is_six_hex_digits_and_anything_else_is_the_default ... ok
+test theme_shown_follows_the_system_or_the_choice_and_the_toggle_picks_the_other_explicitly ... ok
+test only_two_different_image_tiles_with_files_can_be_combined ... ok
+test plain_click_selects_one_ctrl_toggles_shift_selects_the_range_from_the_anchor ... ok
+test tile_rules_kind_failed_working_size_and_tooltip ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/menu_entries.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-main-window/a7169d7f77dc171c/out/menu_entries-a7169d7f77dc171c)
+
+running 4 tests
+test the_gif_maker_and_the_video_player_entries_open_their_windows ... ok
+test the_index_folder_entry_opens_the_directory_indexer_window ... ok
+test the_actions_toolbar_entry_toggles_the_strip ... ok
+test no_entry_of_the_main_or_tray_menu_is_dead ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/task_menu.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-main-window/a0a9d551a70c16c5/out/task_menu-a0a9d551a70c16c5)
+
+running 6 tests
+test a_path_without_an_extension_is_no_file_and_a_url_query_is_not_part_of_the_extension ... ok
+test unavailable_entries_are_listed_but_disabled_and_no_selection_gives_only_clear ... ok
+test a_finished_upload_lists_every_applicable_entry_and_neither_stop_nor_show_errors ... ok
+test show_response_is_listed_and_enabled_for_a_task_with_a_url_and_for_one_with_errors ... ok
+test a_working_task_offers_stop_a_failed_one_show_errors_and_a_text_file_hides_the_image_entries ... ok
+test combine_needs_two_image_files_a_video_offers_trim_video_a_gif_trim_gif_and_run_action_lists_the_programs ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/thumbnail_click.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-main-window/48a834fed5cac1f3/out/thumbnail_click-48a834fed5cac1f3)
+
+running 2 tests
+test a_missing_setting_means_default_and_the_key_reads_in_either_casing ... ok
+test each_thumbnail_click_action_maps_to_its_task_action_and_default_opens_on_a_double_click ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/thumbnail_double_click.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-main-window/ce8de37e2a06bc19/out/thumbnail_double_click-ce8de37e2a06bc19)
+
+running 5 tests
+test control_the_single_click_actions_stay_as_they_are ... ok
+test a_double_click_opens_the_file_only_when_the_click_rule_is_select ... ok
+test a_missing_or_unknown_rule_never_opens_on_a_double_click ... ok
+test a_double_click_on_a_tile_with_the_select_rule_opens_that_task_s_file_once ... ok
+test a_double_click_on_a_tile_with_the_default_rule_adds_no_open_action ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/ui_ported.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-main-window/bebdfbcb2ee2a0d9/out/ui_ported-bebdfbcb2ee2a0d9)
+
+running 21 tests
+test a_picture_loads_when_its_tile_is_near_the_screen_and_a_screens_height_is_the_margin ... ok
+test a_drag_offers_only_the_tiles_the_dragged_one_can_be_combined_with ... ok
+test a_double_click_runs_the_double_click_rule ... ok
+test ctrl_a_selects_every_tile_and_on_macos_the_command_key_replaces_ctrl ... ok
+test a_click_reaches_the_latest_data_of_the_window_not_the_one_the_tile_was_first_drawn_with ... ok
+test an_item_of_the_navigation_runs_its_menu_action_on_the_host ... ok
+test a_drop_of_the_own_tile_outside_a_zone_uploads_nothing_and_the_next_plain_mouse_move_ends_the_drag ... ok
+test a_submenu_taller_than_the_window_ends_inside_it_and_scrolls_to_its_last_entry ... ok
+test dragging_a_tile_starts_the_drag_hovering_another_image_shows_the_zones_and_a_drop_combines_both ... ok
+test click_selects_ctrl_click_extends_the_right_click_asks_for_the_menu_of_the_selection_and_runs_a_chosen_entry ... ok
+test a_submenu_that_was_scrolled_starts_at_its_first_entry_when_it_opens_again ... ok
+test shows_the_hotkey_tips_when_there_are_no_tasks_and_the_navigation_entries ... ok
+test hovering_another_entry_switches_the_open_popup_a_plain_row_window_blur_and_escape_close_it ... ok
+test opening_a_sibling_or_hovering_a_plain_row_closes_the_open_popup_and_its_nested_popups_window_blur_closes_too ... ok
+test only_the_capture_submenu_re_reads_the_window_lists_and_choosing_an_entry_closes_its_popup_at_once ... ok
+test the_grid_draws_only_the_tiles_in_view_so_a_frame_does_not_pay_for_the_whole_list ... ok
+test the_empty_area_has_the_background_menu_and_dragging_files_over_the_window_shows_the_drop_overlay ... ok
+test the_grids_shortcuts_call_the_host_enter_ctrl_c_delete_ctrl_v_a_click_runs_the_thumbnail_action ... ok
+test the_theme_button_switches_to_light_and_the_pin_flips_always_on_top_on_the_host ... ok
+test tiles_show_title_progress_while_working_the_failed_badge_and_the_play_badge_for_videos ... ok
+test tools_opens_as_a_grid_by_category_and_a_tool_runs_its_job ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/ui_states.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-main-window/29c039112d3b1a38/out/ui_states-29c039112d3b1a38)
+
+running 14 tests
+test pinned_state_marks_the_pin_toggle_selected ... ok
+test populated_state_shows_the_grid_and_hides_the_empty_card ... ok
+test the_screenshot_delay_label_carries_its_seconds ... ok
+test selected_state_marks_the_clicked_tile_only ... ok
+test popup_rows_are_30_high_200_wide_and_one_pixel_apart ... ok
+test empty_state_shows_the_empty_card_and_no_tiles ... ok
+test context_menu_state_opens_on_a_secondary_click_and_closes_on_escape ... ok
+test a_tile_is_a_card_with_its_title_bar_above_the_picture ... ok
+test navigation_popup_state_lists_the_submenu_rows ... ok
+test the_tools_flyout_rows_are_34_px_high_and_36_px_apart ... ok
+test the_hotkey_rows_sit_below_the_heading_as_the_old_picture ... ok
+test tools_flyout_state_shows_the_categories ... ok
+test the_tools_flyout_takes_80_percent_of_the_window_and_scrolls ... ok
+test the_tools_flyout_rows_are_labelled_as_the_old_menu ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/e56d7cb9ed367224/out/sx_feature_recording-e56d7cb9ed367224)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/commands.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/cd38b63f23dbfcb0/out/commands-cd38b63f23dbfcb0)
+
+running 13 tests
+test a_cancelled_studio_job_opens_nothing ... ok
+test settings_read_defaults_bounds_and_the_after_capture_flag ... ok
+test the_completion_accepts_only_the_job_origin ... ok
+test a_run_that_cannot_start_is_counted_with_its_reason ... ok
+test a_recording_hands_its_run_settings_to_its_file_task ... ok
+test abort_ends_the_run_and_delivers_nothing ... ok
+test a_recording_job_runs_until_stop_and_the_file_becomes_a_file_event ... ok
+test the_start_job_toggles_the_last_region_recording ... ok
+test a_run_that_asks_for_the_window_starts_the_file_task_with_review_and_the_next_run_does_not ... ok
+test pause_toggles_between_paused_and_recording ... ok
+test the_studio_job_opens_the_editor_on_the_saved_session ... ok
+test the_state_says_whether_the_run_under_way_asked_for_the_mouse_highlighter ... ok
+test a_gif_run_that_asks_for_the_window_starts_the_file_task_with_review_on_the_gif ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/devices_command.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/0a1175df833a1adf/out/devices_command-0a1175df833a1adf)
+
+running 6 tests
+test without_an_ffmpeg_there_are_no_encoders_and_the_devices_are_still_listed ... ok
+test a_failed_listing_leaves_no_catalog_and_the_next_ask_tries_again ... ok
+test the_device_names_stay_out_of_the_inspected_state ... ok
+test the_catalog_lists_the_devices_the_os_reports ... ok
+test the_catalog_lists_the_encoders_of_the_ffmpeg_it_found ... ok
+test a_second_ask_is_served_from_the_catalog_and_refresh_asks_the_os_again ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/encoder_fallback.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/7675f63c92f18692/out/encoder_fallback-7675f63c92f18692)
+
+running 8 tests
+test hardware_encoder_that_cannot_start_is_retried_once_with_x264 ... ok
+test retry_that_fails_too_fails_the_recording_with_the_retrys_messages ... ok
+test hardware_encoder_of_every_os_falls_back_to_x264 ... ok
+test hardware_encoder_run_that_ends_badly_is_retried_whatever_it_left_behind ... ok
+test failure_without_a_substituted_hardware_encoder_is_not_retried ... ok
+test hardware_encoder_failing_in_a_later_segment_is_not_retried ... ok
+test retry_does_not_repeat_the_start_delay ... ok
+test hardware_encoder_without_a_first_frame_is_a_failure_not_a_retry ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/ffmpeg_commands.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/f11c06948e4c6510/out/ffmpeg_commands-f11c06948e4c6510)
+
+running 11 tests
+test ffmpeg_configure_refuses_oversized_and_nul_paths ... ok
+test ffmpeg_missing_prompts_without_a_problem_and_cancel_gives_up ... ok
+test ffmpeg_ensure_returns_at_once_when_ffmpeg_works_and_never_asks ... ok
+test ffmpeg_cancelling_the_download_job_returns_to_the_prompt_with_cancelled ... ok
+test ffmpeg_download_installs_into_the_app_folder_and_checks_again ... ok
+test ffmpeg_ensure_twice_probes_the_program_once ... ok
+test ffmpeg_failed_download_comes_back_in_the_next_prompt_then_choosing_a_working_file_finishes ... ok
+test ffmpeg_choosing_a_file_that_does_not_work_names_it_in_the_next_prompt ... ok
+test ffmpeg_no_download_for_this_system_is_explained ... ok
+test ffmpeg_state_inspect_shows_no_paths ... ok
+test ffmpeg_update_check_reports_a_newer_release_and_a_failed_feed ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/ffmpeg_install.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/7c26b3befc871d13/out/ffmpeg_install-7c26b3befc871d13)
+
+running 10 tests
+test ffmpeg_install_failed_download_is_a_network_failure ... ok
+test ffmpeg_install_linux_tar_xz_with_md5_is_unpacked_by_tar_and_made_executable ... ok
+test ffmpeg_install_refuses_a_download_over_the_size_limit ... ok
+test ffmpeg_install_missing_or_unreadable_checksum_is_a_checksum_failure ... ok
+test ffmpeg_install_macos_has_no_checksum_and_makes_one_request ... ok
+test ffmpeg_install_cancelled_before_and_during_the_download ... ok
+test ffmpeg_install_archive_without_the_binary_is_an_extract_failure ... ok
+test ffmpeg_install_downloads_verifies_unpacks_and_places_the_binary_with_progress ... ok
+test ffmpeg_install_tar_failure_is_an_extract_failure ... ok
+test ffmpeg_install_wrong_checksum_unpacks_and_installs_nothing ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ffmpeg_live.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/b8373b9b745272fe/out/ffmpeg_live-b8373b9b745272fe)
+
+running 7 tests
+test ffmpeg_live_progress_arrives_before_the_process_exits ... ignored, needs a real ffmpeg
+test ffmpeg_live_stop_ends_the_run_within_two_seconds ... ignored, needs a real ffmpeg
+test live_gif_recording_encodes_a_real_gif ... ignored, needs a real ffmpeg
+test live_pause_and_resume_join_two_segments ... ignored, needs a real ffmpeg
+test live_recording_stops_and_leaves_a_real_mp4 ... ignored, needs a real ffmpeg
+test live_silent_process_hits_the_first_frame_deadline ... ignored, runs real processes
+test live_two_pass_recording_encodes_a_real_webm ... ignored, needs a real ffmpeg
+
+test result: ok. 0 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ffmpeg_locate.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/786fc0f7cc269934/out/ffmpeg_locate-786fc0f7cc269934)
+
+running 9 tests
+test ffmpeg_problem_text_names_unusable_and_missing ... ok
+test ffmpeg_source_table_per_os_and_cpu ... ok
+test ffmpeg_candidates_custom_then_app_then_path_with_os_names ... ok
+test ffmpeg_checksum_text_and_archive_pattern_helpers ... ok
+test ffmpeg_custom_path_that_fails_does_not_hide_a_working_copy ... ok
+test ffmpeg_use_custom_path_ready_or_unusable_with_reason ... ok
+test ffmpeg_check_skips_missing_files_and_other_programs ... ok
+test ffmpeg_ready_copy_is_not_probed_again_until_it_goes_away_or_a_better_one_appears ... ok
+test ffmpeg_check_takes_the_first_existing_candidate_and_probes_only_it ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ffmpeg_supervise.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/83865dc023b93ec3/out/ffmpeg_supervise-83865dc023b93ec3)
+
+running 7 tests
+test ffmpeg_update_newer_compares_release_numbers_and_never_git_builds ... ok
+test ffmpeg_update_release_feed_picks_the_asset_of_this_system ... ok
+test ffmpeg_last_error_line_prefers_the_line_that_says_what_went_wrong ... ok
+test ffmpeg_supervise_missing_binary_is_a_start_failure ... ok
+test ffmpeg_supervise_cancelled_before_start_spawns_nothing ... ok
+test ffmpeg_supervise_cancel_after_start_kills_the_process_tree ... ok
+test ffmpeg_supervise_reports_progress_percentages_and_the_exit_code ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/hub.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/2b999a00b6252d73/out/hub-2b999a00b6252d73)
+
+running 2 tests
+test an_answer_without_a_question_is_ignored ... ok
+test abort_question_returns_the_answer_of_the_window ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/media_devices.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/3d96ba970436d6ed/out/media_devices-3d96ba970436d6ed)
+
+running 11 tests
+test video_nodes_are_numeric_ordered_and_only_video_digits ... ok
+test windows_lists_directshow_through_ffmpeg_and_macos_avfoundation ... ok
+test linux_asks_pactl_and_dev_not_ffmpeg_and_monitors_are_loopbacks ... ok
+test lists_once_until_refreshed_and_failures_are_not_cached ... ok
+test a_missing_tool_or_a_stopped_server_gives_empty_lists_not_an_error ... ok
+test windows_old_dshow_layout_gives_cameras_microphones_and_loopbacks ... ok
+test macos_loopback_drivers_are_system_audio ... ok
+test windows_new_dshow_layout_is_read_by_suffix ... ok
+test macos_real_listing_keeps_screens_out_of_cameras_and_finds_no_loopback ... ok
+test empty_and_hostile_output_gives_no_devices_and_bad_utf8_is_replaced ... ok
+test listed_devices_of_each_os_pass_the_media_contract ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/recorder.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/5be96659819c8cbf/out/recorder-5be96659819c8cbf)
+
+running 22 tests
+test recording_abort_during_the_delay_never_starts_ffmpeg ... ok
+test recording_fixed_duration_ends_by_itself ... ok
+test app_exit_while_recording_asks_to_abort ... ok
+test recording_audio_only_ignores_the_region ... ok
+test recording_macos_records_the_screen_holding_the_region ... ok
+test recording_hardware_encoder_that_fails_falls_back_to_the_configured_codec ... ok
+test recording_refusals_do_not_start ... ok
+test recording_abort_deletes_the_files_and_asks_first_when_set ... ok
+test recording_gif_encodes_the_lossless_intermediate_and_deletes_it ... ok
+test recording_start_during_the_delay_skips_the_rest ... ok
+test recording_restart_throws_away_the_recording_and_records_again ... ok
+test recording_that_dies_fails_with_the_exit_code_and_last_messages ... ok
+test recording_stop_before_the_first_frame_finishes_the_file ... ok
+test recording_after_capture_window_renames_or_cancels ... ok
+test recording_toggle_starts_when_idle_and_stops_when_recording ... ok
+test recording_move_region_while_waiting_or_paused_is_clamped_to_the_screens ... ok
+test recording_pause_and_resume_join_the_segments ... ok
+test recording_two_pass_keeps_the_codecs_extension ... ok
+test recording_start_methods_take_the_rectangle_from_the_right_place ... ok
+test recording_start_delay_counts_down_before_ffmpeg_starts ... ok
+test recording_restart_during_the_delay_counts_down_again ... ok
+test recording_without_a_first_frame_is_given_up_after_the_deadline ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/robustness.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/7b15b86bd02d2a77/out/robustness-7b15b86bd02d2a77)
+
+running 1 test
+test ffmpeg_junk_params_never_panic_or_change_state_on_error ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.12s
+
+     Running tests/studio.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/3cf52ff4f524df18/out/studio-3cf52ff4f524df18)
+
+running 3 tests
+test an_abort_leaves_nothing_behind ... ok
+test a_failure_keeps_what_was_recorded ... ok
+test a_paused_recording_becomes_one_session ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/telemetry.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/cfa4e470c6fd2485/out/telemetry-cfa4e470c6fd2485)
+
+running 7 tests
+test it_k02_4_a_window_is_followed_while_it_moves ... ok
+test a_hidden_cursor_is_one_sample_until_it_is_back ... ok
+test it_k02_3_a_pause_leaves_no_samples_and_no_time ... ok
+test it_k02_2_a_press_and_its_release_are_samples_at_once ... ok
+test it_k02_1_positions_are_relative_to_the_area ... ok
+test it_k02_5_a_crash_leaves_the_samples_up_to_the_last_write ... ok
+test it_k02_1b_the_worker_samples_every_33_ms ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
+
+     Running tests/ui_bar.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/5d3d830e0d4da3d6/out/ui_bar-5d3d830e0d4da3d6)
+
+running 11 tests
+test a_reused_bar_starts_clean ... ok
+test the_timer_ticks_four_times_a_second_only_while_recording ... ok
+test the_drag_handle_moves_the_region_only_while_waiting_or_paused ... ok
+test the_bar_is_a_capsule_with_a_red_outlined_stop_and_no_state_word ... ok
+test the_border_shows_the_countdown_number_only_during_the_start_delay ... ok
+test the_voice_button_shows_whether_sound_is_recorded_and_flips_the_microphone_setting ... ok
+test the_timer_and_the_button_labels_follow_the_settings ... ok
+test countdown_stopping_and_encoding_show_their_own_texts_and_disable_what_no_longer_applies ... ok
+test shows_the_state_enables_the_buttons_that_apply_and_sends_each_command ... ok
+test during_the_start_delay_the_first_button_says_start_and_the_end_states_have_their_own_text ... ok
+test with_the_confirmation_setting_abort_asks_inline_first_without_it_abort_goes_straight ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/ui_devices_window.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/f52c8c66639a056f/out/ui_devices_window-f52c8c66639a056f)
+
+running 5 tests
+test the_setup_bar_asks_for_the_catalog_and_lists_the_microphones ... ok
+test the_ffmpeg_options_window_shows_the_catalog_the_bar_listed ... ok
+test the_refresh_button_of_the_ffmpeg_options_window_lists_again ... ok
+test the_refresh_button_of_the_setup_bar_lists_again ... ok
+test the_ffmpeg_options_window_offers_the_hardware_codecs_the_encoder_list_names ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/ui_ffmpeg_options.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/ffc06c7ece84ef9a/out/ui_ffmpeg_options-ffc06c7ece84ef9a)
+
+running 11 tests
+test shows_the_four_tabs_and_the_sources_tab_with_the_device_status_and_the_platforms_grabbers ... ok
+test macos_lists_its_own_screen_grabber ... ok
+test the_audio_tab_warns_for_animated_image_formats ... ok
+test reset_asks_first_keeps_the_path_and_sources_and_restores_the_encoding_options ... ok
+test changing_sources_and_the_custom_path_writes_settings_refresh_lists_again_and_browse_picks_a_program ... ok
+test each_audio_encoder_has_its_own_control ... ok
+test number_boxes_clamp_to_their_ranges_before_they_are_saved ... ok
+test the_dither_choice_shows_the_bayer_scale_only_for_bayer ... ok
+test the_advanced_tab_previews_the_command_and_lets_custom_commands_take_over ... ok
+test the_sources_tab_is_laid_out_as_the_old_window ... ok
+test the_video_tab_offers_hardware_encoders_this_ffmpeg_has_and_shows_the_panel_and_hint_of_the_codec ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/ui_ffmpeg_options_saved.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/5501b4ea789dd14c/out/ui_ffmpeg_options_saved-5501b4ea789dd14c)
+
+running 4 tests
+test browse_sets_the_picked_path_and_a_cancelled_dialog_sets_nothing ... ok
+test reset_writes_the_settings_files_own_keys ... ok
+test reset_keeps_the_saved_cli_path_and_sources ... ok
+test the_ffmpeg_options_window_shows_the_saved_options ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/ui_ffmpeg_prompt.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/3b0353f58cb5833b/out/ui_ffmpeg_prompt-3b0353f58cb5833b)
+
+running 6 tests
+test the_prompt_has_the_head_the_wrapped_text_and_the_footer_of_the_old_window ... ok
+test the_downloader_is_the_old_dialog ... ok
+test the_prompt_explains_what_ffmpeg_is_for_and_answers_download_choose_and_cancel ... ok
+test the_downloader_shows_the_file_the_status_the_progress_line_and_cancel ... ok
+test after_a_failure_it_shows_the_reason_and_retry_and_without_a_download_download_is_off ... ok
+test the_downloader_follows_the_hosts_events_and_each_state_has_its_own_status ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/ui_setup.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/2ed7ff43a3041a95/out/ui_setup-2ed7ff43a3041a95)
+
+running 4 tests
+test the_setup_bar_is_one_capsule_as_wide_as_its_buttons ... ok
+test record_answers_with_the_edited_draft_the_mic_and_cursor_toggles_are_part_of_it ... ok
+test cancel_and_escape_answer_no_and_an_unavailable_source_shows_the_error_and_disables_record ... ok
+test the_panels_open_one_at_a_time_with_their_controls ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/8b1e59affb26e2a8/out/sx_feature_studio-8b1e59affb26e2a8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/decode.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/7ac1bd4d5d2e5e81/out/decode-7ac1bd4d5d2e5e81)
+
+running 6 tests
+test timing_of_a_1080p_recording ... ignored, timing on a generated file: set SX_1080P to its path
+
+running 1 test
+test a_file_that_is_no_video_is_refused ... ok
+test a_seek_during_play_ends_the_old_process ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.59s
+
+test a_seek_during_play_ends_the_old_process ... ok
+test a_time_past_the_end_shows_the_last_frame ... ok
+test playing_delivers_every_frame_in_order ... ok
+test the_frame_at_a_time_is_the_exact_frame ... ok
+
+test result: ok. 5 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.21s
+
+     Running tests/editor.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/5f51b54d4d785d81/out/editor-5f51b54d4d785d81)
+
+running 6 tests
+test what_cannot_be_opened_says_why ... ok
+test a_seek_stays_inside_the_recording ... ok
+test a_path_opens_the_editor_and_none_opens_home ... ok
+test a_seek_shows_the_scene_of_that_frame ... ok
+test playback_without_a_viewer_stops ... ok
+test playback_runs_in_real_time_and_stops_at_the_end ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.53s
+
+     Running tests/ui_shell.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/e14d8a5e1a5a1257/out/ui_shell-e14d8a5e1a5a1257)
+
+running 4 tests
+test times_are_minutes_seconds_and_tenths ... ok
+test space_toggles_playback_once ... ok
+test the_editor_has_header_rail_inspector_preview_and_transport ... ok
+test home_and_failures_show_a_message_only ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-workflows/b9d7a9eaaa600efb/out/sx_feature_workflows-b9d7a9eaaa600efb)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/commands.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-workflows/0cfcaab50f97168f/out/commands-0cfcaab50f97168f)
+
+running 8 tests
+test effective_settings_fall_back_to_the_defaults ... ok
+test inspect_hides_user_content ... ok
+test changes_bump_revision_and_find_is_exact ... ok
+test edit_task_chooses_which_settings_the_window_edits ... ok
+test invalid_input_is_refused_or_ignored ... ok
+test watch_owners_list_the_defaults_and_every_workflow_with_its_folders ... ok
+test menu_lists_real_jobs_and_filters_edited ... ok
+test crud_reset_add_duplicate_move_edit_remove ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/e1_editors.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-workflows/5115e79afdef1ada/out/e1_editors-5115e79afdef1ada)
+
+running 5 tests
+test cancel_in_the_toolbar_dialog_writes_nothing ... ok
+test a_duplicate_hotkey_blocks_ok_in_the_toolbar_dialog ... ok
+test reset_then_ok_writes_the_default_toolbar ... ok
+test ok_in_the_toolbar_dialog_writes_the_whole_item_list ... ok
+test no_task_setting_draws_the_not_available_yet_note ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.28s
+
+     Running tests/e1_task_window.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-workflows/d02850801d11608a/out/e1_task_window-d02850801d11608a)
+
+running 2 tests
+test image_effects_configuration_opens_the_image_effects_window ... ok
+test the_destinations_buttons_are_disabled_and_do_nothing ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/f3_task_layout.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-workflows/921b839f080bbb00/out/f3_task_layout-921b839f080bbb00)
+
+running 21 tests
+test a_colour_with_alpha_is_one_row_with_a_72_px_alpha_spinner ... ok
+test a_form_row_has_its_label_at_the_content_edge_centred_on_the_field ... ok
+test a_sound_row_is_a_260_px_box_and_a_small_browse_button_inside_the_card ... ok
+test form_rows_put_the_field_246_px_right_of_the_content_and_46_px_apart ... ok
+test every_navigation_row_has_a_16_px_icon ... ok
+test the_actions_page_has_an_inset_list_box_buttons_with_icons_and_a_grey_hint ... ok
+test text_boxes_fill_the_card_and_a_name_pattern_has_its_label_above ... ok
+test the_fields_of_a_card_share_one_left_edge ... ok
+test the_add_action_overlay_has_labels_above_full_width_boxes_and_the_arguments_hint ... ok
+test the_first_card_starts_at_x_264_and_y_56 ... ok
+test the_preconfigured_region_is_four_boxes_in_one_row_and_a_select_region_button ... ok
+test the_page_title_has_a_20_px_accent_icon ... ok
+test the_page_shows_its_title_above_the_first_card ... ok
+test the_customize_toolbar_overlay_has_the_old_list_rows_and_no_switch_text ... ok
+test the_notification_buttons_overlay_has_the_old_words_list_and_toolbar ... ok
+test the_list_buttons_of_the_actions_and_watch_folders_pages_read_add_edit_remove ... ok
+test the_task_page_names_the_jobs_and_the_task_lists_as_the_old_app ... ok
+test the_uploader_filters_are_two_rows_a_hint_and_three_text_buttons ... ok
+test every_page_of_the_task_window_draws_the_old_card_titles_in_order ... ok
+test the_task_row_is_on_screen_on_every_page ... ok
+test every_control_of_every_task_settings_page_shows_its_label ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s
+
+     Running tests/robustness.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-workflows/a34c9269dee4d776/out/robustness-a34c9269dee4d776)
+
+running 1 test
+test junk_params_never_panic_or_change_state_on_error ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.09s
+
+     Running tests/task_model.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-workflows/2fd2bb4f4b8ace3a/out/task_model-2fd2bb4f4b8ace3a)
+
+running 20 tests
+test flag_of_path_names_the_use_default_flag ... ok
+test a_comma_list_drops_blank_items ... ok
+test list_choices_default_first_unavailable_kept_and_empty_disabled ... ok
+test format_dependent_rows_follow_the_image_format ... ok
+test the_device_combos_the_highlighter_link_and_the_zone_combo_are_runtime_lists ... ok
+test the_name_pattern_preview_expands_the_sample_values ... ok
+test the_navigation_tree_matches_the_design ... ok
+test highlighter_colours_follow_their_checks_and_store_argb ... ok
+test every_bound_path_exists_and_control_ids_are_unique ... ok
+test a_new_program_needs_approval_and_declining_keeps_the_old_list ... ok
+test the_default_target_writes_the_default_task_settings ... ok
+test the_png_filter_and_jpeg_subsampling_follow_the_format ... ok
+test toast_options_need_the_toast_and_the_size_is_clamped_per_side ... ok
+test the_shadow_follows_transparency_and_the_region_is_clamped ... ok
+test workflows_grey_a_section_until_it_is_overridden ... ok
+test unknown_paths_wrong_types_and_missing_workflows_are_refused ... ok
+test approved_unchanged_and_removed_entries_are_saved_and_only_changes_are_asked ... ok
+test a_workflow_section_stays_inherited_until_overridden ... ok
+test the_task_page_values_are_written_on_the_workflow ... ok
+test the_recording_options_members_and_object_are_saved_and_checked ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/trigger.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-workflows/67b9dbd530a50da5/out/trigger-67b9dbd530a50da5)
+
+running 4 tests
+test trigger_by_description_without_a_match_fails_and_runs_nothing ... ok
+test run_with_file_with_another_case_matches_nothing_and_leaves_the_defaults ... ok
+test run_with_file_uses_the_settings_of_the_workflow_with_that_exact_description ... ok
+test trigger_by_description_runs_the_first_exact_match ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/ui_hotkeys.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-workflows/6da8018a48cc9185/out/ui_hotkeys-6da8018a48cc9185)
+
+running 13 tests
+test reset_is_sent_without_params ... ok
+test hotkey_label_reads_per_platform ... ok
+test build_hotkey_rows_gives_job_status_custom_and_conflict ... ok
+test the_list_has_one_row_per_workflow_with_key_buttons ... ok
+test every_row_names_its_job_as_the_old_app ... ok
+test recording_binds_the_pressed_hotkey ... ok
+test escape_clears_and_blur_stops_recording ... ok
+test the_job_menu_is_categorised_and_picks_a_job ... ok
+test the_banner_shows_only_while_hotkeys_are_off ... ok
+test the_window_is_laid_out_as_the_old_picture ... ok
+test reset_asks_before_it_resets ... ok
+test the_rows_are_chosen_moved_removed_and_edited ... ok
+test the_toolbar_acts_on_the_chosen_row ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/ui_page_form.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-workflows/36ee4e2fe87c0699/out/ui_page_form-36ee4e2fe87c0699)
+
+running 2 tests
+test the_form_draws_every_control_of_the_old_window_and_no_navigation ... ok
+test an_edit_of_the_form_saves_below_the_path_the_highlighter_reads ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/ui_task.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-workflows/84ad52e528772751/out/ui_task-84ad52e528772751)
+
+running 10 tests
+test the_general_page_has_the_override_card_and_the_upload_result_card ... ok
+test a_watch_folder_is_added_through_the_overlay ... ok
+test a_check_box_writes_the_flag_at_its_document_path ... ok
+test a_workflow_greys_a_section_until_it_is_overridden ... ok
+test cancelling_the_action_editor_reports_nothing ... ok
+test the_tools_page_has_the_override_card_and_the_screen_color_picker_card ... ok
+test the_action_editor_validates_and_adds_an_entry ... ok
+test the_upload_page_has_the_override_card_and_its_hint ... ok
+test the_notification_buttons_overlay_edits_a_copy ... ok
+test a_group_row_opens_the_group_page ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+   Doc-tests sx_catalog
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_config
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_contracts
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_feature_jobs
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_feature_main_window
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_feature_recording
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_feature_studio
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_feature_workflows
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit 0
+
+--- after the last fixes (E2E, 2026-12-24)
+== k08-e2e-green
+test a_seek_shows_the_scene_of_that_frame ... ok
+test space_plays_and_pauses ... ok
+test the_job_records_and_the_editor_opens_on_the_session ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.03s
+exit 0
+== e2e-recording_bar
+test a_finished_recording_follows_the_after_capture_flags_of_its_run ... ok
+test a_finished_recording_shows_the_after_capture_window_and_its_answer_decides_the_file ... ok
+test a_recording_with_the_highlighter_flag_turns_it_on_and_off ... ok
+test abort_asks_inline_cancel_keeps_recording_abort_ends_it ... ok
+test abort_removes_the_recording_and_closes_the_bar ... ok
+test controls_argv_pause_resume_and_a_joined_file ... ok
+test exit_while_recording_and_yes_aborts_the_recording_but_the_app_stays ... ok
+test exit_while_recording_asks_and_no_keeps_both_running ... ok
+test restart_records_again_from_scratch ... ok
+test stop_keeps_the_recorded_file_and_closes_the_bar ... ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.30s
+exit 0
+== e2e-capture_overlay
+test a_double_click_inside_the_selection_confirms_it ... ok
+test a_quick_drag_saves_exactly_the_dragged_rectangle ... ok
+test a_right_click_with_nothing_selected_cancels ... ok
+test a_right_press_while_creating_cancels_only_the_creation ... ok
+test a_tiny_drag_on_a_window_captures_the_window ... ok
+test active_monitor_mode_shows_one_overlay ... ignored, the e2e fakes have no controllable cursor position: owner B-13 follow-up, NOT-VERIFIED.md
+test adjust_mode_moves_the_selection_and_enter_saves_it ... ok
+test an_annotation_drawn_in_the_overlay_is_flattened_into_the_saved_file ... ok
+test an_overlay_made_for_a_capture_is_gone_after_it ... ok
+test arrow_keys_warp_the_cursor ... ok
+test ctrl_moves_the_selection_while_it_is_created ... ok
+test delete_and_escape_clear_then_cancel ... ok
+test dragging_a_resize_node_changes_the_size ... ok
+test keys_in_the_first_500_ms_are_ignored ... ok
+test last_region_repeats_the_last_rectangle ... ok
+test last_region_without_a_memory_opens_the_overlay ... ok
+test shift_makes_the_selection_square ... ok
+test space_captures_the_whole_virtual_screen ... ok
+test tab_selects_the_region_tool_and_ctrl_h_toggles_the_toolbar ... ok
+test the_crosshair_draws_lines_through_the_pointer ... ok
+test the_dim_strength_darkens_the_frame ... ok
+test the_info_text_expands_a_custom_format ... ok
+test the_magnifier_can_be_switched_off ... ok
+test the_middle_button_swaps_the_tool_type ... ok
+test the_overlay_appears_within_150_ms_of_the_request ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite capture_overlay`
+test the_selection_label_shows_the_size ... ok
+test the_smallest_window_wins_and_a_click_captures_it ... ok
+test the_wheel_changes_the_magnifier_pixel_count ... ok
+test tilde_captures_the_display_under_the_pointer ... ok
+test with_control_detection_off_only_the_window_is_found ... ok
+test with_window_detection_off_nothing_is_highlighted ... ok
+test x1_saves_the_whole_virtual_screen ... ok
+test x2_saves_the_clicked_display ... ok
+test result: ok. 31 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 74.07s
+exit 0
+== e2e-visual_capture
+test s_cap_01_region_capture_overlay ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.41s
+exit 0
