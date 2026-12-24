@@ -21,3 +21,20 @@ recording on this macOS can hold the real pointer, and the pointer Studio draws 
 | Q-QHD | What is QHD of a 2560x1600 recording? Test U-U41-1 of the plan and the cited source disagree. | As the source: 1920x1200 is FHD. | the source |
 | Q-SOUND | Build a sound output for the preview (row N-01)? | The preview is silent, the export has all sounds. | yes |
 | D17 | A speed region over a clip with its own speed: multiply or replace? | Multiplied; the reference replaces. | multiply |
+
+## Answers of the owner (2026-12-25)
+
+The owner's words: "For all question yes". Read as:
+
+| # | Answer | What follows |
+|---|---|---|
+| D11 | yes, ScreenCaptureKit on macOS | U-46 (macOS), then U-06, K-04 and I-01 again. Windows and Wayland (U-47) need new dependencies and machines: after macOS |
+| D7 | yes, option a: the whisper.cpp program and a model, downloaded after a prompt and checked | U-37 |
+| D12 | yes, import `.recordly` projects one way | U-45 |
+| Q-CRASH | yes, FFmpeg ends when the app is killed, in both recorders | new row N-02 |
+| Q-SOUND | yes | N-01, then U-31 |
+| Q-ZOOM | yes, at least as long as the way in and out | new row N-03 |
+| Q-SPEED | yes, a card for speed | new row N-04 |
+| Q-QHD, D17, Q-U06 | as recommended: the source; multiply; solved by D11 | nothing to change |
+
+Not a sign-off of C-03: that was not one of the questions.

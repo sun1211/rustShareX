@@ -55,7 +55,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | U-34 | inspectors, Add/Help menus, crop editor | RL-AP-07, RL-LK-01..04/10/12 | K-08, U-21..U-30, U-32 | studio ui | DONE | 1 | — | — | logs/U-34-* | — |
 | U-35 | selection, delete, copy/paste, Tab | RL-TL-12/13 | U-32, U-34 | studio | DONE | 1 | — | — | logs/U-35-* | — |
 | U-36 | configurable shortcuts | RL-AP-06 | U-33, U-35 | hotkeys-model, studio | DONE | 1 | — | — | logs/U-36-* | — |
-| U-37 | caption generation | RL-LK-13 | D7, U-18, K-05 | per D7 | BLOCKED-BY D7 | 0 | — | owner decision | — | ask D7 |
+| U-37 | caption generation | RL-LK-13 | D7, U-18, K-05 | per D7 | NOT STARTED | 0 | — | owner decision | — | ask D7 |
 | U-38 | caption styles + sidecars | RL-LK-13, RL-EX-05, RL-TL-08 | U-18, K-07, K-09 | studio-scene, studio-model, studio | DONE | 1 | — | — | logs/U-38-* | — |
 | U-39 | project lifecycle | RL-AP-01/02/08 | K-03, K-08, U-19 | studio, apps/desktop | DONE | 1 | — | — | logs/U-39-* | — |
 | U-40 | recent projects + thumbnails | RL-AP-03 | U-39 | recent / studio | DONE | 1 | — | — | logs/U-40-* | — |
@@ -63,7 +63,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | U-42 | GIF export + optimize | RL-EX-03 | K-09, U-41 | ffmpeg, studio | DONE | 1 | — | — | logs/U-42-* | — |
 | U-43 | Home dashboard | RL-AP-04 | U-39, U-40 | studio | DONE | 1 | — | — | logs/U-43-* | — |
 | U-44 | clips library | RL-AP-05 | U-20, U-43 | studio | DONE | 1 | — | — | logs/U-44-* | — |
-| U-45 | import .recordly | RL-AP-10 | D12, K-03 | studio-model | BLOCKED-BY D12 | 0 | — | owner decision | — | ask D12 |
+| U-45 | import .recordly | RL-AP-10 | D12, K-03 | studio-model | NOT STARTED | 0 | — | owner decision | — | ask D12 |
 | U-46 | native capture backends | RL-REC-16 | D11, K-04 | platform, recording | BLOCKED-BY D11 | 0 | — | owner decision | — | ask D11 |
 | U-47 | Wayland portal capture | RL-REC-17 | D11, K-04 | platform | BLOCKED-BY D11 | 0 | — | owner decision | — | ask D11 |
 | I-01 | telemetry ↔ video sync (real) | RL-REC-02/03/04 | U-01, U-05, U-07, K-04 | xtask, E2E-REPORT | PARTIAL | 1 | 2 of 24 clicks over the limit in one of two runs | the real pointer can be in the video (K-04, D11) | logs/I-01-* | ask D11 |
@@ -73,6 +73,9 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | I-05 | project round trip | RL-AP-01/02, RL-TL-10 | U-39, U-19, U-34 | e2e studio_editor | DONE | 1 | — | — | logs/I-05-* | — |
 | I-06 | GIF export + upload | RL-EX-03/06 | U-42, I-02 | e2e studio_export | DONE | 1 | — | — | logs/I-06-* | — |
 | N-01 | sound in the preview | RL-LK-14 | U-31 | platform (new sound output), studio | NEW | 0 | — | `SoundPlayer` can start a sound but not stop or seek; plan card U-31 asks for this row | logs/U-31-* | owner: build it? |
+| N-02 | FFmpeg ends when the app is killed | R16, privacy | — | platform, recording | NEW | 0 | — | owner: yes, both recorders | — | first |
+| N-03 | suggested zooms at least as long as their way in and out | RL-TL-05 | U-15 | studio-model | NEW | 0 | — | owner: yes | — | — |
+| N-04 | export speed with zooms and motion blur | RL-EX-01 | K-09 | studio | NEW | 0 | — | owner: yes; 62 s for 10 s | — | — |
 | C-01 | re-run gap check | §6 | I-01..I-06 | GAPS.md | DONE | 1 | — | all rows checked again; five wait for D7, D11 or N-01 | GAPS.md 6.4, logs/gaps | C-02 |
 | C-02 | gates, trace, report, NOT VERIFIED | D2 | C-01 | REPORT.md, E2E-REPORT | PARTIAL | 1 | ci not green | 12 E2E tests and one OCR test were red before v8 too | REPORT.md closing checks, logs/checkpoint-C*.txt, C-02-gates.txt | owner: fix the old red tests in another plan? |
 | C-03 | owner sign-off | R14 | C-02 | REPORT.md | BLOCKED-BY | 0 | — | needs the written yes of the owner | REPORT.md | owner |
