@@ -39,6 +39,7 @@ scratch*
 
 # Temporary repo copies made by Claude Code sub-agents
 .claude/worktrees/
+.claude
 
 # The plan's target verdict folder is documentation, not a build output (it matched `target-*/`)
 !docs/plan/v6/target-verdict/
