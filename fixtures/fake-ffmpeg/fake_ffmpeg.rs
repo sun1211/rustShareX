@@ -39,6 +39,28 @@ fn is_file_input(argv: &[String]) -> bool {
     [".mp4", ".mkv", ".webm", ".avi", ".mov", ".txt"].iter().any(|ext| input.ends_with(ext))
 }
 
+/// True when the screen is the input, whatever the OS calls it.
+fn is_recording(argv: &[String]) -> bool {
+    let screens = ["avfoundation", "gdigrab", "x11grab", "lavfi"];
+    argv.windows(2).any(|w| w[0] == "-f" && screens.contains(&w[1].as_str()))
+}
+
+/// Becomes the program at `path`, so that its input, output and end are those of this process.
+fn become_program(path: &str, argv: &[String]) -> ! {
+    let mut command = std::process::Command::new(path);
+    command.args(argv);
+    #[cfg(unix)]
+    let error = std::os::unix::process::CommandExt::exec(&mut command);
+    // Windows has no such call: this process waits and passes the result on
+    #[cfg(not(unix))]
+    let error = match command.status() {
+        Ok(status) => std::process::exit(status.code().unwrap_or(1)),
+        Err(error) => error,
+    };
+    eprintln!("{path}: {error}");
+    std::process::exit(1)
+}
+
 fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     // The log lives in the app's personal folder so each launch has its own.
@@ -51,6 +73,13 @@ fn main() {
         {
             let _ = file.write_all(line.as_bytes());
         }
+    }
+    // With a real FFmpeg only the recording is played: everything else, such as joining, decoding and encoding, is real.
+    let media = std::env::var("FAKE_FFMPEG_MEDIA").ok();
+    if let Ok(real) = std::env::var("FAKE_FFMPEG_REAL")
+        && !is_recording(&argv)
+    {
+        become_program(&real, &argv);
     }
     let devices = std::env::var("FAKE_FFMPEG_DEVICES").is_ok_and(|v| v == "1");
     let has = |flag: &str| argv.iter().any(|a| a == flag);
@@ -100,7 +129,11 @@ fn main() {
     }
     let write_outputs = || {
         for path in &outputs {
-            let _ = std::fs::write(path, "fake media");
+            // The recording a test wants to see, or a file that only exists
+            let _ = match &media {
+                Some(media) => std::fs::copy(media, path).map(drop),
+                None => std::fs::write(path, "fake media"),
+            };
         }
     };
     // A file input (join list or intermediate to encode) is converted at once.

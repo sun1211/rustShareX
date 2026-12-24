@@ -6,6 +6,9 @@
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
+#[path = "task_support.rs"]
+mod task_support;
+
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
@@ -15,14 +18,16 @@ use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::hotkeys::{
     add_workflow, click, open_hotkeys, press as press_key, saved_workflows, wait_registered,
 };
+use sx_e2e_client::mock_http::MockReply;
 use sx_e2e_client::pipeline::press_accelerator;
 use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 use sx_feature_studio::commands::picture_hash;
 use sx_feature_studio::decode::FrameSource;
 use sx_platform::native::shell::process::NativeProcessRunner;
 use sx_raster::RgbaImage;
-use sx_studio_model::Editor;
+use sx_studio_model::{Editor, ExportFormat, ExportPrefs};
 use sx_studio_scene::{SceneRenderer, Shot, canvas_size};
+use task_support::{FILE_ROUTE, IMG_ROUTE, set, uploaders_document};
 
 /// The mark-zoom key as the app registers it.
 const MARK_KEY: &str = "CmdOrCtrl+Alt+Z";
@@ -39,6 +44,9 @@ static LEFT_OUT: FileSession = OnceLock::new();
 static WEBCAM: FileSession = OnceLock::new();
 static LOST: FileSession = OnceLock::new();
 static CLICKS: FileSession = OnceLock::new();
+/// The place of the dashed frame around the area of [`pick_low_area`].
+const FRAME: [f64; 4] = [17.0, 57.0, 206.0, 126.0];
+static WHOLE: FileSession = OnceLock::new();
 
 /// A path below `fixtures` or `target` of the repository.
 fn repository(path: &str) -> PathBuf {
@@ -147,10 +155,21 @@ fn the_job_records_and_the_editor_opens_on_the_session() {
     run_test(&RECORDING, &recording_options(), "studio_recording", "job", |s| {
         when_idle(&mut s.client)?;
         press(s)?;
-        pick_source(s, pick_area)?;
+        pick_source(s, pick_low_area)?;
         assert_eq!(pill(s, "source"), Some("Source: Area 200 × 120".to_owned()));
         press_pill(s, "record")?;
         wait_recording(s)?;
+        // The dashed frame lies 3 points outside the area on every side, or it is in the video
+        let place = |s: &mut Session| -> Option<Vec<f64>> {
+            let frame = json!({ "viewport": "recorder-border" });
+            let frame = s.client.call("window.state", frame).ok()?;
+            let sides = ["x", "y", "width", "height"];
+            sides.iter().map(|side| frame[side].as_f64()).collect()
+        };
+        wait_for(Duration::from_secs(5), "the frame around the area", || {
+            (place(s)? == FRAME).then_some(())
+        })
+        .map_err(|error| format!("{error}: {:?}", place(s)))?;
         assert!(
             label(s, "recorder-bar", "rec-state").is_none(),
             "the classic bar is open beside the pill"
@@ -395,6 +414,13 @@ fn pick_area(s: &mut Session) -> Result<(), String> {
         "ui.drag",
         json!({ "from": { "x": 20.0, "y": 20.0 }, "to": { "x": 220.0, "y": 140.0 } }),
     )?;
+    overlay(s, "ui.key", json!({ "key": "Enter" }))
+}
+
+/// Drags an area of the same size below the menu bar, where macOS leaves the windows as they are, and confirms it.
+fn pick_low_area(s: &mut Session) -> Result<(), String> {
+    let corners = json!({ "from": { "x": 20.0, "y": 60.0 }, "to": { "x": 220.0, "y": 180.0 } });
+    overlay(s, "ui.drag", corners)?;
     overlay(s, "ui.key", json!({ "key": "Enter" }))
 }
 
@@ -794,4 +820,317 @@ fn without_the_permission_record_asks_about_the_clicks() {
         .map(|text| assert!(text.contains(r#""clicksCaptured": false"#), "{text}"))
     })
     .unwrap();
+}
+
+/// The FFmpeg of this machine.
+fn real_ffmpeg() -> String {
+    let places = [
+        "/opt/homebrew/bin/ffmpeg",
+        "/usr/local/bin/ffmpeg",
+        "/usr/bin/ffmpeg",
+    ];
+    let found = places
+        .into_iter()
+        .find(|path| std::path::Path::new(path).is_file());
+    found.expect("an installed FFmpeg").to_owned()
+}
+
+/// The recording app whose encoder delivers the committed recording instead of a screen; joining, decoding and encoding are real.
+fn playing_options() -> SessionOptions {
+    let mut options = recording_options();
+    // The recording to play
+    let media = repository("fixtures/studio/screen-720p30-10s.mkv");
+    let media = media.to_string_lossy().into_owned();
+    options.env.push(("FAKE_FFMPEG_MEDIA".to_owned(), media));
+    options.env.push(("FAKE_FFMPEG_REAL".to_owned(), real_ffmpeg()));
+    options
+        .seed
+        .push(("UploadersConfig.json".to_owned(), uploaders_document()));
+    options.mock_providers = true;
+    options
+}
+
+/// Clicks a widget of the editor.
+fn click_editor(s: &mut Session, id: &str) -> Result<(), String> {
+    let place = json!({ "viewport": "studio", "id": id });
+    s.client.call("ui.clickId", place).map(|_| ())
+}
+
+/// Start and end of the blocks of a kind.
+fn blocks(s: &mut Session, kind: &str) -> Vec<(i64, i64)> {
+    let state = editor(s).unwrap_or_default();
+    let all = state["blocks"].as_array().cloned().unwrap_or_default();
+    // Each kind has its own list
+    let of_kind = all.iter().filter(|block| block["kind"] == kind);
+    of_kind
+        .map(|block| {
+            (
+                block["startMs"].as_i64().unwrap(),
+                block["endMs"].as_i64().unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// Records an area for 9 s and marks a zoom at each of the three times.
+fn record_with_marks(s: &mut Session) -> Result<(), String> {
+    press(s)?;
+    pick_source(s, pick_area)?;
+    press_pill(s, "record")?;
+    wait_recording(s)?;
+    // Far enough apart for three zooms
+    for pause in [1000, 3500, 3500] {
+        std::thread::sleep(Duration::from_millis(pause));
+        assert!(press_accelerator(&mut s.client, MARK_KEY)?);
+    }
+    std::thread::sleep(Duration::from_millis(1000));
+    Ok(())
+}
+
+/// E-I02-1: the whole way. A recording with three marks is on the disk before the editor opens; the editor suggests three zooms, gets another
+/// background, another cursor and a cut; the exported file goes to the file host as the after-capture task says.
+/// Covers: [F-RL-REC-01][F-RL-TL-04][F-RL-EX-01][F-RL-EX-06]
+#[test]
+fn a_recording_is_edited_exported_and_uploaded() {
+    run_test(&WHOLE, &playing_options(), "studio_recording", "whole", |s| {
+        when_idle(&mut s.client)?;
+        s.server.reply(
+            FILE_ROUTE,
+            MockReply {
+                body: br#"{"link":"https://i.example.test/w.mp4"}"#.to_vec(),
+                ..MockReply::default()
+            },
+        );
+        // 1. The recording
+        record_with_marks(s)?;
+        press_pill(s, "stop")?;
+        wait_for(Duration::from_secs(30), "the first picture", || {
+            assert!(
+                label(s, "studio", "s-stu-name").is_none() || sessions(s).len() == 1,
+                "the editor opened without a session on the disk"
+            );
+            editor(s).ok().filter(|state| state["previewMs"] == 0)
+        })?;
+        let manifest = sessions(s).remove(0);
+        // 2. The edits
+        trigger_job(&mut s.client, "studio.edit", json!({ "op": "suggestZooms" }))?;
+        assert_eq!(blocks(s, "zoom").len(), 3, "{:?}", blocks(s, "zoom"));
+        // An area fills the canvas: a background needs some room to be seen
+        let sides = json!({ "top": 20, "right": 20, "bottom": 20, "left": 20 });
+        let room = json!({ "op": "setLook", "values": { "padding": sides } });
+        trigger_job(&mut s.client, "studio.edit", room)?;
+        s.client.settle(Duration::from_secs(10))?;
+        let picture = editor(s)?["previewHash"].clone();
+        click_editor(s, "s-stu-tool-scene")?;
+        click_editor(s, "s-stu-13-background-9")?;
+        wait_for(Duration::from_secs(10), "the other background", || {
+            let hash = editor(s).ok()?["previewHash"].clone();
+            (hash.is_string() && hash != picture).then_some(())
+        })?;
+        let look = json!({ "op": "setLook", "values": { "cursorStyle": "dot" } });
+        trigger_job(&mut s.client, "studio.edit", look)?;
+        trigger_job(
+            &mut s.client,
+            "studio.edit",
+            json!({ "op": "splitClip", "at": 5000 }),
+        )?;
+        assert_eq!(blocks(s, "clip").len(), 2);
+        // 3. The export and its task
+        set(
+            s,
+            &[
+                ("DefaultTaskSettings.AfterCaptureJob", json!("UploadImageToHost")),
+                ("DefaultTaskSettings.FileDestination", json!("CustomFileUploader")),
+            ],
+        )?;
+        click_editor(s, "s-stu-export")?;
+        wait_for(Duration::from_secs(10), "the dialog", || {
+            label(s, "studio", "s-stu-18-run")
+        })?;
+        click_editor(s, "s-stu-18-run")?;
+        wait_for(Duration::from_secs(90), "the end of the export", || {
+            editor(s).ok().filter(|state| state["export"] == "done")
+        })?;
+        let route = FILE_ROUTE.trim_start_matches("POST ");
+        let sent = wait_for(Duration::from_secs(20), "the upload", || {
+            s.server
+                .received()
+                .into_iter()
+                .find(|request| request.url.starts_with(route))
+        })?;
+        let name = manifest
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .replace(".session.json", ".mp4");
+        let file = std::fs::read(manifest.with_file_name(&name)).unwrap();
+        assert!(&file[4..8] == b"ftyp", "no MP4");
+        assert!(
+            sent.body.windows(file.len()).any(|part| part == file),
+            "another file was sent"
+        );
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// E-I06-1: a looping GIF of 15 pictures a second that was made smaller is not larger than the full one, and the image host
+/// gets it: a GIF is a picture (`FileHelpers.ImageFileExtensions`).
+/// Covers: [F-RL-EX-03][F-RL-EX-06]
+#[test]
+fn a_small_gif_is_uploaded() {
+    run_test(&WHOLE, &playing_options(), "studio_recording", "gif", |s| {
+        when_idle(&mut s.client)?;
+        s.server.reply(
+            IMG_ROUTE,
+            MockReply {
+                body: br#"{"link":"https://i.example.test/w.gif"}"#.to_vec(),
+                ..MockReply::default()
+            },
+        );
+        set(
+            s,
+            &[
+                ("DefaultTaskSettings.AfterCaptureJob", json!("UploadImageToHost")),
+                (
+                    "DefaultTaskSettings.ImageDestination",
+                    json!("CustomImageUploader"),
+                ),
+            ],
+        )?;
+        let video = s.personal_folder.join("e2e-input/loop.mkv");
+        std::fs::create_dir_all(video.parent().unwrap()).unwrap();
+        std::fs::copy(repository("fixtures/studio/screen-720p30-10s.mkv"), &video).unwrap();
+        trigger_job(&mut s.client, "studio.open", json!({ "path": video }))?;
+        wait_for(Duration::from_secs(20), "the first picture", || {
+            // Another test of this app may have left its changes
+            let _ = task_support::discard_changes(s);
+            let ready = editor(s).ok()?["previewMs"] == 0;
+            (ready && label(s, "studio", "s-stu-name")?.contains("loop")).then_some(())
+        })?;
+        // Two seconds are enough
+        let keep = json!({ "op": "trimClip", "at": 2000, "edge": "end" });
+        trigger_job(&mut s.client, "studio.edit", keep)?;
+        // The same GIF twice: as it is, then smaller and sent away
+        let mut sizes = Vec::new();
+        // The full one first
+        for (optimize, tasks, name) in [(false, false, "loop.gif"), (true, true, "loop (2).gif")] {
+            // 15 pictures a second for ever are the choices nobody made
+            let prefs = ExportPrefs {
+                format: ExportFormat::Gif,
+                gif_optimize: optimize,
+                run_tasks: tasks,
+                ..ExportPrefs::default()
+            };
+            trigger_job(&mut s.client, "studio.export", json!({ "prefs": prefs }))?;
+            let file = video.with_file_name(name);
+            wait_for(Duration::from_secs(90), name, || {
+                (editor(s).ok()?["export"] == "done" && file.is_file()).then_some(())
+            })?;
+            sizes.push(std::fs::read(file).unwrap());
+        }
+        let small = sizes.pop().unwrap();
+        assert!(
+            small.len() <= sizes[0].len(),
+            "{} > {}",
+            small.len(),
+            sizes[0].len()
+        );
+        // The block that repeats a GIF, with 0 for ever
+        let endless = [b"NETSCAPE2.0".as_slice(), &[3, 1, 0, 0, 0]].concat();
+        assert!(
+            small.windows(endless.len()).any(|part| part == endless),
+            "it does not loop"
+        );
+        let head = [0x21, 0xf9, 0x04];
+        let parts = small.windows(6).filter(|part| part.starts_with(&head));
+        let delays: Vec<u16> = parts.map(|part| u16::from_le_bytes([part[4], part[5]])).collect();
+        let total: u32 = delays.iter().map(|delay| u32::from(*delay)).sum();
+        // 15 a second are 6 or 7 hundredths each, and the whole lasts two seconds
+        assert!(
+            delays.contains(&7) && (190..=210).contains(&total),
+            "{total}: {delays:?}"
+        );
+        let route = IMG_ROUTE.trim_start_matches("POST ");
+        let sent = wait_for(Duration::from_secs(20), "the upload", || {
+            s.server
+                .received()
+                .into_iter()
+                .find(|request| request.url.starts_with(route))
+        })?;
+        assert!(
+            sent.body.windows(small.len()).any(|part| part == small),
+            "another file was sent"
+        );
+        assert!(String::from_utf8_lossy(&sent.body).contains("filename=\"loop (2).gif\""));
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// E-I04-1: the app is killed 5 s into a recording. The next start offers the session, and Open shows it with its pointer marks.
+/// Covers: [F-RL-REC-13]
+#[test]
+#[cfg(unix)]
+fn a_killed_recording_is_offered_and_opens() {
+    let mut first = Session::start(&playing_options()).unwrap();
+    let folder = first.personal_folder.clone();
+    let killed = (|| -> Result<(), String> {
+        when_idle(&mut first.client)?;
+        press(&mut first)?;
+        pick_source(&mut first, pick_area)?;
+        press_pill(&mut first, "record")?;
+        wait_recording(&mut first)?;
+        std::thread::sleep(Duration::from_millis(1500));
+        assert!(press_accelerator(&mut first.client, MARK_KEY)?);
+        std::thread::sleep(Duration::from_millis(3500));
+        Ok(())
+    })();
+    let kill = |args: &[&str]| {
+        std::process::Command::new(args[0])
+            .args(&args[1..])
+            .status()
+            .unwrap()
+    };
+    kill(&["kill", "-9", &first.pid().to_string()]);
+    // The encoder outlives the app; only the one of this folder is ended
+    let own = folder.file_name().unwrap().to_string_lossy().into_owned();
+    kill(&["pkill", "-9", "-f", &format!("{own}/.*part[0-9]+")]);
+    killed.unwrap();
+    assert_eq!(
+        first.wait_exit(Duration::from_secs(5)),
+        None,
+        "it ended by itself"
+    );
+    // The next start finds the files of the one before
+    let mut options = playing_options();
+    // Its folders are those of the first app
+    for (name, path) in [
+        ("SHAREX_PERSONAL_FOLDER", folder.clone()),
+        ("SHAREX_DOCUMENTS_FOLDER", folder.join("Documents")),
+    ] {
+        options
+            .env
+            .push((name.to_owned(), path.to_string_lossy().into_owned()));
+    }
+    // It finds a session that never ended
+    let mut second = Session::start(&options).unwrap();
+    let opened = (|| -> Result<(), String> {
+        wait_for(Duration::from_secs(20), "the offer", || {
+            label(&mut second, "dialog", "s-com-05-opt-0")
+        })?;
+        let open = json!({ "viewport": "dialog", "id": "s-com-05-opt-0" });
+        second.client.call("ui.clickId", open)?;
+        let state = wait_for(Duration::from_secs(30), "the first picture", || {
+            editor(&mut second).ok().filter(|state| state["previewMs"] == 0)
+        })?;
+        assert!(state["durationMs"].as_u64() >= Some(4000), "{state}");
+        // The mark is in the telemetry that was on the disk
+        trigger_job(&mut second.client, "studio.edit", json!({ "op": "suggestZooms" }))?;
+        assert_eq!(blocks(&mut second, "zoom").len(), 1);
+        Ok(())
+    })();
+    second.close();
+    first.close();
+    opened.unwrap();
 }
