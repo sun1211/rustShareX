@@ -687,3 +687,162 @@ fn the_clips_panel_finds_inserts_and_removes() {
     )
     .unwrap();
 }
+
+/// Opens the project `name` in a second app whose files are copies of those of the first one, as after a restart.
+fn reopen(first: &Session, name: &str) -> Result<Session, String> {
+    let mut second = Session::start(&options(env!("CARGO_BIN_EXE_sharex-desktop")))?;
+    let folder = second.personal_folder.join("e2e-input");
+    std::fs::create_dir_all(&folder).unwrap();
+    // The project, its recording and what lies beside them
+    for file in std::fs::read_dir(first.personal_folder.join("e2e-input")).unwrap() {
+        let file = file.unwrap();
+        // Folders of other tests are not needed
+        if file.file_type().unwrap().is_file() {
+            std::fs::copy(file.path(), folder.join(file.file_name())).unwrap();
+        }
+    }
+    trigger_job(
+        &mut second.client,
+        "studio.open",
+        json!({ "path": folder.join(name) }),
+    )?;
+    wait_for(Duration::from_secs(20), "the project", || {
+        studio(&mut second).ok().filter(|state| state["previewMs"] == 0)
+    })?;
+    Ok(second)
+}
+
+/// Saves the open project as `path` through the file dialog and reads it.
+fn save_as(s: &mut Session, path: &std::path::Path) -> Result<Value, String> {
+    // The dialog of the system answers with this file
+    let file = json!({ "kind": "save", "path": path });
+    s.client.call("platform.fake.dialogs.answer", file)?;
+    trigger_job(&mut s.client, "studio.save", json!({ "as": true }))?;
+    wait_for(Duration::from_secs(10), "the saved project", || {
+        serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+    })
+}
+
+/// E-I05-1 and E-I05-3: one change in every inspector and one block of every kind come back after a restart, in the state, in the picture and in
+/// every field of the file; Undo takes the last step back. Covers: [F-RL-AP-01][F-RL-AP-02][F-RL-TL-10]
+#[test]
+fn a_project_comes_back_as_it_was() {
+    let mut first = Session::start(&options(env!("CARGO_BIN_EXE_sharex-desktop"))).unwrap();
+    let mut second = None;
+    let outcome = (|s: &mut Session| -> Result<(), String> {
+        let clicks = std::fs::read(fixture("clicks.cursor.json")).unwrap();
+        input_file(s, "trip-take.mkv.cursor.json", &clicks);
+        let camera = std::fs::read(fixture("webcam-320x240-10s.mkv")).unwrap();
+        let camera = input_file(s, "camera.mkv", &camera);
+        let video = open(s, "trip-take")?;
+        // One control of each inspector
+        click(s, "s-stu-13-background-9")?;
+        click(s, "s-stu-tool-webcam")?;
+        s.client.call(
+            "platform.fake.dialogs.answer",
+            json!({ "kind": "open", "path": camera }),
+        )?;
+        click(s, "s-stu-15-file")?;
+        click(s, "s-stu-tool-cursor")?;
+        click(s, "s-stu-14-show")?;
+        click(s, "s-stu-tool-settings")?;
+        click(s, "s-stu-17-cinematic")?;
+        // One block of each kind; the cut is the last step
+        for op in [
+            json!({ "op": "setLook", "values": { "autoCaptionSettings": { "enabled": true } } }),
+            json!({ "op": "addZoom", "at": 1000 }),
+            json!({ "op": "addSpeed", "at": 6000 }),
+            json!({ "op": "addAnnotation", "kind": "text", "content": "Hello", "at": 500 }),
+            json!({ "op": "addAnnotation", "kind": "blur", "at": 7000 }),
+            json!({ "op": "addAudio", "path": video, "length": 2000, "at": 3000 }),
+            json!({ "op": "addCaption", "start": 200, "end": 1800, "text": "Welcome" }),
+            json!({ "op": "splitClip", "at": 4000 }),
+        ] {
+            trigger_job(&mut s.client, "studio.edit", op)?;
+        }
+        let path = video.with_file_name("trip.sxstudio");
+        save_as(s, &path)?;
+        seek(s, 1500)?;
+        // Autosave has written the last state by then
+        let shown = wait_for(Duration::from_secs(20), "the picture", || {
+            studio(s).ok().filter(|state| state["previewMs"] == 1500)
+        })?;
+        let written: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let mut again = reopen(s, "trip.sxstudio")?;
+        seek(&mut again, 1500)?;
+        let back = wait_for(Duration::from_secs(20), "the same picture", || {
+            studio(&mut again).ok().filter(|state| state["previewMs"] == 1500)
+        })?;
+        assert_eq!(back["blocks"], shown["blocks"]);
+        assert_eq!(back["durationMs"], shown["durationMs"]);
+        // The webcam's file has another folder now, but the pictures of both are the same
+        let copy = again.personal_folder.join("e2e-input/copy.sxstudio");
+        let stored = save_as(&mut again, &copy)?;
+        assert_eq!(stored["editor"], written["editor"]);
+        assert_eq!(back["previewHash"], shown["previewHash"]);
+        assert_eq!(blocks(&mut again, "clip")?.len(), 2);
+        trigger_job(&mut again.client, "studio.undo", json!({}))?;
+        assert_eq!(blocks(&mut again, "clip")?.len(), 1);
+        second = Some(again);
+        Ok(())
+    })(&mut first);
+    // Both apps end before the result is told
+    drop(second);
+    drop(first);
+    outcome.unwrap();
+}
+
+/// E-I05-2: a project of an older app without half of its settings opens, with the usual values for what is missing.
+/// Covers: [F-RL-AP-01]
+#[test]
+fn an_old_project_opens_with_the_usual_values() {
+    run_test(
+        &APP,
+        &options(env!("CARGO_BIN_EXE_sharex-desktop")),
+        "studio_editor",
+        "old",
+        |s| {
+            let video = open(s, "old")?;
+            let text = std::fs::read(fixture("project-v1.sxstudio")).unwrap();
+            let mut project: Value = serde_json::from_slice(&text).unwrap();
+            project["videoPath"] = json!("old.mkv");
+            // Every second setting goes; the blocks stay
+            let editor = project["editor"].as_object_mut().unwrap();
+            let settings: Vec<String> = editor
+                .keys()
+                .filter(|key| !key.ends_with("Regions"))
+                .cloned()
+                .collect();
+            let gone: Vec<String> = settings.iter().step_by(2).cloned().collect();
+            // They are missing from the file
+            for key in &gone {
+                editor.remove(key);
+            }
+            let path = video.with_file_name("half.sxstudio");
+            std::fs::write(&path, project.to_string()).unwrap();
+            trigger_job(&mut s.client, "studio.open", json!({ "path": path }))?;
+            wait_for(Duration::from_secs(20), "the project", || {
+                let ready = studio(s).ok()?["previewMs"] == 0;
+                (ready && label(s, WINDOW, "s-stu-name")? == "half").then_some(())
+            })?;
+            assert_eq!(blocks(s, "clip")?.len(), 2);
+            assert_eq!(blocks(s, "annotation")?.len(), 1);
+            let usual = serde_json::to_value(sx_studio_model::Editor::from_value(&Value::Null)).unwrap();
+            let stored = save_as(s, &video.with_file_name("full.sxstudio"))?;
+            // What is left is as it was, what is missing has the value of a new project
+            // Each of them
+            for key in &gone {
+                assert_eq!(stored["editor"][key], usual[key], "{key}");
+            }
+            // The settings that stayed
+            for key in settings.iter().filter(|key| !gone.contains(key)) {
+                // A number may be written as 4 or as 4.0
+                if let Some(number) = project["editor"][key].as_f64() {
+                    assert_eq!(stored["editor"][key].as_f64(), Some(number), "{key}");
+                }
+            }
+            Ok(())
+        },
+    )
+    .unwrap();
+}
