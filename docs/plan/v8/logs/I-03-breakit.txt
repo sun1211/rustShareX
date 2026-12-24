@@ -1,0 +1,8 @@
+--- broken on purpose: the export does not hide a resting pointer (features/domain/studio/src/export.rs)
+--- command: cargo test -p sx-feature-studio --all-features --test preview_export
+test the_file_is_the_preview_at_ten_times ... FAILED
+features/domain/studio/tests/preview_export.rs:163:9:
+at 8000 ms only 37.3 dB, of [(0, 45.0), (500, 44.3), (1200, 47.4), (2000, 44.7), (3300, 43.5), (4000, 44.9), (5500, 44.9), (6000, 43.7), (8000, 37.3), (9900, 37.1)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+passed 0, failed 1
