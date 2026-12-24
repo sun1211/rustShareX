@@ -1,0 +1,16 @@
+test a_countdown_moves_the_pointer_to_the_time_of_the_video ... FAILED
+
+failures:
+
+--
+thread 'a_countdown_moves_the_pointer_to_the_time_of_the_video' (32198980) panicked at features/domain/studio/tests/project_file.rs:420:5:
+assertion `left == right` failed
+  left: [1000.0]
+ right: [4000.0]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p sx-feature-studio --test project_file`

@@ -44,12 +44,37 @@ pub fn is_fresh(path: &str) -> bool {
     path.ends_with(SESSION)
 }
 
-/// The telemetry of the recording `video`; empty when it has none or it cannot be read.
+/// How long the recording `video` ran before the time zero of its telemetry: the part under the countdown, as its session says.
+fn countdown_ms(fs: &dyn FileSystem, video: &str) -> i64 {
+    let video = Path::new(video);
+    let session = video.with_file_name(display_name(&video.to_string_lossy()) + SESSION);
+    let manifest = fs
+        .read(&session)
+        .ok()
+        .and_then(|bytes| SessionManifest::from_json(&String::from_utf8_lossy(&bytes)));
+    // The session of another video says nothing about this one
+    manifest
+        .filter(|manifest| {
+            video
+                .file_name()
+                .is_some_and(|name| name == manifest.video_file_name.as_str())
+        })
+        .map_or(0, |manifest| manifest.start_offset_ms.max(0))
+}
+
+/// The telemetry of the recording `video` at the times of the video; empty when it has none or it cannot be read.
 pub fn read_telemetry(fs: &dyn FileSystem, video: &str) -> Vec<Sample> {
-    fs.read(Path::new(&telemetry_path(video)))
+    let mut samples = fs
+        .read(Path::new(&telemetry_path(video)))
         .ok()
         .and_then(|bytes| from_json(&String::from_utf8_lossy(&bytes)).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let before = countdown_ms(fs, video) as f64;
+    // The countdown is in the video, not in the telemetry
+    for sample in &mut samples {
+        sample.time_ms += before;
+    }
+    samples
 }
 
 /// The project behind `path`; `None` when the file cannot be read or says nothing useful.

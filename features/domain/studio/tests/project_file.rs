@@ -35,6 +35,10 @@ impl FileSystem for Disk {
         NativeFileSystem.read(path)
     }
     fn write_atomic(&self, path: &Path, bytes: &[u8], keep_backup: bool) -> PlatformResult<()> {
+        // Only projects count: the library and the pictures have files of their own
+        if path.extension().is_none_or(|end| end != "sxstudio") {
+            return NativeFileSystem.write_atomic(path, bytes, keep_backup);
+        }
         self.begun.fetch_add(1, Ordering::SeqCst);
         drop(self.slow.lock().unwrap());
         // As when no space is left
@@ -394,4 +398,27 @@ fn a_moved_recording_is_found_again() {
     assert_eq!(state.status, StudioStatus::Ready);
     assert_eq!(state.project.unwrap().editor.clips.len(), 2);
     assert_eq!(stored(&path)["videoPath"], "moved.mkv");
+}
+
+/// Under a countdown the video runs before the time zero of the telemetry: a click 1 s after the countdown is 4 s into the video, for the
+/// session and for a project of the same video. Without a session the times are those of the video. Covers: [F-RL-REC-11]
+#[test]
+fn a_countdown_moves_the_pointer_to_the_time_of_the_video() {
+    let folder = std::env::temp_dir().join(format!("sx-studio-countdown-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    // One click, first without a session
+    let video = folder.join("take.mkv").to_string_lossy().into_owned();
+    let click = json!({ "timeMs": 1000, "cx": 0.5, "cy": 0.5, "interactionType": "click" });
+    let telemetry = json!({ "version": 1, "samples": [click] });
+    std::fs::write(folder.join("take.mkv.cursor.json"), telemetry.to_string()).unwrap();
+    let times = || -> Vec<f64> {
+        let samples = sx_feature_studio::open::read_telemetry(&NativeFileSystem, &video);
+        samples.iter().map(|sample| sample.time_ms).collect()
+    };
+    assert_eq!(times(), [1000.0]);
+    // The session says how long the countdown was
+    let session = json!({ "version": 2, "videoFileName": "take.mkv", "startOffsetMs": 3000 });
+    std::fs::write(folder.join("take.session.json"), session.to_string()).unwrap();
+    assert_eq!(times(), [4000.0]);
+    std::fs::remove_dir_all(folder).unwrap();
 }
