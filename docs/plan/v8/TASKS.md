@@ -35,7 +35,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | U-14 | auto-zoom suggestions | RL-TL-04 | K-01, U-12, U-13 | studio-model | DONE | 1 | — | — | logs/U-14-* | — |
 | U-15 | speed regions | RL-TL-05 | K-03, D17 | studio-model | DONE | 1 | — | — | logs/U-15-* | — |
 | U-16 | annotations | RL-TL-06 | K-03, K-07 | studio-model, studio-scene | DONE | 1 | — | — | logs/U-16-* | — |
-| U-17 | audio regions | RL-TL-07, RL-EX-08 | K-03, K-09 | studio-model, ffmpeg, studio | PARTIAL | 1 | — | the waveform is read but not drawn | logs/U-17-* | being built |
+| U-17 | audio regions | RL-TL-07, RL-EX-08 | K-03, K-09 | studio-model, ffmpeg, studio | DONE | 1 | — | — | logs/U-17-*, U-34-more-run/waveform.png | — |
 | U-18 | caption cues | RL-TL-08 | K-03, U-12 | studio-model | DONE | 1 | — | — | logs/U-18-* | — |
 | U-19 | undo/redo history | RL-TL-10 | K-03, U-12 | studio-model | DONE | 1 | — | — | logs/U-19-* | — |
 | U-20 | insert other recordings | RL-TL-11 | U-12, U-19, K-09 | ffmpeg, telemetry, studio | DONE | 1 | — | — | logs/U-20-* | — |
@@ -46,13 +46,13 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | U-25 | zoom camera transitions | RL-LK-08, RL-TL-03 | U-13, U-21, K-07 | studio-motion, studio-scene | DONE | 1 | — | — | logs/U-25-* | — |
 | U-26 | follow camera + focus spaces | RL-LK-09 | U-25 | studio-motion, studio-scene | DONE | 1 | — | — | logs/U-26-* | — |
 | U-27 | zoom motion blur | RL-LK-16 | U-25 | studio-scene | DONE | 1 | — | — | logs/U-27-* | — |
-| U-28 | webcam bubble | RL-LK-11 | K-05, K-07, U-25 | studio-model, studio-scene, studio | PARTIAL | 1 | — | no control for the camera crop | logs/U-28-* | being built |
+| U-28 | webcam bubble | RL-LK-11 | K-05, K-07, U-25 | studio-model, studio-scene, studio | DONE | 1 | — | — | logs/U-28-*, U-34-more-run/webcam-*.png | — |
 | U-29 | motion presets | RL-LK-10 | U-21, U-25 | studio-model | DONE | 1 | — | — | logs/U-29-* | — |
 | U-30 | style presets | RL-LK-12 | K-03, U-28 | studio-model, studio | DONE | 1 | — | — | logs/U-30-* | — |
 | U-31 | per-clip source audio | RL-LK-14, RL-EX-08 | K-09, U-12 | studio-model, ffmpeg, studio | PARTIAL | 1 | — | the preview plays without sound; the export is right | logs/U-31-* | — |
 | U-32 | timeline widget | RL-TL-09, RL-AP-07 | K-08, U-12, U-13, U-15..U-18 | studio | DONE | 1 | — | — | logs/U-32-* | — |
 | U-33 | clip operations UI | RL-TL-01/05/10 | U-19, U-32 | studio | DONE | 1 | — | — | logs/U-33-* | — |
-| U-34 | inspectors, Add/Help menus, crop editor | RL-AP-07, RL-LK-01..04/10/12 | K-08, U-21..U-30, U-32 | studio ui | PARTIAL | 1 | — | no own gradient, no desktop picture or video as background | logs/U-34-* | being built |
+| U-34 | inspectors, Add/Help menus, crop editor | RL-AP-07, RL-LK-01..04/10/12 | K-08, U-21..U-30, U-32 | studio ui | DONE | 1 | — | — | logs/U-34-* | — |
 | U-35 | selection, delete, copy/paste, Tab | RL-TL-12/13 | U-32, U-34 | studio | DONE | 1 | — | — | logs/U-35-* | — |
 | U-36 | configurable shortcuts | RL-AP-06 | U-33, U-35 | hotkeys-model, studio | DONE | 1 | — | — | logs/U-36-* | — |
 | U-37 | caption generation | RL-LK-13 | D7, U-18, K-05 | per D7 | BLOCKED-BY D7 | 0 | — | owner decision | — | ask D7 |

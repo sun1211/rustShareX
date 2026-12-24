@@ -1,4 +1,18 @@
 window {'height': 1560.0, 'occluded': False, 'title': 'Studio', 'width': 1080.0, 'x': 0.0, 'y': 278.0}
 after two more colours ['s-stu-13-color-add', 's-stu-13-color-1', 's-stu-13-color-remove', 's-stu-13-color-0', 's-stu-13-color-3', 's-stu-13-color-2']
-no picture gradient-4-colors (macOS does not draw the covered window)
-FAILED SystemExit('timed out: the sound')
+picture U-34-more-run/gradient-4-colors.png 296361 bytes
+sound [(2000, 6000)]
+picture U-34-more-run/waveform.png 261607 bytes
+picture U-34-more-run/video-background.png 236212 bytes
+picture U-34-more-run/webcam-crop.png 242538 bytes
+picture U-34-more-run/webcam-crop-half.png 238364 bytes
+position after the crop editor 1000
+picture U-34-more-run/webcam-cut.png 234674 bytes
+played 3 s -> 3900
+export {'resolution': 'original'} -> done 11.6 s
+ffprobe more.mp4 | codec_name=h264|codec_type=video|width=1280|height=720|r_frame_rate=30/1|nb_frames=301 | codec_name=aac|codec_type=audio|r_frame_rate=0/0|nb_frames=471 | duration=10.033333
+edge of the file: 0.5 s to 1.5 s differs by 0.0 | 0.5 s to 2.5 s, one round later, 0.0 | 0.5 s to 4.5 s 0.0
+desktop pictures kept: [('729d1426....png', True)]
+no picture of it is kept here, it is the desktop of the owner
+moving strip of the background (x 4-134, y 555-615), mean difference to 0.5 s: 1.5 s 83.2 | 2.5 s 0.4 | 4.5 s 0.4  (the video behind lasts 2 s)
+the line 'edge of the file' above measured the top edge, which stands still in this test picture: it proves nothing
