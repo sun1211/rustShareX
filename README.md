@@ -7,6 +7,26 @@ the CI matrix but not yet verified.
 It replaces the TypeScript/Electron port on `main` (`$TS`, pinned at `6f1119d1`), which is read-only reference.
 License: GPL-3.0-only.
 
+## Resource use
+
+Release build on macOS (Apple M1, two displays), measured 2026-12-24 on a machine that was busy with other work.
+
+| What | Measured |
+|---|---|
+| Hotkey to capture overlay | 90 ms (median of 10) |
+| Reopen the app to its main window | 52 ms |
+| Start to tray ready | 247 ms (221–247 ms across runs) |
+| Start to main window | 282 ms |
+| CPU time in the first 5 s | 0.20 s |
+| Memory in the tray, no window opened | about 26 MB (one reading, earlier build) |
+| Memory in the tray after a window was used | about 41 MB (one reading, earlier build) |
+| App binary | 42.6 MB (gzip 21.6 MB, xz 14.9 MB) |
+
+The window, GPU and UI are built only when a window is wanted and released 60 s after the last one closes
+([ADR 0024](docs/adr/0024-ui-stack-on-demand.md)). Not measured yet: idle CPU, wake-ups, threads, memory with a window open
+or after heavy use, and anything on Windows or Linux. Details and how to measure:
+[`docs/plan/v8/PERF_RESOURCE_METHODS_v8.md`](docs/plan/v8/PERF_RESOURCE_METHODS_v8.md).
+
 ## Requirements
 
 - [rustup](https://rustup.rs). `rust-toolchain.toml` pins Rust `1.100.0` (+ rustfmt, clippy, llvm-tools) and rustup
