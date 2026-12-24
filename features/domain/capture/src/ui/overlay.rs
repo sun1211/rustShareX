@@ -376,14 +376,15 @@ fn show_display(ctx: &Context, window: &mut DisplayWindow, session: &Session, no
     let mut effects = Vec::new();
     // Created through `show_immediate`: the overlay opens while the main window is hidden (a capture from the tray)
     sx_ui_kit::viewport::show_immediate(ctx, id, builder, |ui, _class| {
-        // The first frame takes the keyboard focus so keys reach the overlay
-        if !window.focused {
-            render_focus(ctx, id, window);
-        }
         effects = run_frame(ui, window, now);
         // The content of this window is on its way to the screen: the creation pass never gets here
         window.drawn = true;
     });
+    // The first frame takes the keyboard focus so keys reach the overlay. It is asked after `show_immediate`, which queues the
+    // command that shows the window: a window system drops a focus request for a window that is still hidden
+    if window.drawn && !window.focused {
+        render_focus(ctx, id, window);
+    }
     effects
 }
 
