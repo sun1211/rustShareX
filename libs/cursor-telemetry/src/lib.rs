@@ -10,7 +10,7 @@ mod file;
 mod sample;
 
 pub use clock::PauseClock;
-pub use file::{TelemetryError, from_json, telemetry_path, to_json};
+pub use file::{TelemetryError, from_json, from_lines, telemetry_path, to_json, to_lines};
 pub use sample::{CursorShape, Interaction, Sample, SampleLog, map_button, normalize};
 
 /// Version written into the file.

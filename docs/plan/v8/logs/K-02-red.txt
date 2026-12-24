@@ -1,0 +1,146 @@
+   Compiling zeroize v1.9.2
+   Compiling zerovec v0.11.9
+   Compiling zerocopy v0.8.66
+   Compiling objc2-metal v0.3.2
+   Compiling objc2-quartz-core v0.3.2
+   Compiling usvg v0.45.1
+   Compiling tiny-skia v0.11.4
+   Compiling hashlink v0.12.2
+   Compiling hybrid-array v0.4.15
+   Compiling der v0.8.3
+   Compiling rustls-pki-types v1.16.0
+   Compiling objc2-core-graphics v0.3.2
+   Compiling tinystr v0.8.5
+   Compiling icu_locale_core v2.4.0
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling block-padding v0.4.2
+   Compiling inout v0.2.6
+   Compiling crypto-bigint v0.7.11
+   Compiling digest v0.11.3
+   Compiling cipher v0.5.2
+   Compiling hmac v0.13.0
+   Compiling universal-hash v0.6.1
+   Compiling polyval v0.7.3
+   Compiling ghash v0.6.0
+   Compiling pbkdf2 v0.13.0
+   Compiling ctr v0.10.1
+   Compiling aes v0.9.4
+   Compiling sha2 v0.11.2
+   Compiling aead v0.6.1
+   Compiling aes-gcm v0.11.1
+   Compiling salsa20 v0.11.0
+   Compiling spki v0.8.1
+   Compiling scrypt v0.12.0
+   Compiling cbc v0.2.1
+   Compiling signature v3.0.0
+   Compiling pkcs5 v0.8.1
+   Compiling hkdf v0.13.0
+   Compiling sec1 v0.8.1
+   Compiling potential_utf v0.1.6
+   Compiling icu_provider v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling pkcs8 v0.11.0
+   Compiling chacha20 v0.10.2
+   Compiling rustls-webpki v0.103.17
+   Compiling elliptic-curve v0.14.3
+   Compiling primefield v0.14.0
+   Compiling wnaf v0.14.1
+   Compiling rfc6979 v0.6.0
+   Compiling ssh-encoding v0.3.0
+   Compiling primeorder v0.14.0
+   Compiling ecdsa v0.17.0
+   Compiling rustls v0.23.46
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling crypto-primes v0.7.2
+   Compiling ed25519 v3.0.0
+   Compiling pkcs1 v0.8.0
+   Compiling idna_adapter v1.2.2
+   Compiling poly1305 v0.9.1
+   Compiling blowfish v0.10.0
+   Compiling blake2 v0.11.0
+   Compiling curve25519-dalek v5.0.0
+   Compiling unic-langid-impl v0.9.6
+   Compiling argon2 v0.6.0
+   Compiling ed25519-dalek v3.0.0
+   Compiling rsa v0.10.0
+   Compiling unic-langid v0.9.6
+   Compiling bcrypt-pbkdf v0.11.0
+   Compiling ssh-cipher v0.3.0
+   Compiling idna v1.1.0
+   Compiling p521 v0.14.0
+   Compiling p256 v0.14.0
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling p384 v0.14.0
+   Compiling rand v0.10.4
+   Compiling shake v0.1.0
+   Compiling sha1 v0.11.0
+   Compiling sha3 v0.12.0
+   Compiling kem v0.3.0
+   Compiling module-lattice v0.2.4
+   Compiling num-bigint v0.5.1
+   Compiling ml-kem v0.3.4
+   Compiling url v2.5.9
+   Compiling russh-cryptovec v0.62.0
+   Compiling ahash v0.8.14
+   Compiling objc2-app-kit v0.3.2
+   Compiling webpki-roots v1.0.12
+   Compiling enum_dispatch v0.3.13
+   Compiling raw-window-handle v0.6.2
+   Compiling epaint v0.37.0
+   Compiling ssh-key v0.7.0-rc.12
+   Compiling rusqlite v0.43.0
+   Compiling lettre v0.11.24
+   Compiling ureq v3.5.2
+   Compiling resvg v0.45.1
+   Compiling russh v0.65.4
+   Compiling suppaftp v13.0.0
+   Compiling half v2.7.1
+   Compiling tiff v0.11.3
+   Compiling egui v0.37.0
+   Compiling intl-memoizer v0.5.3
+   Compiling fluent-langneg v0.13.1
+   Compiling intl_pluralrules v7.0.2
+   Compiling fluent-syntax v0.12.0
+   Compiling tracing v0.1.44
+   Compiling fluent-bundle v0.16.0
+   Compiling image v0.25.10
+   Compiling indexmap v2.14.2
+   Compiling sx-menu-model v0.0.0 (/Users/tam/sharex-v8/libs/menu-model)
+   Compiling zip v9.8.2
+   Compiling sx-ffmpeg v0.0.0 (/Users/tam/sharex-v8/libs/ffmpeg)
+   Compiling sx-http-codec v0.0.0 (/Users/tam/sharex-v8/libs/http-codec)
+   Compiling egui_extras v0.37.0
+   Compiling sx-zip-safe v0.0.0 (/Users/tam/sharex-v8/libs/zip-safe)
+   Compiling sx-recording-model v0.0.0 (/Users/tam/sharex-v8/libs/recording-model)
+   Compiling sx-cursor-telemetry v0.0.0 (/Users/tam/sharex-v8/libs/cursor-telemetry)
+   Compiling egui_kittest v0.37.0
+   Compiling rfd v0.18.0
+   Compiling sx-platform v0.0.0 (/Users/tam/sharex-v8/crates/platform)
+   Compiling sx-kernel v0.0.0 (/Users/tam/sharex-v8/crates/kernel)
+   Compiling sx-ui-kit v0.0.0 (/Users/tam/sharex-v8/crates/ui-kit)
+   Compiling sx-shell-core v0.0.0 (/Users/tam/sharex-v8/crates/shell-core)
+   Compiling sx-shell v0.0.0 (/Users/tam/sharex-v8/crates/shell)
+   Compiling sx-feature-recording v0.0.0 (/Users/tam/sharex-v8/features/domain/recording)
+error[E0432]: unresolved import `sx_cursor_telemetry::from_lines`
+ --> features/domain/recording/tests/telemetry.rs:7:59
+  |
+7 | use sx_cursor_telemetry::{Interaction, Sample, from_json, from_lines};
+  |                                                           ^^^^^^^^^^ no `from_lines` in the root
+
+error[E0432]: unresolved import `sx_feature_recording::telemetry`
+ --> features/domain/recording/tests/telemetry.rs:8:27
+  |
+8 | use sx_feature_recording::telemetry::{CaptureArea, TelemetryDeps, TelemetryRecorder};
+  |                           ^^^^^^^^^ could not find `telemetry` in `sx_feature_recording`
+
+error[E0433]: cannot find type `RgbaImage` in this scope
+  --> features/domain/recording/tests/telemetry.rs:45:20
+   |
+45 |             image: RgbaImage::new(1, 1, vec![0; 4]).unwrap(),
+   |                    ^^^^^^^^^ use of undeclared type `RgbaImage`
+
+Some errors have detailed explanations: E0432, E0433.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `sx-feature-recording` (test "telemetry") due to 3 previous errors

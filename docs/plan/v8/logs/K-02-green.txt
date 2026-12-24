@@ -1,0 +1,29 @@
+   Compiling sx-feature-recording v0.0.0 (/Users/tam/sharex-v8/features/domain/recording)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.06s
+     Running tests/telemetry.rs (/Users/tam/sharex-v8-target/debug/build/sx-cursor-telemetry/9f6e935385533a24/out/telemetry-9f6e935385533a24)
+
+running 8 tests
+test t_k01_4_paused_time_is_not_recording_time ... ok
+test t_k01_6_unknown_names_keep_the_sample ... ok
+test t_k01_2_numbers_outside_their_range_are_clamped ... ok
+test the_names_and_numbers_of_the_format ... ok
+test t_k01_5_a_bare_array_and_an_empty_object_are_accepted ... ok
+test a_line_that_a_crash_cut_short_loses_only_itself ... ok
+test t_k01_1_the_fixture_survives_a_round_trip ... ok
+test t_k01_3_the_limit_drops_only_pointer_samples ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/telemetry.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-recording/7f5ce7d0318474b8/out/telemetry-7f5ce7d0318474b8)
+
+running 7 tests
+test it_k02_2_a_press_and_its_release_are_samples_at_once ... ok
+test a_hidden_cursor_is_one_sample_until_it_is_back ... ok
+test it_k02_4_a_window_is_followed_while_it_moves ... ok
+test it_k02_3_a_pause_leaves_no_samples_and_no_time ... ok
+test it_k02_1_positions_are_relative_to_the_area ... ok
+test it_k02_5_a_crash_leaves_the_samples_up_to_the_last_write ... ok
+test it_k02_1b_the_worker_samples_every_33_ms ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
+

@@ -80,3 +80,21 @@ fn write_sample(sample: &Sample) -> Value {
     }
     Value::Object(object)
 }
+
+/// Samples as one JSON object per line: the form of the unfinished file, which only grows at its end.
+pub fn to_lines(samples: &[Sample]) -> String {
+    samples
+        .iter()
+        .map(|sample| format!("{}\n", write_sample(sample)))
+        .collect()
+}
+
+/// Reads [`to_lines`]; a line a crash cut short is left out.
+pub fn from_lines(text: &str) -> Vec<Sample> {
+    let samples = text
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter_map(|value| value.as_object().map(read_sample))
+        .collect();
+    normalize(samples)
+}

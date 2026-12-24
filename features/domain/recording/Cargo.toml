@@ -15,6 +15,7 @@ ui = ["dep:egui", "dep:sx-ui-kit", "dep:sx-shell"]
 serde.workspace = true
 serde_json.workspace = true
 sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
+sx-cursor-telemetry = { path = "../../../libs/cursor-telemetry", version = "0.0.0" }
 sx-geometry = { path = "../../../libs/geometry", version = "0.0.0" }
 sx-ffmpeg = { path = "../../../libs/ffmpeg", version = "0.0.0" }
 sx-http-codec = { path = "../../../libs/http-codec", version = "0.0.0" }

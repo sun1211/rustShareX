@@ -1,0 +1,13 @@
+test it_k02_2_a_press_and_its_release_are_samples_at_once ... FAILED
+test it_k02_1_positions_are_relative_to_the_area ... FAILED
+test a_hidden_cursor_is_one_sample_until_it_is_back ... FAILED
+test it_k02_4_a_window_is_followed_while_it_moves ... FAILED
+  left: [(100.0, Some(RightClick), Some(2), 0.21484375, 0.22569444444444445), (180.0, Some(MouseUp), Some(2), 0.21484375, 0.22569444444444445)]
+ right: [(100.0, Some(RightClick), Some(2), 0.25, 0.25), (180.0, Some(MouseUp), Some(2), 0.25, 0.25)]
+  left: [(0.0, 0.1953125, 0.20833333333333337), (33.0, 0.21484375, 0.24305555555555555), (66.0, 0.234375, 0.2777777777777778)]
+ right: [(0.0, 0.0, 0.0), (33.0, 0.25, 0.5), (66.0, 0.5, 1.0)]
+  left: [(0.0, 0.21484375, None), (33.0, 0.21484375, Some(false)), (99.0, 0.21484375, Some(true)), (132.0, 0.21484375, None)]
+ right: [(0.0, 0.25, None), (33.0, 0.25, Some(false)), (99.0, 0.25, Some(true)), (132.0, 0.25, None)]
+  left: [0.01953125, 0.0390625, 0.0390625]
+ right: [0.25, 0.25, 0.25]
+test result: FAILED. 3 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s

@@ -59,3 +59,12 @@ green on it (see above).
 - **Tested:** 7 tests, red with an empty crate, green now; leaving out the paused time turns T-K01-4 red (3500 instead of 1500).
 - **Assumed:** when two samples have the same time, their order in the file is kept.
 - **Open:** the real app proves the clock at I-01.
+
+## K-02 · Telemetry recorder service
+
+- **Tested:** 7 integration tests over the OS fakes, one of them with the real clock and thread (mean distance within 33 ± 5 ms);
+  positions relative to the display instead of the area turn 4 of them red (`logs/K-02-breakit.txt`).
+- **Choice:** the `.part` file has one sample per line and only grows, because writing the whole file again every second would write
+  about 8 MB per second at the end of an hour. The final file is the version 2 JSON of the spec.
+- **Assumed:** a press outside the captured area is kept at its clamped position; an OS error while reading the pointer leaves no sample.
+- **Open:** no entry point yet, so no real run (U-01, I-01). Presses on the app's own HUD must be left out once the HUD exists (U-05).

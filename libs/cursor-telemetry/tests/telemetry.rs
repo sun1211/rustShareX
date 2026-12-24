@@ -3,7 +3,7 @@
 
 use sx_cursor_telemetry::{
     CursorShape, Interaction, MAX_POINTER_SAMPLES, PauseClock, SAMPLE_INTERVAL_MS, Sample, from_json,
-    map_button, normalize, telemetry_path, to_json,
+    from_lines, map_button, normalize, telemetry_path, to_json, to_lines,
 };
 
 fn clicks() -> String {
@@ -171,4 +171,15 @@ fn the_names_and_numbers_of_the_format() {
         ]
     );
     assert_eq!(telemetry_path("/r/a.mkv"), "/r/a.mkv.cursor.json");
+}
+
+/// Covers: [F-RL-REC-03]
+#[test]
+fn a_line_that_a_crash_cut_short_loses_only_itself() {
+    let samples = from_json(&clicks()).unwrap();
+    let mut text = to_lines(&samples);
+    assert_eq!(from_lines(&text), samples);
+    // The process died in the middle of the last line
+    text.push_str("{\"timeMs\":99999,\"cx\":0.");
+    assert_eq!(from_lines(&text), samples);
 }
