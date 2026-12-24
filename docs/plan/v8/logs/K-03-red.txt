@@ -1,0 +1,49 @@
+   Compiling serde_derive v1.0.229
+   Compiling serde v1.0.229
+   Compiling sx-studio-model v0.0.0 (/Users/tam/sharex-v8/libs/studio-model)
+error[E0432]: unresolved imports `sx_studio_model::CaptureSourceKind`, `sx_studio_model::Clip`, `sx_studio_model::CursorStyle`, `sx_studio_model::Editor`, `sx_studio_model::Padding`, `sx_studio_model::Project`, `sx_studio_model::SessionManifest`, `sx_studio_model::clips_to_trims`, `sx_studio_model::source_to_timeline`, `sx_studio_model::timeline_to_source`, `sx_studio_model::trims_to_clips`
+ --> libs/studio-model/tests/model.rs:4:5
+  |
+4 |     CaptureSourceKind, Clip, CursorStyle, Editor, Padding, Project, SessionManifest, clips_to_trims,
+  |     ^^^^^^^^^^^^^^^^^  ^^^^  ^^^^^^^^^^^  ^^^^^^  ^^^^^^^  ^^^^^^^  ^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^ no `clips_to_trims` in the root
+  |     |                  |     |            |       |        |        |
+  |     |                  |     |            |       |        |        no `SessionManifest` in the root
+  |     |                  |     |            |       |        no `Project` in the root
+  |     |                  |     |            |       no `Padding` in the root
+  |     |                  |     |            no `Editor` in the root
+  |     |                  |     no `CursorStyle` in the root
+  |     |                  no `Clip` in the root
+  |     no `CaptureSourceKind` in the root
+5 |     source_to_timeline, timeline_to_source, trims_to_clips,
+  |     ^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^
+  |     |                   |
+  |     |                   no `timeline_to_source` in the root
+  |     no `source_to_timeline` in the root
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `sx-studio-model` (test "model") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+warning: unused dependency `serde`
+ --> libs/studio-model/Cargo.toml:9:1
+  |
+9 | serde.workspace = true
+  | ^^^^^
+  |
+  = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `serde`
+warning: unused dependency `serde_json`
+  --> libs/studio-model/Cargo.toml:10:1
+   |
+10 | serde_json.workspace = true
+   | ^^^^^^^^^^
+   |
+help: consider removing the dependency on `serde_json`
+help: to still use for development builds, move to `dev-dependencies`
+warning: unused dependency `thiserror`
+  --> libs/studio-model/Cargo.toml:11:1
+   |
+11 | thiserror.workspace = true
+   | ^^^^^^^^^
+   |
+help: consider removing the dependency on `thiserror`
+warning: `sx-studio-model` (manifest) generated 3 warnings

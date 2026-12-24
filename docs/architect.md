@@ -269,6 +269,7 @@ design error, not an exception.
 | `capture-math` | `geometry` | R2-16 |
 | `recording-model` | `geometry`, `ffmpeg` | R2-16 |
 | `cursor-telemetry` | none | v8 K-01 |
+| `studio-model` | none | v8 K-03 |
 | `tools-data` | `tokens`, `color`, `http-codec`, `ffmpeg` | R2-17 |
 | `raster` | `geometry`, `color` | R3-01 |
 | `codecs` | `raster`, `metadata` | R3-03 |
@@ -1214,6 +1215,7 @@ tests/contract/  one contract suite per trait, run against the fake and the nati
 | `pipeline-plan` | `features/pipeline`, `features/task-actions`, `features/jobs` | yes |
 | `recording-model` | `features/recording` (state machine, option model) | yes |
 | `cursor-telemetry` | `features/recording` (telemetry of Studio recordings), `features/studio` | yes |
+| `studio-model` | `features/studio` (project, timeline, session) | yes |
 | `tools-image` | `features/tools/{image,image-comparer,icon-converter,background-removal}` | yes |
 | `tools-data` | `features/tools/{hash,indexer,qr,color-picker,analyze-image,gif-*,video-*,network-monitor,monitor-test,ruler,mouse-highlighter}` | yes |
 | `cli-args`, `native-message` | `features/cli`, `features/native-messaging` | yes |

@@ -1,0 +1,30 @@
+   Compiling sx-studio-model v0.0.0 (/Users/tam/sharex-v8/libs/studio-model)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.41s
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-studio-model/1ff565bef5bf2723/out/sx_studio_model-1ff565bef5bf2723)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/model.rs (/Users/tam/sharex-v8-target/debug/build/sx-studio-model/d0d6ba03077d6046/out/model-d0d6ba03077d6046)
+
+running 10 tests
+test a_speed_that_is_not_positive_counts_as_one ... ok
+test time_inside_a_clip_follows_its_source_and_speed ... ok
+test time_outside_every_clip_is_the_nearest_edge ... ok
+test trims_and_clips_are_each_others_complement ... ok
+test a_window_recording_starts_with_space_around_it ... ok
+test an_empty_project_has_every_default ... ok
+test only_text_without_a_recording_is_refused ... ok
+test an_old_project_with_gaps_is_packed_and_keeps_its_footage ... ok
+test a_bad_value_costs_only_its_own_field ... ok
+test a_project_survives_writing_and_reading ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sx_studio_model
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

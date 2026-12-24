@@ -1,0 +1,4 @@
+test time_outside_every_clip_is_the_nearest_edge ... FAILED
+  left: 5000
+ right: 9000
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

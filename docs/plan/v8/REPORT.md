@@ -68,3 +68,14 @@ green on it (see above).
   about 8 MB per second at the end of an hour. The final file is the version 2 JSON of the spec.
 - **Assumed:** a press outside the captured area is kept at its clamped position; an OS error while reading the pointer leaves no sample.
 - **Open:** no entry point yet, so no real run (U-01, I-01). Presses on the app's own HUD must be left out once the HUD exists (U-05).
+
+## K-03 · Project model
+
+- **Tested:** 10 tests (U-K03-1 to U-K03-8, a round trip of the fixture project, refused files), red with an empty crate; without the
+  nearest-edge rule the edge test is red (`logs/K-03-breakit.txt`).
+- **U-K03-9 (atomic write):** the library may not touch the disk; the app writes with `FileSystem::write_atomic`. The existing test
+  `atomic_write_failure_keeps_old_content` (`crates/platform/src/native/shell/tests.rs:106`) shows on a real folder that no temp file
+  stays. U-39 saves projects through it.
+- **Assumed:** the limits of `shadowIntensity` (0 to 1) and motion blur (0 to 2); caption settings without a style get Reveal, where the
+  reference reads an old settings object as Classic; a project without zoom durations gets 1522.575 and 1015.05 ms.
+- **Open:** zooms and annotations are not moved when an old project is packed (U-12); the history is kept as raw JSON until U-19.
