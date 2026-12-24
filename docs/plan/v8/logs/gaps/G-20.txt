@@ -1,0 +1,15 @@
+# G-20 at 2e76eed4
+$ ls libs/hotkeys-model/src
+accelerator.rs
+binding.rs
+conflicts.rs
+defaults.rs
+keys.rs
+lib.rs
+recorder.rs
+tool_hotkeys.rs
+(exit 0)
+$ git grep -nE 'pub fn' -- libs/hotkeys-model/src/conflicts.rs
+libs/hotkeys-model/src/conflicts.rs:30:pub fn find_conflicts(entries: &[HotkeyEntry]) -> Vec<HotkeyConflict> {
+libs/hotkeys-model/src/conflicts.rs:53:pub fn find_conflict_for<'a>(
+(exit 0)

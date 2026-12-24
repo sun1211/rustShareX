@@ -1,0 +1,54 @@
+# G-03 at 2e76eed4
+$ sed -n 44,70p crates/platform/src/input.rs
+}
+
+/// A global mouse event.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MouseEvent {
+    /// The pointer moved.
+    Move(Point<Physical>),
+    /// A button went down (1 left, 2 right, 3 middle).
+    Down(u8, Point<Physical>),
+    /// A button went up.
+    Up(u8, Point<Physical>),
+}
+
+/// Receives mouse events; it must only post to the inbox.
+pub type MouseSink = Box<dyn Fn(MouseEvent) + Send + Sync>;
+
+/// Global mouse hook (mouse highlighter, auto-capture triggers).
+pub trait InputHooks: Send + Sync {
+    /// Starts delivering events to `sink`; replaces an earlier sink.
+    fn start(&self, sink: MouseSink) -> PlatformResult<()>;
+    /// Stops delivering; stopping twice is fine.
+    fn stop(&self) -> PlatformResult<()>;
+}
+(exit 0)
+$ sed -n 100,122p crates/platform/src/capture.rs
+    }
+}
+
+/// The mouse cursor at one moment.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CursorSnapshot {
+    /// The cursor picture rendered at `scale_factor`.
+    pub image: RgbaImage,
+    /// Hotspot in points from the image's top-left corner.
+    pub hotspot: Point<Physical>,
+    /// Where the hotspot is, in physical virtual-screen pixels.
+    pub position: Point<Physical>,
+    /// Backing scale of the display under the cursor.
+    pub scale_factor: f64,
+}
+
+/// Reads the cursor.
+pub trait CursorSource: Send + Sync {
+    /// `None` when the cursor is hidden or the OS cannot tell.
+    fn snapshot(&self) -> PlatformResult<Option<CursorSnapshot>>;
+}
+
+/// How the OS lays the wallpaper out.
+(exit 0)
+$ git grep -nE 'cursor\.json|telemetry' -- 'apps/*/src' crates features libs ':!*/tests/*' | wc -l
+       0
+(exit 0)

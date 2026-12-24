@@ -1,0 +1,16 @@
+# G-22 at 2e76eed4
+$ ls features/domain/history/src
+commands
+import.rs
+jobs.rs
+legacy.rs
+lib.rs
+model.rs
+rules.rs
+state.rs
+stats.rs
+ui
+(exit 0)
+$ git grep -nE -i 'dashboard|clips library' -- 'apps/*/src' crates features libs ':!*/tests/*' | wc -l
+       1
+(exit 0)

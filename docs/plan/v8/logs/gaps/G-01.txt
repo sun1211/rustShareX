@@ -1,0 +1,22 @@
+# G-01 at 2e76eed4
+$ sed -n 94,109p crates/contracts/src/jobs.rs
+    /// `StopAutoCapture`.
+    StopAutoCapture,
+    /// `ScreenRecorder`.
+    ScreenRecorder,
+    /// `ScreenRecorderActiveWindow`.
+    ScreenRecorderActiveWindow,
+    /// `ScreenRecorderCustomRegion`.
+    ScreenRecorderCustomRegion,
+    /// `StartScreenRecorder`.
+    StartScreenRecorder,
+    /// `ScreenRecorderGIF`.
+    ScreenRecorderGIF,
+    /// `ScreenRecorderGIFActiveWindow`.
+    ScreenRecorderGIFActiveWindow,
+    /// `ScreenRecorderGIFCustomRegion`.
+    ScreenRecorderGIFCustomRegion,
+(exit 0)
+$ git grep -nE -i 'studio' -- 'apps/*/src' crates features libs ':!*/tests/*' | wc -l
+       4
+(exit 0)

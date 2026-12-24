@@ -1,0 +1,29 @@
+# G-02 at 2e76eed4
+$ git grep -nE 'draw_cursor' -- 'apps/*/src' crates features libs ':!*/tests/*'
+crates/platform/src/with_cursor.rs:32:pub fn draw_cursor(image: &RgbaImage, bounds_origin: (i64, i64), cursor: &CursorSnapshot) -> RgbaImage {
+crates/platform/src/with_cursor.rs:89:        image: draw_cursor(&frame.image, origin, cursor),
+crates/platform/src/with_cursor.rs:220:        let out = draw_cursor(&solid(20, 20, BLUE), (0, 0), &cursor);
+crates/platform/src/with_cursor.rs:240:        let out = draw_cursor(&solid(40, 40, BLUE), (0, 0), &cursor);
+crates/platform/src/with_cursor.rs:258:        let out = draw_cursor(&image, (100, 50), &cursor_at(100.0, 50.0, 1));
+crates/platform/src/with_cursor.rs:266:        let miss = draw_cursor(&image, (100, 50), &cursor_at(0.0, 0.0, 1));
+crates/platform/src/with_cursor.rs:285:        let out = draw_cursor(&solid(2, 1, BLACK), (0, 0), &cursor);
+features/domain/recording/src/recorder.rs:421:                    draw_cursor: true,
+features/domain/recording/src/recorder.rs:443:            draw_cursor: true,
+features/domain/recording/src/recorder.rs:777:            draw_cursor: false,
+libs/ffmpeg/src/custom.rs:17:    pub draw_cursor: bool,
+libs/ffmpeg/src/custom.rs:88:        ("$cursor$", if values.draw_cursor { "1" } else { "0" }.to_owned()),
+libs/ffmpeg/src/custom.rs:116:            draw_cursor: true,
+libs/ffmpeg/src/recording.rs:92:    pub draw_cursor: bool,
+libs/ffmpeg/src/recording.rs:218:    let cursor = if i.draw_cursor { "1" } else { "0" };
+libs/ffmpeg/src/recording.rs:262:            dda.output_index, i.draw_cursor, a.x, a.y, a.width, a.height
+libs/ffmpeg/src/recording.rs:565:            draw_cursor: true,
+libs/ffmpeg/src/recording.rs:747:        i.draw_cursor = false;
+libs/recording-model/src/options_model.rs:524:        draw_cursor: true,
+(exit 0)
+$ cat docs/plan/v8/logs/P-04-run/ffprobe.txt
+stream|codec_name=h264|codec_type=video|width=500|height=300|r_frame_rate=30/1|nb_frames=363
+format|duration=12.100000
+(exit 0)
+$ echo 'real run: pointer visible in logs/P-04-run/frames.png; argv had -capture_cursor 1'
+real run: pointer visible in logs/P-04-run/frames.png; argv had -capture_cursor 1
+(exit 0)

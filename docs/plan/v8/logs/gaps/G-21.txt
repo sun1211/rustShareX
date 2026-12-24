@@ -1,0 +1,13 @@
+# G-21 at 2e76eed4
+$ git grep -nE -i 'whisper|caption|\.srt|\.vtt' -- 'apps/*/src' crates features libs ':!*/tests/*' | head
+crates/shell-core/src/lib.rs:350:            caption: None,
+crates/shell-core/src/prompts.rs:158:    pub caption: Option<String>,
+crates/shell/src/app_windows/start_screen.rs:178:/// The version caption, the welcome title and the tagline (`.sx-start-version`, `.sx-start-title`, `.sx-start-tagline`).
+crates/shell/src/app_windows/start_screen.rs:181:    // The caption: 11 px / 600, spaced, upper case, in the accent colour
+crates/shell/src/prompts_view.rs:80:        PromptKind::Message(r) => r.caption.clone().unwrap_or(app),
+crates/shell/src/prompts_view.rs:839:    (id, caption): (&str, &str),
+crates/shell/src/prompts_view.rs:843:    field(ui, theme, caption, None, |ui| {
+crates/shell/src/prompts_view.rs:846:            label: caption,
+crates/shell/src/prompts_view.rs:861:    (id, caption): (&str, &str),
+crates/shell/src/prompts_view.rs:865:    field(ui, theme, caption, None, |ui| {
+(exit 0)

@@ -1,0 +1,27 @@
+# G-18 at 2e76eed4
+$ ls libs/ffmpeg/src
+builder.rs
+camera.rs
+codecs.rs
+converter.rs
+custom.rs
+gif.rs
+lib.rs
+mix.rs
+options.rs
+parse
+recording.rs
+thumbnail.rs
+(exit 0)
+$ git grep -nE 'pipe:0|rawvideo|fn write_stdin' -- libs crates/platform/src features | head
+crates/platform/src/fake/system.rs:185:    fn write_stdin(&mut self, bytes: &[u8]) -> PlatformResult<()> {
+crates/platform/src/native/shell/process.rs:146:    fn write_stdin(&mut self, bytes: &[u8]) -> PlatformResult<()> {
+crates/platform/src/process.rs:56:    fn write_stdin(&mut self, bytes: &[u8]) -> PlatformResult<()>;
+features/domain/recording/tests/commands.rs:41:    fn write_stdin(&mut self, bytes: &[u8]) -> PlatformResult<()> {
+features/domain/recording/tests/common/mod.rs:17:    fn write_stdin(&mut self, _bytes: &[u8]) -> PlatformResult<()> {
+features/domain/recording/tests/encoder_fallback.rs:42:const LAST_WORDS: &str = "Option vf cannot be applied to input url pipe:0\nError parsing options for input file pipe:0.\nError opening input file
+features/domain/recording/tests/encoder_fallback.rs:45:const LAST_WORDS_MESSAGE: &str = "FFmpeg stopped with exit code 234:\nOption vf cannot be applied to input url pipe:0\nError parsing options for 
+features/domain/recording/tests/encoder_fallback.rs:104:    fn write_stdin(&mut self, bytes: &[u8]) -> PlatformResult<()> {
+features/domain/recording/tests/recorder.rs:43:    fn write_stdin(&mut self, bytes: &[u8]) -> PlatformResult<()> {
+features/domain/tools-video/src/player/mod.rs:5://! around a media element, so the feature set matches: no extra controls. Decoding (FFmpeg `rawvideo` pipe, audio) and
+(exit 0)

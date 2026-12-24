@@ -1,0 +1,19 @@
+# G-07 at 2e76eed4
+$ ls features/domain/capture/src/overlay
+annotate.rs
+annotate_tests.rs
+draw.rs
+draw_tests.rs
+hub.rs
+hub_tests.rs
+layout.rs
+mod.rs
+options.rs
+state.rs
+state_tests.rs
+(exit 0)
+$ git grep -nE 'enum .*Mode|enum .*Method' -- features/domain/capture/src features/domain/recording/src
+features/domain/capture/src/overlay/state.rs:72:pub enum Mode {
+features/domain/capture/src/ports.rs:46:pub enum SelectMode {
+features/domain/recording/src/recorder.rs:32:pub enum StartMethod {
+(exit 0)

@@ -1,0 +1,16 @@
+# G-23 at 2e76eed4
+$ git grep -nE -i 'X7 ' -- docs/flow/README.md
+docs/flow/README.md:60:| X7 | Native recorder (Windows.Graphics.Capture + Media Foundation + WASAPI) is the default (`ScreenRecordUseNative = true`) | FFmpeg is the primary recorder on all desktops; M
+(exit 0)
+$ git grep -nE -i 'SCStream|GraphicsCapture|pipewire' -- 'apps/*/src' crates features libs ':!*/tests/*' | head
+crates/platform/Cargo.toml:77:objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std", "SCStream", "SCShareableContent", "block2", "dispatch2", "objc2-core-media"] }
+crates/platform/src/native/macos/system_audio.rs:28:    SCContentFilter, SCShareableContent, SCStream, SCStreamConfiguration, SCStreamDelegate, SCStreamOutput,
+crates/platform/src/native/macos/system_audio.rs:29:    SCStreamOutputType, SCWindow,
+crates/platform/src/native/macos/system_audio.rs:49:/// `SCStreamErrorUserDeclined`: the user refused (or never granted) the Screen Recording permission.
+crates/platform/src/native/macos/system_audio.rs:129:    unsafe impl SCStreamOutput for AudioSink {
+crates/platform/src/native/macos/system_audio.rs:133:            _stream: &SCStream,
+crates/platform/src/native/macos/system_audio.rs:135:            kind: SCStreamOutputType,
+crates/platform/src/native/macos/system_audio.rs:138:            if kind != SCStreamOutputType::Audio {
+crates/platform/src/native/macos/system_audio.rs:149:    unsafe impl SCStreamDelegate for AudioSink {
+crates/platform/src/native/macos/system_audio.rs:151:        fn stream_did_stop_with_error(&self, _stream: &SCStream, error: &NSError) {
+(exit 0)

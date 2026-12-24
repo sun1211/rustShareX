@@ -31,3 +31,18 @@ One section per card: what was tested, what was assumed, what is open.
   such ids exist in older tests.
 - **Assumed:** every decision marked ASSUMED in ADR 0025.
 - **Open:** D7, D11 and D12 wait for the owner. `docs/testing-matrix.md` is written again at C-02.
+
+## P-04 · Setup proof, real-run tools and gap evidence
+
+- **Tested (real app, macOS):** the ScreenRecorder hotkey (Ctrl+Alt+4) opens the setup bar; a recording of a fixed region gives
+  a 500x300 H.264 file at 30 fps with 363 frames (`logs/P-04-run/ffprobe.txt`), the pointer sits at the coordinates it was moved
+  to (`frames.png`), and the log has no error or warning.
+- **Tools:** `TOOLS/{inject,mouse,pattern,axclose}` (untracked) work, except below. `axclose` ran only without a target window.
+- **Changed way of working:** the recording was started with `-ScreenRecorderCustomRegion` and stopped with
+  `-StopScreenRecording`. A synthetic drag on the region overlay gave a 24x14 region three times; the cause is not known.
+  A drag by hand was not tried.
+- **By design, not a bug:** a second press of the ScreenRecorder hotkey does not stop a recording; only the Start jobs toggle.
+- **Mistake made:** one Escape key press was sent system-wide during the run and may have reached another app. No window changed.
+  Bare keys are not sent any more.
+- **Open:** a macOS dialog ("Visual Studio Code is requesting to bypass the system private window picker") waits for the owner.
+  It covers part of the screen; recording works in spite of it.

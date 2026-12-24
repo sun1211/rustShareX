@@ -1,0 +1,26 @@
+# G-06 at 2e76eed4
+$ sed -n 12,24p apps/desktop/src/recorder_host.rs
+use sx_feature_capture::overlay::options::RegionCaptureOptions;
+use sx_feature_capture::ports::{RegionSelector, SelectMode, SelectRequest};
+use sx_feature_recording::RECORDING_EN;
+use sx_feature_recording::hub::{RecorderHub, ScreenServices};
+use sx_feature_recording::ui::model::BarSettings;
+use sx_feature_recording::ui::window::{
+    FfmpegDownloaderWindow, FfmpegOptionsWindow, FfmpegPromptWindow, RecorderBarWindow, RecorderBorderWindow,
+    RecorderSetupWindow,
+};
+use sx_geometry::{Physical, Rect};
+use sx_platform::bundle::Platform;
+use sx_platform::capture::{DisplayCaptureRequest, ScreenCapturer};
+use sx_platform::displays::Displays;
+(exit 0)
+$ git grep -nE '^    Recorder|^    RegionOverlay' -- crates/shell-core/src crates/shell/src
+crates/shell-core/src/kinds.rs:152:    RecorderBorder => ("recorder-border", "s-rec-01a", Overlay, 800, 600),
+crates/shell-core/src/kinds.rs:153:    RecorderBar => ("recorder-bar", "s-rec-01", Tool, 420, 52),
+crates/shell-core/src/kinds.rs:154:    RecorderSetup => ("recorder-setup", "s-rec-02", Tool, 860, 470),
+(exit 0)
+$ git grep -niw 'hud' -- crates apps features libs | head -5
+features/domain/capture/src/overlay/draw.rs:112:// Design S-CAP-01: accent frame and handles, the HUD is always dark (kit .hud-text), the crosshair is 55 % white
+features/domain/capture/src/overlay/draw.rs:418:    // Dark HUD plate behind the text (design .hud-text), as wide as its longest line
+features/domain/capture/src/ui/paint.rs:150:/// One line of HUD text with its baseline at `at.1`, in the monospace face the old overlay names (`HUD_FAMILY`).
+(exit 0)

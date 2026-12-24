@@ -1,0 +1,47 @@
+# G-04 at 2e76eed4
+$ sed -n 1,12p libs/ffmpeg/src/mix.rs
+//! Mixing the recorder's extra audio inputs: system audio and the microphone arrive as separate FFmpeg inputs, each
+//! with its own gain, and are summed into one track with `amix`.
+//!
+//! Original: `AudioMixer` in ShareX.ScreenRecordingLib.
+//! Ported from: `$TS packages/core/src/formats/ffmpeg/audio-mix.ts`.
+
+/// The input arguments of the PCM pipe a PCM source feeds on FFmpeg's stdin.
+pub const PCM_PIPE_ARGS: [&str; 8] = ["-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "pipe:0"];
+
+/// Whether an FFmpeg command reads the PCM pipe (`-i pipe:0`).
+///
+/// Only such a command may be given PCM bytes on stdin: any other FFmpeg reads its stdin as keyboard commands, and a
+(exit 0)
+$ sed -n 1,8p libs/ffmpeg/src/camera.rs
+//! The camera overlay of a screen recording: the camera input is scaled to a share of the capture width, optionally
+//! masked to a circle, and overlaid in a corner with a margin. Only the filter text is built here.
+//!
+//! Original: `CameraOverlay` + `CameraCircleShader`.
+//! Ported from: `$TS packages/core/src/formats/ffmpeg/camera-overlay.ts`.
+
+/// The corner the overlay sits in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+(exit 0)
+$ sed -n 1,8p libs/recording-model/src/extras.rs
+//! The extra inputs of a screen recording: which FFmpeg inputs carry system audio, the microphone and the camera on
+//! each OS, built from the task settings and the device catalog. A source that cannot be found is left out instead of
+//! failing the recording.
+//!
+//! Ported from: `$TS features/recording/extras.ts`.
+
+use crate::devices::{CatalogDevice, DeviceCatalog, resolve_stored_device};
+use sx_contracts::os::Os;
+(exit 0)
+$ git grep -nE 'amix|overlay=' -- libs/ffmpeg/src
+libs/ffmpeg/src/camera.rs:137:    format!("{shaped};[{main}][cam]overlay={x}:{y}[vout]")
+libs/ffmpeg/src/camera.rs:207:            "[2:v]scale=256:-2[cam];[0:v][cam]overlay=main_w-overlay_w-20:main_h-overlay_h-20[vout]"
+libs/ffmpeg/src/camera.rs:218:        assert!(filter.ends_with("[0:v][cam]overlay=8:8[vout]"));
+libs/ffmpeg/src/mix.rs:2://! with its own gain, and are summed into one track with `amix`.
+libs/ffmpeg/src/mix.rs:55:/// `inputs` are (stream selector, gain) in mix order. One input needs no `amix`; with several, `normalize=0` keeps
+libs/ffmpeg/src/mix.rs:68:    // Then all stages are summed by amix at their own levels
+libs/ffmpeg/src/mix.rs:71:        "{};{stages}amix=inputs={}:normalize=0:duration=longest[aout]",
+libs/ffmpeg/src/mix.rs:105:            "[1:a]volume=1[g0];[2:a]volume=0.5[g1];[g0][g1]amix=inputs=2:normalize=0:duration=longest[aout]"
+libs/ffmpeg/src/recording.rs:1069:        assert!(graph.contains("[vcap][cam]overlay="));
+libs/ffmpeg/src/recording.rs:1212:            "[1:a]volume=1[g0];[2:a]volume=0.5[g1];[g0][g1]amix=inputs=2:normalize=0:duration=longest[aout]"
+(exit 0)

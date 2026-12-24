@@ -1,0 +1,14 @@
+# G-14 at 2e76eed4
+$ sed -n 1,8p features/domain/tools-video/src/trimmer/mod.rs
+//! The video trimmer (S-TOOL-15, F-T-19): pick a range of a video and cut it into a new file, never over the source.
+//!
+//! Original: `VideoTrimmerForm` + `VideoTrimmerService`. Ported from: `$TS packages/core/src/services/video-tools-service.ts`
+//! (`probe`, `trim`) and `features/tools/video-trimmer/{plan,model}.ts`. The pure rules live in `sx_tools_data::video`.
+//! No UI here; the window is a later card.
+
+mod commands;
+
+(exit 0)
+$ git grep -nE -i 'timeline' -- 'apps/*/src' crates features libs ':!*/tests/*' | wc -l
+      97
+(exit 0)

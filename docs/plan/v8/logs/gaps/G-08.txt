@@ -1,0 +1,16 @@
+# G-08 at 2e76eed4
+$ git grep -nE -i 'sharingType|WDA_EXCLUDE|exclude.*capture' -- crates apps features vendor | head
+(exit 0)
+$ git grep -nE 'fn ' -- crates/platform/src/windows.rs
+crates/platform/src/windows.rs:49:    fn active_window(&self) -> PlatformResult<Option<WindowInfo>>;
+crates/platform/src/windows.rs:51:    fn list_windows(&self, include_children: bool) -> PlatformResult<Vec<WindowInfo>>;
+crates/platform/src/windows.rs:53:    fn describe(&self, _id: &str) -> PlatformResult<Vec<WindowDetail>> {
+crates/platform/src/windows.rs:57:    fn control_at(&self, _point: Point<Physical>) -> PlatformResult<Option<ControlInfo>> {
+crates/platform/src/windows.rs:61:    fn is_fullscreen_active(&self) -> PlatformResult<bool> {
+crates/platform/src/windows.rs:69:    fn can_set_top_most(&self) -> bool {
+crates/platform/src/windows.rs:73:    fn can_set_opacity(&self) -> bool {
+crates/platform/src/windows.rs:77:    fn set_top_most(&self, id: &str, on: bool) -> PlatformResult<()>;
+crates/platform/src/windows.rs:79:    fn set_borderless(&self, id: &str, on: bool) -> PlatformResult<()>;
+crates/platform/src/windows.rs:81:    fn set_opacity(&self, _id: &str, _percent: u8) -> PlatformResult<()> {
+crates/platform/src/windows.rs:85:    fn set_cursor_position(&self, point: Point<Physical>) -> PlatformResult<()>;
+(exit 0)

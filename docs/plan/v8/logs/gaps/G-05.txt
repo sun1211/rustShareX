@@ -1,0 +1,27 @@
+# G-05 at 2e76eed4
+$ sed -n 22,42p crates/platform/src/input.rs
+/// Receives the id of a pressed hotkey; it must only post to the inbox.
+pub type HotkeySink = Box<dyn Fn(&str) + Send + Sync>;
+
+/// System-wide hotkeys. A combination is text such as `Ctrl+Shift+4`; the hotkeys model library parses it.
+pub trait GlobalHotkeys: Send + Sync {
+    /// Registers `accelerator` under `id`. Re-registering an id replaces its combination; an empty combination is
+    /// `Invalid`; a combination already owned by another id is `AlreadyExists`.
+    fn register(&self, id: &str, accelerator: &str) -> PlatformResult<()>;
+    /// Removes a registration; an unknown id is fine.
+    fn unregister(&self, id: &str) -> PlatformResult<()>;
+    /// The state of `id`.
+    fn status(&self, id: &str) -> HotkeyStatus;
+    /// Sets where presses go.
+    fn set_sink(&self, sink: HotkeySink) -> PlatformResult<()>;
+}
+
+/// Sends input to other applications (scrolling capture).
+pub trait InputSynthesizer: Send + Sync {
+    /// Scrolls by `delta_y` lines (positive scrolls down) at `at`.
+    fn scroll(&self, at: Point<Physical>, delta_y: i32) -> PlatformResult<()>;
+    /// Presses a key combination.
+(exit 0)
+$ git grep -nE -i 'manual.?zoom|mark.?zoom' -- 'apps/*/src' crates features libs ':!*/tests/*' | wc -l
+       0
+(exit 0)

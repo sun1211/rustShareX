@@ -1,0 +1,15 @@
+# G-13 at 2e76eed4
+$ git grep -nE -i 'accessibility' -- features/core/permissions/src | head -20
+features/core/permissions/src/rules.rs:15:    /// Accessibility.
+features/core/permissions/src/rules.rs:16:    Accessibility,
+features/core/permissions/src/rules.rs:28:    PermissionName::Accessibility,
+features/core/permissions/src/rules.rs:39:            Self::Accessibility => "accessibility",
+features/core/permissions/src/rules.rs:50:            Self::Accessibility => PermissionKind::Accessibility,
+features/core/permissions/src/rules.rs:64:            Self::Accessibility => {
+features/core/permissions/src/rules.rs:65:                "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+features/core/permissions/src/rules.rs:185:            | PermissionName::Accessibility
+features/core/permissions/src/state.rs:64:    [PermissionName::ScreenRecording, PermissionName::Accessibility];
+features/core/permissions/src/ui/checklist.rs:110:        (ChecklistKind::Permission, Some(PermissionName::Accessibility)) => Icon::ScanEye,
+features/core/permissions/src/ui/checklist.rs:296:/// The accessibility role of a row.
+features/core/permissions/src/ui/model.rs:66:        PermissionName::ScreenRecording | PermissionName::Accessibility | PermissionName::InputMonitoring
+(exit 0)

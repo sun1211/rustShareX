@@ -1,0 +1,15 @@
+# G-09 at 2e76eed4
+$ git grep -nE -i 'webcam|camera' -- features/domain/recording/src/ui apps/desktop/src | head -12
+apps/desktop/src/e2e.rs:122:        (PermissionKind::Camera, "camera"),
+apps/desktop/src/e2e.rs:1359:            fake.status(PermissionKind::Camera).ok(),
+apps/desktop/src/task_lists.rs:1://! The run-time lists of the task settings window: the microphones, system audio devices, cameras and OCR languages.
+apps/desktop/src/task_lists.rs:62:                "microphones" | "system-audio" | "cameras" => lists.devices_wanted = true,
+apps/desktop/src/task_lists.rs:97:                lists.entries.insert("cameras", entries_of(&catalog.cameras));
+features/domain/recording/src/ui/setup.rs:82:    /// Selected tab of the camera panel (0 overlay, 1 capture).
+features/domain/recording/src/ui/setup.rs:83:    pub camera_tab: usize,
+features/domain/recording/src/ui/setup.rs:99:            camera_tab: 0,
+features/domain/recording/src/ui/setup.rs:119:            SetupSourceKind::Camera,
+features/domain/recording/src/ui/setup.rs:144:        SetupSourceKind::Camera => "camera",
+features/domain/recording/src/ui/setup.rs:153:        SetupSourceKind::Camera => Icon::Camera,
+features/domain/recording/src/ui/setup.rs:474:/// A source's device panel: device, refresh, gain and (camera) the overlay and capture tabs.
+(exit 0)

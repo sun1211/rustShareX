@@ -45,3 +45,14 @@ in `$LOG/gaps/`. Rows may change severity; new differences become NEW rows.
 
 F group: no existing ShareX behaviour contradicts the spec (the classic recorder is out of scope, D3). F has no
 cards; Step 2 may add NEW F rows.
+
+### 6.3 Result of the evidence run (P-04, at `2e76eed4`)
+
+Every row G-01 to G-23 was checked again; the output is in `logs/gaps/G-xx.txt`. All 23 gaps are real and no severity changes.
+Line numbers that moved since the plan was written:
+
+- G-02: the recorder sets `draw_cursor: true` at `features/domain/recording/src/recorder.rs:421` and `:443`. A real recording
+  shows the pointer (`logs/P-04-run/frames.png`).
+- G-23: macOS already links ScreenCaptureKit for system audio (`crates/platform/src/native/macos/system_audio.rs:28`,
+  ADR 0020), so a native macOS video backend (U-46) would need more of an existing dependency, not a new one. Windows and
+  Wayland still need new ones. This matters for D11.

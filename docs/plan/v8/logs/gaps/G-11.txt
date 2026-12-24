@@ -1,0 +1,23 @@
+# G-11 at 2e76eed4
+$ sed -n 1,8p libs/recording-model/src/extras.rs
+//! The extra inputs of a screen recording: which FFmpeg inputs carry system audio, the microphone and the camera on
+//! each OS, built from the task settings and the device catalog. A source that cannot be found is left out instead of
+//! failing the recording.
+//!
+//! Ported from: `$TS features/recording/extras.ts`.
+
+use crate::devices::{CatalogDevice, DeviceCatalog, resolve_stored_device};
+use sx_contracts::os::Os;
+(exit 0)
+$ git grep -nE -i 'left_out|missing_audio|no_audio|unavailable' -- libs/recording-model/src features/domain/recording/src | head
+features/domain/recording/src/ui/ffmpeg_options.rs:19:    device_status_text, ffmpeg_command_preview, is_audio_unavailable, is_slow_x264_preset, mp3_qualities,
+features/domain/recording/src/ui/ffmpeg_options.rs:417:    let locked = is_audio_unavailable(&state.options.video_codec);
+features/domain/recording/src/ui/ffmpeg_options.rs:935:    if is_audio_unavailable(&state.options.video_codec) {
+features/domain/recording/src/ui/ffmpeg_options.rs:936:        render_warning(ui, look, "fo-audio-warning", "fo-audio-unavailable");
+libs/recording-model/src/options_model.rs:396:pub fn is_audio_unavailable(video_codec: &str) -> bool {
+libs/recording-model/src/options_model.rs:640:    // Ported: options-model.test.ts "warns about slow presets and unavailable audio, and shows the Bayer scale only for bayer"
+libs/recording-model/src/options_model.rs:642:    fn warns_about_slow_presets_and_unavailable_audio_and_bayer_scale() {
+libs/recording-model/src/options_model.rs:652:            [is_audio_unavailable("gif"), is_audio_unavailable("libx264")],
+libs/recording-model/src/setup_bar.rs:193:    unavailable_label: &'static str,
+libs/recording-model/src/setup_bar.rs:202:            unavailable_label: "Unavailable output device",
+(exit 0)

@@ -1,0 +1,14 @@
+# G-10 at 2e76eed4
+$ git grep -nE -n 'countdown|on_frame|FirstFrame' -- features/domain/recording/src/recorder.rs
+features/domain/recording/src/recorder.rs:120:    /// One countdown step (1 s).
+features/domain/recording/src/recorder.rs:121:    pub countdown_step: Duration,
+features/domain/recording/src/recorder.rs:129:            countdown_step: Duration::from_secs(1),
+features/domain/recording/src/recorder.rs:300:    /// Registers a listener for the state, the countdown and the second pass.
+features/domain/recording/src/recorder.rs:455:    fn countdown(&self, seconds: f64) -> Counted {
+features/domain/recording/src/recorder.rs:463:            let deadline = Instant::now() + self.timing.countdown_step;
+features/domain/recording/src/recorder.rs:477:            // A command decides what the countdown does next
+features/domain/recording/src/recorder.rs:514:                if self.countdown(plan.start_delay_seconds) == Counted::Aborted {
+features/domain/recording/src/recorder.rs:520:                // A restart left the state at the countdown; a skip or the end goes on to FFmpeg
+features/domain/recording/src/recorder.rs:549:            let mut on_frame = || {
+features/domain/recording/src/recorder.rs:562:                    on_frame: &mut on_frame,
+(exit 0)

@@ -1,0 +1,38 @@
+# G-16 at 2e76eed4
+$ sed -n 45,72p libs/beautify/src/options.rs
+/// The exact `ImageEditorOptions` fields and defaults of the Background panel.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BeautifyOptions {
+    /// Space between the output edge and the framed picture (`BackgroundMargin`).
+    pub margin: f64,
+    /// Space between the frame edge and the picture (`BackgroundPadding`).
+    pub padding: f64,
+    /// Crop away the uniform border around the content first (`BackgroundSmartPadding`).
+    pub smart_padding: bool,
+    /// Frame corner radius (`BackgroundRoundedCorner`).
+    pub rounded_corner: f64,
+    /// Frame shadow blur (`BackgroundShadowRadius`).
+    pub shadow_radius: f64,
+    /// What fills the output behind the frame.
+    pub kind: BackgroundType,
+    /// `#AARRGGBB` first gradient colour.
+    pub gradient_color1_hex: String,
+    /// `#AARRGGBB` second gradient colour.
+    pub gradient_color2_hex: String,
+    /// `#AARRGGBB` flat colour.
+    pub color_hex: String,
+    /// Path of the background picture (the host reads the file).
+    pub image_path: String,
+    /// The editor shadow colour; the frame shadow derives from it.
+    pub shadow_color_hex: String,
+    /// One of [`OUTPUT_RATIOS`].
+    pub output_ratio: String,
+}
+(exit 0)
+$ git grep -nE 'blur' -- libs/beautify/src
+libs/beautify/src/options.rs:56:    /// Frame shadow blur (`BackgroundShadowRadius`).
+libs/beautify/src/render.rs:213:/// Original: the box shadow — clipped out of the card's own area, blurred with sigma = radius / 2, offset 10 px down.
+libs/beautify/src/render.rs:237:    // Box-shadow blur radius → Gaussian sigma = radius / 2
+libs/beautify/src/render.rs:239:    // Only blur when the shadow has a positive radius; a zero radius is a hard-edged shadow
+libs/beautify/src/render.rs:241:        Some(ImageFilter::blur(sigma, sigma, TileMode::Decal)?)
+(exit 0)

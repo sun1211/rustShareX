@@ -1,0 +1,19 @@
+# G-15 at 2e76eed4
+$ sed -n 1,10p features/domain/tools-video/src/player/mod.rs
+//! The video player (S-TOOL-17, F-T-25): the window model of the player: file, play state, time, volume, fullscreen.
+//!
+//! Original: `VideoPlayerWindow`. Ported from: `$TS packages/ui-dom/src/tools/video-player/video-player-window.tsx`
+//! (`seekBy`, `volumeBy`, `toggleMute`, `toggleFullscreen`, `getTitle`, `getSeekMax`). The original is a thin wrapper
+//! around a media element, so the feature set matches: no extra controls. Decoding (FFmpeg `rawvideo` pipe, audio) and
+//! the `media-protocol` URL scheme are not here: they belong to the decoder card (see the R8-08 handoff).
+
+use serde::{Deserialize, Serialize};
+use sx_kernel::{Command, CommandError, CommandMeta, Ctx, Feature, FeatureKind, InstallError, Installer};
+
+(exit 0)
+$ sed -n 1668p docs/plan/completion/PLAN.md
+| OI-B2 | Video player decode pipeline (R8-08 handoff "needs ADR and a decoder"): which decoder (FFmpeg CLI frames as in the recorder, or a library)? | B-39 (player cases) |  |
+(exit 0)
+$ git grep -nE 'rawvideo' -- 'apps/*/src' crates features libs ':!*/tests/*'
+features/domain/tools-video/src/player/mod.rs:5://! around a media element, so the feature set matches: no extra controls. Decoding (FFmpeg `rawvideo` pipe, audio) and
+(exit 0)
