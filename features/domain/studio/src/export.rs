@@ -5,9 +5,9 @@
 use crate::decode::{DecodeError, FrameSource};
 use crate::gif::{GifLook, GifRun, Shrunk};
 use crate::open::read_telemetry;
-use crate::scene::{Assets, Footage, ProjectScene};
+use crate::scene::{Assets, Footage, Pictures, ProjectScene};
 use crate::timeline::TimelineFrames;
-use crate::webcam_track::{WebcamFile, WebcamFrames};
+use crate::webcam_track::{WebcamFile, WebcamFrames, get_backdrop};
 use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
@@ -307,15 +307,20 @@ fn write_video(
     let source = FrameSource::open(Arc::clone(runner), &job.ffmpeg, video)?;
     let editor = &job.project.editor;
     let webcam = WebcamFile::default().open(runner, &job.ffmpeg, &editor.webcam);
+    let behind = get_backdrop(&editor.frame);
+    let backdrop = WebcamFile::default().open(runner, &job.ffmpeg, &behind);
     let footage = Footage {
         size: source.size(),
         duration_ms: source.duration_ms(),
         samples: &files.samples,
         webcam: webcam.as_deref().map(FrameSource::size),
+        backdrop: backdrop.as_deref().map(FrameSource::size),
     };
     let scene = ProjectScene::new(editor, &files.assets, &footage, job.longest)?;
     let pair = webcam.as_deref().zip(scene.webcam);
     let mut faces = pair.map(|(webcam, size)| WebcamFrames::new(&editor.webcam, webcam, size));
+    let pair = backdrop.as_deref().zip(scene.backdrop);
+    let mut scenery = pair.map(|(video, size)| WebcamFrames::new(&behind, video, size));
     let timeline = (&*editor.clips, &*editor.speeds);
     let mut frames = TimelineFrames::new(&source, timeline, f64::from(job.fps), scene.decoded);
     let duration_ms = frames.duration_ms();
@@ -355,11 +360,15 @@ fn write_video(
         }
         // An encoder that ended closes its pipe; its exit code and last words are read below
         let face = faces.as_mut().and_then(|faces| faces.at(moment.source_ms));
+        // The video behind runs with the clock of the finished video
+        let far = scenery.as_mut().and_then(|scenery| scenery.at(moment.output_ms));
+        let pictures = Pictures {
+            frame,
+            webcam: face,
+            backdrop: far,
+        };
         // A closed pipe means FFmpeg ended early
-        if stdin
-            .write_all(scene.render(frame, face, &moment)?.data())
-            .is_err()
-        {
+        if stdin.write_all(scene.render(pictures, &moment)?.data()).is_err() {
             break;
         }
         progress.done += 1;

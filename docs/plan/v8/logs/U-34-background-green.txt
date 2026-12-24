@@ -1,0 +1,250 @@
+   Compiling sx-ffmpeg v0.0.0 (/Users/tam/sharex-v8/libs/ffmpeg)
+   Compiling sx-recording-model v0.0.0 (/Users/tam/sharex-v8/libs/recording-model)
+   Compiling sx-feature-studio v0.0.0 (/Users/tam/sharex-v8/features/domain/studio)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.52s
+     Running unittests src/lib.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/fce10f2121eeb960/out/sx_feature_studio-fce10f2121eeb960)
+
+running 9 tests
+test ui::hud::marquee::tests::the_name_moves_once_through_in_ten_seconds ... ok
+test hud_model::tests::the_rows_follow_the_recording_and_the_pause_stops_the_time ... ok
+test hud_model::tests::a_classic_recording_leaves_the_pill_alone ... ok
+test hud_model::tests::opening_a_popover_closes_the_other ... ok
+test hud_model::tests::the_camera_is_shown_only_when_it_can_be ... ok
+test waveform::tests::the_bars_show_where_the_sound_is ... ok
+test hud_model::tests::the_choices_go_into_the_settings_of_the_job ... ok
+test webcam_track::tests::the_offset_moves_the_webcam ... ok
+test ui::webcam_preview::tests::the_picture_is_cut_to_the_shape ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/controls.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/c739c76104bdb71b/out/controls-c739c76104bdb71b)
+
+running 6 tests
+test a_typed_ratio_is_two_numbers_that_are_not_too_far_apart ... ok
+test the_crop_follows_edges_numbers_and_a_fixed_shape ... ok
+test every_control_has_a_name_and_an_id_of_its_own ... ok
+test every_annotation_control_changes_one_stored_value ... ok
+test a_control_stores_what_its_name_says ... ok
+test every_control_changes_one_stored_value ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/decode.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/f3410fd2480d9bd2/out/decode-f3410fd2480d9bd2)
+
+running 6 tests
+test timing_of_a_1080p_recording ... ignored, timing on a generated file: set SX_1080P to its path
+
+running 1 test
+test a_file_that_is_no_video_is_refused ... ok
+test a_seek_during_play_ends_the_old_process ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.39s
+
+test a_seek_during_play_ends_the_old_process ... ok
+test a_time_past_the_end_shows_the_last_frame ... ok
+test playing_delivers_every_frame_in_order ... ok
+test the_frame_at_a_time_is_the_exact_frame ... ok
+
+test result: ok. 5 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.06s
+
+     Running tests/edit.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/e7cc5f063e07478d/out/edit-e7cc5f063e07478d)
+
+running 7 tests
+test the_selected_blocks_are_merged_copied_and_removed ... ok
+test edits_can_be_taken_back ... ok
+test a_style_preset_goes_from_one_project_to_another ... ok
+test a_changed_key_survives_a_restart ... ok
+test a_new_recording_can_open_with_its_zooms ... ok
+test a_clip_is_separated_from_its_sound ... ok
+test another_recording_is_put_into_the_timeline ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.59s
+
+     Running tests/editor.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/a5024356227e6733/out/editor-a5024356227e6733)
+
+running 7 tests
+test what_cannot_be_opened_says_why ... ok
+test a_seek_stays_inside_the_recording ... ok
+test a_path_opens_the_editor_and_none_opens_home ... ok
+test the_editor_begins_after_the_countdown ... ok
+test a_seek_shows_the_scene_of_that_frame ... ok
+test playback_without_a_viewer_stops ... ok
+test playback_runs_in_real_time_and_stops_at_the_end ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.51s
+
+     Running tests/export.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/b9a68e48441290be/out/export-b9a68e48441290be)
+
+running 11 tests
+test a_failed_export_says_why ... ok
+test a_cancelled_export_leaves_no_file ... ok
+test captions_are_written_beside_the_video ... ok
+test a_speed_region_shortens_the_file ... ok
+test a_gif_never_grows_when_it_is_made_smaller ... ok
+test a_track_is_silent_in_one_clip_only ... ok
+test the_file_is_as_long_as_the_timeline_even_and_bt709 ... ok
+test a_frame_of_the_file_is_the_scene_at_its_time ... ok
+test music_is_heard_in_its_region ... ok
+test a_gif_has_the_speed_the_loop_and_the_height ... ok
+test the_sound_follows_the_clips ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.52s
+
+     Running tests/export_job.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/224b0c4449929bac/out/export_job-224b0c4449929bac)
+
+running 3 tests
+test a_cancelled_export_starts_no_task ... ok
+test a_finished_export_goes_to_the_file_task ... ok
+test the_choices_of_the_dialog_reach_the_file ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s
+
+     Running tests/library.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/a6bed9158a78be63/out/library-a6bed9158a78be63)
+
+running 7 tests
+test a_seventeenth_project_drops_the_oldest ... ok
+test a_changed_recording_gets_a_new_still ... ok
+test every_order_goes_both_ways ... ok
+test undo_keeps_a_new_file_of_the_same_name ... ok
+test folders_are_kept ... ok
+test removed_recordings_can_be_taken_back ... ok
+test recent_projects_have_the_picture_of_the_preview ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests/preview_export.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/ed25e7ddc7d351db/out/preview_export-ed25e7ddc7d351db)
+
+running 1 test
+test the_file_is_the_preview_at_ten_times ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.90s
+
+     Running tests/project_file.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/a369e35ed5cb4564/out/project_file-a369e35ed5cb4564)
+
+running 11 tests
+test a_countdown_moves_the_pointer_to_the_time_of_the_video ... ok
+test a_recorded_camera_is_shown ... ok
+test a_failed_save_is_tried_again ... ok
+test only_a_readable_video_becomes_the_background ... ok
+test an_added_sound_gets_its_waveform ... ok
+test each_kind_of_file_opens_where_it_belongs ... ok
+test a_named_project_saves_itself ... ok
+test the_desktop_picture_becomes_the_background ... ok
+test a_slow_save_is_never_overtaken ... ok
+test leaving_changes_asks_first ... ok
+test a_moved_recording_is_found_again ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/selection.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/5e958d0c7e226194/out/selection-5e958d0c7e226194)
+
+running 4 tests
+test keys_belong_to_a_text_while_it_is_written ... ok
+test tab_steps_through_the_annotations_shown_now ... ok
+test a_copy_goes_to_the_first_place_with_room ... ok
+test a_block_of_every_kind_can_be_removed ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/timeline_model.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/de7367ed3c71f59f/out/timeline_model-de7367ed3c71f59f)
+
+running 7 tests
+test the_view_zooms_around_the_pointer_and_stays_inside ... ok
+test everywhere_in_a_separator_is_the_time_of_the_cut ... ok
+test an_edge_snaps_within_eight_pixels_at_every_scale ... ok
+test an_empty_place_offers_a_new_block ... ok
+test a_moved_caption_keeps_its_length_in_the_recording ... ok
+test a_moved_block_keeps_its_length ... ok
+test what_is_held_says_what_changes ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ui_hud.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/2c18775e1b226b4e/out/ui_hud-2c18775e1b226b4e)
+
+running 9 tests
+test a_popover_grows_the_window_away_from_the_pill ... ok
+test the_place_is_stored_once_after_the_move ... ok
+test the_countdown_popover_offers_four_lengths ... ok
+test a_drag_moves_the_pill ... ok
+test the_pill_is_in_the_middle_of_its_window ... ok
+test the_idle_pill_names_the_source_and_records ... ok
+test the_recording_pill_shows_the_time_and_its_buttons ... ok
+test a_popover_fits_into_the_window ... ok
+test the_audio_popover_chooses_a_microphone ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/ui_inspectors.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/5b66f30b00d63170/out/ui_inspectors-5b66f30b00d63170)
+
+running 9 tests
+test a_control_asks_for_its_own_change ... ok
+test a_caption_style_brings_its_look ... ok
+test the_help_menu_leads_to_keys_and_documentation ... ok
+test a_selected_block_shows_its_inspector ... ok
+test the_crop_has_one_editor ... ok
+test the_webcam_is_cut_in_the_same_editor ... ok
+test advanced_shows_and_hides_the_tuning ... ok
+test a_gradient_is_built_from_colors ... ok
+test the_add_menu_lists_every_insertion ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/ui_library.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/22a6f2b1f1fb391a/out/ui_library-22a6f2b1f1fb391a)
+
+running 7 tests
+test the_pictures_under_the_pointer_take_turns ... ok
+test the_cards_stand_in_a_row ... ok
+test the_menu_has_the_recent_projects ... ok
+test the_period_leaves_older_projects_out ... ok
+test the_project_menu_is_a_small_menu ... ok
+test home_shows_what_is_wanted ... ok
+test the_clips_panel_inserts_and_removes ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/ui_shell.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/170ed585199958f1/out/ui_shell-170ed585199958f1)
+
+running 7 tests
+test times_are_minutes_seconds_and_tenths ... ok
+test the_window_comes_to_the_front_once_per_opening ... ok
+test the_smaller_gif_is_told ... ok
+test home_and_failures_show_a_message_only ... ok
+test space_toggles_playback_once ... ok
+test the_editor_has_header_rail_inspector_preview_and_transport ... ok
+test the_export_dialog_shows_the_choices_of_the_format ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/ui_timeline.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/b505ae751f397492/out/ui_timeline-b505ae751f397492)
+
+running 5 tests
+test a_narrow_block_shows_only_its_number ... ok
+test a_zoom_dragged_near_a_cut_snaps_to_it ... ok
+test the_axis_snaps_to_marks ... ok
+test a_click_selects_adds_or_seeks ... ok
+test the_wheel_zooms_with_ctrl_and_moves_with_shift ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/waveform.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/5e443d01a65e0636/out/waveform-5e443d01a65e0636)
+
+running 1 test
+test a_tone_gives_a_hundred_peaks_a_second ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/whole_scene.rs (/Users/tam/sharex-v8-target/debug/build/sx-feature-studio/9d920ec3194676e2/out/whole_scene-9d920ec3194676e2)
+
+running 3 tests
+test the_crop_editor_shows_the_whole_webcam ... ok
+test a_video_behind_the_recording_repeats ... ok
+test the_file_shows_the_whole_scene_of_the_preview ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.28s
+
+   Doc-tests sx_feature_studio
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

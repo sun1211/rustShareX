@@ -14,6 +14,8 @@ pub struct Shot<'a> {
     pub camera: Camera,
     /// The picture of the webcam.
     pub webcam: Option<&'a RgbaImage>,
+    /// The picture of the video behind the recording.
+    pub backdrop: Option<&'a RgbaImage>,
 }
 
 impl SceneLayout {

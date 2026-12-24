@@ -7,7 +7,7 @@ use crate::timeline::FrameReader;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use sx_platform::process::ProcessRunner;
-use sx_studio_model::Webcam;
+use sx_studio_model::{FrameLook, Wallpaper, Webcam};
 
 /// The time in a webcam recording of `length` milliseconds that belongs to `source_ms` of the screen recording. `None` before the
 /// webcam started. After its end it starts again when it repeats, and otherwise its last picture stays.
@@ -23,6 +23,21 @@ pub fn webcam_time(webcam: &Webcam, source_ms: f64, length: f64) -> Option<f64> 
     } else {
         time.min(length)
     })
+}
+
+/// The video behind the recording: played like a webcam that starts at once and repeats. A background that is no video is switched off.
+pub fn get_backdrop(look: &FrameLook) -> Webcam {
+    // Only a video has pictures of its own
+    let source_path = match Wallpaper::read(&look.wallpaper) {
+        Some(Wallpaper::Video(path)) => Some(path),
+        _ => None,
+    };
+    Webcam {
+        enabled: source_path.is_some(),
+        source_path,
+        repeat: true,
+        ..Webcam::default()
+    }
 }
 
 /// The webcam file of the open project; opened when it is needed and again only for another path.
@@ -51,6 +66,13 @@ impl WebcamFile {
         let source = source.map(Arc::new);
         *known = Some((path.clone(), source.clone()));
         source
+    }
+
+    /// Width and height of the file that was opened last.
+    pub fn size(&self) -> Option<(u32, u32)> {
+        let known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
+        let (_, source) = known.as_ref()?;
+        source.as_ref().map(|source| source.size())
     }
 }
 

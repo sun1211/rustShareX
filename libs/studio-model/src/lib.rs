@@ -26,6 +26,7 @@ mod source_audio;
 mod speed;
 mod style_presets;
 mod suggest;
+mod wallpaper;
 mod webcam;
 mod zoom;
 
@@ -55,5 +56,6 @@ pub use session::{CaptureSourceKind, SESSION_VERSION, SessionManifest, SessionSt
 pub use speed::{effective_speed, output_duration, output_to_timeline, timeline_to_output};
 pub use style_presets::{StylePreset, StylePresets};
 pub use suggest::{SuggestStatus, Suggested, suggest_zooms};
+pub use wallpaper::{GRADIENT_COLORS, Gradient, VIDEO_EXTENSIONS, Wallpaper};
 pub use webcam::{TimeRange, Webcam, WebcamFrame, WebcamPosition, WebcamShape};
 pub use zoom::{BlurTuning, Easing, FocusSpace, ZOOM_SCALES, ZoomFocus, ZoomMode, ZoomMotion, ZoomRegion};

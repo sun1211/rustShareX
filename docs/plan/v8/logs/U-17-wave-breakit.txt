@@ -1,0 +1,10 @@
+--- features/domain/studio/src/hub.rs: 'self.read_sounds(&media.ffmpeg, editor);' -> ''
+thread 'an_added_sound_gets_its_waveform' (33411975) panicked at features/domain/studio/tests/project_file.rs:197:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 10.08s
+error: test failed, to rerun pass `-p sx-feature-studio --test project_file`
+--- features/domain/studio/src/waveform.rs: 'f32::max)
+        })' -> 'f32::min)
+        })'
+thread 'waveform::tests::the_bars_show_where_the_sound_is' (33414284) panicked at features/domain/studio/src/waveform.rs:138:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p sx-feature-studio --lib`

@@ -4,13 +4,15 @@
 //! Original: none (deviation X19, plan v8 K-08).
 
 use crate::camera::CameraPreview;
-use crate::decode::{DecodeError, Frame, FrameSource};
+use crate::decode::{DecodeError, FrameSource};
 use crate::jobs::ExportShared;
 use crate::library::LibraryShared;
 use crate::open::read_telemetry;
-use crate::scene::{Assets, Footage, ProjectScene};
+use crate::scene::{Assets, Footage, Pictures, ProjectScene};
 use crate::timeline::{TimelineFrames, source_time};
-use crate::webcam_track::{WebcamFile, WebcamFrames, webcam_time};
+use crate::waveform::Waveforms;
+use crate::webcam_track::{WebcamFile, WebcamFrames, get_backdrop, webcam_time};
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
@@ -30,6 +32,17 @@ const UNSEEN: Duration = Duration::from_secs(2);
 pub type FindFfmpeg = Arc<dyn Fn(Option<&str>) -> Option<String> + Send + Sync>;
 /// Wakes the UI when a picture is ready.
 pub type Waker = Arc<dyn Fn() + Send + Sync>;
+
+/// What the crop editor cuts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CropOf {
+    /// The recording.
+    #[default]
+    Recording,
+    /// The picture of the webcam.
+    Webcam,
+}
 
 /// A picture of the preview.
 #[derive(Clone)]
@@ -52,6 +65,8 @@ struct Media {
     assets: Arc<Mutex<Assets>>,
     /// The recording of the webcam.
     webcam: Arc<WebcamFile>,
+    /// The video behind it.
+    backdrop: Arc<WebcamFile>,
     /// The FFmpeg that reads them.
     ffmpeg: String,
 }
@@ -73,6 +88,7 @@ impl Media {
             samples: Arc::clone(&self.samples),
             assets: Arc::clone(&self.assets),
             webcam: Arc::clone(&self.webcam),
+            backdrop: Arc::clone(&self.backdrop),
             ffmpeg: self.ffmpeg.clone(),
             editor,
         }
@@ -105,8 +121,8 @@ struct Inner {
     taken: u64,
     position_ms: u64,
     playing: bool,
-    /// The whole recording is shown without its scene, for the crop editor.
-    cropping: bool,
+    /// All of the recording or of the webcam picture is shown without the scene, for the crop editor.
+    cropping: Option<CropOf>,
     preview: Option<Preview>,
     /// When the window last took a picture.
     seen: Option<Instant>,
@@ -127,6 +143,8 @@ pub struct StudioHub {
     pub export: Arc<ExportShared>,
     /// What the library's jobs find, for Home and the clips panel.
     pub library: LibraryShared,
+    /// How loud the added sounds are, for the timeline.
+    pub sounds: Arc<Waveforms>,
     inner: Mutex<Inner>,
     changed: Condvar,
     me: Weak<StudioHub>,
@@ -140,15 +158,10 @@ pub(crate) fn decode_size(look: &FrameLook, source: (u32, u32), layout: &SceneLa
     (side(source.0), side(source.1))
 }
 
-/// The picture of `frame` and `webcam` at the moment `at`.
-fn paint(
-    scene: &ProjectScene,
-    frame: &Frame,
-    webcam: Option<&Frame>,
-    at: &Moment,
-) -> Result<Preview, RasterError> {
+/// The scene of `pictures` at the moment `at`.
+fn paint(scene: &ProjectScene, pictures: Pictures<'_>, at: &Moment) -> Result<Preview, RasterError> {
     Ok(Preview {
-        picture: Arc::new(scene.render(frame, webcam, at)?),
+        picture: Arc::new(scene.render(pictures, at)?),
         time_ms: at.timeline_ms.round() as u64,
         decoded: scene.decoded,
     })
@@ -164,6 +177,7 @@ impl StudioHub {
             ffmpeg,
             export: Arc::default(),
             library: LibraryShared::default(),
+            sounds: Arc::default(),
             inner: Mutex::default(),
             changed: Condvar::new(),
             me: me.clone(),
@@ -172,7 +186,11 @@ impl StudioHub {
 
     /// The scene of the preview, drawn as small as it is shown, which also makes the decoding cheap. The files are read here, by the
     /// worker, and not where the edit is made.
-    fn scene_of(&self, media: &Media, webcam: Option<&FrameSource>) -> Result<ProjectScene, RasterError> {
+    fn scene_of(
+        &self,
+        media: &Media,
+        (webcam, backdrop): (Option<&FrameSource>, Option<&FrameSource>),
+    ) -> Result<ProjectScene, RasterError> {
         let mut assets = media.assets.lock().unwrap_or_else(PoisonError::into_inner);
         *assets = assets.completed(&*self.fs, &media.editor);
         let footage = Footage {
@@ -180,6 +198,7 @@ impl StudioHub {
             duration_ms: media.source.duration_ms(),
             samples: &media.samples,
             webcam: webcam.map(FrameSource::size),
+            backdrop: backdrop.map(FrameSource::size),
         };
         ProjectScene::new(&media.editor, &assets, &footage, Some(PREVIEW_SIDE))
     }
@@ -225,17 +244,19 @@ impl StudioHub {
             samples: read_telemetry(&*self.fs, &project.video_path).into(),
             assets: Arc::default(),
             webcam: Arc::default(),
+            backdrop: Arc::default(),
             ffmpeg: ffmpeg.to_owned(),
             editor: editor.clone(),
         };
         let duration = media.duration_ms();
+        self.read_sounds(ffmpeg, &media.editor);
         // A new recording starts at its beginning, paused
         self.change(|inner| {
             inner.media = Some(Arc::new(media));
             inner.preview = None;
             inner.position_ms = 0;
             inner.playing = false;
-            inner.cropping = false;
+            inner.cropping = None;
         });
         self.ensure_worker();
         Ok(duration)
@@ -250,10 +271,12 @@ impl StudioHub {
             samples: Arc::clone(&old.samples),
             assets: Arc::clone(&old.assets),
             webcam: Arc::clone(&old.webcam),
+            backdrop: Arc::clone(&old.backdrop),
             ffmpeg: old.ffmpeg.clone(),
             editor: editor.clone(),
         });
         let duration = media.duration_ms();
+        self.read_sounds(&media.ffmpeg, editor);
         self.change(|inner| {
             inner.media = Some(media);
             inner.position_ms = inner.position_ms.min(duration);
@@ -272,6 +295,7 @@ impl StudioHub {
             samples: samples.into(),
             assets: Arc::default(),
             webcam: Arc::clone(&old.webcam),
+            backdrop: Arc::clone(&old.backdrop),
             ffmpeg: old.ffmpeg.clone(),
             editor: editor.clone(),
         };
@@ -279,12 +303,12 @@ impl StudioHub {
         self.ensure_worker();
     }
 
-    /// Shows the whole recording instead of the scene, or the scene again.
-    pub fn set_cropping(&self, cropping: bool) {
+    /// Shows all of what is cut instead of the scene, or the scene again.
+    pub fn set_cropping(&self, cropping: Option<CropOf>) {
         // The crop is set on a still picture
         self.change(|inner| {
             inner.cropping = cropping;
-            inner.playing &= !cropping;
+            inner.playing &= cropping.is_none();
         });
     }
 
@@ -292,6 +316,37 @@ impl StudioHub {
     pub fn footage(&self) -> Option<((u32, u32), Vec<String>)> {
         let media = self.lock().media.clone()?;
         Some((media.source.size(), media.source.sounds().to_vec()))
+    }
+
+    /// Width and height of the webcam recording, once its first picture was shown.
+    pub fn webcam_size(&self) -> Option<(u32, u32)> {
+        let media = self.lock().media.clone()?;
+        media.webcam.size()
+    }
+
+    /// Reads how loud the added sounds of `editor` are, each file once, and shows them when they are known.
+    fn read_sounds(&self, ffmpeg: &str, editor: &Editor) {
+        // Usually all are known
+        for region in &editor.audio {
+            let path = region.audio_path.clone();
+            // Read before, or being read
+            if !self.sounds.claim(&path) {
+                continue;
+            }
+            let (hub, ffmpeg) = (self.me.clone(), ffmpeg.to_owned());
+            let runner = Arc::clone(&self.process);
+            let sounds = Arc::clone(&self.sounds);
+            // A block without its waveform is still usable, so a failure is not told
+            let _ = std::thread::Builder::new()
+                .name("studio-waveform".into())
+                .spawn(move || {
+                    let read = sounds.read(&*runner, &ffmpeg, &path, 0);
+                    // The window may be gone by now
+                    if let Some(hub) = hub.upgrade().filter(|_| read.is_ok()) {
+                        hub.wake();
+                    }
+                });
+        }
     }
 
     /// The length of the open recording and the cursor in it.
@@ -394,8 +449,9 @@ impl StudioHub {
             inner.working = false;
             return false;
         };
+        let cropping = inner.cropping;
         // The crop editor needs what the crop hides
-        if inner.cropping {
+        if cropping == Some(CropOf::Recording) {
             media = Arc::new(media.bare());
         }
         // The wait can end without a change
@@ -406,7 +462,9 @@ impl StudioHub {
         inner.taken = turn;
         drop(inner);
         // Playback runs until the next change, a still is one picture
-        let shown = if playing {
+        let shown = if cropping == Some(CropOf::Webcam) {
+            self.show_webcam(&media, turn, from)
+        } else if playing {
             self.run(&media, turn, from)
         } else {
             self.still(&media, turn, from)
@@ -418,11 +476,34 @@ impl StudioHub {
         true
     }
 
+    /// Shows all of the webcam picture at `ms`; before the webcam started its first one.
+    fn show_webcam(&self, media: &Media, turn: u64, ms: u64) -> Result<(), ShowError> {
+        let editor = &media.editor;
+        let webcam = media.webcam.open(&self.process, &media.ffmpeg, &editor.webcam);
+        let webcam = webcam.ok_or(DecodeError::NotAVideo)?;
+        let source_ms = source_time(ms as f64, &editor.clips);
+        // The picture that lies under the playhead
+        let time = webcam_time(&editor.webcam, source_ms, webcam.duration_ms() as f64).unwrap_or(0.0);
+        let (width, height) = webcam.size();
+        let scale = (f64::from(PREVIEW_SIDE) / f64::from(width.max(height).max(1))).min(1.0);
+        let side = |full: u32| ((f64::from(full) * scale / 2.0).round() as u32).max(1) * 2;
+        let frame = webcam.frame_at(time.round() as u64, (side(width), side(height)))?;
+        let preview = Preview {
+            picture: Arc::new(RgbaImage::new(frame.width, frame.height, frame.rgba.clone())?),
+            time_ms: ms,
+            decoded: (frame.width, frame.height),
+        };
+        self.show(turn, preview);
+        Ok(())
+    }
+
     /// Shows the picture at `ms`.
     fn still(&self, media: &Media, turn: u64, ms: u64) -> Result<(), ShowError> {
         let editor = &media.editor;
         let webcam = media.webcam.open(&self.process, &media.ffmpeg, &editor.webcam);
-        let scene = self.scene_of(media, webcam.as_deref())?;
+        let behind = get_backdrop(&editor.frame);
+        let backdrop = media.backdrop.open(&self.process, &media.ffmpeg, &behind);
+        let scene = self.scene_of(media, (webcam.as_deref(), backdrop.as_deref()))?;
         let length = i64::try_from(media.duration_ms()).unwrap_or(i64::MAX);
         let timeline_ms = ms as f64;
         let at = Moment {
@@ -438,7 +519,17 @@ impl StudioHub {
             let time = webcam_time(&editor.webcam, at.source_ms, webcam.duration_ms() as f64)?;
             webcam.frame_at(time.round() as u64, size).ok()
         });
-        self.show(turn, paint(&scene, &frame, face.as_deref(), &at)?);
+        // The video behind runs with the clock of the finished video
+        let far = backdrop.zip(scene.backdrop).and_then(|(video, size)| {
+            let time = webcam_time(&behind, at.output_ms, video.duration_ms() as f64)?;
+            video.frame_at(time.round() as u64, size).ok()
+        });
+        let pictures = Pictures {
+            frame: &frame,
+            webcam: face.as_deref(),
+            backdrop: far.as_deref(),
+        };
+        self.show(turn, paint(&scene, pictures, &at)?);
         Ok(())
     }
 
@@ -446,9 +537,13 @@ impl StudioHub {
     fn run(&self, media: &Media, turn: u64, from: u64) -> Result<(), ShowError> {
         let editor = &media.editor;
         let webcam = media.webcam.open(&self.process, &media.ffmpeg, &editor.webcam);
-        let scene = self.scene_of(media, webcam.as_deref())?;
+        let behind = get_backdrop(&editor.frame);
+        let backdrop = media.backdrop.open(&self.process, &media.ffmpeg, &behind);
+        let scene = self.scene_of(media, (webcam.as_deref(), backdrop.as_deref()))?;
         let pair = webcam.as_deref().zip(scene.webcam);
         let mut faces = pair.map(|(webcam, size)| WebcamFrames::new(&editor.webcam, webcam, size));
+        let pair = backdrop.as_deref().zip(scene.backdrop);
+        let mut scenery = pair.map(|(video, size)| WebcamFrames::new(&behind, video, size));
         let speeds = &editor.speeds;
         let timeline = (&*editor.clips, &**speeds);
         let mut frames = TimelineFrames::new(&media.source, timeline, media.source.fps(), scene.decoded);
@@ -471,7 +566,13 @@ impl StudioHub {
                 continue;
             }
             let face = faces.as_mut().and_then(|faces| faces.at(time.source_ms));
-            self.show(turn, paint(&scene, frame, face, &time)?);
+            let far = scenery.as_mut().and_then(|scenery| scenery.at(time.output_ms));
+            let pictures = Pictures {
+                frame,
+                webcam: face,
+                backdrop: far,
+            };
+            self.show(turn, paint(&scene, pictures, &time)?);
             // A window that is gone takes no pictures
             if self.lock().seen.is_none_or(|seen| seen.elapsed() > UNSEEN) {
                 self.finish(turn, None);

@@ -1,7 +1,7 @@
 //! The window (S-STU-10): the header, the icon rail with its inspector, the preview and the transport; or Home.
 
 use super::clips::{ClipsData, ClipsState, render_clips};
-use super::crop::{CropState, render_crop_panel, render_crop_stage};
+use super::crop::{CropState, CropTarget, render_crop_panel, render_crop_stage};
 use super::export_dialog::{ExportSource, render_export};
 use super::home::{CardPictures, HomeData, HomeState, render_home};
 use super::inspectors::{InspectorState, render_inspector};
@@ -13,10 +13,11 @@ use super::shortcuts_dialog::{KeysState, render_keys};
 use super::timeline::{TimelineData, TimelineState, get_wanted_height, render_timeline};
 use super::transport::{Playhead, render_transport};
 use super::{Look, StudioCmd};
-use crate::hub::StudioHub;
+use crate::hub::{CropOf, StudioHub};
 use crate::jobs::ExportShared;
 use crate::library::{LibraryShared, LibraryState};
 use crate::timeline_model::total_of;
+use crate::waveform::Waveforms;
 use crate::{StudioState, StudioStatus, Tool};
 use egui::{Align, Layout, Rect, RichText, Stroke, Ui, UiBuilder, pos2, vec2};
 use serde_json::json;
@@ -299,12 +300,12 @@ fn render_sides(ui: &mut Ui, look: &Look<'_>, tool: Tool, places: &Places, out: 
 fn render_crop(
     ui: &mut Ui,
     look: &Look<'_>,
-    editor: &Editor,
+    (of, editor): (CropOf, &Editor),
     shown: &Shown<'_>,
     (crop, places): (&mut CropState, &Places),
     out: &mut Vec<StudioCmd>,
 ) {
-    let now = (&editor.frame.crop_region, shown.size);
+    let now = CropTarget::new(of, editor, (shown.size, shown.webcam));
     show_in(
         ui,
         places.inspector.shrink(SPACE_12),
@@ -397,8 +398,12 @@ pub struct Shown<'a> {
     pub source_ms: i64,
     /// Width and height of the recording.
     pub size: (u32, u32),
+    /// Width and height of the webcam recording.
+    pub webcam: (u32, u32),
     /// The names of its sound tracks.
     pub sounds: &'a [String],
+    /// How loud the added sounds are.
+    pub waves: &'a Waveforms,
     /// The running or the last export.
     pub export: &'a ExportShared,
     /// The pictures of the library.
@@ -453,8 +458,15 @@ fn render_project(
 ) {
     let editor = &project.editor;
     // The crop editor takes the place of the scene
-    if state.cropping {
-        render_crop(ui, look, editor, shown, (&mut parts.inspector.crop, places), out);
+    if let Some(of) = state.cropping {
+        render_crop(
+            ui,
+            look,
+            (of, editor),
+            shown,
+            (&mut parts.inspector.crop, places),
+            out,
+        );
     } else {
         render_scene(ui, look, (state, project), shown, (parts, places), out);
     }
@@ -537,6 +549,7 @@ fn render_edits(
         selection,
         position_ms: shown.head.position_ms,
         marks: &state.marks,
+        waves: shown.waves,
     };
     out.extend(render_foot(ui, look, &data, timeline, places.timeline));
 }
@@ -742,7 +755,9 @@ impl WindowContent for StudioWindow {
             head,
             source_ms: self.hub.recording().map_or(0, |(length, _)| length),
             size,
+            webcam: self.hub.webcam_size().unwrap_or_default(),
             sounds: &sounds,
+            waves: &self.hub.sounds,
             export: &self.hub.export,
             library: &self.hub.library,
             now_ms: get_now(),

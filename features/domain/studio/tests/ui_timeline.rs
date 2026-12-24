@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use sx_feature_studio::STUDIO_EN;
 use sx_feature_studio::ui::timeline::{TimelineData, TimelineState, render_timeline};
 use sx_feature_studio::ui::{Look, StudioCmd};
+use sx_feature_studio::waveform::Waveforms;
 use sx_kernel::i18n::{I18n, KERNEL_EN};
 use sx_studio_model::{Clip, Editor, Selection, ZoomRegion};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
@@ -19,6 +20,7 @@ struct Rig {
     state: TimelineState,
     cmds: Vec<StudioCmd>,
     marks: Vec<i64>,
+    waves: Waveforms,
 }
 
 /// Clips from 0 to 8 s and 8 to 16 s with a zoom from 4 to 5 s, 1015 px wide: 1000 px of rows and the scroll bar.
@@ -61,6 +63,7 @@ fn timeline() -> Harness<'static, Rig> {
                     selection: &s.selection,
                     position_ms: 0,
                     marks: &s.marks,
+                    waves: &s.waves,
                 };
                 let place = Rect::from_min_size(Pos2::ZERO, vec2(1015.0, 220.0));
                 s.cmds
@@ -72,6 +75,7 @@ fn timeline() -> Harness<'static, Rig> {
                 state: TimelineState::default(),
                 cmds: Vec::new(),
                 marks: Vec::new(),
+                waves: Waveforms::default(),
             },
         );
     h.step();

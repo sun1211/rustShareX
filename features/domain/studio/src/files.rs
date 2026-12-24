@@ -6,15 +6,22 @@ use crate::commands::{StudioEnv, StudioState, chosen_ffmpeg};
 use crate::edit::{EditOp, added_kind, apply, change, select_one};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, json};
-use std::path::Path;
+use sha2::{Digest, Sha256};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use sx_contracts::image::ImageFormat;
 use sx_contracts::shared::app_config_view::AppConfigView;
 use sx_ffmpeg::parse::media::parse_media_info;
 use sx_kernel::effects::Effect;
 use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
+use sx_platform::capture::WallpaperReader;
 use sx_platform::dialogs::FileDialogOptions;
+use sx_platform::fs::FileSystem;
 use sx_platform::process::{ProcessRunner, SpawnRequest};
-use sx_studio_model::AnnotationKind;
+use sx_studio_model::{AnnotationKind, Wallpaper};
+
+/// The folder in the personal folder with the desktop pictures that projects use.
+const WALLPAPERS: &str = "StudioWallpapers";
 
 /// What a file is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -35,7 +42,12 @@ impl FileUse {
     pub fn extensions(self) -> &'static [&'static str] {
         // What the picture decoder and FFmpeg read
         match self {
-            Self::Image | Self::Background => &["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff"],
+            Self::Image => &["png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff"],
+            // Also a video that repeats
+            Self::Background => &[
+                "png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff", "mp4", "mov", "webm", "mkv",
+                "m4v", "avi",
+            ],
             Self::Audio => &["mp3", "wav", "m4a", "aac", "flac", "ogg", "opus"],
             Self::Webcam => &["mkv", "mp4", "mov", "webm"],
         }
@@ -130,11 +142,19 @@ impl Command for ChooseFile {
                 };
                 let files = dialogs.open_files(&options).unwrap_or_default();
                 let path = files.into_iter().next()?;
-                // Only a sound has to know its length
-                let length = match p.purpose {
-                    FileUse::Audio => (env.hub.ffmpeg)(chosen.as_deref())
-                        .and_then(|ffmpeg| length_of(&env.hub.process, &ffmpeg, &path)),
-                    FileUse::Image | FileUse::Background | FileUse::Webcam => Some(0),
+                let is_video = matches!(
+                    Wallpaper::read(&path.to_string_lossy()),
+                    Some(Wallpaper::Video(_))
+                );
+                // A sound has to know its length, and a video that cannot be read would leave a black background
+                let is_played =
+                    p.purpose == FileUse::Audio || (p.purpose == FileUse::Background && is_video);
+                // FFmpeg is asked for those only
+                let length = if is_played {
+                    (env.hub.ffmpeg)(chosen.as_deref())
+                        .and_then(|ffmpeg| length_of(&env.hub.process, &ffmpeg, &path))
+                } else {
+                    Some(0)
                 };
                 Some(CommandRequest {
                     id: ChosenFile::ID.into(),
@@ -199,8 +219,83 @@ impl Command for ChosenFile {
     }
 }
 
+/// The ending of a picture file.
+fn extension_of(format: ImageFormat) -> &'static str {
+    // One ending each
+    match format {
+        ImageFormat::Png => "png",
+        ImageFormat::Jpeg => "jpg",
+        ImageFormat::Gif => "gif",
+        ImageFormat::Bmp => "bmp",
+    }
+}
+
+/// Keeps a copy of the desktop picture in `folder` and answers its path. The copy stays when the user changes the desktop, and the same
+/// picture is kept once.
+fn keep_wallpaper(fs: &dyn FileSystem, reader: &dyn WallpaperReader, folder: &Path) -> Option<PathBuf> {
+    let image = reader.read().ok()??.image;
+    let digest = Sha256::digest(&image.bytes);
+    let name: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    let path = folder.join(format!("{name}.{}", extension_of(image.format)));
+    // There from before
+    if fs.stat(&path).is_ok() {
+        return Some(path);
+    }
+    fs.create_dir_all(folder).ok()?;
+    fs.write_atomic(&path, &image.bytes, false).ok()?;
+    Some(path)
+}
+
+/// Puts the picture of the desktop behind the recording.
+pub struct DesktopPicture;
+
+impl Command for DesktopPicture {
+    const ID: &'static str = "studio.use_desktop_picture";
+    type Params = ();
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.studio.use_desktop_picture")
+    }
+
+    fn run(ctx: &mut Ctx, (): ()) -> Result<(), CommandError> {
+        let state = ctx.read::<StudioState>()?;
+        let run = state.opens;
+        // Only an open recording has a background
+        if state.project.is_none() {
+            return Ok(());
+        }
+        let env = ctx.read::<StudioEnv>()?.clone();
+        // A build without windows has no desktop
+        let (Some(desktop), Some(projects)) = (env.desktop, env.projects) else {
+            // Nothing to show
+            return Ok(());
+        };
+        let fs = Arc::clone(&env.hub.fs);
+        // The picture can be large
+        ctx.effect(Effect {
+            name: "studio.use_desktop_picture",
+            run: Box::new(move |_env| {
+                let folder = projects.with_file_name(WALLPAPERS);
+                let path = keep_wallpaper(&*fs, &*desktop.wallpaper, &folder);
+                // Without a length the user is told that it cannot be read
+                Some(CommandRequest {
+                    id: ChosenFile::ID.into(),
+                    params: json!({
+                        "run": run, "for": FileUse::Background, "at": 0, "length": path.as_ref().map(|_| 0),
+                        "path": path.unwrap_or_default().to_string_lossy(),
+                    }),
+                })
+            }),
+            failure: None,
+        });
+        Ok(())
+    }
+}
+
 /// Registers the commands.
 pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<ChooseFile>()?;
+    ins.command::<DesktopPicture>()?;
     ins.command::<ChosenFile>()
 }

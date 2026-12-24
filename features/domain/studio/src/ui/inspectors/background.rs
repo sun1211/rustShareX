@@ -3,14 +3,14 @@
 use super::{InspectorState, render_action, render_names, set_look};
 use crate::controls::{RATIOS, get_patch, is_ratio};
 use crate::ui::{Look, StudioCmd};
-use egui::{Color32, Ui};
+use egui::Ui;
 use serde_json::json;
-use sx_studio_model::Editor;
+use sx_studio_model::{Editor, GRADIENT_COLORS, Gradient, Wallpaper};
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::widgets::logic::{format_hex_color, parse_hex_color};
 use sx_ui_kit::widgets::{
-    ButtonVariant, ColorInputSpec, Swatch, TextFieldSpec, TextKind, color_input, field, swatch_grid,
-    text_field,
+    ButtonVariant, ColorInputSpec, SliderSpec, Swatch, TextFieldSpec, TextKind, color_input, field,
+    slider_row, swatch_grid, text_field,
 };
 
 /// The offered backgrounds, own colours: the first colour, and the second one of a gradient.
@@ -29,21 +29,38 @@ const BACKGROUNDS: [(&str, Option<&str>); 12] = [
     ("#2563EB", None),
 ];
 
+/// The direction of a new gradient.
+const DIAGONAL: f64 = 135.0;
+/// The colour that is added to the others.
+const NEXT_COLOR: &str = "#22D3EE";
+
 /// How a background is stored.
 fn get_wallpaper(first: &str, second: Option<&str>) -> String {
-    second.map_or_else(
-        || first.to_owned(),
-        |second| format!("linear-gradient(135deg, {first}, {second})"),
-    )
+    let colors: Vec<String> = [Some(first), second]
+        .into_iter()
+        .flatten()
+        .map(str::to_owned)
+        .collect();
+    get_text(DIAGONAL, colors)
 }
 
-/// The colours of a stored background; a picture has none.
-fn get_colors(wallpaper: &str) -> Vec<Color32> {
-    wallpaper
-        .split(['(', ',', ')', ' '])
-        .filter(|part| part.starts_with('#'))
-        .filter_map(parse_hex_color)
-        .collect()
+/// The stored text of one colour, or of a gradient of several.
+fn get_text(angle: f64, mut colors: Vec<String>) -> String {
+    // A gradient needs two
+    if colors.len() < 2 {
+        return colors.pop().unwrap_or_default();
+    }
+    Wallpaper::Gradient(Gradient { angle, colors }).text()
+}
+
+/// The direction and the colours of a stored background; a file has none.
+fn get_colors(wallpaper: &str) -> (f64, Vec<String>) {
+    // One colour is a gradient that has not begun
+    match Wallpaper::read(wallpaper) {
+        Some(Wallpaper::Gradient(gradient)) => (gradient.angle, gradient.colors),
+        Some(Wallpaper::Color(color)) => (DIAGONAL, vec![color]),
+        _ => (DIAGONAL, Vec::new()),
+    }
 }
 
 /// The shape of the canvas from the list, or a typed one.
@@ -94,6 +111,7 @@ fn render_background(
     wallpaper: &str,
     out: &mut Vec<StudioCmd>,
 ) -> Option<String> {
+    // The swatch whose text is stored is the chosen one
     let stored: Vec<String> = BACKGROUNDS
         .iter()
         .map(|(first, second)| get_wallpaper(first, *second))
@@ -115,9 +133,13 @@ fn render_background(
     let picked = field(ui, look.theme, &label, None, |ui| {
         swatch_grid(ui, look.theme, &swatches, 6)
     });
-    // A picture has no colours to change
-    let colors = get_colors(wallpaper);
-    let own = render_own_colors(ui, look, &colors);
+    let own = render_own_colors(ui, look, wallpaper);
+    render_sources(ui, look, out);
+    picked.and_then(|index| stored.get(index).cloned()).or(own)
+}
+
+/// The buttons for a background from a file and from the desktop.
+fn render_sources(ui: &mut Ui, look: &Look<'_>, out: &mut Vec<StudioCmd>) {
     // The dialog answers later
     if render_action(
         ui,
@@ -132,40 +154,89 @@ fn render_background(
             json!({ "for": "background" }),
         ));
     }
-    picked.and_then(|index| stored.get(index).cloned()).or(own)
-}
-
-/// The key of the name of a colour: the only or first one, and the end of a gradient.
-fn get_color_key(index: usize) -> &'static str {
-    // One of two
-    if index == 0 {
-        "studio-color"
-    } else {
-        "studio-color-end"
+    // Its picture is read in the background
+    if render_action(
+        ui,
+        look,
+        "s-stu-13-desktop",
+        "studio-background-desktop",
+        Icon::Monitor,
+        ButtonVariant::Default,
+    ) {
+        out.push(StudioCmd::new("studio.use_desktop_picture", json!(null)));
     }
 }
 
-/// The colours of the background, one or two.
-fn render_own_colors(ui: &mut Ui, look: &Look<'_>, colors: &[Color32]) -> Option<String> {
-    let mut new = colors.to_vec();
+/// The colours of the background and their direction. Answers the new background.
+fn render_own_colors(ui: &mut Ui, look: &Look<'_>, wallpaper: &str) -> Option<String> {
+    let (mut angle, mut colors) = get_colors(wallpaper);
+    // A file has no colours to change
+    if colors.is_empty() {
+        return None;
+    }
     let mut changed = false;
-    // The start and the end of the gradient
-    for (index, color) in new.iter_mut().enumerate().take(2) {
-        let id = format!("s-stu-13-color-{index}");
-        let label = look.i18n.tr(get_color_key(index));
-        let spec = ColorInputSpec {
-            id: &id,
-            label: &label,
-            enabled: true,
-        };
-        changed |= field(ui, look.theme, &label, None, |ui| {
-            color_input(ui, look.theme, &spec, color).changed()
-        });
+    // One field each
+    for (index, text) in colors.iter_mut().enumerate() {
+        changed |= render_own_color(ui, look, index, text);
     }
-    // One colour, or a gradient of two
-    let first = new.first().map(|color| format_hex_color(*color))?;
-    let second = new.get(1).map(|color| format_hex_color(*color));
-    changed.then(|| get_wallpaper(&first, second.as_deref()))
+    changed |= colors.len() > 1 && render_angle(ui, look, &mut angle);
+    changed |= render_count(ui, look, &mut colors);
+    changed.then(|| get_text(angle, colors))
+}
+
+/// One colour of the background; answers whether it was changed.
+fn render_own_color(ui: &mut Ui, look: &Look<'_>, index: usize, text: &mut String) -> bool {
+    let id = format!("s-stu-13-color-{index}");
+    let label = format!("{} {}", look.i18n.tr("studio-color"), index + 1);
+    let mut color = parse_hex_color(text).unwrap_or_default();
+    let spec = ColorInputSpec {
+        id: &id,
+        label: &label,
+        enabled: true,
+    };
+    let changed = field(ui, look.theme, &label, None, |ui| {
+        color_input(ui, look.theme, &spec, &mut color).changed()
+    });
+    // An untouched colour keeps its text
+    if changed {
+        *text = format_hex_color(color);
+    }
+    changed
+}
+
+/// The direction of the gradient; answers whether it was changed.
+fn render_angle(ui: &mut Ui, look: &Look<'_>, angle: &mut f64) -> bool {
+    let label = look.i18n.tr("studio-gradient-angle");
+    field(ui, look.theme, &label, None, |ui| {
+        let spec = SliderSpec {
+            id: "s-stu-13-angle",
+            label: &label,
+            min: 0.0,
+            max: 360.0,
+            step: 1.0,
+            suffix: "\u{b0}",
+            show_value: true,
+            enabled: true,
+            width: ui.available_width(),
+        };
+        slider_row(ui, look.theme, &spec, angle).changed()
+    })
+}
+
+/// The buttons that add a colour and take the last one away; answers whether one was used.
+fn render_count(ui: &mut Ui, look: &Look<'_>, colors: &mut Vec<String>) -> bool {
+    let count = colors.len();
+    let button =
+        |ui: &mut Ui, id, text, icon| render_action(ui, look, id, text, icon, ButtonVariant::Default);
+    // From one colour on it is a gradient
+    if count < GRADIENT_COLORS && button(ui, "s-stu-13-color-add", "studio-color-add", Icon::Plus) {
+        colors.push(NEXT_COLOR.to_owned());
+    }
+    // The last one stays
+    if count > 1 && button(ui, "s-stu-13-color-remove", "studio-color-remove", Icon::Minus) {
+        colors.pop();
+    }
+    colors.len() != count
 }
 
 /// Everything above the table of the Scene.

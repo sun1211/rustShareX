@@ -57,10 +57,10 @@ pub fn parse_media_info(output: &str) -> Option<MediaInfo> {
     };
 
     // Matches "Stream #0:0: Video: h264 (…), …, 1920x1080 …, 30 fps" → codec, width, height, fps;
-    // FFmpeg 5+ adds a stream id ("#0:0[0x1](und)")
+    // FFmpeg 5+ adds a stream id ("#0:0[0x1](und)"), and a codec without a profile has no bracket ("vp8, yuv420p(tv), 64x48")
     let video_re = cached(
         &VIDEO,
-        r"(?i)Stream #\d+:\d+(?:\[\w+\])?(?:\(.+?\))?: Video: (.+?) \(.+?,.+?, (\d+)x(\d+)\b.*?, (\d+(?:\.\d+)?) fps",
+        r"(?i)Stream #\d+:\d+(?:\[\w+\])?(?:\(.+?\))?: Video: ([^ ,(]+).*?, (\d+)x(\d+)\b.*?, (\d+(?:\.\d+)?) fps",
     );
     // Streams without a video line (audio-only files) leave the video fields empty
     if let Some(video) = video_re.and_then(|re| re.captures(output)) {
@@ -124,6 +124,32 @@ pub fn audio_track_names(output: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Some codecs have no profile, so no bracket follows their name: VP8 in a WebM file and FFV1 (lines of FFmpeg 9). Covers: [F-RL-LK-01]
+    #[test]
+    fn a_codec_without_a_profile_is_read() {
+        let head = "  Duration: 00:00:01.00, start: 0.000000, bitrate: 9 kb/s\n  Stream #0:0: Video: ";
+        // What FFmpeg printed, the name and the size
+        for (line, codec, size) in [
+            (
+                "vp8, yuv420p(tv, progressive), 64x48, SAR 1:1 DAR 4:3, 25 fps, 25 tbr, 1k tbn",
+                "vp8",
+                (64, 48),
+            ),
+            (
+                "ffv1, gray(pc, progressive), 320x180, SAR 1:1 DAR 16:9, 25 fps, 25 tbr, 1k tbn",
+                "ffv1",
+                (320, 180),
+            ),
+        ] {
+            let info = parse_media_info(&format!("{head}{line}")).unwrap();
+            assert_eq!(info.video_codec.as_deref(), Some(codec));
+            assert_eq!(
+                (info.width, info.height, info.fps),
+                (Some(size.0), Some(size.1), Some(25.0))
+            );
+        }
+    }
 
     /// Covers: [F-RL-EX-08]
     #[test]

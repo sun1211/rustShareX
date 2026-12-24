@@ -3,11 +3,15 @@
 use crate::camera::{Shot, look_through};
 use crate::layers::motion_blur::taps;
 use crate::layout::SceneLayout;
-use sx_beautify::{BackgroundSources, BackgroundType, BeautifyOptions, draw_background};
+use sx_beautify::{
+    BackgroundSources, BackgroundType, BeautifyOptions, draw_background, parse_background_color,
+};
 use sx_color::Rgba;
-use sx_geometry::Rect;
-use sx_raster::{Image, ImageFilter, Paint, Path, RasterError, RgbaImage, Sampling, Surface, TileMode};
-use sx_studio_model::{BlurTuning, Crop, FrameLook, ZoomMotion};
+use sx_geometry::{Point, Rect};
+use sx_raster::{
+    Image, ImageFilter, Paint, Path, RasterError, RgbaImage, Sampling, Shader, Surface, TileMode,
+};
+use sx_studio_model::{BlurTuning, Crop, FrameLook, Gradient, Wallpaper, ZoomMotion};
 use sx_studio_motion::Camera;
 
 /// Canvas width at which the effect sizes below are pixels; other widths scale them.
@@ -57,6 +61,8 @@ pub struct SceneRenderer {
     crop: Crop,
     /// The background; the camera does not move it.
     background: Image,
+    /// How strong the pictures of a video behind the recording are blurred.
+    backdrop_blur: f64,
     /// The shadows of the recording. They and the background are the same in every frame, and the slowest part.
     shadows: Image,
     /// Strength and tuning of the blur while the camera moves.
@@ -78,13 +84,14 @@ impl SceneRenderer {
         let scale = f64::from(canvas.0) / SHADOW_WIDTH;
         // Whatever never moves is drawn once
         let mut below = Surface::new(canvas.0, canvas.1)?;
-        draw_background(&mut below, &background(look, sources, scale), sources)?;
+        draw_behind(&mut below, look, sources, scale)?;
         let mut shadows = Surface::new(canvas.0, canvas.1)?;
         draw_shadows(&mut shadows, &shape_of(&layout), look.shadow_intensity, scale)?;
         Ok(Self {
             layout,
             crop: look.crop_region,
             background: below.snapshot(),
+            backdrop_blur: look.background_blur * scale,
             shadows: shadows.snapshot(),
             blur: (0.0, BlurTuning::default()),
         })
@@ -115,11 +122,17 @@ impl SceneRenderer {
         let canvas = self.layout.canvas;
         let mut surface = Surface::new(canvas.0, canvas.1)?;
         let cameras = taps(&shot.camera, self.blur.0, &self.blur.1, canvas);
+        // A video has another picture in every frame
+        let moving = shot
+            .backdrop
+            .map(|picture| self.draw_backdrop(picture))
+            .transpose()?;
+        let behind = moving.as_ref().unwrap_or(&self.background);
         // One picture, or the average of several while the camera moves
         if let [camera] = cameras.as_slice() {
-            self.draw_scene(&mut surface, frame, camera)?;
+            self.draw_scene(&mut surface, (behind, frame), camera)?;
         } else {
-            self.draw_average(&mut surface, frame, &cameras)?;
+            self.draw_average(&mut surface, (behind, frame), &cameras)?;
         }
         // Later layers cover earlier ones
         for layer in layers {
@@ -138,18 +151,35 @@ impl SceneRenderer {
         surface.read_rgba()
     }
 
+    /// The background of one frame of a video: it covers the canvas.
+    fn draw_backdrop(&self, picture: &RgbaImage) -> Result<Image, RasterError> {
+        let options = BeautifyOptions {
+            kind: BackgroundType::Image,
+            background_blur: self.backdrop_blur,
+            ..BeautifyOptions::default()
+        };
+        let sources = BackgroundSources {
+            image: Some(picture.clone()),
+            ..BackgroundSources::default()
+        };
+        // As large as the canvas, so that the blur has the same strength as on a picture
+        let mut below = Surface::new(self.layout.canvas.0, self.layout.canvas.1)?;
+        draw_background(&mut below, &options, &sources)?;
+        Ok(below.snapshot())
+    }
+
     /// The average of what `cameras` see.
     fn draw_average(
         &self,
         surface: &mut Surface,
-        frame: &RgbaImage,
+        pictures: (&Image, &RgbaImage),
         cameras: &[Camera],
     ) -> Result<(), RasterError> {
         let (width, height) = self.layout.canvas;
         let mut one = Surface::new(width, height)?;
         // The picture number n goes over the average of the ones before with the share 1 / n
         for (number, camera) in cameras.iter().enumerate() {
-            self.draw_scene(&mut one, frame, camera)?;
+            self.draw_scene(&mut one, pictures, camera)?;
             let share = Paint {
                 color: Rgba {
                     r: 0,
@@ -168,10 +198,10 @@ impl SceneRenderer {
     fn draw_scene(
         &self,
         surface: &mut Surface,
-        frame: &RgbaImage,
+        (behind, frame): (&Image, &RgbaImage),
         camera: &Camera,
     ) -> Result<(), RasterError> {
-        surface.draw_image(&self.background, 0.0, 0.0, None)?;
+        surface.draw_image(behind, 0.0, 0.0, None)?;
         surface.save();
         let whole = Rect::new(
             0.0,
@@ -208,37 +238,52 @@ impl SceneRenderer {
     }
 }
 
-/// The beautify options of the background. A wallpaper is a colour, a gradient of two colours, or else a picture the caller
-/// has loaded.
-fn background(look: &FrameLook, sources: &BackgroundSources, scale: f64) -> BeautifyOptions {
+/// The background that is the same in every frame. The caller has loaded the picture, if it is one.
+fn draw_behind(
+    surface: &mut Surface,
+    look: &FrameLook,
+    sources: &BackgroundSources,
+    scale: f64,
+) -> Result<(), RasterError> {
     let mut options = BeautifyOptions {
         background_blur: look.background_blur * scale,
+        kind: BackgroundType::Color,
+        // Transparent pixels would become black in a video, so the missing background is black in the preview too
+        color_hex: "#000000".into(),
         ..BeautifyOptions::default()
     };
-    let mut colors = look
-        .wallpaper
-        .split(['(', ',', ')', ' '])
-        .filter(|part| part.starts_with('#'))
-        .map(str::to_owned);
-    // Two colours are a gradient, one is a plain colour
-    match (colors.next(), colors.next()) {
-        (Some(first), Some(second)) => {
-            options.kind = BackgroundType::Gradient;
-            options.gradient_color1_hex = first;
-            options.gradient_color2_hex = second;
-        }
-        (Some(color), None) => {
-            options.kind = BackgroundType::Color;
-            options.color_hex = color;
-        }
-        (None, _) if sources.image.is_some() => options.kind = BackgroundType::Image,
-        // Transparent pixels would become black in a video, so it is black in the preview too
-        (None, _) => {
-            options.kind = BackgroundType::Color;
-            options.color_hex = "#000000".into();
-        }
+    // By kind; a video brings its picture with every frame
+    match Wallpaper::read(&look.wallpaper) {
+        // Blurring a gradient would change nothing that can be seen
+        Some(Wallpaper::Gradient(gradient)) => return draw_gradient(surface, &gradient),
+        Some(Wallpaper::Color(color)) => options.color_hex = color,
+        Some(Wallpaper::Picture(_)) if sources.image.is_some() => options.kind = BackgroundType::Image,
+        _ => {}
     }
-    options
+    draw_background(surface, &options, sources)
+}
+
+/// Fills the canvas with a gradient.
+fn draw_gradient(surface: &mut Surface, gradient: &Gradient) -> Result<(), RasterError> {
+    let black = Rgba {
+        r: 0,
+        g: 0,
+        b: 0,
+        a: 255,
+    };
+    let colors: Vec<Rgba> = gradient
+        .colors
+        .iter()
+        .map(|color| parse_background_color(color, black))
+        .collect();
+    let (width, height) = (f64::from(surface.width()), f64::from(surface.height()));
+    // The direction of the gradient crosses the middle
+    let [from, to] = gradient.line(width, height).map(|(x, y)| Point::new(x, y));
+    let paint = Paint {
+        shader: Some(Shader::linear_gradient(from, to, &colors)?),
+        ..Paint::default()
+    };
+    surface.draw_rect(Rect::new(0.0, 0.0, width, height), &paint)
 }
 
 /// The outline of the recording.

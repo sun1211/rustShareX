@@ -1,0 +1,20 @@
+--- libs/studio-model/src/wallpaper.rs: '-cos * half' -> 'cos * half'
+thread 'a_gradient_has_its_angle_and_all_its_colors' (33396716) panicked at libs/studio-scene/tests/scene.rs:261:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s
+error: test failed, to rerun pass `-p sx-studio-scene --test scene`
+--- features/domain/studio/src/webcam_track.rs: 'repeat: true,' -> 'repeat: false,'
+thread 'a_video_behind_the_recording_repeats' (33399214) panicked at features/domain/studio/tests/whole_scene.rs:200:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.61s
+error: test failed, to rerun pass `-p sx-feature-studio --test whole_scene`
+--- features/domain/studio/src/export.rs: 'backdrop: far,' -> 'backdrop: None,'
+thread 'a_video_behind_the_recording_repeats' (33401476) panicked at features/domain/studio/tests/whole_scene.rs:223:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.99s
+error: test failed, to rerun pass `-p sx-feature-studio --test whole_scene`
+--- features/domain/studio/src/files.rs: 'fs.write_atomic(&path, &image.bytes, false).ok()?;' -> ''
+thread 'the_desktop_picture_becomes_the_background' (33403723) panicked at features/domain/studio/tests/project_file.rs:488:36:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.05s
+error: test failed, to rerun pass `-p sx-feature-studio --test project_file`
+--- features/domain/studio/src/ui/inspectors/background.rs: 'colors.pop();' -> ''
+thread 'a_gradient_is_built_from_colors' (33405423) panicked at features/domain/studio/tests/ui_inspectors.rs:332:39:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.13s
+error: test failed, to rerun pass `-p sx-feature-studio --test ui_inspectors`

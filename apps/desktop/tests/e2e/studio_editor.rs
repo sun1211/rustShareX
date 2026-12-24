@@ -409,6 +409,20 @@ fn every_inspector_changes_the_picture() {
             s.client.call("platform.fake.dialogs.answer", answer)?;
             repaint(s, "the webcam", |s| click(s, "s-stu-15-file"))?;
             repaint(s, "the mirrored webcam", |s| click(s, "s-stu-15-mirror"))?;
+            // The crop editor shows all of the webcam; the scene comes back with a part of it
+            repaint(s, "the whole webcam", |s| click(s, "s-stu-15-crop"))?;
+            click(s, "s-stu-23-x")?;
+            key(s, "A", &[COMMAND])?;
+            s.client
+                .call("ui.text", json!({ "text": "160", "viewport": WINDOW }))?;
+            key(s, "Enter", &[])?;
+            repaint(s, "the scene with half a webcam", |s| click(s, "s-stu-23-done"))?;
+            // A video as the background, and a gradient with another colour
+            click(s, "s-stu-tool-scene")?;
+            repaint(s, "a gradient", |s| click(s, "s-stu-13-color-add"))?;
+            let answer = json!({ "kind": "open", "path": fixture("webcam-320x240-10s.mkv") });
+            s.client.call("platform.fake.dialogs.answer", answer)?;
+            repaint(s, "a video background", |s| click(s, "s-stu-13-picture"))?;
             // A zoom that is still moving at the playhead shows the camera's speed
             seek(s, 800)?;
             key(s, "Z", &[])?;

@@ -244,6 +244,7 @@ pub fn all_with(
             // Where the recorder writes to, as the recovery reads it
             .with_recordings(platform.paths.documents().join("ShareX").join("Screenshots"))
             .with_desktop(Desktop {
+                wallpaper: Arc::clone(&platform.wallpaper),
                 dialogs: Arc::clone(&platform.dialogs),
                 launcher: Arc::clone(&platform.launcher),
             }),

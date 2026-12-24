@@ -373,6 +373,7 @@ fn with_webcam(webcam: &Webcam, camera: Camera, ms: f64) -> RgbaImage {
         at: at(ms),
         camera,
         webcam: Some(&face),
+        backdrop: None,
     };
     draw(&look(0.0), &shot, &[&WebcamLayer::new(webcam)])
 }

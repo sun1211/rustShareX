@@ -12,6 +12,7 @@ ui = ["dep:egui", "dep:sx-ui-kit", "dep:sx-shell"]
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 sx-annotations = { path = "../../../libs/annotations", version = "0.0.0" }
 sx-beautify = { path = "../../../libs/beautify", version = "0.0.0" }

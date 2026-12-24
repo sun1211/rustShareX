@@ -7,9 +7,10 @@ use super::{Look, StudioCmd};
 use crate::controls::{RATIOS, get_patch};
 use crate::crop_model::{HANDLES, Handle, drag, to_pixels, with_pixel, with_ratio};
 use crate::edit::EditOp;
+use crate::hub::CropOf;
 use egui::{Color32, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 use serde_json::json;
-use sx_studio_model::Crop;
+use sx_studio_model::{Crop, Editor};
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{H_MD, SPACE_12};
 use sx_ui_kit::widgets::{
@@ -50,9 +51,37 @@ fn get_ratio(index: usize, size: (u32, u32)) -> Option<f64> {
     })
 }
 
+/// What the open crop editor cuts.
+#[derive(Clone, Copy)]
+pub struct CropTarget<'a> {
+    /// The recording or the webcam.
+    pub of: CropOf,
+    /// The part that is visible now.
+    pub crop: &'a Crop,
+    /// Width and height of all of it.
+    pub size: (u32, u32),
+}
+
+impl<'a> CropTarget<'a> {
+    /// The target `of` in `editor`; `sizes` are the ones of the recording and the webcam.
+    pub fn new(of: CropOf, editor: &'a Editor, sizes: ((u32, u32), (u32, u32))) -> Self {
+        // Each keeps its crop in its own place
+        let (crop, size) = match of {
+            CropOf::Recording => (&editor.frame.crop_region, sizes.0),
+            CropOf::Webcam => (&editor.webcam.crop_region, sizes.1),
+        };
+        Self { of, crop, size }
+    }
+}
+
 /// The command that stores a crop.
-fn set_crop(crop: Crop) -> StudioCmd {
-    let values = get_patch("cropRegion", serde_json::to_value(crop).unwrap_or_default());
+fn set_crop(of: CropOf, crop: Crop) -> StudioCmd {
+    // The place of the value in the project
+    let path = match of {
+        CropOf::Recording => "cropRegion",
+        CropOf::Webcam => "webcam/cropRegion",
+    };
+    let values = get_patch(path, serde_json::to_value(crop).unwrap_or_default());
     StudioCmd::new(
         "studio.edit",
         serde_json::to_value(EditOp::SetLook { values }).unwrap_or_default(),
@@ -174,7 +203,7 @@ pub fn render_crop_stage(
     ui: &mut Ui,
     look: &Look<'_>,
     (texture, area): (&PreviewTexture, Rect),
-    (crop, size): (&Crop, (u32, u32)),
+    CropTarget { of, crop, size }: CropTarget<'_>,
     state: &mut CropState,
     out: &mut Vec<StudioCmd>,
 ) {
@@ -183,7 +212,7 @@ pub fn render_crop_stage(
     let changed = ask_handles(ui, crop, (picture, size), state);
     let frame = get_frame(changed.as_ref().unwrap_or(crop), picture);
     paint(ui, look, picture, frame);
-    out.extend(changed.map(set_crop));
+    out.extend(changed.map(|crop| set_crop(of, crop)));
 }
 
 /// A button as wide as the panel.
@@ -252,7 +281,7 @@ fn render_shape(
 pub fn render_crop_panel(
     ui: &mut Ui,
     look: &Look<'_>,
-    (crop, size): (&Crop, (u32, u32)),
+    CropTarget { of, crop, size }: CropTarget<'_>,
     state: &mut CropState,
     out: &mut Vec<StudioCmd>,
 ) {
@@ -281,7 +310,7 @@ pub fn render_crop_panel(
             .then(|| with_pixel(crop, index, value, ratio, size))
             .or(changed);
     }
-    out.extend(changed.map(set_crop));
+    out.extend(changed.map(|crop| set_crop(of, crop)));
     ui.label(look.i18n.tr("studio-crop-hint"));
     // The whole recording again
     if render_button(
@@ -290,7 +319,7 @@ pub fn render_crop_panel(
         ("s-stu-23-reset", "studio-crop-reset", Icon::RotateCcw),
         false,
     ) {
-        out.push(set_crop(Crop::default()));
+        out.push(set_crop(of, Crop::default()));
     }
     // The crop is stored already
     if render_button(ui, look, ("s-stu-23-done", "studio-crop-done", Icon::Check), true) {

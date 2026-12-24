@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use sx_contracts::image::{EncodedImage, ImageFormat};
 use sx_contracts::origin::Origin;
 use sx_feature_studio::commands::Desktop;
 use sx_feature_studio::hub::StudioHub;
@@ -14,8 +15,9 @@ use sx_feature_studio::project::AUTOSAVE;
 use sx_feature_studio::{Studio, StudioState, StudioStatus};
 use sx_kernel::KernelBuilder;
 use sx_kernel::testing::{TestKernel, fake_platform};
+use sx_platform::capture::{DesktopWallpaper, WallpaperLayout};
 use sx_platform::error::{PlatformError, PlatformResult};
-use sx_platform::fake::{RecordingLauncher, ScriptedDialogs};
+use sx_platform::fake::{FakeCursorAndWallpaper, RecordingLauncher, ScriptedDialogs};
 use sx_platform::fs::{DirEntry, FileStat, FileSystem};
 use sx_platform::native::shell::files::NativeFileSystem;
 use sx_platform::native::shell::process::NativeProcessRunner;
@@ -81,8 +83,10 @@ impl FileSystem for Disk {
 
 struct Rig {
     k: TestKernel,
+    hub: Arc<StudioHub>,
     disk: Arc<Disk>,
     dialogs: Arc<ScriptedDialogs>,
+    wallpaper: FakeCursorAndWallpaper,
     /// A folder of its own with the fixture recording `take.mkv`.
     folder: PathBuf,
 }
@@ -112,11 +116,13 @@ fn rig(name: &str) -> Option<Rig> {
         Arc::new(move |_| Some(ffmpeg.to_owned())),
     );
     let dialogs = Arc::new(ScriptedDialogs::default());
+    let wallpaper = FakeCursorAndWallpaper::new();
     let desktop = Desktop {
+        wallpaper: Arc::new(wallpaper.clone()),
         dialogs: dialogs.clone(),
         launcher: Arc::new(RecordingLauncher::default()),
     };
-    let studio = Studio::new(hub)
+    let studio = Studio::new(Arc::clone(&hub))
         .with_personal_folder(&folder)
         .with_desktop(desktop);
     let k = TestKernel::with(KernelBuilder::new().add(studio))
@@ -125,8 +131,10 @@ fn rig(name: &str) -> Option<Rig> {
         .unwrap();
     Some(Rig {
         k,
+        hub,
         disk,
         dialogs,
+        wallpaper,
         folder,
     })
 }
@@ -447,4 +455,77 @@ fn a_recorded_camera_is_shown() {
         (true, Some(file), 120)
     );
     std::fs::remove_dir_all(folder).unwrap();
+}
+
+/// The desktop picture goes behind the recording as a copy, which stays when the desktop changes; the same picture is kept once.
+/// Covers: [F-RL-LK-01]
+#[test]
+fn the_desktop_picture_becomes_the_background() {
+    // Nothing to test without FFmpeg
+    let Some(mut r) = rig("desktop") else { return };
+    let behind = |r: &Rig| r.state().project.unwrap().editor.frame.wallpaper.clone();
+    let desktop = |bytes: &[u8]| DesktopWallpaper {
+        image: EncodedImage {
+            bytes: bytes.into(),
+            format: ImageFormat::Jpeg,
+        },
+        layout: WallpaperLayout::Fill,
+    };
+    r.open("take.mkv");
+    let before = behind(&r);
+    // A desktop without a picture changes nothing and says so
+    r.run("studio.use_desktop_picture", json!(null));
+    assert_eq!(behind(&r), before);
+    assert_eq!(r.state().notice, Some("studio-file-unreadable"));
+    r.wallpaper.set_wallpaper(Some(desktop(b"sea")));
+    r.run("studio.use_desktop_picture", json!(null));
+    let sea = PathBuf::from(behind(&r));
+    assert!(sea.starts_with(r.folder.join("StudioWallpapers")), "{sea:?}");
+    assert_eq!(sea.extension().unwrap(), "jpg");
+    r.wallpaper.set_wallpaper(Some(desktop(b"hills")));
+    r.run("studio.use_desktop_picture", json!(null));
+    assert_ne!(PathBuf::from(behind(&r)), sea);
+    assert_eq!(std::fs::read(&sea).unwrap(), b"sea");
+    r.run("studio.use_desktop_picture", json!(null));
+    assert_eq!(std::fs::read_dir(sea.parent().unwrap()).unwrap().count(), 2);
+}
+
+/// A video as the background is checked before it is taken, so that a broken file does not leave a black background. Covers: [F-RL-LK-01]
+#[test]
+fn only_a_readable_video_becomes_the_background() {
+    // Nothing to test without FFmpeg
+    let Some(mut r) = rig("behind") else { return };
+    let behind = |r: &Rig| r.state().project.unwrap().editor.frame.wallpaper.clone();
+    r.open("take.mkv");
+    let before = behind(&r);
+    let broken = r.folder.join("broken.mp4");
+    std::fs::write(&broken, b"no video").unwrap();
+    r.dialogs.answer_open(vec![broken]);
+    r.run("studio.choose_file", json!({ "for": "background" }));
+    assert_eq!(
+        (behind(&r), r.state().notice),
+        (before, Some("studio-file-unreadable"))
+    );
+    // The camera fixture will do as a background
+    let good = fixture("webcam-320x240-10s.mkv").canonicalize().unwrap();
+    r.dialogs.answer_open(vec![good.clone()]);
+    r.run("studio.choose_file", json!({ "for": "background" }));
+    assert_eq!(behind(&r), good.to_string_lossy());
+}
+
+/// An added sound is read in the background, so that the timeline can show it. Covers: [F-RL-TL-07]
+#[test]
+fn an_added_sound_gets_its_waveform() {
+    // Nothing to test without FFmpeg
+    let Some(mut r) = rig("wave") else { return };
+    r.open("take.mkv");
+    // The first track of the recording is a tone
+    let sound = r.folder.join("take.mkv").to_string_lossy().into_owned();
+    let op = json!({ "op": "addAudio", "path": sound, "length": 3000, "at": 1000 });
+    r.run("studio.edit", op);
+    let sounds = Arc::clone(&r.hub.sounds);
+    until("the waveform", || {
+        let peaks = sounds.known(&sound, 0);
+        peaks.is_some_and(|peaks| peaks.len() >= 1000 && peaks[50..900].iter().all(|peak| *peak > 0.01))
+    });
 }

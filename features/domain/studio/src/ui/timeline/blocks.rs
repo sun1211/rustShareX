@@ -6,6 +6,7 @@ use crate::timeline_model::{
     Block, BlockKind, Grab, Scale, blocks as blocks_of, caption_text, preview_of, span_px,
 };
 use crate::ui::{Look, StudioCmd};
+use crate::waveform::{Waveforms, bars};
 use egui::{
     Align2, Color32, CursorIcon, FontId, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2,
 };
@@ -21,6 +22,8 @@ const NARROW: f32 = 26.0;
 /// Font size of a label, and the side of its icon.
 const LABEL: f32 = 11.0;
 const GLYPH: f32 = 12.0;
+/// Width of one bar of a waveform with its gap.
+const WAVE: f32 = 2.0;
 /// How much of its colour the ground of a block has.
 const TINT: f32 = 0.22;
 /// The same for the block that a click would add.
@@ -196,14 +199,36 @@ fn render_narrow(ui: &Ui, look: &Look<'_>, text: &str, place: Rect) {
     );
 }
 
+/// The loudness of a sound over its block, once it is known.
+fn render_wave(ui: &Ui, editor: &Editor, waves: &Waveforms, block: &Block, (place, color): (Rect, Color32)) {
+    let sound = editor.audio.iter().find(|sound| sound.id == block.id);
+    // Only sounds have one, and it is read in the background
+    let Some(peaks) = sound.and_then(|sound| waves.known(&sound.audio_path, 0)) else {
+        // Nothing to draw yet
+        return;
+    };
+    let count = (place.width() / WAVE) as usize;
+    let length = (block.end_ms - block.start_ms) as f64;
+    let half = place.height() / 2.0 - 2.0;
+    let painter = ui.painter().with_clip_rect(place.intersect(ui.clip_rect()));
+    // One line per bar, as high as it is loud
+    for (index, loud) in bars(&peaks, length, count).into_iter().enumerate() {
+        let x = place.left() + (index as f32 + 0.5) * WAVE;
+        let high = (loud * half).max(0.5);
+        let line = [pos2(x, place.center().y - high), pos2(x, place.center().y + high)];
+        painter.line_segment(line, Stroke::new(1.0, color.gamma_multiply(0.7)));
+    }
+}
+
 /// One block; its label gives way to its number or its glyph, and that to nothing, as it gets narrower.
 pub(super) fn render_block(
     ui: &Ui,
     look: &Look<'_>,
-    (editor, captions, selection): (&Editor, &[ShownCue], &Selection),
+    (data, captions): (&TimelineData<'_>, &[ShownCue]),
     block: &Block,
     (scale, row): (&Scale, Rect),
 ) -> Response {
+    let (editor, selection) = (data.editor, data.selection);
     let place = get_place(block, scale, row);
     let id = get_block_id(block.kind, &block.id);
     // The pieces of a caption are blocks of their own
@@ -216,6 +241,7 @@ pub(super) fn render_block(
     let color = get_color(look, block.kind);
     ui.painter()
         .rect_filled(place, RADIUS_SM, color.gamma_multiply(TINT));
+    render_wave(ui, editor, data.waves, block, (place, color));
     // The selected block has a strong edge
     let edge = if is_picked {
         Stroke::new(2.0, look.theme.palette().text)

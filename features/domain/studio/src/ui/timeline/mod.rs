@@ -10,6 +10,7 @@ use super::{Look, StudioCmd};
 use crate::timeline_model::{
     BlockKind, Drag, Row, Scale, View, blocks as blocks_of, preview_of, rows, total_of,
 };
+use crate::waveform::Waveforms;
 use blocks::{render_block, render_ghost};
 use egui::{Align2, FontId, Id, Rect, Sense, Stroke, Ui, UiBuilder, pos2, vec2};
 use serde_json::json;
@@ -57,6 +58,8 @@ pub struct TimelineData<'a> {
     pub position_ms: u64,
     /// The marked times.
     pub marks: &'a [i64],
+    /// How loud the added sounds are.
+    pub waves: &'a Waveforms,
 }
 
 /// The height the timeline of `editor` wants.
@@ -244,7 +247,13 @@ fn render_rows(
         let response = render_block(
             ui,
             look,
-            (shown, &captions, data.selection),
+            (
+                &TimelineData {
+                    editor: shown,
+                    ..*data
+                },
+                &captions,
+            ),
             block,
             (&new, place(index)),
         );

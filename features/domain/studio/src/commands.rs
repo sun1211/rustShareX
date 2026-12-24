@@ -1,7 +1,7 @@
 //! The commands of the Studio editor (plan v8 K-08).
 
 use crate::export_choices::ChoiceStore;
-use crate::hub::StudioHub;
+use crate::hub::{CropOf, StudioHub};
 use crate::insert::Combined;
 use crate::jobs::{ExportShared, ExportStatus};
 use crate::kept::Kept;
@@ -19,10 +19,11 @@ use sx_contracts::shared::app_config_view::AppConfigView;
 use sx_hotkeys_model::EditorShortcuts;
 use sx_kernel::jobs::{JobSpec, Pool};
 use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
+use sx_platform::capture::WallpaperReader;
 use sx_platform::dialogs::Dialogs;
 use sx_platform::launcher::Launcher;
 use sx_studio_model::{
-    Clip, CopiedBlock, ExportPrefs, History, Project, Selection, StylePresets, suggest_zooms,
+    Clip, CopiedBlock, Editor, ExportPrefs, History, Project, Selection, StylePresets, suggest_zooms,
 };
 
 /// What the window shows instead of, or besides, the recording.
@@ -129,8 +130,8 @@ pub struct StudioState {
     pub notice: Option<&'static str>,
     /// How often something was said; the window shows it again when this grows.
     pub notices: u64,
-    /// The crop editor is open; the preview shows the whole recording.
-    pub cropping: bool,
+    /// What the open crop editor cuts; the preview shows all of it.
+    pub cropping: Option<CropOf>,
     /// The list of the keys is open.
     pub keys_open: bool,
     /// The export dialog is open.
@@ -194,6 +195,8 @@ pub struct Desktop {
     pub dialogs: Arc<dyn Dialogs>,
     /// Opens pages.
     pub launcher: Arc<dyn Launcher>,
+    /// Reads the desktop picture.
+    pub wallpaper: Arc<dyn WallpaperReader>,
 }
 
 /// The `opens` an insertion belongs to, its place and the new file.
@@ -538,7 +541,7 @@ impl Command for Done {
                 s.shortcuts = shortcuts;
                 s.export_prefs = choices;
                 s.marks.clear();
-                s.cropping = false;
+                s.cropping = None;
                 (s.can_undo, s.can_redo) = can;
                 s.status = StudioStatus::Ready;
                 s.duration_ms = duration;
@@ -722,22 +725,36 @@ pub struct ShowParams {
     pub open: bool,
 }
 
+/// Parameters of `studio.crop`.
+#[derive(Deserialize, Serialize)]
+pub struct CropParams {
+    /// Show the editor.
+    pub open: bool,
+    /// What it cuts.
+    #[serde(default)]
+    pub of: CropOf,
+}
+
 /// Opens or closes the crop editor.
 pub struct CropEditor;
 
 impl Command for CropEditor {
     const ID: &'static str = "studio.crop";
-    type Params = ShowParams;
+    type Params = CropParams;
     type Output = ();
 
     fn metadata() -> CommandMeta {
         CommandMeta::new("cmd.studio.crop")
     }
 
-    fn run(ctx: &mut Ctx, p: ShowParams) -> Result<(), CommandError> {
-        let open = p.open && ctx.read::<StudioState>()?.project.is_some();
-        ctx.read::<StudioEnv>()?.hub.set_cropping(open);
-        ctx.write::<StudioState, _>(|s| s.cropping = open)
+    fn run(ctx: &mut Ctx, p: CropParams) -> Result<(), CommandError> {
+        let project = &ctx.read::<StudioState>()?.project;
+        let is_there = |editor: &Editor| p.of == CropOf::Recording || editor.webcam.source_path.is_some();
+        // There is nothing to cut without a recording or a webcam
+        let open = p.open && project.as_ref().is_some_and(|project| is_there(&project.editor));
+        let cropping = open.then_some(p.of);
+        ctx.read::<StudioEnv>()?.hub.set_cropping(cropping);
+        ctx.write::<StudioState, _>(|s| s.cropping = cropping)
     }
 }
 

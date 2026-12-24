@@ -7,6 +7,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use serde_json::json;
 use std::sync::Arc;
 use sx_feature_studio::edit::{EditOp, Recording, apply};
+use sx_feature_studio::hub::CropOf;
 use sx_feature_studio::ui::menus::ADDED;
 use sx_feature_studio::ui::preview::PreviewTexture;
 use sx_feature_studio::ui::shell::{Parts, Shown, render_window};
@@ -53,7 +54,9 @@ fn window(editor: Editor, state: StudioState) -> Harness<'static, Rig> {
                     },
                     source_ms: 10_000,
                     size: (1280, 720),
+                    webcam: (320, 240),
                     sounds: &sounds,
+                    waves: &sx_feature_studio::waveform::Waveforms::default(),
                     export: &sx_feature_studio::jobs::ExportShared::default(),
                     library: &sx_feature_studio::library::LibraryShared::default(),
                     now_ms: 0,
@@ -273,7 +276,7 @@ fn the_crop_has_one_editor() {
     h.step();
     let open = StudioCmd::new("studio.crop", json!({ "open": true }));
     assert_eq!(click(&mut h, "s-stu-13-crop"), [open]);
-    h.state_mut().state.cropping = true;
+    h.state_mut().state.cropping = Some(CropOf::Recording);
     h.step();
     assert!(!has(&h, "s-stu-13-radius") && has(&h, "s-stu-23-handle-1-1"));
     let field = h.get_by(|n| n.author_id() == Some("s-stu-23-x"));
@@ -285,6 +288,81 @@ fn the_crop_has_one_editor() {
     let reset = click(&mut h, "s-stu-23-reset");
     let all = json!({ "x": 0.0, "y": 0.0, "width": 1.0, "height": 1.0 });
     assert_eq!(reset[0].params["values"]["cropRegion"], all);
+}
+
+/// The webcam is cut in the same editor: its button is there with a webcam only, and the numbers are pixels of the webcam.
+/// Covers: [F-RL-LK-11]
+#[test]
+fn the_webcam_is_cut_in_the_same_editor() {
+    let mut editor = Editor::default();
+    let state = StudioState {
+        tool: Tool::Webcam,
+        ..StudioState::default()
+    };
+    // Without a file there is nothing to cut
+    assert!(!has(&window(editor.clone(), state.clone()), "s-stu-15-crop"));
+    editor.webcam.source_path = Some("/face.mkv".into());
+    // The right half of 320 pixels
+    editor.webcam.crop_region.x = 0.5;
+    editor.webcam.crop_region.width = 0.5;
+    let mut h = window(editor, state);
+    let open = StudioCmd::new("studio.crop", json!({ "open": true, "of": "webcam" }));
+    assert_eq!(click(&mut h, "s-stu-15-crop"), [open]);
+    h.state_mut().state.cropping = Some(CropOf::Webcam);
+    h.step();
+    let field = h.get_by(|n| n.author_id() == Some("s-stu-23-x"));
+    let node = field.accesskit_node();
+    let value = node
+        .value()
+        .unwrap_or_else(|| node.numeric_value().unwrap_or_default().to_string());
+    assert!(value.starts_with("160"), "{value}");
+    let reset = click(&mut h, "s-stu-23-reset");
+    let all = json!({ "x": 0.0, "y": 0.0, "width": 1.0, "height": 1.0 });
+    assert_eq!(reset[0].params["values"]["webcam"]["cropRegion"], all);
+    assert!(reset[0].params["values"].get("cropRegion").is_none());
+}
+
+/// An own gradient: colours are added up to five and taken away down to a plain colour, and its direction can be set.
+/// Covers: [F-RL-LK-01]
+#[test]
+fn a_gradient_is_built_from_colors() {
+    let mut editor = Editor::default();
+    editor.frame.wallpaper = "#102030".into();
+    // Applies what a click asks for and answers the new background
+    let press = |editor: &mut Editor, id: &str| {
+        let mut h = window(editor.clone(), StudioState::default());
+        let asked = click(&mut h, id).remove(0);
+        run(editor, serde_json::from_value(asked.params).unwrap());
+        editor.frame.wallpaper.clone()
+    };
+    let h = window(editor.clone(), StudioState::default());
+    assert!(!has(&h, "s-stu-13-angle") && !has(&h, "s-stu-13-color-remove"));
+    let two = press(&mut editor, "s-stu-13-color-add");
+    assert_eq!(two, "linear-gradient(135deg, #102030, #22D3EE)");
+    // Three more
+    for _ in 0..3 {
+        press(&mut editor, "s-stu-13-color-add");
+    }
+    let mut h = window(editor.clone(), StudioState::default());
+    assert!(has(&h, "s-stu-13-color-4") && !has(&h, "s-stu-13-color-add"));
+    // One step of the slider with the arrow key
+    h.get_by(|n| n.author_id() == Some("s-stu-13-angle")).focus();
+    h.step();
+    h.key_press(egui::Key::ArrowRight);
+    h.step();
+    h.step();
+    let asked = h.state_mut().cmds.pop().unwrap();
+    let text = asked.params["values"]["wallpaper"].as_str().unwrap().to_owned();
+    assert!(text.starts_with("linear-gradient(136deg, #102030, "), "{text}");
+    // Down to the first colour
+    for _ in 0..4 {
+        press(&mut editor, "s-stu-13-color-remove");
+    }
+    assert_eq!(editor.frame.wallpaper, "#102030");
+    // A picture has no colours
+    editor.frame.wallpaper = "/sea.png".into();
+    let h = window(editor, StudioState::default());
+    assert!(!has(&h, "s-stu-13-color-0") && !has(&h, "s-stu-13-color-add") && has(&h, "s-stu-13-desktop"));
 }
 
 /// A new style of the captions brings its colours, box and animation, and the counted lines stay whole numbers. Covers: [F-RL-LK-13]

@@ -42,6 +42,8 @@ fn window(status: StudioStatus) -> Harness<'static, Rig> {
                     i18n: &i18n,
                 };
                 let shown = Shown {
+                    webcam: (0, 0),
+                    waves: &sx_feature_studio::waveform::Waveforms::default(),
                     texture: &PreviewTexture::default(),
                     head: s.head,
                     source_ms: 10_000,

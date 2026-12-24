@@ -233,3 +233,55 @@ fn timing_of_a_preview_frame() {
         );
     }
 }
+
+/// The colour of one pixel.
+fn pixel(picture: &RgbaImage, x: u32, y: u32) -> [u8; 3] {
+    let at = (y * picture.width() + x) as usize * 4;
+    [picture.data()[at], picture.data()[at + 1], picture.data()[at + 2]]
+}
+
+/// 90 degrees go from left to right, and a third colour is in the middle. Covers: [F-RL-LK-01]
+#[test]
+fn a_gradient_has_its_angle_and_all_its_colors() {
+    let wide = FrameLook {
+        wallpaper: "linear-gradient(90deg, #000000, #FF0000, #FFFFFF)".into(),
+        ..look("16:9", Padding::all(50.0))
+    };
+    let out = render(&wide, 320);
+    let (right, middle, low) = (out.width() - 1, out.width() / 2, out.height() - 1);
+    // Black, red and white, the same above and below
+    for y in [0, low] {
+        assert!(
+            pixel(&out, 0, y).iter().all(|part| *part < 6),
+            "{:?}",
+            pixel(&out, 0, y)
+        );
+        assert!(pixel(&out, right, y).iter().all(|part| *part > 249));
+        let [red, green, blue] = pixel(&out, middle, y);
+        assert!(red > 249 && green < 6 && blue < 6, "{red} {green} {blue}");
+    }
+}
+
+/// The picture of a video fills the canvas behind the recording in every frame. Covers: [F-RL-LK-01]
+#[test]
+fn a_video_moves_behind_the_recording() {
+    let behind = FrameLook {
+        wallpaper: "/sea.mp4".into(),
+        ..look("16:9", Padding::all(50.0))
+    };
+    let source = source();
+    let size = canvas_size(&behind, (160, 90), Some(320));
+    let renderer = SceneRenderer::new(&behind, &BackgroundSources::default(), (160, 90), size).unwrap();
+    let plain = |color: [u8; 4]| RgbaImage::new(16, 9, color.repeat(16 * 9)).unwrap();
+    let corner = |backdrop: Option<&RgbaImage>| {
+        let shot = Shot {
+            backdrop,
+            ..Shot::default()
+        };
+        pixel(&renderer.render(&source, &shot, &[]).unwrap(), 0, 0)
+    };
+    assert_eq!(corner(Some(&plain([200, 10, 10, 255]))), [200, 10, 10]);
+    assert_eq!(corner(Some(&plain([10, 10, 200, 255]))), [10, 10, 200]);
+    // A video that cannot be read
+    assert_eq!(corner(None), [0, 0, 0]);
+}

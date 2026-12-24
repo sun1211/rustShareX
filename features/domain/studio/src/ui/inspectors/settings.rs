@@ -150,4 +150,20 @@ pub(super) fn render_footage(ui: &mut Ui, look: &Look<'_>, editor: &Editor, out:
     ) {
         out.push(StudioCmd::new("studio.choose_file", json!({ "for": "webcam" })));
     }
+    // The same crop editor as for the recording
+    if has_file
+        && render_action(
+            ui,
+            look,
+            "s-stu-15-crop",
+            "studio-webcam-crop",
+            Icon::Crop,
+            ButtonVariant::Default,
+        )
+    {
+        out.push(StudioCmd::new(
+            "studio.crop",
+            json!({ "open": true, "of": "webcam" }),
+        ));
+    }
 }
