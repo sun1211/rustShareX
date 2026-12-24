@@ -136,3 +136,17 @@ green on it (see above).
 - Two test recordings (8 s and 4 s) showed a part of the owner's editor window, because a second display was connected and the pattern
   window was on the other one. Both videos and the two pictures were deleted, nothing was committed. Every test recording now goes
   through a check that deletes it unless its border has the pattern colour.
+
+## K-07 · Scene renderer core
+
+- **Tested:** places worked out by hand from the rules (linked and free padding, tall canvas); even sides, ratios and the refusal of 1:30;
+  four golden pictures, looked at before they were accepted; same input, same bytes; layers draw over the recording and know the time.
+  Break-it: `logs/K-07-breakit.txt` (crop ignored, 48.6 % of the pixels differ).
+- **Timing (M1, release):** 6.25 ms per 960x540 frame from a 1080p picture, 4.04 ms from a picture of that size, 26 ms once per change of
+  the look (`logs/K-07-timing.txt`). The limit was 16 ms, so D4 stays with the CPU renderer.
+- **Assumed:** a wallpaper with two `#` colours is a gradient, one is a plain colour, any other text is a picture the caller loads; without
+  one the background is black. The angle and further colours of a gradient come with U-21.
+- **Different from the reference:** the corners are circle arcs, the reference draws "squircle" corners. No requirement asks for them on
+  the recording (only on the camera, U-28).
+- **Changed outside the listed files:** `draw_background` of `sx-beautify` is public and draws on any surface; its goldens are the same.
+- **Not tested:** the interactive crop editor (RL-LK-04) and the wallpaper choices (RL-LK-01) are U cards; here only the drawing is.

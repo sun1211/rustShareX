@@ -22,7 +22,7 @@ pub use options::{
     parse_aspect_ratio, parse_background_color, parse_background_type,
 };
 pub use presets::{GRADIENT_PRESETS, GradientPreset};
-pub use render::{BackgroundSources, BeautifyLayout, beautify_image, plan_beautify};
+pub use render::{BackgroundSources, BeautifyLayout, beautify_image, draw_background, plan_beautify};
 pub use smart_padding::{Insets, detect_smart_padding_insets};
 pub use thumbnail::{
     THUMBNAIL_JPEG_QUALITY, ThumbnailSettings, create_thumbnail, should_create_thumbnail,

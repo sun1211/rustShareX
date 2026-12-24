@@ -7961,6 +7961,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sx-studio-scene"
+version = "0.0.0"
+dependencies = [
+ "sx-beautify",
+ "sx-color",
+ "sx-geometry",
+ "sx-raster",
+ "sx-studio-model",
+ "sx-test-support",
+]
+
+[[package]]
 name = "sx-sxcu"
 version = "0.0.0"
 dependencies = [

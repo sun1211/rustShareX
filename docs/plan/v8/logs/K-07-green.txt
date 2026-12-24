@@ -1,0 +1,10 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test timing_of_a_preview_frame ... ignored, timing
+test the_canvas_has_the_ratio_and_even_sides ... ok
+test sides_that_are_not_linked_move_the_recording ... ok
+test the_recording_sits_inside_the_padding ... ok
+test the_same_input_gives_the_same_bytes ... ok
+test a_layer_draws_over_the_recording ... ok
+test frames_match_their_goldens ... ok
+test result: ok. 6 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

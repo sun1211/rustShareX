@@ -30,6 +30,10 @@ Every file under `fixtures/` has a row (or a folder row ending in `/`). Checked 
 | `golden/beautify/before_k06_image.png` | the beautify renderer before plan v8 K-06 (macOS) | plan v8 K-06 | old settings must keep these exact bytes |
 | `golden/beautify/before_k06_transparent.png` | the beautify renderer before plan v8 K-06 (macOS) | plan v8 K-06 | old settings must keep these exact bytes |
 | `golden/beautify/before_k06_wallpaper.png` | the beautify renderer before plan v8 K-06 (macOS) | plan v8 K-06 | old settings must keep these exact bytes |
+| `golden/studio_scene/crop_half.png` | the Studio scene renderer (macOS), looked at before it was accepted | plan v8 K-07 | crop to the green quarter; tolerance 1 per channel |
+| `golden/studio_scene/custom_ratio.png` | the Studio scene renderer (macOS), looked at before it was accepted | plan v8 K-07 | 4:5 canvas with a blurred plain background; tolerance 1 per channel |
+| `golden/studio_scene/native_full.png` | the Studio scene renderer (macOS), looked at before it was accepted | plan v8 K-07 | no padding: the recording fills the canvas; tolerance 1 per channel |
+| `golden/studio_scene/tall_with_padding.png` | the Studio scene renderer (macOS), looked at before it was accepted | plan v8 K-07 | 9:16 canvas with padding 25; tolerance 1 per channel |
 | `golden/tools_image/combine_row_center.png` | this branch: rendered by `libs/tools-image` after the pixel assertions passed | `libs/tools-image/tests` (R3-17) | Rust-only golden; parity with `$ORIG` NOT VERIFIED |
 | `golden/tools_image/icon_256_letterbox.png` | same as above | `libs/tools-image/tests` (R3-17) | Rust-only golden |
 | `golden/tools_image/resize_fit_30.png` | same as above | `libs/tools-image/tests` (R3-17) | Rust-only golden |

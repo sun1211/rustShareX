@@ -1,0 +1,19 @@
+[package]
+name = "sx-studio-scene"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sx-beautify = { path = "../beautify", version = "0.0.0" }
+sx-color = { path = "../color", version = "0.0.0" }
+sx-geometry = { path = "../geometry", version = "0.0.0" }
+sx-raster = { path = "../raster", version = "0.0.0" }
+sx-studio-model = { path = "../studio-model", version = "0.0.0" }
+
+[dev-dependencies]
+sx-test-support = { path = "../../crates/test-support", version = "0.0.0" }
+
+[lints]
+workspace = true

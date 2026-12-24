@@ -1,0 +1,2 @@
+error[E0432]: unresolved imports `sx_studio_scene::Layer`, `sx_studio_scene::SceneLayout`, `sx_studio_scene::SceneRenderer`, `sx_studio_scene::canvas_size`
+error: could not compile `sx-studio-scene` (test "scene") due to 1 previous error

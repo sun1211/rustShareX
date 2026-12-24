@@ -134,7 +134,7 @@ fn draw_background_picture(
 }
 
 /// Original: the `PreviewFrame` background — a diagonal two-colour gradient, a flat colour, nothing, a picture or the wallpaper.
-fn draw_background(
+fn fill_background(
     surface: &mut Surface,
     options: &BeautifyOptions,
     sources: &BackgroundSources,
@@ -200,21 +200,24 @@ fn draw_background(
     }
 }
 
-/// The background, blurred when the options ask for it. The blur works on a layer of its own, so it cannot reach the card.
-fn draw_blurred_background(
+/// Fills a surface with the background of the options, blurred when they ask for it. The blur works on a layer of its own, so
+/// it cannot reach what is on the surface already.
+///
+/// # Errors
+/// Any error of the drawing engine.
+pub fn draw_background(
     surface: &mut Surface,
     options: &BeautifyOptions,
     sources: &BackgroundSources,
-    layout: &BeautifyLayout,
 ) -> Result<(), RasterError> {
-    let (width, height) = (f64::from(layout.width), f64::from(layout.height));
+    let (width, height) = (f64::from(surface.width()), f64::from(surface.height()));
     let sigma = non_negative(options.background_blur);
     // Off: straight onto the output, as before the option existed
     if sigma == 0.0 {
-        return draw_background(surface, options, sources, width, height);
+        return fill_background(surface, options, sources, width, height);
     }
-    let mut layer = Surface::new(layout.width, layout.height)?;
-    draw_background(&mut layer, options, sources, width, height)?;
+    let mut layer = Surface::new(surface.width(), surface.height())?;
+    fill_background(&mut layer, options, sources, width, height)?;
     // Clamp repeats the edge pixels outwards: the border of the output stays opaque
     let paint = Paint {
         image_filter: Some(ImageFilter::blur(sigma, sigma, TileMode::Clamp)?),
@@ -347,7 +350,7 @@ pub fn beautify_image(
     let mut surface = Surface::new(layout.width, layout.height)?;
     let picture = Image::from_rgba(image)?;
     // 1. Background over the whole output
-    draw_blurred_background(&mut surface, options, sources, &layout)?;
+    draw_background(&mut surface, options, sources)?;
     let card = card_rect(&layout);
     // Avalonia clamps the corner radius to half of the shorter side
     let radius = layout.corner_radius.min(card.width / 2.0).min(card.height / 2.0);
