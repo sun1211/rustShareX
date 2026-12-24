@@ -1,4 +1,4 @@
-# Changes against eframe 0.37.0 + F7-01 (`vendor/eframe`)
+# Changes against eframe 0.37.0 + F7-01 (`PATCH.md`)
 
 - K7-08: renamed (package `sx-ui-host-native`, library `sx_ui_host_native`).
 - K7-08: `src/plan.rs` is new (the pure table of repaint times, tests in `crates/ui-host/tests/plan.rs`), and `src/native/run.rs` keeps

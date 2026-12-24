@@ -5,7 +5,7 @@
 
 use crate::menus;
 use crate::windows::WindowRegistry;
-use eframe::egui::Context;
+use egui::Context;
 use sx_kernel::{ReadView, Request};
 use sx_shell_core::menus::MenuRow;
 use sx_shell_core::{UiSide, ViewportKind};

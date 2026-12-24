@@ -20,7 +20,7 @@
 
 mod support;
 
-use eframe::egui::{
+use egui::{
     Color32, Context, Pos2, RawInput, Rect, Shape, Ui, Vec2, ViewportId, ViewportIdMap, ViewportInfo,
 };
 use std::cell::RefCell;

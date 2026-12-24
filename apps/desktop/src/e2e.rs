@@ -5,7 +5,7 @@
 
 use crate::app::{TrayObserver, TrayPicks};
 use crate::logging::Logger;
-use eframe::egui::Context;
+use egui::Context;
 use serde_json::{Value, json};
 use std::sync::{Arc, OnceLock};
 use sx_control::{ControlConfig, EngineQueue, Extension, Router, UiBridge};
@@ -186,7 +186,7 @@ pub fn register_screen(capturer: Arc<dyn sx_platform::capture::ScreenCapturer>) 
 fn shot_reply(
     (width, height, rgba): (usize, usize, &[u8]),
     ppp: f32,
-    outer: Option<eframe::egui::Rect>,
+    outer: Option<egui::Rect>,
     params: &Value,
 ) -> Result<Value, String> {
     // Encoding failure is reported to the caller
@@ -209,7 +209,7 @@ fn shot_reply(
 fn own_window_content(
     capturer: &Arc<dyn sx_platform::capture::ScreenCapturer>,
     title: Option<String>,
-    (inner, outer): (eframe::egui::Rect, eframe::egui::Rect),
+    (inner, outer): (egui::Rect, egui::Rect),
     ppp: f32,
 ) -> Result<(usize, usize, Vec<u8>), Option<String>> {
     let request = sx_platform::capture::OwnWindowRequest {
@@ -274,7 +274,7 @@ fn window_shot(params: &Value) -> Option<Result<Value, String>> {
     };
     // Without a capturer the bridge answers (and times out for an immediate viewport)
     let capturer = SCREEN.get()?;
-    let id = eframe::egui::ViewportId::from_hash_of(name);
+    let id = egui::ViewportId::from_hash_of(name);
     // The window's content rectangle and its outer rectangle (with the title bar) in points, its title, and the factor
     let (rect, outer, title, ppp) = ctx.input_for(id, |i| {
         let info = i.viewport();
@@ -298,14 +298,14 @@ fn window_shot(params: &Value) -> Option<Result<Value, String>> {
         // empty window: float it above them for the shot (a floating level activates nothing) and give it time to paint
         ctx.send_viewport_cmd_to(
             id,
-            eframe::egui::ViewportCommand::WindowLevel(eframe::egui::WindowLevel::AlwaysOnTop),
+            egui::ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop),
         );
         std::thread::sleep(std::time::Duration::from_millis(600));
         let content = own_window_content(capturer, title, (rect, outer), ppp);
         // The picture is taken (or failed): the window goes back to the level the app gave it
         ctx.send_viewport_cmd_to(
             id,
-            eframe::egui::ViewportCommand::WindowLevel(level.unwrap_or(eframe::egui::WindowLevel::Normal)),
+            egui::ViewportCommand::WindowLevel(level.unwrap_or(egui::WindowLevel::Normal)),
         );
         // Each outcome: a picture, a refusal to pass on, or "this OS cannot" (then the crop below)
         match content {
@@ -321,7 +321,7 @@ fn window_shot(params: &Value) -> Option<Result<Value, String>> {
     // drops every `Focus`, see `sx_control::bridge`); a floating level does not activate anything
     ctx.send_viewport_cmd_to(
         id,
-        eframe::egui::ViewportCommand::WindowLevel(eframe::egui::WindowLevel::AlwaysOnTop),
+        egui::ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop),
     );
     std::thread::sleep(std::time::Duration::from_millis(400));
     let request = sx_platform::capture::DisplayCaptureRequest::default();
@@ -331,7 +331,7 @@ fn window_shot(params: &Value) -> Option<Result<Value, String>> {
     // design (a pin, the viewer) keeps floating and every other one stops
     ctx.send_viewport_cmd_to(
         id,
-        eframe::egui::ViewportCommand::WindowLevel(level.unwrap_or(eframe::egui::WindowLevel::Normal)),
+        egui::ViewportCommand::WindowLevel(level.unwrap_or(egui::WindowLevel::Normal)),
     );
     // Only a successful capture has frames to crop from
     let frames = match captured {
@@ -439,7 +439,7 @@ impl Drop for ContextProbe {
 fn track_context(ctx: &Context) {
     ctx.data_mut(|data| {
         data.insert_temp(
-            eframe::egui::Id::unique("e2e-context-probe"),
+            egui::Id::unique("e2e-context-probe"),
             Arc::new(ContextProbe::new()),
         )
     });

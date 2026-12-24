@@ -23,8 +23,6 @@
 //! Covers: [F-UP-06] [FS-08-06]
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
-use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use serde_json::{Value, json};

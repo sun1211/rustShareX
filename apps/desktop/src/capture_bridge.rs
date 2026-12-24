@@ -4,7 +4,7 @@
 //! `apps/desktop/src/main/{capture-shell,capture-warmup}.ts`. The capture runs on job threads, so the window changes
 //! and the messages it asks for are queued here and applied by the UI thread on the next frame.
 
-use eframe::egui::{Context, ViewportCommand};
+use egui::{Context, ViewportCommand};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};

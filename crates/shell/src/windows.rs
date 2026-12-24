@@ -6,7 +6,7 @@
 
 use crate::intents::Intents;
 use crate::kinds::ViewportKind;
-use eframe::egui::{Context, Ui, ViewportBuilder};
+use egui::{Context, Ui, ViewportBuilder};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;

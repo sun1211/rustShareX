@@ -4,7 +4,7 @@
 //! Original: none. Ported from: `$TS` e2e flags (`--disable-animations`, fixed device scale). The shell applies
 //! [`apply`] on start-up when built with the `e2e` feature; tests call it directly.
 
-use eframe::egui::Context;
+use egui::Context;
 
 /// The pixel ratio E2E runs use, whatever the display says.
 pub const FIXED_PIXELS_PER_POINT: f32 = 1.0;

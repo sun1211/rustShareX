@@ -981,3 +981,16 @@ The card's break-it "park again → red" is this comparison; the e2e case does n
 
 **The plan is not complete:** 23 of 32 cards are not DONE.
 
+## I7-03 (2026-12-24, after owner decision D-18): the own loop is the only frame loop
+
+**Status: PARTIAL.** The switch is done; one e2e case fails.
+
+- `host-own` feature, `eframe`, `vendor/eframe`, `ShellApp` and `xtask e2e --host` are removed. `cargo tree -p sharex-desktop | grep -c "eframe "` = 0.
+- Tests changed because the behaviour they described is gone: the two `--host` xtask tests and the own-host report section test were removed; the UI-stack mode test was rewritten.
+- `cargo test --workspace`: 5492 passed, 0 failed, 8 ignored. `cargo xtask ci`: 144 suites, 1096 results, failing `history_image` (passed both re-runs) and `ui_lifecycle`.
+- **Fails:** `fifty_open_close_cycles_grow_at_most_2_mb`, 3 of 3 runs: once +3.0 MiB (limit 2), twice one file descriptor more after cycle 50 than after cycle 2. A leak per cycle would give about 48; the cause is not found.
+- **Overlay focus (bug, fixed):** the overlay asked for the keyboard before the command that shows its window; a hidden window drops it. Test `overlay_focus` red (`[Focus, Visible(true)]`) then green. Real release run: another app frontmost after 5 of 5 presses before, 1 of 10 after.
+- Release smoke (loaded): T3a 247 ms FAIL, T3b 282, T3c 52, T3e 90, T3f 0.20 s, T4a 42.57 MB FAIL, gzip 21.56 FAIL, xz 14.87 FAIL.
+- NOT VERIFIED: visual parity with the old app on this loop; idle and soak scenarios; Windows and Linux.
+- Release binary: `cargo build --release -p sharex-desktop` -> `target/release/sharex-desktop`.
+

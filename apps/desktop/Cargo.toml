@@ -15,15 +15,13 @@ name = "sharex-desktop"
 path = "src/main.rs"
 
 [features]
-# The frame loop of this repository (crates/ui-host) instead of eframe's (plan v7 card K7-08); eframe stays the default.
-host-own = ["dep:sx-ui-host"]
 # Logs every allocation of 1 MiB or more to SHAREX_ALLOC_TRACE_FILE (plan v6 card P3); a diagnostic build, never shipped.
 alloc-trace = ["sx-platform/alloc-trace"]
 # The control channel and the SHAREX_E2E_* fakes; a release build never has them (invariant I14).
 e2e = ["dep:sx-control", "sx-shell/e2e", "sx-platform/fake", "sx-platform/e2e", "dep:winit"]
 
 [dependencies]
-eframe.workspace = true
+egui.workspace = true
 getrandom = "0.4"
 serde_json.workspace = true
 sx-catalog = { path = "../../features/catalog", version = "0.0.0" }
@@ -79,12 +77,12 @@ sx-codecs = { path = "../../libs/codecs", version = "0.0.0" }
 sx-sharex-json = { path = "../../libs/sharex-json", version = "0.0.0" }
 sx-shell = { path = "../../crates/shell", version = "0.0.0" }
 sx-shell-core = { path = "../../crates/shell-core", version = "0.0.0" }
-sx-ui-host = { path = "../../crates/ui-host", version = "0.0.0", optional = true }
+sx-ui-host = { path = "../../crates/ui-host", version = "0.0.0" }
 # The UiWaker (card B1): how threads wake the UI without holding an egui context
 sx-ui-kit = { path = "../../crates/ui-kit", version = "0.0.0" }
 
 # The e2e app on macOS starts without activating itself (`EventLoopBuilderExtMacOS`, see `e2e::launch_without_activation`).
-# Same version and features as eframe pulls in, so the lockfile gains no new package.
+# Same version and features as the frame loop pulls in, so the lockfile gains no new package.
 [target.'cfg(target_os = "macos")'.dependencies]
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06"], optional = true }
 

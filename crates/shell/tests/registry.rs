@@ -186,7 +186,7 @@ struct Counting {
 }
 
 impl WindowContent for Counting {
-    fn show(&mut self, ui: &mut eframe::egui::Ui, cx: &mut WindowCx<'_>) {
+    fn show(&mut self, ui: &mut egui::Ui, cx: &mut WindowCx<'_>) {
         // One more draw
         self.draws.fetch_add(1, Ordering::SeqCst);
         ui.label("viewer content");

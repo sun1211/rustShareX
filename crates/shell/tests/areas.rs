@@ -6,7 +6,7 @@
 
 mod support;
 
-use eframe::egui::{self, Context, Event, Key, Modifiers};
+use egui::{self, Context, Event, Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use std::time::Duration;

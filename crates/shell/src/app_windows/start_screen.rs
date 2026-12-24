@@ -9,7 +9,7 @@ use crate::host::{AppHost, HostOs};
 use crate::intents::{Intent, Intents};
 use crate::kinds::ViewportKind;
 use crate::windows::{WindowContent, WindowCx};
-use eframe::egui::{self, Color32, Ui, UiBuilder, accesskit};
+use egui::{self, Color32, Ui, UiBuilder, accesskit};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use sx_contracts::origin::Origin;

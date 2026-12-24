@@ -13,8 +13,6 @@
 //! Covers: [FS-04-01] [FS-01-05]
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
-use eframe::egui;
 use serde_json::json;
 use sharex_desktop::app::{DesktopApp, LaunchQueue, ShowIntent};
 use sharex_desktop::compose::compose;

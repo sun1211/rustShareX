@@ -25,8 +25,6 @@
 //! exist). Covers: [F-VIEW-01] [S-VIEW-01] [FS-14-13] [FS-16-04]
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
-use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use serde_json::{Value, json};

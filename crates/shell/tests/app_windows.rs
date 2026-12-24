@@ -47,13 +47,13 @@ struct AboutRig {
 }
 
 /// Adds the rectangles of `shape` to `out`, unpacking nested lists.
-fn flatten_rects(shape: &eframe::egui::Shape, out: &mut Vec<eframe::egui::epaint::RectShape>) {
+fn flatten_rects(shape: &egui::Shape, out: &mut Vec<egui::epaint::RectShape>) {
     // A list holds more shapes: unpack it
-    if let eframe::egui::Shape::Vec(inner) = shape {
+    if let egui::Shape::Vec(inner) = shape {
         inner.iter().for_each(|s| flatten_rects(s, out));
     }
     // A rectangle is kept; everything else is not of interest
-    if let eframe::egui::Shape::Rect(r) = shape {
+    if let egui::Shape::Rect(r) = shape {
         out.push(r.clone());
     }
 }
@@ -74,7 +74,7 @@ fn about_sized(update: AboutUpdateState, width: f32, height: f32) -> Harness<'st
     };
     // Steps: install the kit and the theme, draw the window over the rig, collect what it reports
     let mut h = Harness::builder()
-        .with_size(eframe::egui::vec2(width + 16.0, height + 16.0))
+        .with_size(egui::vec2(width + 16.0, height + 16.0))
         .build_ui_state(
             |ui, rig: &mut AboutRig| {
                 sx_ui_kit::icons::install(ui.ctx());
@@ -102,7 +102,7 @@ fn about_sized(update: AboutUpdateState, width: f32, height: f32) -> Harness<'st
                 });
                 rig.bar_tracks = rects
                     .iter()
-                    .filter(|r| r.fill == eframe::egui::Color32::from_gray(45) && r.rect.width() == 15.0)
+                    .filter(|r| r.fill == egui::Color32::from_gray(45) && r.rect.width() == 15.0)
                     .count();
             },
             rig,
@@ -242,7 +242,7 @@ fn start(startup: StartupState) -> Harness<'static, StartRig> {
     // The window's default size (`ViewportKind::StartScreen`, the old picture `s-shell-05`) plus the 8 px the harness insets its ui by
     // on every side
     let mut h = Harness::builder()
-        .with_size(eframe::egui::vec2(1016.0, 736.0))
+        .with_size(egui::vec2(1016.0, 736.0))
         .build_ui_state(
             |ui, rig: &mut StartRig| {
                 sx_ui_kit::icons::install(ui.ctx());
@@ -388,10 +388,10 @@ fn a_locked_state_from_the_host_is_shown_with_its_reason_and_cannot_be_toggled()
 }
 
 /// The rectangle of the node with author id `id`, measured from the corner of the 1000 x 720 window (the harness insets the ui by 8).
-fn rect_of<S>(h: &Harness<'static, S>, id: &str) -> eframe::egui::Rect {
+fn rect_of<S>(h: &Harness<'static, S>, id: &str) -> egui::Rect {
     h.get_by(|n| n.author_id() == Some(id))
         .rect()
-        .translate(eframe::egui::vec2(-8.0, -8.0))
+        .translate(egui::vec2(-8.0, -8.0))
 }
 
 /// Covers: [UI-S-03-01][S-SHELL-05] the hero panel of the old picture `s-shell-05` (1000 x 720): the 56 px mark 40 px from the left
@@ -560,13 +560,13 @@ fn a_short_window_scrolls_the_sections_column_to_the_links() {
     let before = rect_of(&h, "s-about-link-reddit");
     assert!(before.min.y > 200.0, "reddit starts at {before:?}");
     // 2. A wheel turn over the column moves it up into view
-    h.hover_at(eframe::egui::pos2(600.0 + 8.0, 100.0 + 8.0));
-    h.event(eframe::egui::Event::MouseWheel {
-        unit: eframe::egui::MouseWheelUnit::Point,
-        delta: eframe::egui::vec2(0.0, -300.0),
-        phase: eframe::egui::TouchPhase::Move,
-        source: eframe::egui::MouseWheelSource::Unknown,
-        modifiers: eframe::egui::Modifiers::NONE,
+    h.hover_at(egui::pos2(600.0 + 8.0, 100.0 + 8.0));
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -300.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
+        modifiers: egui::Modifiers::NONE,
     });
     h.run_steps(5);
     let after = rect_of(&h, "s-about-link-reddit");

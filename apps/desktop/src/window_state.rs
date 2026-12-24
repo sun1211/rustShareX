@@ -10,7 +10,7 @@
 //! main window's is, see [`crate::main_bounds`]) and at once when the window is asked to close.
 
 use crate::main_bounds::BoundsWatcher;
-use eframe::egui::{self, Context, ViewportBuilder};
+use egui::{self, Context, ViewportBuilder};
 use serde_json::{Value as Json, json};
 use std::cell::RefCell;
 use std::sync::Arc;

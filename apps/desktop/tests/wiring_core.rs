@@ -7,8 +7,6 @@
 //! Covers: [CC-2] [S-SHELL-01]
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
-use eframe::egui;
 use sharex_desktop::app::{DesktopApp, LaunchQueue, PICK_CLICK, PICK_DOUBLE_CLICK, ShowIntent, TrayPicks};
 use sharex_desktop::compose::compose;
 use sharex_desktop::logging::Logger;

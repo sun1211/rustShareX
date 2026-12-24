@@ -1,6 +1,6 @@
 # 0024 · The UI stack exists only while a window is wanted
 
-- **Status:** Accepted for the `host-own` build (behind its feature); eframe stays the default host (plan v7 decision D-15)
+- **Status:** Accepted. The own loop is the only frame loop since 2026-12-24 (decision D-18, card I7-03); eframe is removed
 - **Date:** 2026-12-23
 - **Card:** plan v7 K7-08, K7-09, U7-01…U7-06, I7-01…I7-03 (`docs/plan/v7/PLAN_v7_remaining_resource_targets.md`; v6 design B)
 - **Deciders:** owner (+ agent)
@@ -22,7 +22,7 @@ gate of 41.94 MB, a card target of 40 MB and a goal of 30 MB.
 
 ## Decision
 
-B, behind the cargo feature `host-own`. The stack has four states, reported by the control method `ui.state`:
+B. It was built behind the cargo feature `host-own` and is now the only loop. The stack has four states, reported by the control method `ui.state`:
 `down` (no window, no GPU, no egui context; the tray-only app), `warming` (being built because a window is wanted), `up`
 (built and a window is wanted) and `linger` (the last window closed; the stack stays for 60 s, `SHAREX_UI_LINGER_MS` shortens it
 in tests). The pure machine is `vendor/ui-host-native/src/lifecycle.rs` (`step`), the shell asks `Shell::other_window_wanted`
@@ -43,7 +43,7 @@ Rules the decision brings:
 
 ## Consequences
 
-Measured on `host-own` release builds (empty `HOME`, loaded machine, `docs/plan/v6/rev7/REPORT.md`, K7-09 and U7-04), the build
+Measured on release builds of the own loop (empty `HOME`, loaded machine, `docs/plan/v6/rev7/REPORT.md`, K7-09 and U7-04), the build
 of K7-08 (stack always up) against the build of K7-09 (lifecycle); the eframe default build is measured again in C7-01:
 
 | Metric | K7-08 build, stack always up | K7-09 build, lifecycle |
@@ -56,7 +56,7 @@ of K7-08 (stack always up) against the build of K7-09 (lifecycle); the eframe de
 What is not met: after the first window opens and closes, the footprint is 40.8 MB again (+15 MB over the start), because AppKit
 menu-bar objects and about 4 MB of freed heap stay in the process although the GPU memory, the context and the windows are
 gone (heap diff in the K7-09 report). The e2e case `the_footprint_after_down_returns_near_the_start` records it and is
-`#[ignore]`. Per D-15 the default is not switched and eframe is not removed (I7-03). The lever left is the accessory
-activation policy while Down, a product decision that has not been tried.
+`#[ignore]`. The lever left is the accessory activation policy while Down, a product decision that has not been tried.
 
-The owner's open decision: accept +15 MB after the first window and switch the default, or keep eframe.
+The owner accepted the +15 MB and switched the default on 2026-12-24 (D-18). Visual parity with the eframe baselines was not
+established before the switch.

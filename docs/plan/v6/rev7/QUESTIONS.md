@@ -25,6 +25,7 @@ they are for a later look, never a wait. The owner may override a decision only 
 | D-15 | Design-B parity difference not closed in 2 commits | Fixed fallback: keep `host-own` behind its feature (eframe stays default), record the difference, finish the remaining Phase B cards that do not depend on the default switch, skip I7-03, go to C. | no blocking | K7-08 … I7-03 |
 | D-16 | Linger and pre-warm | Linger **60 s**, pre-warm on hotkey and on second launch (v6 D4). | v6 D4 | K7-09 |
 | D-17 | New crate for the core | `sx-shell-core` holds ShellCore **and** AppCore (v6 D8, assumption A-1). If `cargo xtask layers` refuses AppCore there: AppCore goes into a new crate `sx-app-core` at L3 with the same rules. | no blocking | K7-07 |
+| D-18 | Default frame loop (replaces the fallback of D-15) | Owner, 2026-12-24: "move to host-own now. clean up if needed". `host-own` is the only frame loop: the feature flag, `eframe`, `vendor/eframe` and `xtask e2e --host` are removed. Accepted with it: about +15 MB after the first window (ADR 0024). Visual parity and `ci` on this machine stay NOT VERIFIED. | decided | I7-03 |
 
 ## §B · Review notes (written when a card goes STUCK; plan section 9.2 step 3)
 

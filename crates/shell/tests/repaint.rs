@@ -9,7 +9,7 @@
 
 mod support;
 
-use eframe::egui::{self, Context};
+use egui::{self, Context};
 use std::time::Duration;
 use support::shell_with;
 use sx_kernel::scheduler::FakeClock;

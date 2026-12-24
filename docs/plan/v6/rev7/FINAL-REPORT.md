@@ -137,3 +137,10 @@ A Keychain/`SecurityAgent` dialog from an earlier manual run may still be open o
 Re-reading the plan's list of 32 cards against `TASKS.md`: DONE 9 (P7-01, P7-07, P7-02, P7-03, P7-05, F7-01, F7-04, K7-03, K7-06),
 BLOCKED 2 (P7-06, I7-03), NOT STARTED 1 (U7-03), PARTIAL 20 (P7-04, F7-02, F7-03, K7-01, K7-02, K7-04, K7-05, K7-07, K7-08, K7-09,
 U7-01, U7-02, U7-04, U7-05, U7-06, I7-01, I7-02, C7-01, C7-02, C7-03). 23 of 32 cards are not DONE; the plan is not complete.
+
+## 8. Addendum 2026-12-24: own loop made the default
+
+This replaces the I7-03 row and owner decision 1 above. I7-03 is now PARTIAL (REPORT.md): counts are 9 DONE, 21 PARTIAL, 1 BLOCKED,
+1 NOT STARTED. The owner accepted the other open items for now ("Not need to improve now, I will study and suggest later") and
+deferred Windows and Linux. The plan is still not complete.
+

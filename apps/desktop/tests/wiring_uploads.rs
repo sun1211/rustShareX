@@ -32,8 +32,6 @@
 //! Covers: [F-ED-02] [F-FX-03] [F-UP-05]
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
-use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use serde_json::{Value, json};

@@ -11,9 +11,7 @@
 
 mod support;
 
-use eframe::egui::{
-    Context, Pos2, RawInput, Rect, Ui, Vec2, ViewportEvent, ViewportId, ViewportIdMap, ViewportInfo,
-};
+use egui::{Context, Pos2, RawInput, Rect, Ui, Vec2, ViewportEvent, ViewportId, ViewportIdMap, ViewportInfo};
 use std::cell::RefCell;
 use std::collections::HashSet;
 use support::shell_with;

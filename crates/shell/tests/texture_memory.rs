@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use eframe::egui::Context;
+use egui::Context;
 use sx_kernel::scheduler::SystemClock;
 use sx_shell::Shell;
 

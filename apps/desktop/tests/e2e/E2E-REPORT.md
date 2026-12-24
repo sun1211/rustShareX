@@ -17,8 +17,7 @@ Folder: `apps/desktop/tests/e2e/`. Ported from `$TS` `apps/desktop/e2e/E2E-REPOR
 | `cargo xtask e2e --suite <name>` | One suite file (`capture-kinds` or `capture_kinds`) |
 | `cargo xtask e2e --visual` | Only the `visual_*` suites |
 | `cargo xtask e2e --update-baselines` | Rewrites visual baselines (owner review required) |
-| `cargo xtask e2e --host own --suite <name>` | The same suite on the own frame loop (`host-own`, ADR 0024) with the UI stack kept up (`SHAREX_E2E_UI=always`); the result goes into the section `Own host runs` at the end of this report, not into the eframe rows |
-| `cargo xtask e2e --host own --lifecycle --suite <name>` | The own host with its real UI-stack lifecycle (Down, Warming, Up, Linger); `ui_lifecycle` and `flows_from_down` always run this way |
+| `cargo xtask e2e --lifecycle --suite <name>` | The suite with the real UI-stack lifecycle (Down, Warming, Up, Linger); without the flag the stack is kept up (`SHAREX_E2E_UI=always`). `ui_lifecycle` and `flows_from_down` always run the real one |
 
 `cargo xtask e2e` fills the OS columns and "Last run" of every suite it ran and writes `target/e2e/results.json`.
 A row whose test is not in the report yet is added. Rows of a file nobody has ported say **not ported**. Shared helpers
@@ -216,48 +215,48 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a fullscreen capture saves the exact pixels of the fixture and adds a task | F-CAP-01 FS-05-01 | `capture.fullscreen` via control with the one-display fixture: one PNG in Screenshots with the fixture's exact pixels and the file named in the state (task) | pass | not run | not run | 2026-12-23 |
-| a monitor capture and a second fullscreen each save a file | F-CAP-02 FS-05-02 | `capture.monitor` index 0 then `capture.fullscreen`: two distinct files | pass | not run | not run | 2026-12-23 |
+| a fullscreen capture saves the exact pixels of the fixture and adds a task | F-CAP-01 FS-05-01 | `capture.fullscreen` via control with the one-display fixture: one PNG in Screenshots with the fixture's exact pixels and the file named in the state (task) | pass | not run | not run | 2026-12-24 |
+| a monitor capture and a second fullscreen each save a file | F-CAP-02 FS-05-02 | `capture.monitor` index 0 then `capture.fullscreen`: two distinct files | pass | not run | not run | 2026-12-24 |
 | a real fullscreen capture saves a file or reports the missing permission | F-CAP-01 FS-05-01 | Real macOS capture, no fake: a file is saved (Screen Recording granted) or the permission toast shows. Ignored by default: `cargo test -p sharex-desktop --features e2e --test capture_kinds -- --ignored --nocapture`. Run here: GRANTED, a JPG was saved | not run | not run | not run | 2026-11-27 |
-| the tray capture menu lists the monitors and has every capture row | F-CAP-03 FS-05-04 | `tray.menu` has `1. 320x200`, Window submenu, PrintScreen, Region and Last region rows (windows are the real desktop's) | pass | not run | not run | 2026-12-23 |
+| the tray capture menu lists the monitors and has every capture row | F-CAP-03 FS-05-04 | `tray.menu` has `1. 320x200`, Window submenu, PrintScreen, Region and Last region rows (windows are the real desktop's) | pass | not run | not run | 2026-12-24 |
 
 ## capture-overlay  (Rust: apps/desktop/tests/e2e/capture_overlay.rs · card R5-18 · $TS: apps/desktop/e2e/capture-overlay.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a quick drag saves exactly the dragged rectangle | | | pass | not run | not run | 2026-12-23 |
-| an annotation drawn in the overlay is flattened into the saved file | | | pass | not run | not run | 2026-12-23 |
+| a quick drag saves exactly the dragged rectangle | | | pass | not run | not run | 2026-12-24 |
+| an annotation drawn in the overlay is flattened into the saved file | | | pass | not run | not run | 2026-12-24 |
 | the overlay appears within 150 ms of the request | | | not run | not run | not run | 2026-12-18 |
-| a double click inside the selection confirms it | | | pass | not run | not run | 2026-12-23 |
-| a right click with nothing selected cancels | | | pass | not run | not run | 2026-12-23 |
-| a right press while creating cancels only the creation | | | pass | not run | not run | 2026-12-23 |
-| a tiny drag on a window captures the window | | | pass | not run | not run | 2026-12-23 |
+| a double click inside the selection confirms it | | | pass | not run | not run | 2026-12-24 |
+| a right click with nothing selected cancels | | | pass | not run | not run | 2026-12-24 |
+| a right press while creating cancels only the creation | | | pass | not run | not run | 2026-12-24 |
+| a tiny drag on a window captures the window | | | pass | not run | not run | 2026-12-24 |
 | active monitor mode shows one overlay | | | not run | not run | not run | |
-| adjust mode moves the selection and enter saves it | | | pass | not run | not run | 2026-12-23 |
-| arrow keys warp the cursor | | | pass | not run | not run | 2026-12-23 |
-| ctrl moves the selection while it is created | | | pass | not run | not run | 2026-12-23 |
-| delete and escape clear then cancel | | | pass | not run | not run | 2026-12-23 |
-| dragging a resize node changes the size | | | pass | not run | not run | 2026-12-23 |
-| keys in the first 500 ms are ignored | | | pass | not run | not run | 2026-12-23 |
-| last region repeats the last rectangle | | | pass | not run | not run | 2026-12-23 |
-| last region without a memory opens the overlay | | | pass | not run | not run | 2026-12-23 |
-| shift makes the selection square | | | pass | not run | not run | 2026-12-23 |
-| space captures the whole virtual screen | | | pass | not run | not run | 2026-12-23 |
-| tab selects the region tool and ctrl h toggles the toolbar | | | pass | not run | not run | 2026-12-23 |
-| the crosshair draws lines through the pointer | | | pass | not run | not run | 2026-12-23 |
-| the dim strength darkens the frame | | | pass | not run | not run | 2026-12-23 |
-| the info text expands a custom format | | | pass | not run | not run | 2026-12-23 |
-| the magnifier can be switched off | | | pass | not run | not run | 2026-12-23 |
-| the middle button swaps the tool type | | | pass | not run | not run | 2026-12-23 |
-| the selection label shows the size | | | pass | not run | not run | 2026-12-23 |
-| the smallest window wins and a click captures it | | | pass | not run | not run | 2026-12-23 |
-| the wheel changes the magnifier pixel count | | | pass | not run | not run | 2026-12-23 |
-| tilde captures the display under the pointer | | | pass | not run | not run | 2026-12-23 |
-| with control detection off only the window is found | | | pass | not run | not run | 2026-12-23 |
-| with window detection off nothing is highlighted | | | pass | not run | not run | 2026-12-23 |
-| x1 saves the whole virtual screen | | | pass | not run | not run | 2026-12-23 |
-| x2 saves the clicked display | | | pass | not run | not run | 2026-12-23 |
-| an overlay made for a capture is gone after it | F-RGN-01 PERF-SOAK | The Rust meaning of the `$TS` "overlay is made again after the idle delay": an overlay is created for one request and dropped with it, so none is kept to be refreshed. After Esc, and after a drag that saves, neither display draws an overlay (plan v6 card X3-a, guard of card G2: expected green today) | pass | not run | not run | 2026-12-23 |
+| adjust mode moves the selection and enter saves it | | | pass | not run | not run | 2026-12-24 |
+| arrow keys warp the cursor | | | pass | not run | not run | 2026-12-24 |
+| ctrl moves the selection while it is created | | | pass | not run | not run | 2026-12-24 |
+| delete and escape clear then cancel | | | pass | not run | not run | 2026-12-24 |
+| dragging a resize node changes the size | | | pass | not run | not run | 2026-12-24 |
+| keys in the first 500 ms are ignored | | | pass | not run | not run | 2026-12-24 |
+| last region repeats the last rectangle | | | pass | not run | not run | 2026-12-24 |
+| last region without a memory opens the overlay | | | pass | not run | not run | 2026-12-24 |
+| shift makes the selection square | | | pass | not run | not run | 2026-12-24 |
+| space captures the whole virtual screen | | | pass | not run | not run | 2026-12-24 |
+| tab selects the region tool and ctrl h toggles the toolbar | | | pass | not run | not run | 2026-12-24 |
+| the crosshair draws lines through the pointer | | | pass | not run | not run | 2026-12-24 |
+| the dim strength darkens the frame | | | pass | not run | not run | 2026-12-24 |
+| the info text expands a custom format | | | pass | not run | not run | 2026-12-24 |
+| the magnifier can be switched off | | | pass | not run | not run | 2026-12-24 |
+| the middle button swaps the tool type | | | pass | not run | not run | 2026-12-24 |
+| the selection label shows the size | | | pass | not run | not run | 2026-12-24 |
+| the smallest window wins and a click captures it | | | pass | not run | not run | 2026-12-24 |
+| the wheel changes the magnifier pixel count | | | pass | not run | not run | 2026-12-24 |
+| tilde captures the display under the pointer | | | pass | not run | not run | 2026-12-24 |
+| with control detection off only the window is found | | | pass | not run | not run | 2026-12-24 |
+| with window detection off nothing is highlighted | | | pass | not run | not run | 2026-12-24 |
+| x1 saves the whole virtual screen | | | pass | not run | not run | 2026-12-24 |
+| x2 saves the clicked display | | | pass | not run | not run | 2026-12-24 |
+| an overlay made for a capture is gone after it | F-RGN-01 PERF-SOAK | The Rust meaning of the `$TS` "overlay is made again after the idle delay": an overlay is created for one request and dropped with it, so none is kept to be refreshed. After Esc, and after a drag that saves, neither display draws an overlay (plan v6 card X3-a, guard of card G2: expected green today) | pass | not run | not run | 2026-12-24 |
 
 ## capture-scrolling  (Rust: apps/desktop/tests/e2e/capture_scrolling.rs · card R8-10 · $TS: apps/desktop/e2e/capture-scrolling.test.ts)
 
@@ -473,9 +472,9 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a picture capture shows the image preview surface with its size badge | S-PIPE-02, F-PIPE-23 | `$TS` cov-c-pipeline.test.ts:54. A picture capture with `ShowBeforeUploadWindow` shows the image preview surface (one `s-pipe-preview-image`, no `No preview available`) with the badge `320 × 200`. Was red in C5, fixed since: the before-upload question carried no picture, so the window drew `No preview available` and no badge | pass | not run | not run | 2026-12-23 |
+| a picture capture shows the image preview surface with its size badge | S-PIPE-02, F-PIPE-23 | `$TS` cov-c-pipeline.test.ts:54. A picture capture with `ShowBeforeUploadWindow` shows the image preview surface (one `s-pipe-preview-image`, no `No preview available`) with the badge `320 × 200`. Was red in C5, fixed since: the before-upload question carried no picture, so the window drew `No preview available` and no badge | pass | not run | not run | 2026-12-24 |
 | lists the presets and cancel answers the window and the task ends | S-PIPE-01, FS-14-04 | Ignored: the image effects choice window is not asked by the pipeline yet: B-14 follow-up (effects: B-24) | not run | not run | not run | |
-| the capture tab lists the capture flags and the upload tab lists the upload flags | S-PIPE-01, F-PIPE-02 | The capture tab lists the capture flags (not the upload ones), the upload tab swaps to the upload flags (not the capture ones), each with its own list | pass | not run | not run | 2026-12-23 |
+| the capture tab lists the capture flags and the upload tab lists the upload flags | S-PIPE-01, F-PIPE-02 | The capture tab lists the capture flags (not the upload ones), the upload tab swaps to the upload flags (not the capture ones), each with its own list | pass | not run | not run | 2026-12-24 |
 | without presets the window says so | S-PIPE-01, FS-14-04 | Ignored: the image effects choice window is not asked by the pipeline yet: B-14 follow-up (effects: B-24) | not run | not run | not run | |
 
 ## cov-c-service-cards  (Rust: apps/desktop/tests/e2e/cov_c_service_cards.rs · card R5-21 · $TS: apps/desktop/e2e/cov-c-service-cards.test.ts)
@@ -983,16 +982,16 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| batches load near the end of the grid and all at once when it does not fill the window | F-HIST-11 FS-17-06 | batches: one batch at first, the next near the end of the grid, all when the grid does not fill the window | pass | not run | not run | 2026-12-23 |
-| enter opens a video arrows move the selection and double click opens the viewer | F-HIST-05 F-HIST-11 FS-17-07 | Enter opens a video at once; arrows move the selection; double-click opens the viewer | pass | not run | not run | 2026-12-23 |
-| images only off shows other files that ask first and hide missing drops the missing picture | F-HIST-11 FS-17-06 | settings: images only off shows other files, which ask before opening; hide missing drops the picture | pass | not run | not run | 2026-12-23 |
-| remember search text keeps the search for the next window | F-HIST-10 | remember search text keeps the search for the next window | pass | not run | not run | 2026-12-23 |
-| search with wildcards tag values suggestions favourites and the no match state | F-HIST-04 FS-17-02 FS-17-08 | search with wildcards and tag values, suggestions, favourites and the no-match state | pass | not run | not run | 2026-12-23 |
-| the grid shows pictures and videos newest first counts them and has the toolbar | F-HIST-11 FS-17-06 | the grid shows pictures and videos newest first, counts them in the heading and has the toolbar | pass | not run | not run | 2026-12-23 |
-| the item menu has open image first toggle favorite and no show image preview | F-HIST-05 FS-17-10 | the item menu: Open image first, Toggle favorite, no Show image preview | pass | not run | not run | 2026-12-23 |
-| thumbnail size and header position change the tiles and are stored | F-HIST-11 | settings: thumbnail size and header position change the tiles at once and are stored | pass | not run | not run | 2026-12-23 |
-| tiles have a header on top a play badge a star and a placeholder for a missing file | F-HIST-11 FS-17-06 | tiles: header on top, play badge on videos, star on favourites, placeholder for a missing file | pass | not run | not run | 2026-12-23 |
-| a reopened grid starts at the top | F-HIST-11 FS-17-04 | Not a `$TS` case, derived from the original (a new form per open) and the `$TS` page lifetime: a reopened image history window starts at the top of the grid | pass | not run | not run | 2026-12-23 |
+| batches load near the end of the grid and all at once when it does not fill the window | F-HIST-11 FS-17-06 | batches: one batch at first, the next near the end of the grid, all when the grid does not fill the window | pass | not run | not run | 2026-12-24 |
+| enter opens a video arrows move the selection and double click opens the viewer | F-HIST-05 F-HIST-11 FS-17-07 | Enter opens a video at once; arrows move the selection; double-click opens the viewer | pass | not run | not run | 2026-12-24 |
+| images only off shows other files that ask first and hide missing drops the missing picture | F-HIST-11 FS-17-06 | settings: images only off shows other files, which ask before opening; hide missing drops the picture | pass | not run | not run | 2026-12-24 |
+| remember search text keeps the search for the next window | F-HIST-10 | remember search text keeps the search for the next window | pass | not run | not run | 2026-12-24 |
+| search with wildcards tag values suggestions favourites and the no match state | F-HIST-04 FS-17-02 FS-17-08 | search with wildcards and tag values, suggestions, favourites and the no-match state | pass | not run | not run | 2026-12-24 |
+| the grid shows pictures and videos newest first counts them and has the toolbar | F-HIST-11 FS-17-06 | the grid shows pictures and videos newest first, counts them in the heading and has the toolbar | pass | not run | not run | 2026-12-24 |
+| the item menu has open image first toggle favorite and no show image preview | F-HIST-05 FS-17-10 | the item menu: Open image first, Toggle favorite, no Show image preview | pass | not run | not run | 2026-12-24 |
+| thumbnail size and header position change the tiles and are stored | F-HIST-11 | settings: thumbnail size and header position change the tiles at once and are stored | pass | not run | not run | 2026-12-24 |
+| tiles have a header on top a play badge a star and a placeholder for a missing file | F-HIST-11 FS-17-06 | tiles: header on top, play badge on videos, star on favourites, placeholder for a missing file | pass | not run | not run | 2026-12-24 |
+| a reopened grid starts at the top | F-HIST-11 FS-17-04 | Not a `$TS` case, derived from the original (a new form per open) and the `$TS` page lifetime: a reopened image history window starts at the top of the grid | pass | not run | not run | 2026-12-24 |
 
 ## history-no-os-thumbnails  (Rust: apps/desktop/tests/e2e/history_no_os_thumbnails.rs · card R7-17 · $TS: apps/desktop/e2e/history-no-os-thumbnails.test.ts)
 
@@ -1060,9 +1059,19 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a tray only app holds no ui object | R-02 RC4 | After a silent start with the tray and 5 s of rest, the gauge `live_ui_objects` of `app.counters` (the native windows the shell has created and not released, root window included) is 0, the state Down of design B. **Known FAIL by construction, until card U-19:** today's host creates its root window `Main` at start and keeps it (2026-12-21: `1 UI objects are alive in a tray-only app`); `#[ignore]`d with the reason, run with `-- --ignored --exact a_tray_only_app_holds_no_ui_object` | not run | not run | not run | 2026-12-21 |
-| a silent start leaves the lazy catalogs unparsed | | | pass | not run | not run | 2026-12-23 |
-| a window that needs a lazy catalog parses the pending ones | | | pass | not run | not run | 2026-12-23 |
+| a tray only app holds no ui object | R-02 RC4 | After a silent start with the tray and 5 s of rest, the gauge `live_ui_objects` of `app.counters` (the native windows the shell has created and not released, root window included) is 0, the state Down of design B. **Known FAIL by construction, until card U-19:** today's host creates its root window `Main` at start and keeps it (2026-12-21: `1 UI objects are alive in a tray-only app`); `#[ignore]`d with the reason, run with `-- --ignored --exact a_tray_only_app_holds_no_ui_object` | pass | not run | not run | 2026-12-24 |
+| a silent start leaves the lazy catalogs unparsed | | | pass | not run | not run | 2026-12-24 |
+| a window that needs a lazy catalog parses the pending ones | | | pass | not run | not run | 2026-12-24 |
+| a capture finishes while the ui is down | | | pass | not run | not run | 2026-12-24 |
+| a recording keeps the ui up | | | pass | not run | not run | 2026-12-24 |
+| a region capture from down shows the overlay and returns to down | | | pass | not run | not run | 2026-12-24 |
+| a window content is built once per up and dropped at down | | | pass | not run | not run | 2026-12-24 |
+| fifty open close cycles grow at most 2 mb | | | fail | not run | not run | 2026-12-24 |
+| open then close ends in down after the linger | | | pass | not run | not run | 2026-12-24 |
+| quit while warming exits cleanly | | | pass | not run | not run | 2026-12-24 |
+| reopening in linger costs no gpu creation | | | pass | not run | not run | 2026-12-24 |
+| ten cycles with a 4k editor open each time | | | pass | not run | not run | 2026-12-24 |
+| the footprint after down returns near the start | | | not run | not run | not run | |
 
 ## image-effects-operations  (Rust: apps/desktop/tests/e2e/image_effects_operations.rs · card R6-07 · $TS: apps/desktop/e2e/image-effects-operations.test.ts)
 
@@ -1188,12 +1197,12 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| an http error from the server is shown with its status | | | pass | not run | not run | 2026-12-23 |
-| download shows progress with the button disabled then the refusal reason | | | pass | not run | not run | 2026-12-23 |
-| manage languages lists every pack with its code size and state and the licence | | | pass | not run | not run | 2026-12-23 |
-| remove deletes the pack from the tessdata folder and brings download back | | | pass | not run | not run | 2026-12-23 |
-| the first ocr in a language the engine does not read downloads its pack and a corrupt pack is refused | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | OCR started in Hebrew (`he`): the `heb` pack request reaches the mock host, the reason is "The downloaded Hebrew language pack is corrupted and was discarded." and nothing is kept. Changed 2026-12-13: on macOS Vision reads English with no pack (ADR 0014, D5 `833be03d`), so the English first run no longer fails; the four manager cases now wait for the OCR window's Manage languages button instead of that error. Red check: with every language treated as needing no pack the case failed; with Remove deleting nothing the Remove case failed | pass | not run | not run | 2026-12-23 |
-| the ocr windows switch survives a restart | F-T-01 S-TOOL-10 S-SET-01 | fresh install: Single line is off; turned on it is saved as `DefaultTaskSettings.CaptureSettings.OCROptions.SingleLine` in `ApplicationConfig.json`; a second launch over that file shows it on | pass | pass | not run | 2026-12-23 |
+| an http error from the server is shown with its status | | | pass | not run | not run | 2026-12-24 |
+| download shows progress with the button disabled then the refusal reason | | | pass | not run | not run | 2026-12-24 |
+| manage languages lists every pack with its code size and state and the licence | | | pass | not run | not run | 2026-12-24 |
+| remove deletes the pack from the tessdata folder and brings download back | | | pass | not run | not run | 2026-12-24 |
+| the first ocr in a language the engine does not read downloads its pack and a corrupt pack is refused | F-T-01, FS-15-01, S-TOOL-10, S-NEW-09 | OCR started in Hebrew (`he`): the `heb` pack request reaches the mock host, the reason is "The downloaded Hebrew language pack is corrupted and was discarded." and nothing is kept. Changed 2026-12-13: on macOS Vision reads English with no pack (ADR 0014, D5 `833be03d`), so the English first run no longer fails; the four manager cases now wait for the OCR window's Manage languages button instead of that error. Red check: with every language treated as needing no pack the case failed; with Remove deleting nothing the Remove case failed | pass | not run | not run | 2026-12-24 |
+| the ocr windows switch survives a restart | F-T-01 S-TOOL-10 S-SET-01 | fresh install: Single line is off; turned on it is saved as `DefaultTaskSettings.CaptureSettings.OCROptions.SingleLine` in `ApplicationConfig.json`; a second launch over that file shows it on | pass | pass | not run | 2026-12-24 |
 
 ## onboarding  (Rust: apps/desktop/tests/e2e/onboarding.rs · card R5-16 · $TS: apps/desktop/e2e/onboarding.test.ts)
 
@@ -1253,90 +1262,90 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a custom path is used when it is missing the secondary path takes over | F-PIPE-28, FS-06-06 | Custom path missing: the pipeline saves under the secondary path (B-16: the pipeline reads the folder from the application settings) | pass | not run | not run | 2026-12-23 |
-| a png above the limit is saved as jpeg one below it stays png | F-PIPE-27, FS-06-03 | auto JPEG over the size limit: a PNG above the limit is saved as JPEG, one below it stays PNG | pass | not run | not run | 2026-12-23 |
-| copies the folder of the saved file as text | F-PIPE-18, FS-06-01 | CopyFolderPathToClipboard copies the folder of the saved file as text | pass | not run | not run | 2026-12-23 |
-| copies the saved files full path as text | F-PIPE-17, FS-06-01 | CopyFilePathToClipboard copies the saved file's full path as text | pass | not run | not run | 2026-12-23 |
+| a custom path is used when it is missing the secondary path takes over | F-PIPE-28, FS-06-06 | Custom path missing: the pipeline saves under the secondary path (B-16: the pipeline reads the folder from the application settings) | pass | not run | not run | 2026-12-24 |
+| a png above the limit is saved as jpeg one below it stays png | F-PIPE-27, FS-06-03 | auto JPEG over the size limit: a PNG above the limit is saved as JPEG, one below it stays PNG | pass | not run | not run | 2026-12-24 |
+| copies the folder of the saved file as text | F-PIPE-18, FS-06-01 | CopyFolderPathToClipboard copies the folder of the saved file as text | pass | not run | not run | 2026-12-24 |
+| copies the saved files full path as text | F-PIPE-17, FS-06-01 | CopyFilePathToClipboard copies the saved file's full path as text | pass | not run | not run | 2026-12-24 |
 | h reads the chosen zone when use custom time zone is on and the local clock when it is off | F-PIPE-31, FS-06-11 | Ignored: the pipeline name pattern has no UseCustomTimeZone setting yet (the settings page only stores it) | not run | not run | not run | |
-| jpeg gif bmp and png are written with their own signature and extension | F-PIPE-26, FS-06-11 | encoding by image format: JPEG, GIF, BMP and PNG are written with their own signature and extension | pass | not run | not run | 2026-12-23 |
-| opens a pin window with the captured picture | F-PIPE-10, FS-06-01 | Ignored: the pin window is built by B-27 (pin to screen) | pass | not run | not run | 2026-12-23 |
+| jpeg gif bmp and png are written with their own signature and extension | F-PIPE-26, FS-06-11 | encoding by image format: JPEG, GIF, BMP and PNG are written with their own signature and extension | pass | not run | not run | 2026-12-24 |
+| opens a pin window with the captured picture | F-PIPE-10, FS-06-01 | Ignored: the pin window is built by B-27 (pin to screen) | pass | not run | not run | 2026-12-24 |
 | opens the ocr window for the capture | F-PIPE-22, FS-06-01 | Ignored: the OCR window is built by B-30 (tool windows) | not run | not run | not run | |
 | opens the qr code window scanning the saved picture | F-PIPE-21, FS-06-01 | Ignored: the QR code window is built by B-30 (tool windows) | not run | not run | not run | |
-| overwrite reuses the name unique name appends a number cancel skips the save but the task finishes | FS-06-04 | file exists: Overwrite reuses the name, UniqueName appends a number, Cancel skips the save but the task finishes | pass | not run | not run | 2026-12-23 |
-| puts the captured picture on the clipboard | F-PIPE-09, FS-06-01 | CopyImageToClipboard puts the captured picture on the clipboard | pass | not run | not run | 2026-12-23 |
-| puts the saved file not its pixels on the clipboard as a file reference | F-PIPE-16, FS-06-01 | CopyFileToClipboard puts the saved file (not its pixels) on the clipboard as a file reference | pass | not run | not run | 2026-12-23 |
-| reveals the saved file in the file manager | F-PIPE-19, FS-06-01 | ShowInExplorer reveals the saved file in the file manager | pass | not run | not run | 2026-12-23 |
+| overwrite reuses the name unique name appends a number cancel skips the save but the task finishes | FS-06-04 | file exists: Overwrite reuses the name, UniqueName appends a number, Cancel skips the save but the task finishes | pass | not run | not run | 2026-12-24 |
+| puts the captured picture on the clipboard | F-PIPE-09, FS-06-01 | CopyImageToClipboard puts the captured picture on the clipboard | pass | not run | not run | 2026-12-24 |
+| puts the saved file not its pixels on the clipboard as a file reference | F-PIPE-16, FS-06-01 | CopyFileToClipboard puts the saved file (not its pixels) on the clipboard as a file reference | pass | not run | not run | 2026-12-24 |
+| reveals the saved file in the file manager | F-PIPE-19, FS-06-01 | ShowInExplorer reveals the saved file in the file manager | pass | not run | not run | 2026-12-24 |
 | runs an active external program on the saved file | F-PIPE-15, FS-06-01 | Ignored: the tasks file job does not call `actions::run::run_all` yet, so PerformActions runs nothing (not B-17: the list editor is in settings-task-hotkey) | not run | not run | not run | |
 | saves the capture and opens the analyze image window | F-PIPE-20, FS-06-01 | Ignored: the Analyze image window is built by B-30 (tool windows) | not run | not run | not run | |
-| the sub folder pattern names the folder under the screenshots root | F-PIPE-28, FS-06-06 | `daily-%y` names the folder under the screenshots root (B-16) | pass | not run | not run | 2026-12-23 |
-| the thumbnail is a jpeg file | F-PIPE-30, FS-06-01 | thumbnails are JPEG 90: the thumbnail is a JPEG file | pass | not run | not run | 2026-12-23 |
-| with auto quality the jpeg quality is searched to fit the limit | F-PIPE-27, FS-06-03 | with auto quality the JPEG quality is searched to fit the limit | pass | not run | not run | 2026-12-23 |
-| with thumbnail check size a picture smaller than the thumbnail is not thumbnailed | F-PIPE-14, FS-06-01 | with ThumbnailCheckSize a picture smaller than the thumbnail is not thumbnailed | pass | not run | not run | 2026-12-23 |
-| writes a thumbnail next to the picture as a jpeg with the suffix on the name | F-PIPE-14, FS-06-01 | SaveThumbnailImageToFile writes a thumbnail next to the picture as a JPEG with the suffix on the name | pass | not run | not run | 2026-12-23 |
-| writes the capture to the screenshots folder under the name pattern | F-PIPE-03, F-PIPE-12, FS-06-01 | SaveImageToFile writes the capture to the screenshots folder under the name pattern | pass | not run | not run | 2026-12-23 |
+| the sub folder pattern names the folder under the screenshots root | F-PIPE-28, FS-06-06 | `daily-%y` names the folder under the screenshots root (B-16) | pass | not run | not run | 2026-12-24 |
+| the thumbnail is a jpeg file | F-PIPE-30, FS-06-01 | thumbnails are JPEG 90: the thumbnail is a JPEG file | pass | not run | not run | 2026-12-24 |
+| with auto quality the jpeg quality is searched to fit the limit | F-PIPE-27, FS-06-03 | with auto quality the JPEG quality is searched to fit the limit | pass | not run | not run | 2026-12-24 |
+| with thumbnail check size a picture smaller than the thumbnail is not thumbnailed | F-PIPE-14, FS-06-01 | with ThumbnailCheckSize a picture smaller than the thumbnail is not thumbnailed | pass | not run | not run | 2026-12-24 |
+| writes a thumbnail next to the picture as a jpeg with the suffix on the name | F-PIPE-14, FS-06-01 | SaveThumbnailImageToFile writes a thumbnail next to the picture as a JPEG with the suffix on the name | pass | not run | not run | 2026-12-24 |
+| writes the capture to the screenshots folder under the name pattern | F-PIPE-03, F-PIPE-12, FS-06-01 | SaveImageToFile writes the capture to the screenshots folder under the name pattern | pass | not run | not run | 2026-12-24 |
 | writes the picture to the path chosen in the save dialog cancelling writes nothing | F-PIPE-13, FS-06-01 | Ignored: the dialogs fake cannot be answered over the control channel yet: B-14 follow-up (platform.fake.dialogs) | not run | not run | not run | |
-| a workflow with its own image format saves in that format and the default run does not | F-PIPE-26, FS-06-11 | a PrintScreen job whose workflow owns its image settings (JPEG) saves a .jpg with the JPEG signature, and an ordinary run saves a .png (ADR 0023) | pass | not run | not run | 2026-12-23 |
-| a workflow with its own screenshots folder saves there and the default run does not | F-PIPE-28, FS-06-06 | a PrintScreen job whose workflow overrides the screenshots folder saves its PNG into that folder (the whole folder, not below the root); an ordinary run saves under the screenshots root and leaves the workflow's folder uncreated (`TaskHelpers.GetScreenshotsFolder`) | pass | not run | not run | 2026-12-23 |
-| the image format set in the settings document decides the saved file | F-PIPE-26 | JPEG then GIF chosen through settings.set are saved with their own extension and signature | pass | not run | not run | 2026-12-23 |
-| a relative screenshots folder starts at the application folder | | | pass | not run | not run | 2026-12-23 |
-| a screenshots folder with a variable is expanded to the documents folder | | | pass | not run | not run | 2026-12-23 |
-| a custom path with a variable is expanded and used when its folder exists | | | pass | not run | not run | 2026-12-23 |
-| a workflow folder with a variable is expanded before the capture is saved | | | pass | not run | not run | 2026-12-23 |
+| a workflow with its own image format saves in that format and the default run does not | F-PIPE-26, FS-06-11 | a PrintScreen job whose workflow owns its image settings (JPEG) saves a .jpg with the JPEG signature, and an ordinary run saves a .png (ADR 0023) | pass | not run | not run | 2026-12-24 |
+| a workflow with its own screenshots folder saves there and the default run does not | F-PIPE-28, FS-06-06 | a PrintScreen job whose workflow overrides the screenshots folder saves its PNG into that folder (the whole folder, not below the root); an ordinary run saves under the screenshots root and leaves the workflow's folder uncreated (`TaskHelpers.GetScreenshotsFolder`) | pass | not run | not run | 2026-12-24 |
+| the image format set in the settings document decides the saved file | F-PIPE-26 | JPEG then GIF chosen through settings.set are saved with their own extension and signature | pass | not run | not run | 2026-12-24 |
+| a relative screenshots folder starts at the application folder | | | pass | not run | not run | 2026-12-24 |
+| a screenshots folder with a variable is expanded to the documents folder | | | pass | not run | not run | 2026-12-24 |
+| a custom path with a variable is expanded and used when its folder exists | | | pass | not run | not run | 2026-12-24 |
+| a workflow folder with a variable is expanded before the capture is saved | | | pass | not run | not run | 2026-12-24 |
 
 ## pipeline-dialogs  (Rust: apps/desktop/tests/e2e/pipeline_dialogs.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-dialogs.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a capture asks before uploading prompt checked current host picture with size | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | `$TS` :179. A capture with `ShowBeforeUploadWindow` asks first: the window is titled `ShareX - Before upload`, names the file and the current host, the current host's radio is checked, the picture shows with its size badge, and Upload sends it. Was red in C5, fixed since: the title was the kind id `before-upload`, the prompt text was not drawn, the preview read `No preview available` with no badge, and Upload lay below the 560 px window so a click could not land and nothing was uploaded | pass | not run | not run | 2026-12-23 |
-| a file above the threshold asks first cancel uploads nothing | S-PIPE-05, F-UP-20, FS-08-05 | `$TS` :409. A file above `ShowLargeFileSizeWarning` asks first; Cancel uploads nothing. Was red in C5, fixed since: the question was never asked, because `show_large_file_size_warning` was set by no document path or command | pass | not run | not run | 2026-12-23 |
-| a file upload asks too a non picture shows its name instead of a preview enter uploads | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | `$TS` :204. A file upload asks too; a non-picture shows its name instead of a preview; Enter uploads. Was red in C5, fixed since: a `FileUpload` did not open the window with the document's `AfterCaptureJob` flag (only `tasks.configure_pipeline` `afterCapture` opened it) | pass | not run | not run | 2026-12-23 |
-| an image url lists the image formats and the user s custom formats a non image url lists o | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11, FS-16-06 | `$TS` :277. An image URL lists the image formats and the user's custom formats; a non-image URL lists only the link formats. Was red in C5, fixed since: `ClipboardContentFormats` never became Custom rows (the custom row read empty) | pass | not run | not run | 2026-12-23 |
-| cancel skips the upload and keeps the file the task ends without a url | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | `$TS` :194. Cancel skips the upload, keeps the file, and the task ends without a URL. Was red in C5, fixed since: `s-pipe-before-cancel` lay below the 560 px window, so the click could not land and the task stayed running | pass | not run | not run | 2026-12-23 |
-| changed ticks apply to this run only the next capture shows the settings again | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c02/c07/r1: changed ticks apply to this run only (copy instead of save); the next capture shows the settings again | pass | not run | not run | 2026-12-23 |
-| close and esc close the window with the completion toast off the window does not open fs 0 | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | `$TS` :326. Close and Esc close the window; with the completion toast off the window does not open (FS-07-07). Was red in C5, fixed since: `s-pipe-afterupload-close` lay below the 420 px window so the click could not land, and Esc of a second upload's window left it open because `AfterUploadWindow` kept one `dismissed` id. The FS-07-07 step (toast off, no window) is only judged once Esc closed the window, and the test judges it now | pass | not run | not run | 2026-12-23 |
-| copy is enabled for a picture and copies it instead of saving | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c06: Copy is enabled for a picture, named Copy image, and copies it instead of saving (the tooltip is not in the tree: not verified) | pass | not run | not run | 2026-12-23 |
-| don t show this message again continue uploads and turns the warning off threshold 0 saved | S-PIPE-05, F-UP-20, FS-08-05 | `$TS` :425. `Don't show this message again` + Continue uploads and saves the threshold 0. Was red in C5, fixed since: the large-file question was never asked (same cause as `a file above the threshold asks first`) | pass | not run | not run | 2026-12-23 |
-| don t show this message again upload sends every file and turns the warning off saved | S-PIPE-06, F-UP-03, FS-08-01 | `$TS` :482. `Don't show this message again` + Upload sends every file and saves the warning off. Was red in C5, fixed since: the multi-file question was never asked (same cause as `more than 10 files ask first`) | pass | not run | not run | 2026-12-23 |
-| enter continues esc cancels | S-PIPE-05, F-UP-20, FS-08-05 | `$TS` :441. a1: Enter continues, Esc cancels the large-file question. Was red in C5, fixed since: the large-file question was never asked (same cause as `a file above the threshold asks first`) | pass | not run | not run | 2026-12-23 |
-| enter uses the new name esc cancels the save | S-PIPE-04, F-PIPE-29, FS-06-10 | k01: Enter uses the new name; Esc cancels the save | pass | not run | not run | 2026-12-23 |
-| esc cancels enter uploads | S-PIPE-06, F-UP-03, FS-08-01 | `$TS` :495. a1: Esc cancels, Enter uploads the multi-file question. Was red in C5, fixed since: the multi-file question was never asked (same cause as `more than 10 files ask first`) | pass | not run | not run | 2026-12-23 |
-| esc cancels the radios form one named group | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | `$TS` :219. a1: Esc cancels the question (nothing is uploaded, the task leaves the window) and the destination radios form one group named Destination. Passes. Red proofs: expected 2 groups fails; the native window title, minimum size and always-on-top are NOT VERIFIED (no hook reads them) | pass | not run | not run | 2026-12-23 |
-| every control has a role and a name tab moves through them | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | a1: Continue and Cancel are buttons, the flags are check boxes, the name is a text input named File name; Tab puts the focus on a control of the window | pass | not run | not run | 2026-12-23 |
-| fixed topmost window header existing path name field and the four cards with their files | S-PIPE-04, F-PIPE-29, FS-06-10 | o1/w1/c01/c02/c03/c04: fixed topmost window; header, existing path, name field and the four cards with their files | pass | not run | not run | 2026-12-23 |
-| more than 10 files ask first cancel uploads none | S-PIPE-06, F-UP-03, FS-08-01 | `$TS` :467. More than 10 files ask first; Cancel uploads none. Was red in C5, fixed since: no producer of the multi-file question existed (only `upload.large_file`) | pass | not run | not run | 2026-12-23 |
-| opens after a successful upload title names the file not topmost minimum 760 460 header sh | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | `$TS` :240. After a successful upload the window opens; the title names the file, not topmost, content at least 760 × 460, the header shows the URL. Was red in C5, fixed since: the title was the kind id `after-upload` and the window was 560 × 420. Not topmost, resizable and the minimum size are NOT VERIFIED (no hook reads them) | pass | not run | not run | 2026-12-23 |
+| a capture asks before uploading prompt checked current host picture with size | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | `$TS` :179. A capture with `ShowBeforeUploadWindow` asks first: the window is titled `ShareX - Before upload`, names the file and the current host, the current host's radio is checked, the picture shows with its size badge, and Upload sends it. Was red in C5, fixed since: the title was the kind id `before-upload`, the prompt text was not drawn, the preview read `No preview available` with no badge, and Upload lay below the 560 px window so a click could not land and nothing was uploaded | pass | not run | not run | 2026-12-24 |
+| a file above the threshold asks first cancel uploads nothing | S-PIPE-05, F-UP-20, FS-08-05 | `$TS` :409. A file above `ShowLargeFileSizeWarning` asks first; Cancel uploads nothing. Was red in C5, fixed since: the question was never asked, because `show_large_file_size_warning` was set by no document path or command | pass | not run | not run | 2026-12-24 |
+| a file upload asks too a non picture shows its name instead of a preview enter uploads | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | `$TS` :204. A file upload asks too; a non-picture shows its name instead of a preview; Enter uploads. Was red in C5, fixed since: a `FileUpload` did not open the window with the document's `AfterCaptureJob` flag (only `tasks.configure_pipeline` `afterCapture` opened it) | pass | not run | not run | 2026-12-24 |
+| an image url lists the image formats and the user s custom formats a non image url lists o | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11, FS-16-06 | `$TS` :277. An image URL lists the image formats and the user's custom formats; a non-image URL lists only the link formats. Was red in C5, fixed since: `ClipboardContentFormats` never became Custom rows (the custom row read empty) | pass | not run | not run | 2026-12-24 |
+| cancel skips the upload and keeps the file the task ends without a url | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | `$TS` :194. Cancel skips the upload, keeps the file, and the task ends without a URL. Was red in C5, fixed since: `s-pipe-before-cancel` lay below the 560 px window, so the click could not land and the task stayed running | pass | not run | not run | 2026-12-24 |
+| changed ticks apply to this run only the next capture shows the settings again | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c02/c07/r1: changed ticks apply to this run only (copy instead of save); the next capture shows the settings again | pass | not run | not run | 2026-12-24 |
+| close and esc close the window with the completion toast off the window does not open fs 0 | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | `$TS` :326. Close and Esc close the window; with the completion toast off the window does not open (FS-07-07). Was red in C5, fixed since: `s-pipe-afterupload-close` lay below the 420 px window so the click could not land, and Esc of a second upload's window left it open because `AfterUploadWindow` kept one `dismissed` id. The FS-07-07 step (toast off, no window) is only judged once Esc closed the window, and the test judges it now | pass | not run | not run | 2026-12-24 |
+| copy is enabled for a picture and copies it instead of saving | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c06: Copy is enabled for a picture, named Copy image, and copies it instead of saving (the tooltip is not in the tree: not verified) | pass | not run | not run | 2026-12-24 |
+| don t show this message again continue uploads and turns the warning off threshold 0 saved | S-PIPE-05, F-UP-20, FS-08-05 | `$TS` :425. `Don't show this message again` + Continue uploads and saves the threshold 0. Was red in C5, fixed since: the large-file question was never asked (same cause as `a file above the threshold asks first`) | pass | not run | not run | 2026-12-24 |
+| don t show this message again upload sends every file and turns the warning off saved | S-PIPE-06, F-UP-03, FS-08-01 | `$TS` :482. `Don't show this message again` + Upload sends every file and saves the warning off. Was red in C5, fixed since: the multi-file question was never asked (same cause as `more than 10 files ask first`) | pass | not run | not run | 2026-12-24 |
+| enter continues esc cancels | S-PIPE-05, F-UP-20, FS-08-05 | `$TS` :441. a1: Enter continues, Esc cancels the large-file question. Was red in C5, fixed since: the large-file question was never asked (same cause as `a file above the threshold asks first`) | pass | not run | not run | 2026-12-24 |
+| enter uses the new name esc cancels the save | S-PIPE-04, F-PIPE-29, FS-06-10 | k01: Enter uses the new name; Esc cancels the save | pass | not run | not run | 2026-12-24 |
+| esc cancels enter uploads | S-PIPE-06, F-UP-03, FS-08-01 | `$TS` :495. a1: Esc cancels, Enter uploads the multi-file question. Was red in C5, fixed since: the multi-file question was never asked (same cause as `more than 10 files ask first`) | pass | not run | not run | 2026-12-24 |
+| esc cancels the radios form one named group | S-PIPE-02, F-PIPE-23, F-UP-21, FS-08-05, FS-08-11 | `$TS` :219. a1: Esc cancels the question (nothing is uploaded, the task leaves the window) and the destination radios form one group named Destination. Passes. Red proofs: expected 2 groups fails; the native window title, minimum size and always-on-top are NOT VERIFIED (no hook reads them) | pass | not run | not run | 2026-12-24 |
+| every control has a role and a name tab moves through them | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | a1: Continue and Cancel are buttons, the flags are check boxes, the name is a text input named File name; Tab puts the focus on a control of the window | pass | not run | not run | 2026-12-24 |
+| fixed topmost window header existing path name field and the four cards with their files | S-PIPE-04, F-PIPE-29, FS-06-10 | o1/w1/c01/c02/c03/c04: fixed topmost window; header, existing path, name field and the four cards with their files | pass | not run | not run | 2026-12-24 |
+| more than 10 files ask first cancel uploads none | S-PIPE-06, F-UP-03, FS-08-01 | `$TS` :467. More than 10 files ask first; Cancel uploads none. Was red in C5, fixed since: no producer of the multi-file question existed (only `upload.large_file`) | pass | not run | not run | 2026-12-24 |
+| opens after a successful upload title names the file not topmost minimum 760 460 header sh | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | `$TS` :240. After a successful upload the window opens; the title names the file, not topmost, content at least 760 × 460, the header shows the URL. Was red in C5, fixed since: the title was the kind id `after-upload` and the window was 560 × 420. Not topmost, resizable and the minimum size are NOT VERIFIED (no hook reads them) | pass | not run | not run | 2026-12-24 |
 | opens from the pipeline titled topmost and resizable with the minimum size | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | Ignored: the window opens from the pipeline now (plan B1); this case reads the native window title, minimum size, always-on-top and resizable state, which no control hook reads and the shell does not set per window kind | not run | not run | not run | |
-| the actions open the link the file and its folder copy image copies the picture the previe | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | `$TS` :298. The actions open the link, the file and its folder; Copy image copies the picture; the preview has its size badge. Was red in C5, fixed since: Open folder and Close lay below the 420 px window, so only two shell requests were seen, and the preview had no size badge (width and height were None) | pass | not run | not run | 2026-12-23 |
-| the destinations tab offers the configured hosts as radios the custom uploader by name the | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | R-04: the Destinations tab lists the hosts as radios (the custom uploader as "Custom [Mock host]" selected as the saved default, Imgur not selected); the list equals the before-upload window's; choosing Imgur and Continue sends this run's upload to `api.imgur.com` and none to the custom host; the next capture offers the custom host selected again and Continue uploads there | pass | not run | not run | 2026-12-23 |
-| the format rows follow the original order double click enter and cmd c copy the selected r | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | `$TS` :254. The format rows follow the original order; double-click, Enter and Cmd+C copy the selected row. Was red in C5, fixed since: the three Linked rows (forum, HTML, wiki) were left out without a thumbnail URL, while the original lists them. Cmd+C is NOT VERIFIED (`ui.key` injects key events only, no copy event), the `Copy selected format` button stands in | pass | not run | not run | 2026-12-23 |
-| the name field is pre filled without extension enter continues with the new name esc cance | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c05/k01: the name field is pre-filled without extension; Enter continues with the new name; Esc cancels | pass | not run | not run | 2026-12-23 |
-| the preview shows the capture with its size badge its context menu copies the picture | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c08: the preview shows the capture with its 320 × 200 badge; its context menu copies the picture to the clipboard | pass | not run | not run | 2026-12-23 |
-| three tabs the lists hold the flags of this run without the two that open windows | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c01/c02/c04: three tabs, After capture selected first; the lists hold the flags of this run without the two that open windows; the upload tab holds the after-upload ticks | pass | not run | not run | 2026-12-23 |
-| the after upload window closes by itself after a minute when the task asks | S-PIPE-03 F-TASK-27 | `$TS` `upload-windows.test.tsx`: with AutoCloseAfterUploadForm on the window closes 60 s after it opened (Original `_closeTimer`) | pass | not run | not run | 2026-12-23 |
-| the after upload window stays open past a minute when the task does not ask | S-PIPE-03 F-TASK-27 | `$TS` `upload-windows.test.tsx`: with AutoCloseAfterUploadForm off (the default) the window is still open after a minute | pass | not run | not run | 2026-12-23 |
+| the actions open the link the file and its folder copy image copies the picture the previe | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | `$TS` :298. The actions open the link, the file and its folder; Copy image copies the picture; the preview has its size badge. Was red in C5, fixed since: Open folder and Close lay below the 420 px window, so only two shell requests were seen, and the preview had no size badge (width and height were None) | pass | not run | not run | 2026-12-24 |
+| the destinations tab offers the configured hosts as radios the custom uploader by name the | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | R-04: the Destinations tab lists the hosts as radios (the custom uploader as "Custom [Mock host]" selected as the saved default, Imgur not selected); the list equals the before-upload window's; choosing Imgur and Continue sends this run's upload to `api.imgur.com` and none to the custom host; the next capture offers the custom host selected again and Continue uploads there | pass | not run | not run | 2026-12-24 |
+| the format rows follow the original order double click enter and cmd c copy the selected r | S-PIPE-03, F-UP-31, F-TASK-30, FS-07-07, FS-08-11 | `$TS` :254. The format rows follow the original order; double-click, Enter and Cmd+C copy the selected row. Was red in C5, fixed since: the three Linked rows (forum, HTML, wiki) were left out without a thumbnail URL, while the original lists them. Cmd+C is NOT VERIFIED (`ui.key` injects key events only, no copy event), the `Copy selected format` button stands in | pass | not run | not run | 2026-12-24 |
+| the name field is pre filled without extension enter continues with the new name esc cance | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c05/k01: the name field is pre-filled without extension; Enter continues with the new name; Esc cancels | pass | not run | not run | 2026-12-24 |
+| the preview shows the capture with its size badge its context menu copies the picture | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c08: the preview shows the capture with its 320 × 200 badge; its context menu copies the picture to the clipboard | pass | not run | not run | 2026-12-24 |
+| three tabs the lists hold the flags of this run without the two that open windows | S-PIPE-01, F-PIPE-02, F-PIPE-05, FS-06-09 | c01/c02/c04: three tabs, After capture selected first; the lists hold the flags of this run without the two that open windows; the upload tab holds the after-upload ticks | pass | not run | not run | 2026-12-24 |
+| the after upload window closes by itself after a minute when the task asks | S-PIPE-03 F-TASK-27 | `$TS` `upload-windows.test.tsx`: with AutoCloseAfterUploadForm on the window closes 60 s after it opened (Original `_closeTimer`) | pass | not run | not run | 2026-12-24 |
+| the after upload window stays open past a minute when the task does not ask | S-PIPE-03 F-TASK-27 | `$TS` `upload-windows.test.tsx`: with AutoCloseAfterUploadForm off (the default) the window is still open after a minute | pass | not run | not run | 2026-12-24 |
 
 ## pipeline-windows  (Rust: apps/desktop/tests/e2e/pipeline_windows.rs · card R5-12 · $TS: none, Rust-only cases for the toast window and the pipeline dialogs)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| no pipeline dialog is open while no task waits | S-SHELL-12, F-PIPE-01, S-PIPE-01, S-PIPE-04 | An idle app has no dialog open and settles | pass | not run | not run | 2026-12-23 |
+| no pipeline dialog is open while no task waits | S-SHELL-12, F-PIPE-01, S-PIPE-01, S-PIPE-04 | An idle app has no dialog open and settles | pass | not run | not run | 2026-12-24 |
 | the toast window shows the title and the text of the notification | S-SHELL-08 | Ignored: the bridge records one tree for all immediate viewports | not run | not run | not run | |
-| a waiting quick task question opens the menu and continue answers it | S-SHELL-12, F-PIPE-01, FS-06-09 | A capture whose flags name the menu opens it with Continue, the presets and Cancel; nothing runs while it is open; Continue answers it and the configured flags run | pass | not run | not run | 2026-12-23 |
-| a notification opens the toast window which waits without frames until it closes | F-TASK-10, S-SHELL-08, S-COM-10 | `notifications.show` opens the toast viewport; while it only counts down it draws no frame, so the app settles (plan v6 card C2 (3): before, it asked for a frame every 16 ms); closing it keeps the app settled | pass | not run | not run | 2026-12-23 |
+| a waiting quick task question opens the menu and continue answers it | S-SHELL-12, F-PIPE-01, FS-06-09 | A capture whose flags name the menu opens it with Continue, the presets and Cancel; nothing runs while it is open; Continue answers it and the configured flags run | pass | not run | not run | 2026-12-24 |
+| a notification opens the toast window which waits without frames until it closes | F-TASK-10, S-SHELL-08, S-COM-10 | `notifications.show` opens the toast viewport; while it only counts down it draws no frame, so the app settles (plan v6 card C2 (3): before, it asked for a frame every 16 ms); closing it keeps the app settled | pass | not run | not run | 2026-12-24 |
 
 ## pipeline-flows  (Rust: apps/desktop/tests/e2e/pipeline_flows.rs · card R5-19 · $TS: apps/desktop/e2e/pipeline-flows.test.ts)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| every file below the folder is uploaded on its own without a zip | F-UP-02, FS-08-08 | `$TS` :139. Every file below a folder is uploaded on its own, without a zip. Was red in C5, fixed since: `FileUpload` on a folder did not walk it (the path went as one file; `FolderUpload` walks), 0 uploads, expected a.txt, b.txt, c.txt | pass | not run | not run | 2026-12-23 |
-| every upload entry refuses with the message and nothing reaches the host | F-UP-39, F-UP-40, FS-08-12 | `$TS` :194. With `DisableUpload` every upload entry refuses with the message and nothing reaches the host. Was red in C5, fixed since: the document's `DisableUpload` was not followed (only `tasks.configure_upload` set it), so 3 uploads reached the host, expected 0 | pass | not run | not run | 2026-12-23 |
-| file upload use name pattern renames the upload process images during file upload runs the image pipeline | F-UP-06, FS-08-09 | `$TS` :153. `FileUploadUseNamePattern` renames the upload; `ProcessImagesDuringFileUpload` runs the image pipeline. Was red in C5, fixed since: `ProcessImagesDuringFileUpload` was read by no production code (it existed only in the config schema and workflow defs), so the picture was not saved as a capture first (saved: none, expected `shot.png`) | pass | not run | not run | 2026-12-23 |
-| never more uploads at once than upload limit the next starts as one ends | F-TASK-02, F-TASK-03, FS-07-01 | `$TS` :97. Never more uploads at once than `UploadLimit`; the next starts as one ends. Was red in C5, fixed since: the document's `UploadLimit` was not followed (only `tasks.configure_upload` set it): 4 uploads ran at once, expected 1 | pass | not run | not run | 2026-12-23 |
-| off the clipboard picture is only uploaded on it runs the after capture tasks first | F-UP-08, FS-08-02 | `$TS` :178. Off: the clipboard picture is only uploaded; on: it runs the after-capture tasks first. Was red in C5, fixed since: `ProcessImagesDuringClipboardUpload` was read by no production code, so with it on the picture was not saved first (saved: none, expected `shot.png`) | pass | not run | not run | 2026-12-23 |
-| stop uploads ends a running upload as stopped and keeps the file | F-TASK-06, FS-07-02 | `$TS` :122. The `StopUploads` job ends a held upload as stopped (`cancelled`) and keeps the file. Passes. Red proofs: expected the file gone fails; production mutation (`tasks.stop_all` a no-op) fails (`completed` instead of `cancelled`) | pass | not run | not run | 2026-12-23 |
-| the file is deleted after a successful upload and kept when the upload fails | F-PIPE-24, F-PIPE-25, F-PIPE-32, FS-06-07 | `$TS` :80. With `DeleteFile` after the upload the host has the picture and the local copy is gone; on an HTTP 500 the capture is kept and the task fails. Passes. Red proofs: expected 2 uploads fails; production mutation (the delete effect of features/domain/tasks/src/pipeline/complete.rs:240-249 skipped) fails | pass | not run | not run | 2026-12-23 |
+| every file below the folder is uploaded on its own without a zip | F-UP-02, FS-08-08 | `$TS` :139. Every file below a folder is uploaded on its own, without a zip. Was red in C5, fixed since: `FileUpload` on a folder did not walk it (the path went as one file; `FolderUpload` walks), 0 uploads, expected a.txt, b.txt, c.txt | pass | not run | not run | 2026-12-24 |
+| every upload entry refuses with the message and nothing reaches the host | F-UP-39, F-UP-40, FS-08-12 | `$TS` :194. With `DisableUpload` every upload entry refuses with the message and nothing reaches the host. Was red in C5, fixed since: the document's `DisableUpload` was not followed (only `tasks.configure_upload` set it), so 3 uploads reached the host, expected 0 | pass | not run | not run | 2026-12-24 |
+| file upload use name pattern renames the upload process images during file upload runs the image pipeline | F-UP-06, FS-08-09 | `$TS` :153. `FileUploadUseNamePattern` renames the upload; `ProcessImagesDuringFileUpload` runs the image pipeline. Was red in C5, fixed since: `ProcessImagesDuringFileUpload` was read by no production code (it existed only in the config schema and workflow defs), so the picture was not saved as a capture first (saved: none, expected `shot.png`) | pass | not run | not run | 2026-12-24 |
+| never more uploads at once than upload limit the next starts as one ends | F-TASK-02, F-TASK-03, FS-07-01 | `$TS` :97. Never more uploads at once than `UploadLimit`; the next starts as one ends. Was red in C5, fixed since: the document's `UploadLimit` was not followed (only `tasks.configure_upload` set it): 4 uploads ran at once, expected 1 | pass | not run | not run | 2026-12-24 |
+| off the clipboard picture is only uploaded on it runs the after capture tasks first | F-UP-08, FS-08-02 | `$TS` :178. Off: the clipboard picture is only uploaded; on: it runs the after-capture tasks first. Was red in C5, fixed since: `ProcessImagesDuringClipboardUpload` was read by no production code, so with it on the picture was not saved first (saved: none, expected `shot.png`) | pass | not run | not run | 2026-12-24 |
+| stop uploads ends a running upload as stopped and keeps the file | F-TASK-06, FS-07-02 | `$TS` :122. The `StopUploads` job ends a held upload as stopped (`cancelled`) and keeps the file. Passes. Red proofs: expected the file gone fails; production mutation (`tasks.stop_all` a no-op) fails (`completed` instead of `cancelled`) | pass | not run | not run | 2026-12-24 |
+| the file is deleted after a successful upload and kept when the upload fails | F-PIPE-24, F-PIPE-25, F-PIPE-32, FS-06-07 | `$TS` :80. With `DeleteFile` after the upload the host has the picture and the local copy is gone; on an HTTP 500 the capture is kept and the task fails. Passes. Red proofs: expected 2 uploads fails; production mutation (the delete effect of features/domain/tasks/src/pipeline/complete.rs:240-249 skipped) fails | pass | not run | not run | 2026-12-24 |
 | the output file replaces the captured file as the one that is uploaded | FS-06-08 | Ignored: `$TS` :215. `PerformActions` is not wired into the running pipeline (`PipelineHooks::run_actions` is the unavailable default of features/domain/tasks/src/pipeline/store.rs:44 and `PinHooks` of image_host.rs:56 does not override it): B-16. The upload half runs against the mock host | not run | not run | not run | |
-| the capture is named by the name format pattern of the document | | Rust-only. `DefaultTaskSettings.UploadSettings.NameFormatPattern` names the capture (`$TS` sets `nameFormatPattern: "shot"` in `beforeEach` and every case reads `shot.png`). Was red in C5, fixed since: `runtime_settings::frame_hook` handed the pipeline only the save folder and the completion settings, so the capture kept the default name | pass | not run | not run | 2026-12-23 |
+| the capture is named by the name format pattern of the document | | Rust-only. `DefaultTaskSettings.UploadSettings.NameFormatPattern` names the capture (`$TS` sets `nameFormatPattern: "shot"` in `beforeEach` and every case reads `shot.png`). Was red in C5, fixed since: `runtime_settings::frame_hook` handed the pipeline only the save folder and the completion settings, so the capture kept the default name | pass | not run | not run | 2026-12-24 |
 
 ## recorder-setup  (Rust: apps/desktop/tests/e2e/recorder_setup.rs · card R8-09 · $TS: apps/desktop/e2e/recorder-setup.test.ts)
 
@@ -1515,9 +1524,9 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| add a workflow pick its job and record a hotkey | | | pass | not run | not run | 2026-12-23 |
-| lists the default workflows with statuses and the toolbar state | | | pass | not run | not run | 2026-12-23 |
-| reset asks for confirmation and restores the default list | | | pass | not run | not run | 2026-12-23 |
+| add a workflow pick its job and record a hotkey | | | pass | not run | not run | 2026-12-24 |
+| lists the default workflows with statuses and the toolbar state | | | pass | not run | not run | 2026-12-24 |
+| reset asks for confirmation and restores the default list | | | pass | not run | not run | 2026-12-24 |
 
 ## shell-app-windows  (Rust: apps/desktop/tests/e2e/shell_app_windows.rs · card R5-20 · $TS: apps/desktop/e2e/shell-app-windows.test.ts)
 
@@ -1835,7 +1844,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s cap 01 region capture overlay | D20, S-CAP-01 | The overlay picture's dimmed-only pixels (five points outside the window frame, label, magnifier and toolbar) equal the fixture under the spec's 20 % dim (`BackgroundDimStrength` default 20, ±2 per channel), then both baselines match. Changed 2026-12-13: the 2026-11-29 baselines came from another colour pipeline (red 44 became 0) and failed in 73.76 % of pixels while today's picture is exactly fixture × 0.8; the spec check was added and the baselines regenerated (`UPDATE_BASELINES=all`) with the owner's OK. Red check: with the expected dim at 30 % the spec check failed | fail | not run | not run | 2026-12-23 |
+| s cap 01 region capture overlay | D20, S-CAP-01 | The overlay picture's dimmed-only pixels (five points outside the window frame, label, magnifier and toolbar) equal the fixture under the spec's 20 % dim (`BackgroundDimStrength` default 20, ±2 per channel), then both baselines match. Changed 2026-12-13: the 2026-11-29 baselines came from another colour pipeline (red 44 became 0) and failed in 73.76 % of pixels while today's picture is exactly fixture × 0.8; the spec check was added and the baselines regenerated (`UPDATE_BASELINES=all`) with the owner's OK. Red check: with the expected dim at 30 % the spec check failed | pass | not run | not run | 2026-12-24 |
 
 ## visual-common  (Rust: apps/desktop/tests/e2e/visual_common.rs · card R5-16 · $TS: apps/desktop/e2e/visual-common.test.ts)
 
@@ -1862,18 +1871,18 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s ed 01 editor with a rectangle s ed 04 exit confirmation | | | fail | not run | not run | 2026-12-23 |
-| s ed 02 start screen and s ed 03 new image | | | fail | not run | not run | 2026-12-23 |
+| s ed 01 editor with a rectangle s ed 04 exit confirmation | | | pass | not run | not run | 2026-12-23 |
+| s ed 02 start screen and s ed 03 new image | | | pass | not run | not run | 2026-12-23 |
 | s ed 05 insert image and s ed 06 emoji picker | | | not run | not run | not run | |
-| s ed 07 effect parameter dialog | | | fail | not run | not run | 2026-12-23 |
-| s ed 08 toolbar customization | | | fail | not run | not run | 2026-12-23 |
+| s ed 07 effect parameter dialog | | | pass | not run | not run | 2026-12-23 |
+| s ed 08 toolbar customization | | | pass | not run | not run | 2026-12-23 |
 | the image viewer on a grey picture | | | not run | not run | not run | |
 | the startup window a pinned picture and its options | | | not run | not run | not run | |
 | the window with one effect the packager and the clear confirmation | | | not run | not run | not run | |
 | s ed 05 insert image s ed 06 emoji picker | | | pass | not run | not run | 2026-12-23 |
-| s fx 01 the window s fx 02 the packager s fx 03 the clear confirmation | | | fail | not run | not run | 2026-12-23 |
-| s pin 01 startup s pin 02 pinned picture s pin 03 options | | | fail | not run | not run | 2026-12-23 |
-| s view 01 the image viewer on a grey picture | | | fail | not run | not run | 2026-12-23 |
+| s fx 01 the window s fx 02 the packager s fx 03 the clear confirmation | | | pass | not run | not run | 2026-12-23 |
+| s pin 01 startup s pin 02 pinned picture s pin 03 options | | | pass | not run | not run | 2026-12-23 |
+| s view 01 the image viewer on a grey picture | | | pass | not run | not run | 2026-12-23 |
 
 ## visual-history  (Rust: apps/desktop/tests/e2e/visual_history.rs · card R7-17 · $TS: apps/desktop/e2e/visual-history.test.ts)
 
@@ -2330,22 +2339,22 @@ next timer deadline, so a save waited for some other event. Fixed in `Shell::sch
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the timing options lock while the run is active and unlock on stop | S-CAP-05 F-AUTO-02 | Ready status; repeat, minimize, wait disabled while running, enabled after Stop | pass | not run | not run | 2026-12-23 |
-| auto capture shots follow the screenshots folder and name pattern | S-CAP-05 F-AUTO-02 | FR-23: a shot is an image task of the pipeline: the file is `shot.png` (the pattern's name) under the screenshots root of the settings, a 320 x 200 picture; no `AutoCapture-<time>.png` in a folder of the host's own | pass | not run | not run | 2026-12-23 |
-| auto capture runs the after-capture tasks of the default task settings | S-CAP-05 F-AUTO-02 | FR-23: with the default tasks `CopyImageToClipboard` the clipboard holds the 320 x 200 shot and no file is saved | pass | not run | not run | 2026-12-23 |
-| auto capture drops the annotation task of the default task settings | S-CAP-05 F-AUTO-02 | FR-23: a default `AnnotateImage, SaveImageToFile` still saves the shot (no editor in the way, `$TS` `flags.delete("AnnotateImage")`) | pass | not run | not run | 2026-12-23 |
-| the options are saved and come back after a restart | | | pass | not run | not run | 2026-12-23 |
+| the timing options lock while the run is active and unlock on stop | S-CAP-05 F-AUTO-02 | Ready status; repeat, minimize, wait disabled while running, enabled after Stop | pass | not run | not run | 2026-12-24 |
+| auto capture shots follow the screenshots folder and name pattern | S-CAP-05 F-AUTO-02 | FR-23: a shot is an image task of the pipeline: the file is `shot.png` (the pattern's name) under the screenshots root of the settings, a 320 x 200 picture; no `AutoCapture-<time>.png` in a folder of the host's own | pass | not run | not run | 2026-12-24 |
+| auto capture runs the after-capture tasks of the default task settings | S-CAP-05 F-AUTO-02 | FR-23: with the default tasks `CopyImageToClipboard` the clipboard holds the 320 x 200 shot and no file is saved | pass | not run | not run | 2026-12-24 |
+| auto capture drops the annotation task of the default task settings | S-CAP-05 F-AUTO-02 | FR-23: a default `AnnotateImage, SaveImageToFile` still saves the shot (no editor in the way, `$TS` `flags.delete("AnnotateImage")`) | pass | not run | not run | 2026-12-24 |
+| the options are saved and come back after a restart | | | pass | not run | not run | 2026-12-24 |
 
 ## scrolling  (Rust: apps/desktop/tests/e2e/scrolling.rs · card R8-10 · $TS: cov-b-scrolling; the fixture screen does not scroll, the stitching runs on the scripted page of `SHAREX_E2E_FAKE_SCROLL=1`; the options dialog case was red before plan v6 ui-parity: the saved settings file stays empty)
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the scrolling job opens the window with capture and options | S-CAP-03 F-SCR-01 | window drawn with Capture, no preview before a capture | pass | not run | not run | 2026-12-23 |
-| auto upload hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): a capture with Auto upload off saves nothing; with it on the result runs the default tasks (Save): `shot.png` in the screenshots folder (the real region overlay is dragged on the fixture screen) | pass | not run | not run | 2026-12-23 |
-| the upload button hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): after a capture with Auto upload off, nothing is saved until Upload is pressed; then `shot.png` is saved by the pipeline | pass | not run | not run | 2026-12-23 |
-| the options dialog saves the options and they come back after a restart | | | pass | not run | not run | 2026-12-23 |
-| the scripted page is stitched taller than the region | UI-F-3-03 | `SHAREX_E2E_FAKE_SCROLL=1`: a capture of the 200 × 130 region ends with a picture 200 wide, taller than 130 and at most 240 (the scripted page), not the region's own size | pass | not run | not run | 2026-12-23 |
-| stop brings a running capture back to ready | UI-F-13-04 | scripted page with a 5 s scroll delay (a run would end by itself only after about 25 s): after the region is picked the button reads Stop; Stop brings the window to rest within 10 s (Capture... again, Options usable, the bar no longer says Capturing...) | pass | not run | not run | 2026-12-23 |
+| the scrolling job opens the window with capture and options | S-CAP-03 F-SCR-01 | window drawn with Capture, no preview before a capture | pass | not run | not run | 2026-12-24 |
+| auto upload hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): a capture with Auto upload off saves nothing; with it on the result runs the default tasks (Save): `shot.png` in the screenshots folder (the real region overlay is dragged on the fixture screen) | pass | not run | not run | 2026-12-24 |
+| the upload button hands the result to the image pipeline | S-CAP-03 F-SCR-01 | FR-23 (D-7): after a capture with Auto upload off, nothing is saved until Upload is pressed; then `shot.png` is saved by the pipeline | pass | not run | not run | 2026-12-24 |
+| the options dialog saves the options and they come back after a restart | | | pass | not run | not run | 2026-12-24 |
+| the scripted page is stitched taller than the region | UI-F-3-03 | `SHAREX_E2E_FAKE_SCROLL=1`: a capture of the 200 × 130 region ends with a picture 200 wide, taller than 130 and at most 240 (the scripted page), not the region's own size | pass | not run | not run | 2026-12-24 |
+| stop brings a running capture back to ready | UI-F-13-04 | scripted page with a 5 s scroll delay (a run would end by itself only after about 25 s): after the region is picked the button reads Stop; Stop brings the window to rest within 10 s (Capture... again, Options usable, the bar no longer says Capturing...) | pass | not run | not run | 2026-12-24 |
 
 ## recording-bar  (Rust: apps/desktop/tests/e2e/recording_bar.rs · card R8-09 · $TS: apps/desktop/e2e/recording.test.ts)
 - 7 cases pass, macOS, 2026-12-13 (R-21): `caffeinate -d cargo xtask e2e --suite recording_bar` = `7 passed; 0 failed; finished in 20.01s` (fake FFmpeg, unlocked screen). The 2 new cases fire the `ExitShareX` job during a recording: the abort question shows on the bar; No keeps the recording and the app, Yes aborts the recording, leaves no file, and the app still answers (it does not exit in that call). The tray's Exit row calls the same `request_exit`, but no E2E picks that row during a recording.
@@ -2569,188 +2578,3 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | the idle video trimmer draws no frames | RC1 R-01 T2c | The video trimmer window open and idle: 0 passes in 4 s once quiet (it used to poll every 200 ms) | pass | not run | not run | 2026-12-23 |
 | the paused network monitor draws no frames | RC1 R-01 T2c | The network monitor window after Pause: 0 passes in 4 s once quiet (it used to poll every second while open) | pass | not run | not run | 2026-12-23 |
 The pass counter of `ui.inspect` (every viewport) stays still while nothing on screen moves; a toast draws a frame every 33 ms only while it fades.
-
-## Own host runs  (`--host own`, plan v7 card C7-02)
-
-Results of `cargo xtask e2e --host own`: the frame loop of this repository (`host-own`). *UI stack* says whether the stack was kept up (`SHAREX_E2E_UI=always`, the default for a suite that is not about the lifecycle) or ran its real lifecycle (`ui_lifecycle`, `flows_from_down`, or `--lifecycle`). The sections above are the eframe host and are not touched by these runs.
-
-| Suite | Test | UI stack | macOS | Windows | Linux | Last run |
-|---|---|---|---|---|---|---|
-| app_lifecycle | a file named on the command line is uploaded when the app starts | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | a file named with auto close on the command line is uploaded then the app ends with code zero | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | a hotkey with the main window hidden reaches the kernel within 10 ms | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | a region capture writes the six capture marks in order | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | a second launch forwards to the first instance and exits with zero | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | a second launch with an uploader file over a hidden main window asks its question and the app keeps running | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | a second launch with arguments leaves a hidden main window hidden | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | a second launch without arguments puts the tray icon back and one with arguments does not | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | a second launch without arguments shows a hidden main window | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | a second launch writes launch received and the window first frame follows | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | a silent start writes the start marks in order | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | app counters answers after a silent start | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | auto close ends the app with code zero once the upload is done | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | auto close still ends the app when the upload fails | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | auto close with two uploads ends only after the second has reached the host | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | auto close without any task keeps the app running | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | both overlay windows of two displays are made while the screen is still being grabbed | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | exit saves the settings synchronously even though the debounced save has not run yet | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | main window broken settings give the default bounds and the app runs | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | main window ignores saved bounds when both remember settings are off and writes nothing | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | main window opens at the saved size and position | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | main window resize is written once at the end and the next start opens at that size | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | main window saved position on no display is dropped for the default position | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | main window saved width below the minimum is raised to 760 | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | main window with only the position remembered keeps the default size | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | main window with only the size remembered does not use the saved position | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | multi starts an independent instance next to a running one | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder cfg beside the exe beats the cfg in the default folder | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder cfg expands the mydocuments variable | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder cfg in the default folder names the folder | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder change is refused in the sandbox | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder change is refused with a portable file | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder change is refused with the personal path policy | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder change is refused with the portable flag | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder changed in settings is used after a restart and changing it back works | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder chosen in the folder dialog is stored and the dialog says to restart | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder default is documents sharex | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder empty cfg is ignored | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder named by the environment alone is still used over every rule | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder policy beats both cfg files | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder portable file uses the exe folder over policy and cfg | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder portable flag uses the exe folder over policy and cfg | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder relative cfg path resolves against the exe folder | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder sandbox wins over every other rule and creates nothing | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | personal folder that cannot be created falls back to the default with a notice | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | restart now relaunches with silent and leaves the running app | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | sandbox creates no files and nothing is written to the settings folder | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | silent with the tray icon off still shows the main window | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | the first instance runs the arguments of a second launch | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | the open buttons of the paths page open the personal and the screenshots folder | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | the overlay and the toast write their first frame marks | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | the overlay window is made while the screen is still being grabbed | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | the silent run setting keeps the main window closed at start | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | without auto close the app keeps running after the upload | lifecycle | pass | not run | not run | 2026-12-23 |
-| app_lifecycle | without the perf variable nothing is written | lifecycle | pass | not run | not run | 2026-12-23 |
-| common_dialogs | an unhandled exception opens the error window and continue keeps the app | lifecycle | pass | not run | not run | 2026-12-23 |
-| common_dialogs | quit on the error window closes the app | lifecycle | pass | not run | not run | 2026-12-23 |
-| common_windows | s com 02 o1 c01 c02 asks with the default value selected ok sends the typed value cancel ends the upload | lifecycle | pass | not run | not run | 2026-12-23 |
-| common_windows | s com 02 the default value is selected so typing replaces it | lifecycle | pass | not run | not run | 2026-12-23 |
-| common_windows | s com 03 c01 c02 shows the text read only copy all puts it on the clipboard | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | a reset cancels a waiting sign in closes its window and leaves no job running | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | an email upload asks for the address cancel sends nothing send hands the message to the smtp server | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | an ftp account without a name is listed by its host else by its position and its copy is named after that | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | configuration checks page status and the before upload list | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | each debug test entry sends its request to the chosen destination all are disabled while uploads are disabled | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | imgur pin the pin connects the account an upload refused for an invalid token refreshes once and is sent again | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | mega login with the two factor prompt error 26 opens the code prompt the code goes with the next login cancel closes it | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | oauth 1 verifier open asks for a request token and opens the authorize page the verification code is exchanged for the access token | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | oauth loopback cancel stops the waiting window and leaves the account as it was | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | oauth loopback the waiting window shows while the browser runs a wrong state fails without a token the right one stores it outside the json | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | opens from the main navigation with its title and size and every page opens with its status card | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | paste code open authorization page opens the provider a refused code is an error an accepted one connects the account | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | response window panels result is the default response info lists status and body and copies them response text formats xml | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | service cards pastebin logs in to a user key paste ee image shack and amazon s3 links open s3 shows the live preview url | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | the ftp account list adds duplicates and removes accounts in the saved file the empty list says so | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | the ftp account list rows read the name and duplicate saves name copy under the name key | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | the override index picks the second custom uploader and the second ftp account instead of the selected ones | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | the remote storage browser opens from the ftp page lists creates a folder filters sorts and goes up on the sftp account | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | the response window opens from the task menu the result buttons follow the values the response text formats as json | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | the server trust prompt shows host port and the new fingerprint cancel upload keeps the file trust and continue uploads and pins the key | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | token refresh a refreshed token outlives the upload and the settings reload | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | token refresh an expired token is refreshed before the upload goes out a refused refresh fails the task with the error | lifecycle | pass | not run | not run | 2026-12-23 |
-| destinations | with show dialog on an upload asks for title description and visibility ok sends them cancel sends nothing | lifecycle | pass | not run | not run | 2026-12-23 |
-| flows_from_down | a capture survives a teardown mid pipeline | lifecycle | pass | not run | not run | 2026-12-23 |
-| idle_frames | a task that waits for its upload draws no frames | lifecycle | pass | not run | not run | 2026-12-23 |
-| idle_frames | a toast draws frames only while it fades | lifecycle | not run | not run | not run | |
-| idle_frames | a window covered by another app draws no frames | lifecycle | not run | not run | not run | |
-| idle_frames | five seconds after start no frame is drawn | lifecycle | pass | not run | not run | 2026-12-23 |
-| idle_frames | the idle auto capture window draws no frames | lifecycle | pass | not run | not run | 2026-12-23 |
-| idle_frames | the idle gif trimmer draws no frames | lifecycle | pass | not run | not run | 2026-12-23 |
-| idle_frames | the idle scrolling capture window draws no frames | lifecycle | pass | not run | not run | 2026-12-23 |
-| idle_frames | the idle video converter draws no frames | lifecycle | pass | not run | not run | 2026-12-23 |
-| idle_frames | the idle video thumbnailer draws no frames | lifecycle | pass | not run | not run | 2026-12-23 |
-| idle_frames | the idle video trimmer draws no frames | lifecycle | pass | not run | not run | 2026-12-23 |
-| idle_frames | the paused network monitor draws no frames | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | a capture asks before uploading prompt checked current host picture with size | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | a file above the threshold asks first cancel uploads nothing | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | a file upload asks too a non picture shows its name instead of a preview enter uploads | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | an image url lists the image formats and the user s custom formats a non image url lists o | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | cancel skips the upload and keeps the file the task ends without a url | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | changed ticks apply to this run only the next capture shows the settings again | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | close and esc close the window with the completion toast off the window does not open fs 0 | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | copy is enabled for a picture and copies it instead of saving | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | don t show this message again continue uploads and turns the warning off threshold 0 saved | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | don t show this message again upload sends every file and turns the warning off saved | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | enter continues esc cancels | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | enter uses the new name esc cancels the save | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | esc cancels enter uploads | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | esc cancels the radios form one named group | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | every control has a role and a name tab moves through them | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | fixed topmost window header existing path name field and the four cards with their files | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | more than 10 files ask first cancel uploads none | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | opens after a successful upload title names the file not topmost minimum 760 460 header sh | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | the actions open the link the file and its folder copy image copies the picture the previe | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | the after upload window closes by itself after a minute when the task asks | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | the after upload window stays open past a minute when the task does not ask | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | the destinations tab offers the configured hosts as radios the custom uploader by name the | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | the format rows follow the original order double click enter and cmd c copy the selected r | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | the name field is pre filled without extension enter continues with the new name esc cance | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | the preview shows the capture with its size badge its context menu copies the picture | lifecycle | pass | not run | not run | 2026-12-23 |
-| pipeline_dialogs | three tabs the lists hold the flags of this run without the two that open windows | lifecycle | pass | not run | not run | 2026-12-23 |
-| shell_quick_windows | c01 c02 a click on a button runs its job the separator entry draws a divider | lifecycle | pass | not run | not run | 2026-12-23 |
-| shell_quick_windows | c02 c03 c04 c05 c06 add creates a named item move reorders remove deletes reset restores the defaults | lifecycle | pass | not run | not run | 2026-12-23 |
-| shell_quick_windows | c02 move down reorders and saves the list at once the strip follows | lifecycle | pass | not run | not run | 2026-12-23 |
-| shell_quick_windows | c03 c04 add offers every job in a menu and inserts the chosen one after the selection remove and delete take rows out | lifecycle | pass | not run | not run | 2026-12-23 |
-| shell_quick_windows | c03 the context menu has the lock stay on top run at start up edit and close entries | lifecycle | pass | not run | not run | 2026-12-23 |
-| shell_quick_windows | c07 the item dialog s cancel adds nothing | lifecycle | pass | not run | not run | 2026-12-23 |
-| shell_quick_windows | o1 c01 c02 lists the presets as buttons plus continue and cancel continue keeps the configured flags | lifecycle | pass | not run | not run | 2026-12-23 |
-| shell_quick_windows | o1 c01 c06 lists the quick tasks reset asks first and cancel keeps the list | lifecycle | pass | not run | not run | 2026-12-23 |
-| shell_quick_windows | o1 c01 lists one row per entry move up and move down are enabled only where they can act | lifecycle | pass | not run | not run | 2026-12-23 |
-| shell_toast | a toast window is gone after it expires | lifecycle | pass | not run | not run | 2026-12-23 |
-| shell_toast | each toast opens where its placement names | lifecycle | pass | not run | not run | 2026-12-23 |
-| shell_toast | ends by itself after the duration and the fade | lifecycle | pass | not run | not run | 2026-12-23 |
-| shell_toast | the drop window opens where its settings name and esc closes it | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_completion | f task 04 a completed upload is appended to the history with its link | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_completion | f task 04 history check url skips a task that has no link | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_completion | f task 04 history save tasks off keeps the task out of the history | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_completion | f task 05 recent tasks max count caps the list newest first by default | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_completion | f task 08 the settings are saved once after a task only when save settings after task completed is on | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_completion | f task 10 a custom file replaces the built in sound | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_completion | f task 10 the task completed sound plays after an upload and play sound after upload off silences it | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_completion | fs 07 03 a failed upload shows an error toast with the first error and plays the error sound | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_completion | fs 07 08 the error sound is gated by play sound after upload | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_completion | fs 16 07 recent tasks save decides whether the list is kept in application config | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_completion | fs 16 07 recent tasks tray menu most recent first off lists the oldest first | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 07 the toast text is balloon tip content format applied to the result | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 11 an informational tip is a toast with the default title | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 13 close notification closes the toast | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 14 annotate image opens the file in the editor | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 15 copy image to clipboard puts the picture on the clipboard | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 16 copy file puts the file on the clipboard | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 17 copy file path copies the path as text | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 18 copy url copies the link | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 19 open file opens the file with the system | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 20 open folder reveals the file in its folder | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 21 open url opens the link in the browser | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 22 upload queues a new upload task for the file | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 23 pin to screen opens a pin window with the picture | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 24 delete file asks first and sends the file to the trash when confirmed | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | f task 24 no keeps the file | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | fs 16 01 toast window auto hide closes the toast when a new capture starts | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | fs 16 02 a second toast replaces the first and its buttons show on hover | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | fs 16 03 a non image file offers no image actions | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | fs 16 03 a text only tip offers only close | lifecycle | pass | not run | not run | 2026-12-23 |
-| task_toast_actions | fs 16 04 the default buttons fit inside the toast window | lifecycle | pass | not run | not run | 2026-12-23 |
-| ui_lifecycle | a capture finishes while the ui is down | lifecycle | pass | not run | not run | 2026-12-23 |
-| ui_lifecycle | a recording keeps the ui up | lifecycle | pass | not run | not run | 2026-12-23 |
-| ui_lifecycle | a region capture from down shows the overlay and returns to down | lifecycle | pass | not run | not run | 2026-12-23 |
-| ui_lifecycle | a silent start leaves the lazy catalogs unparsed | lifecycle | pass | not run | not run | 2026-12-23 |
-| ui_lifecycle | a tray only app holds no ui object | lifecycle | pass | not run | not run | 2026-12-23 |
-| ui_lifecycle | a window content is built once per up and dropped at down | lifecycle | pass | not run | not run | 2026-12-23 |
-| ui_lifecycle | a window that needs a lazy catalog parses the pending ones | lifecycle | pass | not run | not run | 2026-12-23 |
-| ui_lifecycle | fifty open close cycles grow at most 2 mb | lifecycle | pass | not run | not run | 2026-12-23 |
-| ui_lifecycle | open then close ends in down after the linger | lifecycle | pass | not run | not run | 2026-12-23 |
-| ui_lifecycle | quit while warming exits cleanly | lifecycle | pass | not run | not run | 2026-12-23 |
-| ui_lifecycle | reopening in linger costs no gpu creation | lifecycle | pass | not run | not run | 2026-12-23 |
-| ui_lifecycle | ten cycles with a 4k editor open each time | lifecycle | pass | not run | not run | 2026-12-23 |
-| ui_lifecycle | the footprint after down returns near the start | lifecycle | not run | not run | not run | |

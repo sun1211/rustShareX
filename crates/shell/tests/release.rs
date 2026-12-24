@@ -7,8 +7,6 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod support;
-
-use eframe::egui;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;

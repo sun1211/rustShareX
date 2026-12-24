@@ -2,9 +2,8 @@
 //!
 //! Spec: card I7-02: "hotkey → grab → save → upload (fake server) → toast → history; teardown mid-pipeline loses nothing" and
 //! `flows_from_down::a_capture_survives_a_teardown_mid_pipeline` ("file bytes equal, history row present"); RQ-20 is absolute: a
-//! capture is never lost because the UI went down. The case needs the own host (`--features host-own`), the only host whose UI
-//! stack can go Down. Run: `cargo xtask e2e --host own --suite flows_from_down`.
-#![cfg(all(feature = "e2e", feature = "host-own"))]
+//! capture is never lost because the UI went down. Run: `cargo xtask e2e --suite flows_from_down`.
+#![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
 use std::path::PathBuf;

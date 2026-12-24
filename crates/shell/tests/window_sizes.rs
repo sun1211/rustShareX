@@ -24,7 +24,7 @@
 
 mod support;
 
-use eframe::egui::{
+use egui::{
     Context, OrderedViewportIdMap, RawInput, Ui, Vec2, ViewportId, ViewportIdMap, ViewportInfo,
     ViewportOutput,
 };

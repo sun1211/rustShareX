@@ -1,0 +1,11 @@
+xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
+xtask e2e: 144 suite(s), 1096 result(s), report apps/desktop/tests/e2e/E2E-REPORT.md updated
+xtask ci: failing suite(s): history_image, ui_lifecycle
+ci run: passed 1129 failed 2 ignored 14
+called `Result::unwrap()` on an `Err` value: "Timed out waiting for the viewer on img-03.png"
+called `Result::unwrap()` on an `Err` value: "the footprint grew from 33.0 MiB after cycle 2 to 36.0 MiB after cycle 50 (limit 2 MiB)"
+called `Result::unwrap()` on an `Err` value: "threads and descriptors were (16, 45) after cycle 2 and (17, 46) after cycle 50"
+called `Result::unwrap()` on an `Err` value: "threads and descriptors were (17, 45) after cycle 2 and (16, 46) after cycle 50"
+capture/overlay re-run after the focus fix: 119 passed, 0 failed, 4 ignored
+cargo test --workspace (before the focus fix): 5492 passed, 0 failed, 8 ignored
+cargo tree -p sharex-desktop | grep -c 'eframe ' = 0; grep -c 'name = "eframe"' Cargo.lock = 0

@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "libs/*", "features/core/*", "features/domain/*", "features/catalog", "apps/*", "xtask"]
-# The patched copy of a third-party crate (see `[patch.crates-io]` below) is not ours to build, test or lint as a member
+# The copy of eframe's frame loop (`vendor/ui-host-native`) is built as a dependency, not linted or tested as a member
 exclude = ["vendor"]
 
 [workspace.package]
@@ -12,6 +12,8 @@ version = "0.0.0"
 
 # Shared dependency versions (append-only, sorted; every entry also needs a row in docs/dependencies.md).
 [workspace.dependencies]
+# The UI toolkit; the frame loop that drives it is crates/ui-host (ADR 0024)
+egui = { version = "0.37", default-features = false, features = ["default_fonts"] }
 png = { version = "0.17", default-features = false }
 proc-macro2 = { version = "1", default-features = false, features = ["span-locations"] }
 bitflags = "2"
@@ -51,8 +53,6 @@ objc2-app-kit = "0.3"
 objc2-core-foundation = "0.3"
 objc2-core-graphics = "0.3"
 objc2-foundation = "0.3"
-# The frame loop of the app (ADR 0004; spike RS1 pinned these features). `wayland` and `x11` are for Linux (lane D).
-eframe = { version = "0.37", default-features = false, features = ["wgpu", "accesskit", "default_fonts", "wayland", "x11"] }
 
 # Lint policy of convention §7; every crate opts in with `[lints] workspace = true`.
 [workspace.lints.rust]
@@ -124,9 +124,3 @@ opt-level = "s"
 [profile.e2e]
 debug-assertions = true
 inherits = "release"
-
-# eframe 0.37.0 with one change (plan v7 card F7-01): it no longer delays a repaint request of an invisible window by 100 ms outside
-# Windows, which made every wake of the hidden main window (the hotkey, a job, a tray click) wait 100 ms for its frame. What the
-# change is, how to see it and when to remove it: vendor/eframe/PATCH.md. Remove it with plan v7 card K7-08 (own frame loop).
-[patch.crates-io]
-eframe = { path = "vendor/eframe" }

@@ -2,7 +2,7 @@
 //! gradient mark) and the styled text line. Ported from: `$TS packages/ui-dom/src/theme/shell-styles.ts`
 //! (`.sx-start-mark`, `.sx-about-mark`, the radial gradients of `.sx-start-hero` and `.sx-about-brand`).
 
-use eframe::egui::{self, Color32, RichText, Ui};
+use egui::{self, Color32, RichText, Ui};
 use sx_ui_kit::a11y::{annotate, set_bounds};
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::Theme;

@@ -34,8 +34,6 @@
 //! Covers: [F-T-09] [FS-15-01] [S-TOOL-01] [F-TASK-29]
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
-use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use serde_json::{Value, json};

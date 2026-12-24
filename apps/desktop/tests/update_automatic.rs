@@ -39,8 +39,6 @@
 //! window draws.
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
-
-use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::NodeT;
 use serde_json::{Value, json};

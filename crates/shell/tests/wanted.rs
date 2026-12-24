@@ -7,8 +7,6 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod support;
-
-use eframe::egui;
 use support::{harness, shell};
 use sx_kernel::scheduler::FakeClock;
 use sx_shell::ViewportKind;

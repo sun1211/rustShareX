@@ -3,11 +3,7 @@
 //! Original: `Program.Main`. Ported from: `$TS apps/desktop/src/main/index.ts`. [`run`] follows §9.1: logging, flags,
 //! single instance, personal folder, platform, kernel and catalog, start-up commands, tray, main window, clean quit.
 
-/// The frame loop the app runs on: eframe's, or with `--features host-own` the loop of this repository (plan v7 card K7-08).
-/// Both have the same names (`App`, `Frame`, `NativeOptions`, `run_native`, `egui_wgpu`).
-#[cfg(not(feature = "host-own"))]
-pub use eframe as ui_host;
-#[cfg(feature = "host-own")]
+/// The frame loop the app runs on: the loop of this repository (`crates/ui-host`, ADR 0024).
 pub use sx_ui_host::native as ui_host;
 
 pub mod app;
@@ -59,7 +55,6 @@ use app::{
     tray_icon_rgba,
 };
 use capture_bridge::MenuTargets;
-use eframe::egui;
 use logging::Logger;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -106,13 +101,11 @@ pub fn gpu_options() -> ui_host::egui_wgpu::WgpuConfiguration {
 }
 
 /// How long the UI stack outlives the last window (plan v7 decision D-16).
-#[cfg(feature = "host-own")]
 const UI_LINGER: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// Turns the lifecycle of the UI stack on for the own host. The e2e build keeps the stack Up with `SHAREX_E2E_UI=always`, so
 /// every suite that is not about the lifecycle keeps its windows, and shortens the linger with `SHAREX_UI_LINGER_MS`. Returns
 /// the options and, in the e2e build, the cell `ui.state` reads (the release build has no control channel).
-#[cfg(feature = "host-own")]
 fn with_ui_lifecycle(
     mut native: ui_host::NativeOptions,
     env: &dyn Fn(&str) -> Option<String>,
@@ -125,7 +118,7 @@ fn with_ui_lifecycle(
     #[cfg(not(feature = "e2e"))]
     let cell = ();
     #[cfg(feature = "e2e")]
-    // `always` keeps the stack for the life of the process, as eframe does: the suites that do not test the lifecycle ask for it
+    // `always` keeps the stack for the life of the process, the suites that do not test the lifecycle ask for it
     if env("SHAREX_E2E_UI").as_deref() == Some("always") {
         cell.set(sx_control::ui_state::UiState::Up);
         // The options go back as they are
@@ -174,10 +167,10 @@ fn with_ui_lifecycle(
 }
 
 /// What the control channel reads the state of the UI stack from: the cell of the e2e build, nothing in a release build.
-#[cfg(all(feature = "host-own", feature = "e2e"))]
+#[cfg(feature = "e2e")]
 type UiStateHandle = Arc<sx_control::ui_state::UiStateCell>;
 /// What the control channel reads the state of the UI stack from: the cell of the e2e build, nothing in a release build.
-#[cfg(all(feature = "host-own", not(feature = "e2e")))]
+#[cfg(not(feature = "e2e"))]
 type UiStateHandle = ();
 
 /// Runs the app until it quits and returns the process exit code. `args` excludes the program name.
@@ -582,13 +575,9 @@ fn show(
     // The shell is built inside the window loop; its quit handle comes back here to tell a restart from a quit
     let quit_handle: Arc<std::sync::Mutex<Option<sx_shell::QuitIntent>>> = Arc::default();
     let quit_slot = Arc::clone(&quit_handle);
-    // The lifecycle of the UI stack (plan v7 card K7-09): on with the own host, off with eframe
-    #[cfg(feature = "host-own")]
+    // The lifecycle of the UI stack (plan v7 card K7-09)
     #[cfg_attr(not(feature = "e2e"), allow(unused_variables))]
     let (native, ui_state_for_control) = with_ui_lifecycle(native, &|key: &str| std::env::var(key).ok());
-    // With eframe the stack never goes down: the control channel always reads Up
-    #[cfg(all(feature = "e2e", not(feature = "host-own")))]
-    let ui_state_for_control: Arc<sx_control::ui_state::UiStateCell> = Arc::default();
     let result = ui_host::run_native(
         "ShareX",
         native,

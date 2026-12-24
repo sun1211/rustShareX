@@ -5,7 +5,7 @@
 //! with its GPU surface, the root window included. In the state Down (a tray-only app, nothing on screen wanted) it is 0. The host
 //! of today (eframe) creates its root window, `Main`, at start and keeps it for the whole life of the process, so the case is red
 //! by construction on that host, and green on the own host since plan v7 card K7-09 lets the stack go down.
-//! Run: `cargo xtask e2e --host own --suite ui_lifecycle` (the Down cases need `--features host-own`; the K7-03 cases run on both hosts).
+//! Run: `cargo xtask e2e --suite ui_lifecycle`.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -37,7 +37,6 @@ fn options() -> SessionOptions {
 
 /// The app of a lifecycle case: a silent start with the tray (the first close does not raise a hint toast), a linger of 300 ms
 /// instead of a minute, and a toast that ends after a second.
-#[cfg(feature = "host-own")]
 fn lifecycle_options() -> SessionOptions {
     SessionOptions {
         env: vec![("SHAREX_UI_LINGER_MS".to_owned(), "300".to_owned())],
@@ -51,7 +50,6 @@ fn lifecycle_options() -> SessionOptions {
 }
 
 /// The state `ui.state` reports now.
-#[cfg(feature = "host-own")]
 fn ui_state(s: &mut sx_e2e_client::session::Session) -> Result<String, String> {
     let answer = s.client.call("ui.state", serde_json::json!({}))?;
     answer["state"]
@@ -61,7 +59,6 @@ fn ui_state(s: &mut sx_e2e_client::session::Session) -> Result<String, String> {
 }
 
 /// Waits until `ui.state` says `want`.
-#[cfg(feature = "host-own")]
 fn wait_state(s: &mut sx_e2e_client::session::Session, want: &str, within: Duration) -> Result<(), String> {
     sx_e2e_client::harness::wait_for(within, &format!("the UI state `{want}`"), || {
         (ui_state(s).ok()? == want).then_some(())
@@ -69,7 +66,6 @@ fn wait_state(s: &mut sx_e2e_client::session::Session, want: &str, within: Durat
 }
 
 /// The states `ui.state` reports from now until it says `until`, read every 5 ms; a state that repeats is listed once.
-#[cfg(feature = "host-own")]
 fn states_until(
     s: &mut sx_e2e_client::session::Session,
     until: &str,
@@ -95,7 +91,6 @@ fn states_until(
 }
 
 /// The gauge `live_ui_objects`.
-#[cfg(feature = "host-own")]
 fn live_objects(s: &mut sx_e2e_client::session::Session) -> Result<u64, String> {
     app_counters(&mut s.client)?
         .get("live_ui_objects")
@@ -105,7 +100,6 @@ fn live_objects(s: &mut sx_e2e_client::session::Session) -> Result<u64, String> 
 
 /// Covers: [R-02] [RC4] [K7-09] a tray-only app that nothing wants on screen holds no UI object (windows, surfaces, contexts): its
 /// UI stack is Down, `ui.state` says so and every other `ui.*` method answers `ui_down`.
-#[cfg(feature = "host-own")]
 #[test]
 fn a_tray_only_app_holds_no_ui_object() {
     run_test(&APP, &options(), "ui_lifecycle", "down", |s| {
@@ -146,11 +140,9 @@ fn a_tray_only_app_holds_no_ui_object() {
     .unwrap();
 }
 
-#[cfg(feature = "host-own")]
 static OPEN_CLOSE: FileSession = OnceLock::new();
 
 /// Covers: [K7-09] the main window opens from Down, closes, and the stack goes Up, then Linger for the linger time, then Down.
-#[cfg(feature = "host-own")]
 #[test]
 fn open_then_close_ends_in_down_after_the_linger() {
     run_test(
@@ -223,11 +215,9 @@ fn open_then_close_ends_in_down_after_the_linger() {
     .unwrap();
 }
 
-#[cfg(feature = "host-own")]
 static REOPEN: FileSession = OnceLock::new();
 
 /// Covers: [K7-09] a window wanted again during the linger finds the stack and creates no GPU device.
-#[cfg(feature = "host-own")]
 #[test]
 fn reopening_in_linger_costs_no_gpu_creation() {
     // A long linger, so the reopen certainly happens inside it
@@ -269,11 +259,9 @@ fn reopening_in_linger_costs_no_gpu_creation() {
     .unwrap();
 }
 
-#[cfg(feature = "host-own")]
 static CONTENT: FileSession = OnceLock::new();
 
 /// The counters `window_contents_built` and `window_contents_dropped`.
-#[cfg(feature = "host-own")]
 fn content_counters(s: &mut sx_e2e_client::session::Session) -> Result<(u64, u64), String> {
     let counters = app_counters(&mut s.client)?;
     let read = |name: &str| {
@@ -287,7 +275,6 @@ fn content_counters(s: &mut sx_e2e_client::session::Session) -> Result<(u64, u64
 
 /// Covers: [U7-01] the content of the main window is built once while the stack is Up, however many frames draw it, and is dropped
 /// when the stack goes Down: what was built equals what was dropped, in Down and again after a second opening.
-#[cfg(feature = "host-own")]
 #[test]
 fn a_window_content_is_built_once_per_up_and_dropped_at_down() {
     run_test(&CONTENT, &lifecycle_options(), "ui_lifecycle", "content", |s| {
@@ -333,12 +320,10 @@ fn a_window_content_is_built_once_per_up_and_dropped_at_down() {
     .unwrap();
 }
 
-#[cfg(feature = "host-own")]
 static SOAK: FileSession = OnceLock::new();
 
 /// One cycle of the lifecycle: the tray opens the main window, the stack comes Up, the window closes, the stack goes through the
 /// linger to Down.
-#[cfg(feature = "host-own")]
 fn one_cycle(s: &mut sx_e2e_client::session::Session) -> Result<(), String> {
     s.client
         .call("tray.click", serde_json::json!({ "button": "double-click" }))?;
@@ -355,7 +340,6 @@ fn one_cycle(s: &mut sx_e2e_client::session::Session) -> Result<(), String> {
 }
 
 /// The number of threads and of open file descriptors of process `pid`, read with `ps -M` (one line per thread) and `lsof`.
-#[cfg(feature = "host-own")]
 fn threads_and_descriptors(pid: u32) -> Result<(usize, usize), String> {
     let count = |program: &str, args: &[&str]| -> Result<usize, String> {
         let out = std::process::Command::new(program)
@@ -375,7 +359,6 @@ fn threads_and_descriptors(pid: u32) -> Result<(usize, usize), String> {
 /// Covers: [I7-01] [RQ-05] fifty open and close cycles (linger 0) leave the process where the second one left it: the footprint after
 /// cycle 50 is at most 2 MiB above the footprint after cycle 2, the thread count and the descriptor count are the ones of cycle 2, and
 /// every cycle ends in Down with no window alive.
-#[cfg(feature = "host-own")]
 #[test]
 fn fifty_open_close_cycles_grow_at_most_2_mb() {
     // The soak forces Down at once after each close, so every cycle builds and drops the whole stack
@@ -425,7 +408,6 @@ fn fifty_open_close_cycles_grow_at_most_2_mb() {
 }
 
 /// Covers: [I7-01] [RQ-03] a quit that arrives while the stack is being built ends the process cleanly: exit code 0, no hang.
-#[cfg(feature = "host-own")]
 #[test]
 fn quit_while_warming_exits_cleanly() {
     let mut s = sx_e2e_client::session::Session::start(&lifecycle_options()).expect("the app starts");
@@ -457,12 +439,10 @@ fn quit_while_warming_exits_cleanly() {
     );
 }
 
-#[cfg(feature = "host-own")]
 static EDITOR_SOAK: FileSession = OnceLock::new();
 
 /// Covers: [I7-01] [RQ-03] [RQ-05] ten cycles that open a 4K picture in the editor and close it leave the footprint after cycle 10 at
 /// most 3 MiB above the footprint after cycle 2: the editor's pictures and textures are freed with its window and with the stack.
-#[cfg(feature = "host-own")]
 #[test]
 fn ten_cycles_with_a_4k_editor_open_each_time() {
     let mut options = lifecycle_options();
@@ -499,11 +479,9 @@ fn ten_cycles_with_a_4k_editor_open_each_time() {
     .unwrap();
 }
 
-#[cfg(feature = "host-own")]
 static RECORDING: FileSession = OnceLock::new();
 
 /// The recordings the app wrote since `since` below the personal folder's Documents (the final extensions, not the `.partN` segments).
-#[cfg(feature = "host-own")]
 fn recorded_files(personal: &std::path::Path, since: std::time::SystemTime) -> Vec<std::path::PathBuf> {
     let mut found = Vec::new();
     let mut pending = vec![personal.join("Documents")];
@@ -536,7 +514,6 @@ fn recorded_files(personal: &std::path::Path, since: std::time::SystemTime) -> V
 
 /// Covers: [U7-06] [RQ-20] a recording keeps the UI stack up: with a linger of 300 ms the stack is still Up two seconds into the
 /// recording and the bar answers; Stop leaves the recorded file and the stack goes Down after it.
-#[cfg(feature = "host-own")]
 #[test]
 fn a_recording_keeps_the_ui_up() {
     use sx_e2e_client::harness::{trigger_job, wait_for};
@@ -608,12 +585,10 @@ fn a_recording_keeps_the_ui_up() {
     .unwrap();
 }
 
-#[cfg(feature = "host-own")]
 static OVERLAY: FileSession = OnceLock::new();
 
 /// Covers: [U7-04] a region capture that starts while the stack is Down builds it, shows the overlay of the display and, once the
 /// overlay is cancelled, lets the stack return to Down with nothing left alive.
-#[cfg(feature = "host-own")]
 #[test]
 fn a_region_capture_from_down_shows_the_overlay_and_returns_to_down() {
     // The one-display fixture is the screen of the app
@@ -668,12 +643,10 @@ fn a_region_capture_from_down_shows_the_overlay_and_returns_to_down() {
     .unwrap();
 }
 
-#[cfg(feature = "host-own")]
 static CAPTURE: FileSession = OnceLock::new();
 
 /// Covers: [K7-09] [RQ-20] a capture is never lost because the UI is Down: the file is saved and the history has its row while
 /// no UI exists, and the toast that follows brings the stack Up (Warming, Up) and lets it go again (Linger, Down).
-#[cfg(feature = "host-own")]
 #[test]
 fn a_capture_finishes_while_the_ui_is_down() {
     run_test(&CAPTURE, &lifecycle_options(), "ui_lifecycle", "capture", |s| {
@@ -705,7 +678,6 @@ fn a_capture_finishes_while_the_ui_is_down() {
     .unwrap();
 }
 
-#[cfg(feature = "host-own")]
 static FOOTPRINT: FileSession = OnceLock::new();
 
 /// Covers: [K7-09] after the window closes and the stack goes Down, the process gives its memory back: 30 s later the physical
@@ -715,7 +687,6 @@ static FOOTPRINT: FileSession = OnceLock::new();
 /// after the close: S0 25.8 MB, 40.8 and 41.4 MB in two cycles (+15 MB). The GPU memory came back (IOAccelerator 4 MB to 0.4 MB),
 /// the egui context is dropped (`live_contexts` 1 to 0) and a second cycle adds nothing; what stays is `Malloc Small`, 16 to 24 MB,
 /// that no allocator call returned (K7-02: `malloc_zone_pressure_relief` freed 0 B). Run it with `-- --ignored`.
-#[cfg(feature = "host-own")]
 #[test]
 #[ignore = "known FAIL (K7-09 D-15): +10 MiB over S0 after Down, limit 6; the retained memory is Malloc Small, not the stack"]
 fn the_footprint_after_down_returns_near_the_start() {

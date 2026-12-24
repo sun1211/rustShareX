@@ -1822,40 +1822,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "eframe"
-version = "0.37.0"
-dependencies = [
- "ahash",
- "bytemuck",
- "document-features",
- "egui",
- "egui-wgpu",
- "egui-winit",
- "egui_glow",
- "glutin",
- "glutin-winit",
- "image",
- "js-sys",
- "log",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "parking_lot",
- "percent-encoding",
- "pollster",
- "profiling",
- "raw-window-handle",
- "send_wrapper",
- "static_assertions",
- "wasm-bindgen",
- "web-sys",
- "web-time",
- "wgpu",
- "windows-sys 0.61.2",
- "winit",
-]
-
-[[package]]
 name = "egui"
 version = "0.37.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6505,7 +6471,7 @@ dependencies = [
 name = "sharex-desktop"
 version = "0.0.0"
 dependencies = [
- "eframe",
+ "egui",
  "egui_kittest",
  "getrandom 0.4.3",
  "image",
@@ -7080,7 +7046,7 @@ dependencies = [
 name = "sx-control"
 version = "0.0.0"
 dependencies = [
- "eframe",
+ "egui",
  "png 0.17.16",
  "serde_json",
  "sx-contracts",
@@ -7935,7 +7901,7 @@ dependencies = [
 name = "sx-shell"
 version = "0.0.0"
 dependencies = [
- "eframe",
+ "egui",
  "egui_kittest",
  "serde",
  "serde_json",

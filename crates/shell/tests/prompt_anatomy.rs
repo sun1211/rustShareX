@@ -8,8 +8,6 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 mod support;
-
-use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use support::{State, by_id, harness, has_id, shell};

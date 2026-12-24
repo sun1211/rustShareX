@@ -5,7 +5,7 @@
 //! newest AccessKit tree and the repaint delays. Targets are the stable `s-…` author ids of the widgets
 //! (`sx_ui_kit::a11y`), never pixel positions, unless the call is a position call.
 
-use eframe::egui::{self, accesskit};
+use egui::{self, accesskit};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};

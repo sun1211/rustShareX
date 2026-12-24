@@ -18,7 +18,7 @@ ADR is drafted by its spike and accepted by the owner before the cards that depe
 | 0001 | GPL-3.0; port code, effects, icons, sounds, translations of the original and of `$TS` with attribution in `NOTICE` | `$TS` ADR 0001 | Proposed | R0-02 |
 | 0002 | Native Rust single-process architecture (`docs/architect.md`) and its ShareX deviations T1–T8 | architect §19.2 | Proposed | R0-02 |
 | 0003 | Web and mobile are out of scope; libraries stay portable (no OS/UI code) | plan RD1 | Proposed | R0-02 |
-| 0004 | UI = egui/eframe multi-viewport; overlays as pre-created parked viewports | RD2, spike RS1 | Accepted (macOS) | R0-10 |
+| 0004 | UI = egui/eframe multi-viewport; overlays as pre-created parked viewports | RD2, spike RS1 | Accepted (macOS); eframe's loop replaced by ADR 0024 | R0-10 |
 | 0005 | Contract codec: typed serde structs + `extra` map + `KnownOrRaw<T>`; original key names | `$TS` ADR 0012, architect §13 | Proposed | R0-02 |
 | 0006 | Raster engine (skia-safe vs tiny-skia) and golden tolerance policy | RD3, spike RS2, `$TS` ADR 0019 | Accepted | R0-11 |
 | 0007 | No async runtime below the platform; blocking I/O pool; network stack choice | RD4, spike RS7 | Pending | R0-16 |
@@ -38,4 +38,4 @@ ADR is drafted by its spike and accepted by the owner before the cards that depe
 | 0021 | Password cipher of settings backups (`aes-gcm`, `scrypt`, format of `$TS`) | plan 08 Q2 | Proposed | R-17 |
 | 0022 | Platform trait for the macOS menu bar and Dock menu (`AppMenus`) | plan 08 Q6 | Proposed | R-19 |
 | 0023 | A run's effective task settings travel with its task | v4/03 FR-21 | Proposed | FR-21 |
-| 0024 | The UI stack exists only while a window is wanted (`host-own`) | plan v6 design B, v7 K7-08/K7-09 | Accepted (feature), default unchanged by D-15 | K7-09 |
+| 0024 | The UI stack exists only while a window is wanted (own frame loop) | plan v6 design B, v7 K7-08/K7-09/I7-03 | Accepted; the only loop since D-18 | K7-09 |

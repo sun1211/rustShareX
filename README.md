@@ -1,7 +1,7 @@
 # ShareX (Rust)
 
 Native Rust rewrite of ShareX: screen capture, recording, image editor, tools and uploads, with an `egui` UI
-(`eframe` + `wgpu`). Branch `rust_migrate`. macOS arm64 is the platform verified end to end; Windows and Linux are in
+(`egui` + `wgpu`, own frame loop). Branch `rust_migrate`. macOS arm64 is the platform verified end to end; Windows and Linux are in
 the CI matrix but not yet verified.
 
 It replaces the TypeScript/Electron port on `main` (`$TS`, pinned at `6f1119d1`), which is read-only reference.

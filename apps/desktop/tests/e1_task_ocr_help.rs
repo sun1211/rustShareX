@@ -14,8 +14,6 @@
 //! the recording fake, so the test does not care which command the window chose.
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
-
-use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use serde_json::json;

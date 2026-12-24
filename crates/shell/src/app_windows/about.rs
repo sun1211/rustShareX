@@ -10,7 +10,7 @@ use super::parts::{Glow, render_brand_ground, render_brand_mark, styled};
 use crate::host::{AboutLink, AppHost, AppInfo, os_label};
 use crate::intents::{Intent, Intents};
 use crate::windows::{WindowContent, WindowCx};
-use eframe::egui::{self, Color32, Ui, UiBuilder, accesskit};
+use egui::{self, Color32, Ui, UiBuilder, accesskit};
 use serde_json::json;
 use std::cell::Cell;
 use std::sync::Arc;

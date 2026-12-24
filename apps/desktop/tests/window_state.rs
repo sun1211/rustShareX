@@ -11,8 +11,6 @@
 //! Covers: [F-HIST-10] [S-HIST-01] [S-HIST-02]
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
-use eframe::egui;
 use egui_kittest::Harness;
 use serde_json::{Value, json};
 use sharex_desktop::compose::{Composed, compose};

@@ -3,8 +3,6 @@
 //! Covers: [R5-07a] negative cases of App. D §2 (no token, wrong token, oversized line, unknown method, unknown id,
 //! settle timeout) and the live bridge (inspect, click by stable id, text, engine calls from another thread).
 #![allow(clippy::expect_used, clippy::unwrap_used)]
-
-use eframe::egui;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;

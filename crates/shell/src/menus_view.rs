@@ -2,7 +2,7 @@
 //! rows to entries and reports the picked command id.
 
 use crate::menus::MenuRow;
-use eframe::egui::Ui;
+use egui::Ui;
 use sx_ui_kit::theme::Theme;
 use sx_ui_kit::widgets::{MenuEntry, MenuItem, MenuKind, menu_list};
 

@@ -26,8 +26,6 @@
 //! settings document and the window, which no feature crate can see together.
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
-
-use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use serde_json::{Value, json};

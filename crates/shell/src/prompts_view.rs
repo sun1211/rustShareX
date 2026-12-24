@@ -11,7 +11,7 @@ use crate::prompts::{
     ServerTrustRequest, TrustKind, YoutubeValues, can_send_email, get_dialog_answer, get_error_actions,
     get_escape_answer, get_parser_select_options, get_visibility_after, get_visibility_index,
 };
-use eframe::egui::{self, Key, Response, Ui};
+use egui::{self, Key, Response, Ui};
 use sx_contracts::message::MessageArg;
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y;

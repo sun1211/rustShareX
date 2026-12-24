@@ -7,7 +7,7 @@ publish.workspace = true
 description = "Control channel of the e2e build: drives the running app over loopback TCP"
 
 [dependencies]
-eframe.workspace = true
+egui.workspace = true
 png.workspace = true
 serde_json.workspace = true
 sx-contracts = { path = "../contracts", version = "0.0.0" }

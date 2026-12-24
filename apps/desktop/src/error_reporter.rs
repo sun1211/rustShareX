@@ -195,12 +195,7 @@ impl ErrorReporter {
     }
 
     /// One frame: reads the answer of the open window, then opens a window for the oldest new report.
-    pub fn pump(
-        &mut self,
-        shell: &mut Shell,
-        ctx: &eframe::egui::Context,
-        launcher: Option<&Arc<dyn Launcher>>,
-    ) {
+    pub fn pump(&mut self, shell: &mut Shell, ctx: &egui::Context, launcher: Option<&Arc<dyn Launcher>>) {
         // The hook wakes the frame loop through a waker made from this frame's context, once
         let _ = self.reports.wake.get_or_init(|| UiWaker::from_context(ctx));
         // 1. The answer of the window that is open

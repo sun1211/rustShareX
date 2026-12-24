@@ -240,84 +240,6 @@ pub fn rewrite_report(
     text
 }
 
-/// The heading of the report section that holds the results of runs on the own host (plan v7 card C7-02, the host column).
-const OWN_HEADING: &str = "## Own host runs  (`--host own`, plan v7 card C7-02)";
-
-/// One result of a run on the own host: the suite, the test, how the UI stack lived and what the test did.
-pub struct OwnResult {
-    /// The suite file name.
-    pub suite: String,
-    /// The test name as libtest prints it.
-    pub test: String,
-    /// `kept up` (`SHAREX_E2E_UI=always`) or `lifecycle` (the real one).
-    pub stack: &'static str,
-    /// What the test did.
-    pub status: Status,
-}
-
-/// Writes the results of a run on the own host into the last section of the report, which is added when it is missing. A row is
-/// told apart by its suite, test and UI stack, so a result updates the row it made before; the eframe sections are never touched.
-pub fn rewrite_own_host_section(report: &str, results: &[OwnResult], os_column: usize, date: &str) -> String {
-    // The rows already there, and the report above the section
-    let (above, mut rows) = match report.find(OWN_HEADING) {
-        Some(at) => {
-            let rows: Vec<Vec<String>> = report[at..]
-                .lines()
-                .filter(|l| l.starts_with('|'))
-                .skip(2)
-                .map(cells)
-                .collect();
-            (report[..at].trim_end().to_owned(), rows)
-        }
-        None => (report.trim_end().to_owned(), Vec::new()),
-    };
-    // Every result updates its row, or adds one
-    for result in results {
-        let test = result.test.replace('_', " ");
-        let at = rows.iter().position(|r| {
-            r.first().map(String::as_str) == Some(result.suite.as_str())
-                && r.get(1).map(String::as_str) == Some(test.as_str())
-                && r.get(2).map(String::as_str) == Some(result.stack)
-        });
-        // A result the section does not list yet gets a row
-        let index = at.unwrap_or_else(|| {
-            rows.push(vec![
-                result.suite.clone(),
-                test,
-                result.stack.to_owned(),
-                "not run".to_owned(),
-                "not run".to_owned(),
-                "not run".to_owned(),
-                String::new(),
-            ]);
-            rows.len() - 1
-        });
-        let row = &mut rows[index];
-        // An ignored test did not run, so it records no date
-        match result.status {
-            Status::Pass => {
-                row[os_column] = "pass".to_owned();
-                row[6] = date.to_owned();
-            }
-            Status::Fail => {
-                row[os_column] = "fail".to_owned();
-                row[6] = date.to_owned();
-            }
-            Status::Ignored => row[os_column] = "not run".to_owned(),
-        }
-    }
-    // The same order every time, so a second run of the same results writes the same text
-    rows.sort();
-    let table: Vec<String> = rows.iter().map(|r| row_of(r)).collect();
-    format!(
-        "{above}\n\n{OWN_HEADING}\n\nResults of `cargo xtask e2e --host own`: the frame loop of this repository (`host-own`). *UI stack* \
-         says whether the stack was kept up (`SHAREX_E2E_UI=always`, the default for a suite that is not about the lifecycle) or ran its \
-         real lifecycle (`ui_lifecycle`, `flows_from_down`, or `--lifecycle`). The sections above are the eframe host and are not \
-         touched by these runs.\n\n| Suite | Test | UI stack | macOS | Windows | Linux | Last run |\n|---|---|---|---|---|---|---|\n{}\n",
-        table.join("\n")
-    )
-}
-
 /// Days since 1970-01-01 as `YYYY-MM-DD` (Howard Hinnant's civil-from-days).
 pub fn civil_date(days: u64) -> String {
     let z = days as i64 + 719_468;
@@ -363,26 +285,17 @@ pub struct Options {
     pub update_baselines: bool,
     /// `--quiet`: run only the quiet-only cases, after the quiet check (row N-28).
     pub quiet: bool,
-    /// `--host own`: build and run the app with the frame loop of this repository (`host-own`, plan v7 card K7-08) instead of
-    /// eframe's.
-    pub host_own: bool,
     /// `--lifecycle`: every suite runs with the real lifecycle of the UI stack (plan v7 card U7-02), not with the stack kept up.
     pub lifecycle: bool,
 }
 
-/// What `SHAREX_E2E_UI` is for `suite` (plan v7 card K7-09): on the own host the UI stack stays up (`always`) for every suite but
-/// the ones about the lifecycle (`ui_lifecycle`, and `flows_from_down` of card I7-02), which run the real one, so the existing
-/// cases keep their windows; eframe has no lifecycle.
+/// What `SHAREX_E2E_UI` is for `suite` (plan v7 card K7-09): the UI stack stays up (`always`) for every suite but the ones about
+/// the lifecycle (`ui_lifecycle`, and `flows_from_down` of card I7-02), which run the real one, so the other cases keep their
+/// windows; `--lifecycle` runs every suite with the real one.
 pub fn ui_stack_mode(options: &Options, suite: &str) -> Option<&'static str> {
-    // Only the own host has a stack that can go down, and only the lifecycle suite wants it to
+    // Only the lifecycle suites want a stack that can go down
     let about_the_lifecycle = matches!(suite, "ui_lifecycle" | "flows_from_down");
-    (options.host_own && !options.lifecycle && !about_the_lifecycle).then_some("always")
-}
-
-/// The cargo features of the e2e app: the control channel, and the new frame loop when `--host own` asked for it.
-pub fn cargo_features(options: &Options) -> &'static str {
-    // One feature list per host
-    if options.host_own { "e2e,host-own" } else { "e2e" }
+    (!options.lifecycle && !about_the_lifecycle).then_some("always")
 }
 
 /// Reads the arguments of `cargo xtask e2e`.
@@ -401,27 +314,13 @@ pub fn parse_args(args: &[String]) -> Result<Options, String> {
             "--update-baselines" => options.update_baselines = true,
             "--quiet" => options.quiet = true,
             "--lifecycle" => options.lifecycle = true,
-            "--host" => {
-                let name = rest.next().ok_or("--host needs a name (eframe or own)")?;
-                // Only the two frame loops there are
-                options.host_own = match name.as_str() {
-                    "own" => true,
-                    "eframe" => false,
-                    // Any other name is refused with the choices
-                    other => return Err(format!("unknown host {other}: use eframe or own")),
-                };
-            }
             other => {
                 // An unknown flag is an error with the usage line
                 return Err(format!(
-                    "unknown argument {other}\nusage: cargo xtask e2e [--suite <name>]... [--visual] [--update-baselines] [--quiet] [--host eframe|own] [--lifecycle]"
+                    "unknown argument {other}\nusage: cargo xtask e2e [--suite <name>]... [--visual] [--update-baselines] [--quiet] [--lifecycle]"
                 ));
             }
         }
-    }
-    // Only the own host has a lifecycle to run
-    if options.lifecycle && !options.host_own {
-        return Err("--lifecycle needs --host own".to_owned());
     }
     Ok(options)
 }
@@ -575,7 +474,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         crate::resource::quiet::record_load(&crate::resource::sample::MacSampler, "e2e --quiet", &uptime);
     }
     // 1. One e2e build; the profile keeps debug assertions (architect §18)
-    let features = cargo_features(&options);
+    let features = "e2e";
     println!("$ cargo build --profile e2e -p sharex-desktop --features {features}");
     let built = Command::new("cargo")
         .args([
@@ -607,8 +506,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
         std::fs::read_to_string(REPORT).map_err(|e| format!("{REPORT}: {e}"))?,
     );
     let mut all = Vec::new();
-    // The results of a run on the own host, for the report section of that host
-    let mut own_results: Vec<OwnResult> = Vec::new();
     let mut failed = Vec::new();
     // 2. One file at a time, because a file owns one app instance
     for suite in &suites {
@@ -646,7 +543,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         if options.update_baselines {
             command.env("UPDATE_BASELINES", "all");
         }
-        // The own host keeps its UI stack up for the suites that do not test the lifecycle
+        // The UI stack stays up for the suites that do not test the lifecycle
         if let Some(mode) = ui_stack_mode(&options, suite) {
             command.env("SHAREX_E2E_UI", mode);
         }
@@ -668,23 +565,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 "status": match status { Status::Pass => "pass", Status::Fail => "fail", Status::Ignored => "ignored" },
             }));
         }
-        // 3. The report columns follow each suite as soon as it ends: the eframe sections for the default host, the own-host
-        //    section for the other one
-        if options.host_own {
-            let stack = if options.lifecycle || matches!(suite.as_str(), "ui_lifecycle" | "flows_from_down") {
-                "lifecycle"
-            } else {
-                "kept up"
-            };
-            own_results.extend(results.iter().map(|(test, status)| OwnResult {
-                suite: suite.clone(),
-                test: test.clone(),
-                stack,
-                status: *status,
-            }));
-        } else {
-            report = rewrite_report(&report, suite, &results, column, &date);
-        }
+        // 3. The report columns follow each suite as soon as it ends
+        report = rewrite_report(&report, suite, &results, column, &date);
     }
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     std::fs::write(
@@ -692,23 +574,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
         serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
-    // A run on the own host writes its own section, so it never overwrites the eframe rows
-    if options.host_own {
-        report = rewrite_own_host_section(&report, &own_results, column, &date);
-        std::fs::write(REPORT, report).map_err(|e| e.to_string())?;
-        println!(
-            "xtask e2e: {} suite(s), {} result(s) on host own, report {REPORT} updated (section `Own host runs`)",
-            suites.len(),
-            all.len()
-        );
-    } else {
-        std::fs::write(REPORT, report).map_err(|e| e.to_string())?;
-        println!(
-            "xtask e2e: {} suite(s), {} result(s), report {REPORT} updated",
-            suites.len(),
-            all.len()
-        );
-    }
+    std::fs::write(REPORT, report).map_err(|e| e.to_string())?;
+    println!(
+        "xtask e2e: {} suite(s), {} result(s), report {REPORT} updated",
+        suites.len(),
+        all.len()
+    );
     // 4. Any failing suite fails the command, after the report and results are written
     if failed.is_empty() {
         Ok(())
@@ -771,49 +642,6 @@ mod tests {
         assert_eq!(rewrite_report(&once, "harness", &results, 4, "2026-11-27"), once);
     }
 
-    /// Covers: plan v7 card C7-02: the results of runs on the own host go into their own section with a "UI stack" column; the eframe
-    /// rows are not touched, a second run updates the row it made instead of adding one, and a row is told apart by its UI stack.
-    #[test]
-    fn the_own_host_results_get_their_own_section() {
-        let first = vec![OwnResult {
-            suite: "ui_lifecycle".to_owned(),
-            test: "a_recording_keeps_the_ui_up".to_owned(),
-            stack: "lifecycle",
-            status: Status::Pass,
-        }];
-        let once = rewrite_own_host_section(REPORT_TEXT, &first, 3, "2026-12-23");
-        // The section is added at the end, the other sections stay as they were
-        assert!(once.starts_with(REPORT_TEXT.trim_end()));
-        assert!(once.contains(OWN_HEADING));
-        assert!(once.contains("| ui_lifecycle | a recording keeps the ui up | lifecycle | pass | not run | not run | 2026-12-23 |"));
-        // The same test again, now failing, updates its row; the same name with the stack kept up is another row
-        let second = vec![
-            OwnResult {
-                status: Status::Fail,
-                ..OwnResult {
-                    suite: "ui_lifecycle".to_owned(),
-                    test: "a_recording_keeps_the_ui_up".to_owned(),
-                    stack: "lifecycle",
-                    status: Status::Pass,
-                }
-            },
-            OwnResult {
-                suite: "ui_lifecycle".to_owned(),
-                test: "a_recording_keeps_the_ui_up".to_owned(),
-                stack: "kept up",
-                status: Status::Pass,
-            },
-        ];
-        let twice = rewrite_own_host_section(&once, &second, 3, "2026-12-24");
-        assert!(twice.contains("| ui_lifecycle | a recording keeps the ui up | lifecycle | fail | not run | not run | 2026-12-24 |"));
-        assert!(twice.contains(
-            "| ui_lifecycle | a recording keeps the ui up | kept up | pass | not run | not run | 2026-12-24 |"
-        ));
-        assert_eq!(twice.matches(OWN_HEADING).count(), 1);
-        // Running the same results again changes nothing
-        assert_eq!(rewrite_own_host_section(&twice, &second, 3, "2026-12-24"), twice);
-    }
-
     #[test]
     fn rewrite_ignores_a_suite_without_a_section() {
         let results = vec![("x".to_owned(), Status::Pass)];
@@ -830,55 +658,25 @@ mod tests {
         assert_eq!(civil_date(20_783), "2026-11-26");
     }
 
-    /// Covers: plan v7 card K7-08 step d: `--host own` builds the app with the frame loop of this repository (`host-own`);
-    /// `--host eframe` is the default; any other host, or no name, is an error.
+    /// Covers: plan v7 cards K7-09 and U7-02 (v6 B5), I7-03: every suite but the lifecycle's runs with `SHAREX_E2E_UI=always`, so
+    /// the UI stack stays Up; the lifecycle suites and `--lifecycle` run the real one; there is no host to choose.
     #[test]
-    fn the_host_flag_picks_the_frame_loop() {
+    fn only_the_lifecycle_suites_let_the_ui_stack_go_down() {
         let parse = |args: &[&str]| parse_args(&args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>());
-        // The default is eframe's loop, with the plain e2e feature
-        assert!(!parse(&[]).unwrap().host_own);
-        assert_eq!(cargo_features(&parse(&[]).unwrap()), "e2e");
-        // `--host own` asks for the new loop
-        let own = parse(&["--host", "own", "--suite", "app_lifecycle"]).unwrap();
-        assert!(own.host_own);
-        assert_eq!(cargo_features(&own), "e2e,host-own");
-        // `--host eframe` is the default said out loud
-        assert!(!parse(&["--host", "eframe"]).unwrap().host_own);
-        // A host nobody knows, or none, is refused
-        assert!(parse(&["--host", "gtk"]).is_err());
-        assert!(parse(&["--host"]).is_err());
-    }
-
-    /// Covers: plan v7 card K7-09 (v6 B5): on the own host every suite but the lifecycle's runs with `SHAREX_E2E_UI=always`, so
-    /// the UI stack stays Up and every existing case keeps its windows; `ui_lifecycle` runs the real lifecycle; eframe has none.
-    #[test]
-    fn only_the_lifecycle_suite_lets_the_ui_stack_go_down() {
-        let own = parse_args(&["--host".to_owned(), "own".to_owned()]).unwrap();
-        let eframe = parse_args(&[]).unwrap();
-        // The own host keeps the stack up for the suites that do not test the lifecycle
-        assert_eq!(ui_stack_mode(&own, "app_lifecycle"), Some("always"));
-        assert_eq!(ui_stack_mode(&own, "capture_overlay"), Some("always"));
-        // The lifecycle suite runs the real lifecycle
-        assert_eq!(ui_stack_mode(&own, "ui_lifecycle"), None);
-        // The flows that cross a teardown (plan v7 card I7-02) need the real lifecycle too
-        assert_eq!(ui_stack_mode(&own, "flows_from_down"), None);
-        // eframe has no lifecycle to switch
-        assert_eq!(ui_stack_mode(&eframe, "app_lifecycle"), None);
-    }
-
-    /// Covers: plan v7 card U7-02 (v6 B5): `--lifecycle` runs every suite with the real lifecycle of the UI stack (no
-    /// `SHAREX_E2E_UI=always`), to see what each flow does from Down; it needs the own host, which is the one that has one.
-    #[test]
-    fn the_lifecycle_flag_lets_every_suite_run_from_down() {
-        let parse = |args: &[&str]| parse_args(&args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>());
-        // With the flag, a suite that is not about the lifecycle runs it too
-        let real = parse(&["--host", "own", "--lifecycle"]).unwrap();
-        assert_eq!(ui_stack_mode(&real, "capture_hotkey"), None);
-        // Without it the stack stays up for such a suite
-        let kept = parse(&["--host", "own"]).unwrap();
-        assert_eq!(ui_stack_mode(&kept, "capture_hotkey"), Some("always"));
-        // The eframe host has no lifecycle to ask for
-        assert!(parse(&["--lifecycle"]).is_err());
+        let kept = parse(&[]).unwrap();
+        // The suites that do not test the lifecycle keep the stack up
+        assert_eq!(ui_stack_mode(&kept, "app_lifecycle"), Some("always"));
+        assert_eq!(ui_stack_mode(&kept, "capture_overlay"), Some("always"));
+        // The lifecycle suite and the flows that cross a teardown run the real lifecycle
+        assert_eq!(ui_stack_mode(&kept, "ui_lifecycle"), None);
+        assert_eq!(ui_stack_mode(&kept, "flows_from_down"), None);
+        // With the flag, any suite runs it
+        assert_eq!(
+            ui_stack_mode(&parse(&["--lifecycle"]).unwrap(), "capture_hotkey"),
+            None
+        );
+        // The host choice is gone with eframe
+        assert!(parse(&["--host", "own"]).is_err());
     }
 
     #[test]

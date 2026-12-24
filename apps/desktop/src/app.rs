@@ -6,7 +6,7 @@ use crate::capture_bridge::{CaptureBridge, MenuTargets, toast_message};
 use crate::launch_router::{LaunchRouter, Taken};
 use crate::logging::Logger;
 use crate::shell_jobs::AppJob;
-use eframe::egui::{self, Context, ViewportCommand};
+use egui::{self, Context, ViewportCommand};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use sx_contracts::capabilities::PlatformFeature;
@@ -1827,22 +1827,18 @@ impl DesktopApp {
 }
 
 impl crate::ui_host::App for DesktopApp {
-    #[cfg(feature = "host-own")]
     fn ui_wanted(&self) -> bool {
         self.windows_wanted()
     }
 
-    #[cfg(feature = "host-own")]
     fn ui_shows_root(&self) -> bool {
         self.core.show_intent().is_visible()
     }
 
-    #[cfg(feature = "host-own")]
     fn ui_released(&mut self, ctx: &Context, wake: &crate::ui_host::LoopWaker) {
         self.release_ui(ctx, wake);
     }
 
-    #[cfg(feature = "host-own")]
     fn ui_built(&mut self, ctx: &Context) {
         self.rebuild_ui(ctx);
     }

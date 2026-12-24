@@ -17,8 +17,6 @@
 //! Covers: [F-HK-05][FS-03-07][S-SHELL-04]
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
-
-use eframe::egui;
 use serde_json::Value;
 use sharex_desktop::app::{destination_catalog, tray_menu_for};
 use sharex_desktop::capture_bridge::MenuTargets;

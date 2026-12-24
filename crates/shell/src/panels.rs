@@ -4,7 +4,7 @@
 //! `Checklist` component of the permissions UI. The settings feature may not depend on the permissions feature, so
 //! the page only knows this trait; the host hands the settings window the permissions panel.
 
-use eframe::egui::Ui;
+use egui::Ui;
 use serde_json::Value;
 use sx_kernel::ReadView;
 use sx_kernel::i18n::I18n;

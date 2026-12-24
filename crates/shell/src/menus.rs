@@ -5,7 +5,7 @@
 //! Original: `ToolStripMenuItem` lists built by hand in `MainForm`. Ported from: `$TS` command palette and menu
 //! builders. Nothing here draws (see `menus_view`).
 
-use eframe::egui::{Context, Event, Key, KeyboardShortcut, Modifiers};
+use egui::{Context, Event, Key, KeyboardShortcut, Modifiers};
 use sx_contracts::origin::Origin;
 use sx_kernel::dispatcher::Request;
 pub use sx_shell_core::menus::{MenuRow, build_menu, get_menu_ids};

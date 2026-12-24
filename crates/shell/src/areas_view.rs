@@ -5,7 +5,7 @@
 
 use crate::progress::ProgressInfo;
 use crate::toasts::{Toast, ToastId, ToastKind};
-use eframe::egui::{self, Align2, Color32, Ui, accesskit};
+use egui::{self, Align2, Color32, Ui, accesskit};
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::{self, Icon};

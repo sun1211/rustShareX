@@ -21,7 +21,7 @@ pub use sx_shell_core::{host, intents, kinds, progress, prompts, toasts, viewpor
 /// The English shell strings (merged with the kernel's by [`Shell::new`]).
 pub const SHELL_EN: &str = include_str!("../i18n/en.ftl");
 
-use eframe::egui::{self, Context, ViewportBuilder, ViewportId};
+use egui::{self, Context, ViewportBuilder, ViewportId};
 use intents::Intent;
 pub use kinds::{ViewportClass, ViewportKind};
 use progress::ProgressTracker;
@@ -624,17 +624,4 @@ fn render_main(ui: &mut egui::Ui, theme: &Theme) {
         let root = ui.label("ShareX");
         a11y::annotate(ui.ctx(), &root, ViewportKind::Main.root_a11y_id());
     });
-}
-
-/// Adapter: eframe drives the shell.
-pub struct ShellApp(pub Shell);
-
-impl eframe::App for ShellApp {
-    fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
-        self.0.logic(ctx);
-    }
-
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        self.0.ui(ui);
-    }
 }

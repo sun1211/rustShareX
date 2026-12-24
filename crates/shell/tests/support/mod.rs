@@ -3,7 +3,7 @@
 
 #![allow(dead_code, clippy::expect_used, clippy::unwrap_used)]
 
-use eframe::egui::{self, Context};
+use egui::{self, Context};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::{Harness, Node};
 use serde::Serialize;

@@ -29,8 +29,6 @@
 //! The no-repository test runs on the unset variable and fails with a clear message when the environment sets it.
 
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
-
-use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use serde_json::{Value, json};

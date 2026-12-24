@@ -4,7 +4,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use eframe::egui::{self, Context};
+use egui::{self, Context};
 use serde::Serialize;
 use std::borrow::Cow;
 use std::sync::Arc;

@@ -6,8 +6,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup};
 use sharex_desktop::gpu_options;
+use sharex_desktop::ui_host::egui_wgpu::{WgpuConfiguration, WgpuSetup};
 use std::future::Future;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
@@ -47,9 +47,10 @@ fn the_device_asks_for_an_8k_texture_side() {
         panic!("the app lets eframe create the device");
     };
     // The real Metal adapter of this Mac, so the descriptor closure runs as it does at start
-    let instance =
-        eframe::wgpu::Instance::new(eframe::wgpu::InstanceDescriptor::new_without_display_handle());
-    let adapters = block_on(instance.enumerate_adapters(eframe::wgpu::Backends::METAL));
+    let instance = sharex_desktop::ui_host::wgpu::Instance::new(
+        sharex_desktop::ui_host::wgpu::InstanceDescriptor::new_without_display_handle(),
+    );
+    let adapters = block_on(instance.enumerate_adapters(sharex_desktop::ui_host::wgpu::Backends::METAL));
     let adapter = adapters.first().expect("a Metal adapter");
     let descriptor = (setup.device_descriptor)(adapter);
     // The limit the device is created with is what epaint sizes its atlas by
