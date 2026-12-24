@@ -245,6 +245,8 @@ fn pixel(picture: &RgbaImage, x: u32, y: u32) -> [u8; 3] {
 fn a_gradient_has_its_angle_and_all_its_colors() {
     let wide = FrameLook {
         wallpaper: "linear-gradient(90deg, #000000, #FF0000, #FFFFFF)".into(),
+        // The shadow of the recording reaches the lower edge and would darken the colours there
+        shadow_intensity: 0.0,
         ..look("16:9", Padding::all(50.0))
     };
     let out = render(&wide, 320);

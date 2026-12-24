@@ -327,6 +327,9 @@ Suites and numbers: `apps/desktop/tests/e2e/E2E-REPORT.md` and the last section 
 - One picture held a 120x60 px piece of an owner's window (deleted). Three clicks and one Escape went to another app.
 - The USB camera was opened briefly several times.
 - I marked U-17, U-28 and U-34 DONE while parts were missing. They were set back to PARTIAL, then built and run.
+- I committed the gradients (`4d81c7ae`) with two red tests in `studio-scene` and noted them as passed. The full run found them. Two reference
+  pictures still had the old angle; their corners now match the CSS formula within rounding (corner of `crop_half`: 105 54 199; before 119 53 211).
+  In the gradient test the shadow of the recording darkened the lower edge; the test now has no shadow, the expected colours are unchanged.
 - I blamed macOS for blank pictures of a covered window without proof. Cause: the app skips drawing while its window is covered, as intended,
   and my picture command does not work for this kind of window. The window fills itself when it is uncovered.
 
