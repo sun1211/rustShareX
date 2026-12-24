@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "videoFileName": "screen-720p30-10s.mkv",
+  "webcamFileName": "webcam-320x240-10s.mkv",
+  "timeOffsetMs": 120,
+  "captureSourceKind": "window"
+}

@@ -1,0 +1,8 @@
+xtask fixtures: fixtures/studio/project-v1.sxstudio: no MANIFEST row
+  fixtures/studio/clicks.cursor.json: no MANIFEST row
+  fixtures/studio/README.md: no MANIFEST row
+  fixtures/studio/webcam-320x240-10s.mkv: no MANIFEST row
+  fixtures/studio/screen-720p30-10s.mkv: no MANIFEST row
+  fixtures/studio/project-gaps-legacy.json: no MANIFEST row
+  fixtures/studio/session.recordly-like.json: no MANIFEST row
+exit 1

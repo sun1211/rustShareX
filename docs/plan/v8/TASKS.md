@@ -7,7 +7,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | id | title | req | depends on | files | state | attempts | last failure | reason | evidence | next |
 |---|---|---|---|---|---|---|---|---|---|---|
 | P-01 | Worktree, branch, baseline | setup | — | docs/plan/v8 | DONE | 1 | — | base is 0a66c357 (b2975fc5 lacks the plan); 12 E2E tests fail before v8 | logs/baseline.txt, logs/P-01-run/window.png | tray icon on screen NOT VERIFIED |
-| P-02 | Studio fixtures | setup | P-01 | fixtures/studio, MANIFEST | NOT STARTED | 0 | — | — | — | |
+| P-02 | Studio fixtures | setup | P-01 | fixtures/studio, MANIFEST | DONE | 1 | — | testsrc2 burns the counter: this FFmpeg has no drawtext | logs/P-02-green.txt |  |
 | P-03 | Scope labels, ADR 0024 | D1–D18 | P-01 | docs/adr, docs/flow, xtask/trace | NOT STARTED | 0 | — | — | — | |
 | P-04 | Setup proof, tools, gap evidence | setup, §6 | P-01, P-02 | TOOLS, GAPS.md | NOT STARTED | 0 | — | — | — | |
 | K-01 | cursor-telemetry lib | RL-REC-03/04 | P-02, P-03 | libs/cursor-telemetry | NOT STARTED | 0 | — | — | — | |

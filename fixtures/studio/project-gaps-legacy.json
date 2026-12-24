@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "projectId": "legacy-gaps",
+  "videoPath": "screen-720p30-10s.mkv",
+  "editor": {
+    "clipRegions": [
+      { "id": "clip-1", "startMs": 0, "endMs": 2000, "speed": 1 },
+      { "id": "clip-2", "startMs": 3000, "endMs": 5000, "speed": 1 },
+      { "id": "clip-3", "startMs": 7000, "endMs": 8000, "sourceStartMs": 7000, "speed": 2 }
+    ]
+  }
+}
