@@ -419,6 +419,11 @@ Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo bui
   `logs/U-37-break-it.txt` (6 faults, all red) and not a first red run. The first pictures were empty: another app covered the window completely.
   NOT VERIFIED: the program download on Windows and Linux in a real run (the archives were downloaded, their checksums and the place of the program in
   them checked), Whisper Small, a recording of an hour, speech by a person.
+- **N-04 export speed.** 10 s as FHD with four zooms and motion blur: 70.4 s before, 18.4 s now; without zooms 9.7 and 5.1 s
+  (`logs/N-04-run/speed.txt`, 8 processors). The MD5 of all pictures is the same before and after, so nothing looks different. In the app the same
+  export went from 62.3 to 19.9 s (`logs/I-02-run/run.txt`). Two causes: the recording's picture was converted 13 times for a blurred frame, and one
+  thread drew everything. Price: the app holds 373 MB instead of 68 MB while it exports; for larger pictures fewer threads draw, by calculation at most
+  800 MB (4K not measured). While breaking the code I found that no test noticed a recording that cannot be read to its end; it has one now.
 
 ## Owner sign-off (C-03)
 

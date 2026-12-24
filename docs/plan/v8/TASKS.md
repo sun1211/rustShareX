@@ -75,7 +75,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | N-01 | sound in the preview | RL-LK-14 | U-31 | platform (new sound output), studio | DONE | 1 | — | macOS lists an audio output of the app while it plays, none before and after; 3 break-its red; Windows and Linux: no output | logs/N-01-red.txt, N-01-breakit.txt, N-01-join.txt, N-01-run | — |
 | N-02 | FFmpeg ends when the app is killed | R16, privacy | — | platform, recording | DONE | 1 | — | real FFmpeg: gone 0.6 s after a kill, file readable; before: went on. Windows NOT VERIFIED | logs/N-02-run/kill.txt, N-02-breakit.txt | — |
 | N-03 | suggested zooms at least as long as their way in and out | RL-TL-03 | U-13 | studio-model | DONE | 1 | — | real export: 1.76, 1.81 and 1.79 of 1.8 at the three clicks; before at most 1.28 | logs/N-03-red.txt, N-03-run | — |
-| N-04 | export speed with zooms and motion blur | RL-EX-01 | K-09 | studio | NEW | 0 | — | owner: yes; 62 s for 10 s | — | — |
+| N-04 | export speed with zooms and motion blur | RL-EX-01 | K-09 | studio | DONE | 1 | - | 62.3 s to 19.9 s in the app, same pictures | logs/N-04-* | - |
 | C-01 | re-run gap check | §6 | I-01..I-06 | GAPS.md | DONE | 1 | — | all rows checked again; five wait for D7, D11 or N-01 | GAPS.md 6.4, logs/gaps | C-02 |
 | C-02 | gates, trace, report, NOT VERIFIED | D2 | C-01 | REPORT.md, E2E-REPORT | PARTIAL | 1 | ci not green | 12 E2E tests and one OCR test were red before v8 too | REPORT.md closing checks, logs/checkpoint-C*.txt, C-02-gates.txt | owner: fix the old red tests in another plan? |
 | C-03 | owner sign-off | R14 | C-02 | REPORT.md | BLOCKED-BY | 0 | — | needs the written yes of the owner | REPORT.md | owner |

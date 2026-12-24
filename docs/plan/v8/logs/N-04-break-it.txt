@@ -1,0 +1,9 @@
+--- features/domain/studio/src/draw_frames.rs: 'let worker = self.next % self.from.len().max(1);' -> 'let worker = (self.next ^ 1) % self.from.len().max(1);'
+thread 'a_gif_has_the_speed_the_loop_and_the_height' (37466989) panicked at features/domain/studio/tests/export.rs:550:9:
+thread 'a_speed_region_shortens_the_file' (37466991) panicked at features/domain/studio/tests/export.rs:266:5:
+thread 'a_frame_of_the_file_is_the_scene_at_its_time' (37466988) panicked at features/domain/studio/tests/export.rs:404:5:
+test result: FAILED. 8 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.65s
+--- features/domain/studio/src/draw_frames.rs: 'self.from.get(worker)?.recv().ok()' -> 'self.from.get(worker)?.recv().ok().filter(Result::is_ok)'
+thread 'a_recording_that_breaks_off_leaves_no_file' (37477821) panicked at features/domain/studio/tests/export.rs:663:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.39s
+error: test failed, to rerun pass `-p sx-feature-studio --test export`

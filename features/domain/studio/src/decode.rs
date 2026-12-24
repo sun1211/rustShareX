@@ -33,7 +33,7 @@ pub enum DecodeError {
 }
 
 /// One picture.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Frame {
     /// Number of the frame in the video, counted from 0.
     pub number: u64,

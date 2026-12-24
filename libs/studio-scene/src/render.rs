@@ -41,8 +41,8 @@ const SHADOWS: [Shadow; 2] = [
     },
 ];
 
-/// Something drawn over the recording: the cursor, the camera, a caption.
-pub trait Layer {
+/// Something drawn over the recording: the cursor, the camera, a caption. The export draws several frames at once.
+pub trait Layer: Send + Sync {
     /// Draws the layer as it is in `shot`.
     ///
     /// # Errors
@@ -128,11 +128,13 @@ impl SceneRenderer {
             .map(|picture| self.draw_backdrop(picture))
             .transpose()?;
         let behind = moving.as_ref().unwrap_or(&self.background);
+        // Once, because the average draws it many times
+        let picture = Image::from_rgba(frame)?;
         // One picture, or the average of several while the camera moves
         if let [camera] = cameras.as_slice() {
-            self.draw_scene(&mut surface, (behind, frame), camera)?;
+            self.draw_scene(&mut surface, (behind, &picture), camera)?;
         } else {
-            self.draw_average(&mut surface, (behind, frame), &cameras)?;
+            self.draw_average(&mut surface, (behind, &picture), &cameras)?;
         }
         // Later layers cover earlier ones
         for layer in layers {
@@ -172,7 +174,7 @@ impl SceneRenderer {
     fn draw_average(
         &self,
         surface: &mut Surface,
-        pictures: (&Image, &RgbaImage),
+        pictures: (&Image, &Image),
         cameras: &[Camera],
     ) -> Result<(), RasterError> {
         let (width, height) = self.layout.canvas;
@@ -198,7 +200,7 @@ impl SceneRenderer {
     fn draw_scene(
         &self,
         surface: &mut Surface,
-        (behind, frame): (&Image, &RgbaImage),
+        (behind, frame): (&Image, &Image),
         camera: &Camera,
     ) -> Result<(), RasterError> {
         surface.draw_image(behind, 0.0, 0.0, None)?;
@@ -218,8 +220,8 @@ impl SceneRenderer {
     }
 
     /// The visible part of the recording inside its round corners.
-    fn draw_recording(&self, surface: &mut Surface, frame: &RgbaImage) -> Result<(), RasterError> {
-        let (width, height) = (f64::from(frame.width()), f64::from(frame.height()));
+    fn draw_recording(&self, surface: &mut Surface, picture: &Image) -> Result<(), RasterError> {
+        let (width, height) = (f64::from(picture.width()), f64::from(picture.height()));
         let shown = Rect::new(
             self.crop.x * width,
             self.crop.y * height,
@@ -229,8 +231,7 @@ impl SceneRenderer {
         let shape = shape_of(&self.layout);
         surface.save();
         let drawn = surface.clip_path(&shape, true).and_then(|()| {
-            let picture = Image::from_rgba(frame)?;
-            surface.draw_image_rect(&picture, shown, self.layout.content, Sampling::Linear, None)
+            surface.draw_image_rect(picture, shown, self.layout.content, Sampling::Linear, None)
         });
         // The clip must not outlive a failure
         surface.restore();

@@ -1,0 +1,8 @@
+before (commit 1f9e3620)
+0 zooms: 9.7 s, MD5=478c2290ad957637d20bc116fdb6dbe4
+4 zooms: 70.4 s, MD5=502bfd866f6c0270d50d95507f712695
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 83.36s
+after
+0 zooms: 5.1 s, MD5=478c2290ad957637d20bc116fdb6dbe4
+4 zooms: 18.4 s, MD5=502bfd866f6c0270d50d95507f712695
+highest memory: before app 68 MB, FFmpeg 723 MB; after app 373 MB, FFmpeg 805 MB

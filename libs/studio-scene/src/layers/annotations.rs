@@ -21,7 +21,7 @@ pub struct AnnotationLayer {
     items: Vec<Annotation>,
     /// The pictures by the path an image annotation names.
     pictures: HashMap<String, RgbaImage>,
-    fonts: Box<dyn TypefaceResolver>,
+    fonts: Box<dyn TypefaceResolver + Send + Sync>,
 }
 
 /// Where an annotation is: percent of the recording, which may reach outside of it.
@@ -140,7 +140,7 @@ impl AnnotationLayer {
     pub fn new(
         items: &[Annotation],
         pictures: HashMap<String, RgbaImage>,
-        fonts: Box<dyn TypefaceResolver>,
+        fonts: Box<dyn TypefaceResolver + Send + Sync>,
     ) -> Self {
         let mut items = items.to_vec();
         items.sort_by_key(|item| item.z_index);

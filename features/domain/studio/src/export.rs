@@ -3,9 +3,10 @@
 //! Original: none (deviation X19, plan v8 K-09).
 
 use crate::decode::{DecodeError, FrameSource};
+use crate::draw_frames::{Order, draw_in_order};
 use crate::gif::{GifLook, GifRun, Shrunk};
 use crate::open::read_telemetry;
-use crate::scene::{Assets, Footage, Pictures, ProjectScene};
+use crate::scene::{Assets, Footage, ProjectScene};
 use crate::timeline::TimelineFrames;
 use crate::webcam_track::{WebcamFile, WebcamFrames, get_backdrop};
 use std::io::Write;
@@ -349,31 +350,42 @@ fn write_video(
         done: 0,
         total: frames.total(),
     };
-    // One frame of the output after the other
-    while let Some((moment, frame)) = frames.advance()? {
-        // Between two frames, so that no picture is half written
-        if cancel.is_cancelled() {
-            control.kill_tree()?;
-            control.wait()?;
-            // The caller removes the unfinished file
-            return Err(ExportError::Cancelled);
-        }
-        // An encoder that ended closes its pipe; its exit code and last words are read below
-        let face = faces.as_mut().and_then(|faces| faces.at(moment.source_ms));
-        // The video behind runs with the clock of the finished video
-        let far = scenery.as_mut().and_then(|scenery| scenery.at(moment.output_ms));
-        let pictures = Pictures {
-            frame,
-            webcam: face,
-            backdrop: far,
+    let decode = move || {
+        // No picture is left
+        let Some((at, frame)) = frames.advance()? else {
+            return Ok(None);
         };
-        // A closed pipe means FFmpeg ended early
-        if stdin.write_all(scene.render(pictures, &moment)?.data()).is_err() {
-            break;
+        Ok(Some(Order {
+            at,
+            frame: frame.clone(),
+            webcam: faces.as_mut().and_then(|faces| faces.at(at.source_ms)).cloned(),
+            // The video behind runs with the clock of the finished video
+            backdrop: scenery
+                .as_mut()
+                .and_then(|scenery| scenery.at(at.output_ms))
+                .cloned(),
+        }))
+    };
+    let encoded = std::thread::scope(|scope| {
+        // One frame of the output after the other
+        for picture in draw_in_order(scope, &scene, decode) {
+            // Between two frames, so that no picture is half written
+            if cancel.is_cancelled() {
+                control.kill_tree()?;
+                control.wait()?;
+                // The caller removes the unfinished file
+                return Err(ExportError::Cancelled);
+            }
+            // An encoder that ended closes its pipe; its exit code and last words are read below
+            if stdin.write_all(picture?.data()).is_err() {
+                break;
+            }
+            progress.done += 1;
+            on_progress(progress);
         }
-        progress.done += 1;
-        on_progress(progress);
-    }
+        Ok(())
+    });
+    encoded?;
     // The end of the input lets the encoder finish the file
     drop(stdin);
     let output = control.wait()?;

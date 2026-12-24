@@ -8,6 +8,7 @@ pub mod commands;
 pub mod controls;
 pub mod crop_model;
 pub mod decode;
+mod draw_frames;
 pub mod edit;
 pub mod export;
 pub mod export_choices;

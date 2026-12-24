@@ -616,3 +616,53 @@ fn a_gif_never_grows_when_it_is_made_smaller() {
     assert_eq!((kept.after, kept.failed), (kept.before, true));
     assert_eq!(names(&folder), ["a.gif"]);
 }
+
+/// Real FFmpeg, but reading the recording breaks off after some pictures.
+#[cfg(unix)]
+struct BrokenRecording;
+
+#[cfg(unix)]
+impl ProcessRunner for BrokenRecording {
+    fn spawn(&self, request: SpawnRequest) -> PlatformResult<Box<dyn Running>> {
+        NativeProcessRunner.spawn(request)
+    }
+
+    fn spawn_piped(&self, mut request: SpawnRequest) -> PlatformResult<sx_platform::process::PipedProcess> {
+        // The decoder writes to its standard output; the encoder writes a file
+        if request.args.last().is_some_and(|arg| arg == "-") {
+            request.program = "/bin/sh".to_owned();
+            request.args = ["-c", "head -c 5000000 /dev/zero; exit 3"]
+                .map(str::to_owned)
+                .to_vec();
+        }
+        NativeProcessRunner.spawn_piped(request)
+    }
+}
+
+/// N-04: a recording that cannot be read to its end gives an error and no file, never a shorter video that looks finished.
+/// Covers: [F-RL-EX-06]
+#[cfg(unix)]
+#[test]
+fn a_recording_that_breaks_off_leaves_no_file() {
+    // Nothing to test without it
+    let Some(ffmpeg) = tool("ffmpeg") else {
+        // `tool` said so in the log
+        return;
+    };
+    let folder = folder("broken");
+    let job = job(&ffmpeg, project(), &folder.join("a.mp4"));
+    let mut done = 0;
+    let result = run_with(
+        Arc::new(BrokenRecording),
+        &job,
+        &CancelToken::default(),
+        |frame, _| {
+            done = frame;
+        },
+    );
+    assert!(matches!(result, Err(ExportError::Decode(_))), "{result:?}");
+    // It really was in the middle
+    assert!(done > 5, "{done}");
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+    std::fs::remove_dir_all(folder).unwrap();
+}
