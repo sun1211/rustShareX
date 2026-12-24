@@ -1,0 +1,8 @@
+--- broken on purpose: the time goes on while paused (features/domain/studio/src/hud_model.rs)
+--- command: cargo test -p sx-feature-studio --all-features --lib hud_model
+test hud_model::tests::the_rows_follow_the_recording_and_the_pause_stops_the_time ... FAILED
+features/domain/studio/src/hud_model.rs:346:9:
+assertion `left == right` failed
+  left: [(Idle, -0.0), (Countdown(3), -0.0), (Recording, 500.0), (Paused, 2500.0), (Recording, 6500.0), (Recording, 7500.0), (Finishing, 8500.0), (Idle, 9500.0)]
+ right: [(Idle, 0.0), (Countdown(3), 0.0), (Recording, 500.0), (Paused, 2000.0), (Recording, 2000.0), (Recording, 2500.0), (Finishing, 3000.0), (Idle, 3000.0)]
+passed 4, failed 1

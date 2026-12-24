@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use sx_cursor_telemetry::{
-    CursorShape, Interaction, MAX_POINTER_SAMPLES, PauseClock, SAMPLE_INTERVAL_MS, Sample, from_json,
+    CursorShape, Interaction, MAX_POINTER_SAMPLES, PauseClock, SAMPLE_INTERVAL_MS, Sample, append, from_json,
     from_lines, map_button, normalize, telemetry_path, to_json, to_lines,
 };
 
@@ -142,7 +142,10 @@ fn t_k01_6_unknown_names_keep_the_sample() {
 #[test]
 fn the_names_and_numbers_of_the_format() {
     // Spec: the 12 shapes in the order that is the index contract
-    let names: Vec<&str> = CursorShape::ALL.iter().map(|s| s.as_str()).collect();
+    let names: Vec<_> = CursorShape::ALL
+        .iter()
+        .map(|s| serde_json::to_value(s).unwrap())
+        .collect();
     assert_eq!(
         names,
         [
@@ -182,4 +185,32 @@ fn a_line_that_a_crash_cut_short_loses_only_itself() {
     // The process died in the middle of the last line
     text.push_str("{\"timeMs\":99999,\"cx\":0.");
     assert_eq!(from_lines(&text), samples);
+}
+
+/// U-U20-2: the second recording starts after the first one, and a 4:3 picture in the middle of a 16:9 one keeps its places.
+/// Covers: [F-RL-TL-11]
+#[test]
+fn a_second_recording_is_shifted_in_time_and_place() {
+    let first = vec![
+        Sample::new(0.0, 0.1, 0.1, Interaction::Move),
+        // Written after the last picture
+        Sample::new(2010.0, 0.2, 0.2, Interaction::Move),
+    ];
+    let second = [
+        Sample::new(0.0, 0.0, 0.0, Interaction::Move),
+        Sample::new(500.0, 1.0, 0.75, Interaction::Click),
+    ];
+    let all = append(first, &second, 2000.0, (0.75, 1.0));
+    let seen: Vec<_> = all
+        .iter()
+        .map(|s| (s.time_ms, s.cx, s.cy, s.interaction))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            (0.0, 0.1, 0.1, Some(Interaction::Move)),
+            (2000.0, 0.125, 0.0, Some(Interaction::Move)),
+            (2500.0, 0.875, 0.75, Some(Interaction::Click)),
+        ]
+    );
 }

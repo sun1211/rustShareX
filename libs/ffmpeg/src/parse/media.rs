@@ -87,12 +87,38 @@ pub fn parse_media_info(output: &str) -> Option<MediaInfo> {
     Some(info)
 }
 
-/// How many sound tracks `ffmpeg -i file` lists.
-pub fn count_audio_tracks(output: &str) -> usize {
-    output
-        .lines()
-        .filter(|line| line.trim_start().starts_with("Stream #") && line.contains(": Audio: "))
-        .count()
+/// The name of a sound track that has no title: nobody said what is in it.
+pub const MIXED_TRACK: &str = "mixed";
+
+/// The names of the sound tracks `ffmpeg -i file` lists, in their order: their titles, each of them once.
+pub fn audio_track_names(output: &str) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    let mut lines = output.lines().map(str::trim_start).peekable();
+    // Each track, with the lines about it below
+    while let Some(line) = lines.next() {
+        // Only sound tracks
+        if !(line.starts_with("Stream #") && line.contains(": Audio: ")) {
+            continue;
+        }
+        let mut title = None;
+        // The lines up to the next stream describe this one
+        while let Some(detail) = lines.next_if(|line| !line.starts_with("Stream #")) {
+            // `title           : system`
+            let value = detail.split_once(':').filter(|(key, _)| key.trim() == "title");
+            title = title.or(value.map(|(_, value)| value.trim()));
+        }
+        let title = title.filter(|title| !title.is_empty()).unwrap_or(MIXED_TRACK);
+        let twins = names.iter().filter(|name| {
+            let rest = name.strip_prefix(title).map(|rest| rest.trim_start_matches(' '));
+            rest.is_some_and(|rest| rest.is_empty() || rest.parse::<u32>().is_ok())
+        });
+        // A name that is taken gets a number
+        names.push(match twins.count() {
+            0 => title.to_owned(),
+            taken => format!("{title} {}", taken + 1),
+        });
+    }
+    names
 }
 
 #[cfg(test)]
@@ -104,7 +130,11 @@ mod tests {
     fn every_sound_track_is_counted() {
         let log = "  Stream #0:0: Video: h264, 500x300, 30 fps\n  Stream #0:1: Audio: aac (LC), 48000 Hz\n      title : a: Audio: b\n\
                    \x20 Stream #0:2(eng): Audio: aac (LC), 48000 Hz";
-        assert_eq!((count_audio_tracks(log), count_audio_tracks("")), (2, 0));
+        assert_eq!(audio_track_names(log), ["a: Audio: b", MIXED_TRACK]);
+        assert!(audio_track_names("").is_empty());
+        // Without titles every name is still its own
+        let twins = "Stream #0:1: Audio: aac\n  Stream #0:2: Audio: aac";
+        assert_eq!(audio_track_names(twins), [MIXED_TRACK, "mixed 2"]);
     }
 
     /// A picture size directly before the frame rate keeps all its digits (a recording written by the Studio).

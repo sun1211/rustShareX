@@ -133,3 +133,39 @@ fn a_cancelled_export_leaves_nothing() {
     )
     .unwrap();
 }
+
+/// E-U38-4: with captions asked for, the export leaves the video and both subtitle files, and nothing else. Covers: [F-RL-EX-05]
+#[test]
+fn captions_are_exported_beside_the_video() {
+    run_test(
+        &APP,
+        &options(env!("CARGO_BIN_EXE_sharex-desktop")),
+        "studio_export",
+        "captions",
+        |s| {
+            when_idle(&mut s.client)?;
+            // The recording has one caption
+            let video = open(s, "spoken")?;
+            let caption =
+                json!({ "op": "addCaption", "start": 1000, "end": 2500, "text": "Hello", "joined": false });
+            trigger_job(&mut s.client, "studio.edit", caption)?;
+            let wanted = json!({ "longest": 320, "captions": true });
+            trigger_job(&mut s.client, "studio.export", wanted)?;
+            wait_for(Duration::from_secs(30), "the end of the export", || {
+                studio(s).ok().filter(|state| state["export"] == "done")
+            })?;
+            // Everything that was written beside it
+            let files = std::fs::read_dir(video.parent().unwrap()).unwrap();
+            let mut names: Vec<String> = files
+                .map(|file| file.unwrap().file_name().to_string_lossy().into_owned())
+                .filter(|name| name.starts_with("spoken") && !name.contains(".mkv"))
+                .collect();
+            names.sort();
+            assert_eq!(names, ["spoken.mp4", "spoken.srt", "spoken.vtt"]);
+            let srt = std::fs::read_to_string(video.with_extension("srt")).unwrap();
+            assert_eq!(srt, "1\n00:00:01,000 --> 00:00:02,500\nHello\n");
+            Ok(())
+        },
+    )
+    .unwrap();
+}

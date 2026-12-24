@@ -1,0 +1,8 @@
+--- broken on purpose: a caption takes the time of the recording for that of the timeline (libs/studio-model/src/captions.rs)
+--- command: cargo test -p sx-studio-model --test timeline
+test captions_go_with_their_footage ... FAILED
+libs/studio-model/tests/timeline.rs:541:5:
+assertion `left == right` failed
+  left: [(1000, 4000)]
+ right: [(500, 2000)]
+passed 26, failed 1

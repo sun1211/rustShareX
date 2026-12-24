@@ -9,6 +9,7 @@ mod accelerator;
 mod binding;
 mod conflicts;
 mod defaults;
+mod editor_shortcuts;
 mod keys;
 mod recorder;
 mod tool_hotkeys;
@@ -22,6 +23,10 @@ pub use binding::{
 };
 pub use conflicts::{HotkeyConflict, HotkeyEntry, find_conflict_for, find_conflicts};
 pub use defaults::{DefaultHotkey, default_hotkeys};
+pub use editor_shortcuts::{
+    EDITOR_ACTIONS, EditorAction, EditorKey, EditorShortcuts, FixedAction, KeyOwner, SHORTCUTS_VERSION,
+    fixed_keys,
+};
 pub use keys::{
     INPUT_KEY_ALT, INPUT_KEY_CODE_MASK, INPUT_KEY_CONTROL, INPUT_KEY_SHIFT, INPUT_KEYS, key_code_of,
     key_name_of,

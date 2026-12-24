@@ -58,6 +58,7 @@ sx-feature-main-window = { path = "../../features/domain/main-window", version =
 sx-feature-scrolling = { path = "../../features/domain/scrolling", version = "0.0.0", features = ["ui"] }
 sx-stitching = { path = "../../libs/stitching", version = "0.0.0" }
 sx-feature-studio = { path = "../../features/domain/studio", version = "0.0.0", features = ["ui"] }
+sx-feature-recovery = { path = "../../features/core/recovery", version = "0.0.0" }
 sx-feature-recording = { path = "../../features/domain/recording", version = "0.0.0", features = ["ui"] }
 sx-feature-notifications = { path = "../../features/core/notifications", version = "0.0.0", features = ["ui"] }
 sx-feature-tasks = { path = "../../features/domain/tasks", version = "0.0.0", features = ["ui"] }
@@ -150,6 +151,11 @@ required-features = ["e2e"]
 [[test]]
 name = "studio_recording"
 path = "tests/e2e/studio_recording.rs"
+required-features = ["e2e"]
+
+[[test]]
+name = "studio_editor"
+path = "tests/e2e/studio_editor.rs"
 required-features = ["e2e"]
 
 [[test]]

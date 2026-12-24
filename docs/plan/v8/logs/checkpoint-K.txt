@@ -1,0 +1,17 @@
+checkpoint K at 68e48523 feat(studio): export the timeline as an MP4
+cargo test --workspace: exit 0
+  5576 passed, 0 failed, 10 ignored
+cargo xtask e2e: exit 1
+  1081 passed, 6 failed, 14 ignored
+test fifty_open_close_cycles_grow_at_most_2_mb ... FAILED
+test five_seconds_after_start_no_frame_is_drawn ... FAILED
+test jobs_status_reports_every_job_handled_and_none_pending ... FAILED
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.21s
+test result: FAILED. 11 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 39.94s
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 58.22s
+test result: FAILED. 8 passed; 1 failed; 2 ignored; 0 measured; 0 filtered out; finished in 68.27s
+test result: FAILED. 80 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 64.53s
+test s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options ... FAILED
+test the_job_menu_opens_from_a_row_and_an_edited_workflow_has_the_marker ... FAILED
+test the_table_covers_every_job_but_none ... FAILED

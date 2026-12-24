@@ -19,14 +19,14 @@ use sx_shell::windows::{WindowContent, WindowCx, WindowRegistry, unknown_decls};
 use sx_shell::{ViewportClass, ViewportKind};
 use sx_ui_kit::a11y::is_valid_id;
 
-/// Covers: [F-APP-01] there are 88 window kinds (87 of `$TS` and the Studio) with unique ids and unique, valid root ids.
+/// Covers: [F-APP-01] there are 90 window kinds (87 of `$TS`, the Studio, its pill and its camera) with unique ids and unique, valid root ids.
 #[test]
-fn there_are_88_kinds_with_unique_ids() {
-    assert_eq!(ViewportKind::ALL.len(), 88);
+fn there_are_89_kinds_with_unique_ids() {
+    assert_eq!(ViewportKind::ALL.len(), 90);
     // Ids and root ids are each unique
     let ids: HashSet<_> = ViewportKind::ALL.iter().map(|k| k.id()).collect();
     let roots: HashSet<_> = ViewportKind::ALL.iter().map(|k| k.root_a11y_id()).collect();
-    assert_eq!(ids.len(), 88);
+    assert_eq!(ids.len(), 90);
     // The dialog window shares the root of S-COM-01 with nothing else except the message box it hosts
     assert!(roots.len() >= 76, "{} distinct roots", roots.len());
     // Every root id obeys the stable-id grammar, and every id round-trips

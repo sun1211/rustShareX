@@ -1,7 +1,12 @@
 //! Zoom regions and the motion settings of the camera (`Recordly-analysis.md` §5.3 and §6, limits cited from `$RL`
 //! `projectEffectsNormalization.ts`).
 
+use crate::placing::{
+    Edge, PlaceError, move_block, new_id, remove_block, resize_block, room_for, usual_length,
+};
+use crate::project::Editor;
 use crate::read::{overlay, round_ms};
+use crate::suggest::Suggested;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -83,11 +88,7 @@ impl Default for ZoomRegion {
     }
 }
 
-impl crate::read::Span for ZoomRegion {
-    fn span_mut(&mut self) -> (&mut i64, &mut i64) {
-        (&mut self.start_ms, &mut self.end_ms)
-    }
-}
+crate::read::span!(ZoomRegion);
 
 impl ZoomRegion {
     /// Reads the zooms from the editor object.
@@ -109,6 +110,111 @@ impl ZoomRegion {
     pub fn scale(&self) -> f64 {
         let index = usize::from(self.depth).saturating_sub(1);
         ZOOM_SCALES.get(index).copied().unwrap_or(1.0)
+    }
+}
+
+impl Editor {
+    /// The zoom `id`.
+    fn zoom_mut(&mut self, id: &str) -> Result<&mut ZoomRegion, PlaceError> {
+        self.zooms
+            .iter_mut()
+            .find(|zoom| zoom.id == id)
+            .ok_or(PlaceError::Missing)
+    }
+
+    /// Adds a zoom that follows the cursor at `at`; answers its name.
+    ///
+    /// # Errors
+    /// [`PlaceError::NoSpace`]: "Cannot place zoom here".
+    pub fn add_zoom(&mut self, at: i64, total_ms: i64) -> Result<String, PlaceError> {
+        let (start_ms, end_ms) = room_for(&self.zooms, 0, at, usual_length(total_ms), total_ms)?;
+        let id = new_id("zoom", self.zooms.iter().map(|zoom| zoom.id.as_str()));
+        self.zooms.push(ZoomRegion {
+            id: id.clone(),
+            start_ms,
+            end_ms,
+            mode: Some(ZoomMode::Auto),
+            ..ZoomRegion::default()
+        });
+        Ok(id)
+    }
+
+    /// Adds suggested zooms; their focus is a place in the recording.
+    pub fn add_suggested_zooms(&mut self, suggested: &[Suggested]) {
+        // One zoom per suggestion
+        for one in suggested {
+            let id = new_id("zoom", self.zooms.iter().map(|zoom| zoom.id.as_str()));
+            self.zooms.push(ZoomRegion {
+                id,
+                start_ms: one.start_ms,
+                end_ms: one.end_ms,
+                focus: one.focus,
+                mode: Some(ZoomMode::Auto),
+                focus_space: Some(FocusSpace::Source),
+                ..ZoomRegion::default()
+            });
+        }
+    }
+
+    /// Moves a zoom up to its neighbours.
+    ///
+    /// # Errors
+    /// [`PlaceError::Missing`].
+    pub fn move_zoom(&mut self, id: &str, start: i64, total_ms: i64) -> Result<(), PlaceError> {
+        move_block(&mut self.zooms, id, start, None, total_ms)
+    }
+
+    /// Moves one end of a zoom up to its neighbour.
+    ///
+    /// # Errors
+    /// [`PlaceError::Missing`].
+    pub fn resize_zoom(&mut self, id: &str, edge: Edge, at: i64, total_ms: i64) -> Result<(), PlaceError> {
+        resize_block(&mut self.zooms, id, edge, at, total_ms)
+    }
+
+    /// Sets the depth, 1 to 6.
+    ///
+    /// # Errors
+    /// [`PlaceError::BadValue`], [`PlaceError::Missing`].
+    pub fn set_zoom_depth(&mut self, id: &str, depth: u8) -> Result<(), PlaceError> {
+        // Only the six depths exist
+        if !(1..=6).contains(&depth) {
+            return Err(PlaceError::BadValue);
+        }
+        self.zoom_mut(id)?.depth = depth;
+        Ok(())
+    }
+
+    /// Lets a zoom follow the cursor or stay where it is.
+    ///
+    /// # Errors
+    /// [`PlaceError::Missing`].
+    pub fn set_zoom_mode(&mut self, id: &str, mode: ZoomMode) -> Result<(), PlaceError> {
+        self.zoom_mut(id)?.mode = Some(mode);
+        Ok(())
+    }
+
+    /// Sets the place a zoom shows, picked in the preview.
+    ///
+    /// # Errors
+    /// [`PlaceError::Missing`].
+    pub fn set_zoom_focus(&mut self, id: &str, focus: ZoomFocus) -> Result<(), PlaceError> {
+        let zoom = self.zoom_mut(id)?;
+        // Chosen in the picture as it is shown
+        zoom.focus.cx = focus.cx.clamp(0.0, 1.0);
+        zoom.focus.cy = focus.cy.clamp(0.0, 1.0);
+        zoom.focus_space = Some(FocusSpace::Viewport);
+        Ok(())
+    }
+
+    /// Takes a zoom away.
+    pub fn delete_zoom(&mut self, id: &str) -> bool {
+        remove_block(&mut self.zooms, id)
+    }
+
+    /// Takes all zooms away.
+    pub fn clear_zooms(&mut self) {
+        self.zooms.clear();
     }
 }
 

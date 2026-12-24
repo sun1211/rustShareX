@@ -2,6 +2,7 @@
 
 use crate::TELEMETRY_VERSION;
 use crate::sample::{CursorShape, Interaction, Sample, normalize};
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 /// Why a telemetry file could not be read.
@@ -48,7 +49,9 @@ fn read_sample(object: &Map<String, Value>) -> Sample {
             .get("mouseButton")
             .and_then(Value::as_u64)
             .and_then(|b| u8::try_from(b).ok()),
-        cursor_shape: text("cursorType").and_then(CursorShape::parse),
+        cursor_shape: object
+            .get("cursorType")
+            .and_then(|v| CursorShape::deserialize(v).ok()),
         cursor_visible: object.get("cursorVisible").and_then(Value::as_bool),
     }
 }
@@ -68,7 +71,7 @@ fn write_sample(sample: &Sample) -> Value {
     let optional = [
         ("interactionType", sample.interaction.map(|i| json!(i.as_str()))),
         ("mouseButton", sample.mouse_button.map(|b| json!(b))),
-        ("cursorType", sample.cursor_shape.map(|s| json!(s.as_str()))),
+        ("cursorType", sample.cursor_shape.map(|s| json!(s))),
         ("cursorVisible", sample.cursor_visible.map(|v| json!(v))),
     ];
     // Missing values are not written as null: readers take a missing key as "unchanged"

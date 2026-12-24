@@ -16,6 +16,7 @@
 )]
 
 use super::MacPlatform;
+use super::cursor::{known_cursors, shape_of};
 use crate::capture::{CursorSource, DisplayCaptureRequest, ScreenCapturer, WallpaperReader};
 use crate::clipboard::{Clipboard, ClipboardKind};
 use crate::contract;
@@ -27,6 +28,7 @@ use crate::windows::{WindowController, WindowInspector};
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 use sx_contracts::cancel::CancelToken;
+use sx_contracts::image::RgbaImage;
 use sx_geometry::{Physical, Point, Rect};
 
 /// The cursor and the pasteboard are process-wide, so the tests that move or fill them take turns.
@@ -101,6 +103,29 @@ fn every_display_is_captured_at_its_pixel_size() {
             (display.bounds.width as u32, display.bounds.height as u32)
         );
     }
+}
+
+/// U-U02-1 on macOS: every known cursor is told from the others by its picture, a program's own one has no shape.
+/// Covers: [F-RL-REC-03]
+#[test]
+fn every_known_cursor_has_its_own_shape() {
+    let _g = exclusive();
+    // The pictures exist only once there is an application object, as in the app
+    // SAFETY: the call creates the shared application object; no user interface runs in this test process.
+    let mtm = unsafe { objc2::MainThreadMarker::new_unchecked() };
+    let _app = objc2_app_kit::NSApplication::sharedApplication(mtm);
+    let known = known_cursors();
+    assert_eq!(known.len(), 9);
+    // The first match must be the cursor itself, so no two pictures are equal
+    for (shape, picture) in &known {
+        assert_eq!(shape_of(picture), Some(*shape));
+    }
+    let own = RgbaImage {
+        width: 1,
+        height: 1,
+        data: vec![9, 8, 7, 255].into(),
+    };
+    assert_eq!(shape_of(&own), None);
 }
 
 /// Covers: [F-CAP-14] the cursor drawn into a capture changes pixels around the hotspot and nowhere else.

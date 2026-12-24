@@ -1,0 +1,13 @@
+--- broken on purpose: the distance to a cut is measured in ms (features/domain/studio/src/timeline_model.rs)
+--- command: cargo test -p sx-feature-studio --all-features --test timeline_model
+test an_edge_snaps_within_eight_pixels_at_every_scale ... FAILED
+test a_moved_block_keeps_its_length ... FAILED
+features/domain/studio/tests/timeline_model.rs:70:9:
+assertion `left == right` failed: 1
+  left: ((2115, 3115), (1885, 2885))
+ right: ((2000, 3000), (2000, 3000))
+features/domain/studio/tests/timeline_model.rs:92:5:
+assertion `left == right` failed
+  left: Object {"id": String("z2"), "op": String("moveZoom"), "start": Number(6902)}
+ right: Object {"id": String("z2"), "op": String("moveZoom"), "start": Number(7000)}
+passed 5, failed 2

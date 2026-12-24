@@ -1,0 +1,8 @@
+--- broken on purpose: the cursor goes back to the last place instead of the first (libs/studio-motion/src/cursor.rs)
+--- command: cargo test -p sx-studio-motion --test cursor
+test the_way_back_ends_where_the_video_began ... FAILED
+libs/studio-motion/tests/cursor.rs:274:5:
+assertion `left == right` failed
+  left: (0.5, 0.9, Arrow)
+ right: (0.16984987874263308, 0.19568902438910424, Arrow)
+passed 9, failed 1

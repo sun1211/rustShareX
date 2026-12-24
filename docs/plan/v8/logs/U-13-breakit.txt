@@ -1,0 +1,24 @@
+--- broken on purpose: blocks may lie over each other (libs/studio-model/src/placing.rs)
+--- command: cargo test -p sx-studio-model --test timeline
+test a_new_annotation_has_the_defaults_and_lies_in_front ... FAILED
+test a_moved_sound_keeps_its_length ... FAILED
+test a_zoom_is_added_where_there_is_room ... FAILED
+test a_speed_region_has_one_of_seven_speeds ... FAILED
+test zooms_stop_at_their_neighbours ... FAILED
+libs/studio-model/tests/timeline.rs:458:5:
+assertion `left == right` failed
+  left: (0, 0)
+ right: (0, 1)
+libs/studio-model/tests/timeline.rs:485:5:
+assertion `left == right` failed
+  left: 0
+ right: 1
+libs/studio-model/tests/timeline.rs:254:5:
+assertion `left == right` failed
+  left: (1500, 2500)
+ right: (1500, 2000)
+libs/studio-model/tests/timeline.rs:408:5:
+assertion `left == right` failed
+  left: Ok("speed-2")
+ right: Err(NoSpace)
+passed 22, failed 5

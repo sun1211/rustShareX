@@ -1,0 +1,18 @@
+--- broken on purpose: clicks 3 s apart are still one zoom (libs/studio-model/src/suggest.rs)
+--- command: cargo test -p sx-studio-model --test timeline
+test a_mark_anchors_a_zoom ... FAILED
+test clicks_become_zooms ... FAILED
+test a_search_without_result_says_why ... FAILED
+libs/studio-model/tests/timeline.rs:353:5:
+assertion `left == right` failed
+  left: [(500, 4580), (5500, 6500), (7420, 8580)]
+ right: [(220, 1780), (3420, 4580), (5500, 6500), (7420, 8580)]
+libs/studio-model/tests/timeline.rs:341:5:
+assertion `left == right` failed: [Suggested { start_ms: 500, end_ms: 4580, focus: ZoomFocus { cx: 0.25, cy: 0.25 } }, Suggested { start_ms: 7420, end_ms: 8580, focus: ZoomFocus { cx: 0.5, cy: 0.75 } }]
+  left: 2
+ right: 3
+libs/studio-model/tests/timeline.rs:394:5:
+assertion `left == right` failed
+  left: (Ok, 1)
+ right: (Ok, 2)
+passed 24, failed 3

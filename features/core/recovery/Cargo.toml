@@ -16,6 +16,7 @@ tracing.workspace = true
 sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
 sx-kernel = { path = "../../../crates/kernel", version = "0.0.0" }
 sx-platform = { path = "../../../crates/platform", version = "0.0.0" }
+sx-studio-model = { path = "../../../libs/studio-model", version = "0.0.0" }
 
 [dev-dependencies]
 sx-kernel = { path = "../../../crates/kernel", version = "0.0.0", features = ["testing"] }

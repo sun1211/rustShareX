@@ -10,6 +10,9 @@ use crate::windows::WindowController;
 use objc2_app_kit::NSCursor;
 use objc2_core_foundation::CGPoint;
 use objc2_core_graphics::{CGError, CGWarpMouseCursorPosition};
+use std::sync::OnceLock;
+use sx_contracts::cursor::CursorShape;
+use sx_contracts::image::RgbaImage;
 use sx_geometry::{Physical, Point};
 
 impl CursorSource for MacPlatform {
@@ -48,6 +51,64 @@ impl CursorSource for MacPlatform {
             scale_factor: screen.info.scale_factor,
         }))
     }
+
+    fn shape(&self) -> Option<CursorShape> {
+        // The system-wide cursor, as above
+        #[allow(deprecated)]
+        let cursor = NSCursor::currentSystemCursor()?;
+        shape_of(&picture_of(&cursor)?)
+    }
+}
+
+/// The picture of a cursor in its own size.
+fn picture_of(cursor: &NSCursor) -> Option<RgbaImage> {
+    let image = cursor.image();
+    // SAFETY: all three optional arguments may be nil; the call only reads the image.
+    let picture = unsafe { image.CGImageForProposedRect_context_hints(std::ptr::null_mut(), None, None) }?;
+    cg_image_to_rgba(&picture, false).ok()
+}
+
+/// The known cursor with exactly this picture. The system hands out a new object every time, so only the pictures compare.
+pub(super) fn shape_of(picture: &RgbaImage) -> Option<CursorShape> {
+    static KNOWN: OnceLock<Vec<(CursorShape, RgbaImage)>> = OnceLock::new();
+    // The pictures exist once the application object does, so an early call must not keep an empty list
+    let known = match KNOWN.get() {
+        Some(known) => known,
+        None => {
+            let known = known_cursors();
+            // Asked again next time
+            if known.is_empty() {
+                return None;
+            }
+            KNOWN.get_or_init(|| known)
+        }
+    };
+    known
+        .iter()
+        .find(|(_, one)| one == picture)
+        .map(|(shape, _)| *shape)
+}
+
+/// The cursors of `NSCursor` that are a shape of the telemetry, with their pictures.
+pub(super) fn known_cursors() -> Vec<(CursorShape, RgbaImage)> {
+    // Deprecated in favour of the frame-resize cursors of macOS 15; other programs still show these
+    #[allow(deprecated)]
+    let cursors = [
+        (CursorShape::Arrow, NSCursor::arrowCursor()),
+        (CursorShape::Text, NSCursor::IBeamCursor()),
+        (CursorShape::Pointer, NSCursor::pointingHandCursor()),
+        (CursorShape::Crosshair, NSCursor::crosshairCursor()),
+        (CursorShape::OpenHand, NSCursor::openHandCursor()),
+        (CursorShape::ClosedHand, NSCursor::closedHandCursor()),
+        (CursorShape::ResizeEw, NSCursor::resizeLeftRightCursor()),
+        (CursorShape::ResizeNs, NSCursor::resizeUpDownCursor()),
+        (CursorShape::NotAllowed, NSCursor::operationNotAllowedCursor()),
+    ];
+    let pictures: Option<Vec<_>> = cursors
+        .iter()
+        .map(|(shape, cursor)| Some((*shape, picture_of(cursor)?)))
+        .collect();
+    pictures.unwrap_or_default()
 }
 
 impl WindowController for MacPlatform {

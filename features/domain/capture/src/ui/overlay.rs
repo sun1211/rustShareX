@@ -16,7 +16,7 @@ use crate::overlay::layout::{OverlaySpec, pointer_to_virtual, window_rect_points
 use crate::overlay::state::{
     Button, Effect, Event, Mode, OverlayContext, OverlayState, Phase, Pt, WindowHit, initial_state, reduce,
 };
-use crate::ports::Selection;
+use crate::ports::{SelectMode, Selection};
 use egui::{
     ColorImage, Context, CursorIcon, Pos2, Sense, TextureHandle, TextureOptions, ViewportBuilder,
     ViewportCommand, ViewportId, pos2, vec2,
@@ -284,6 +284,7 @@ fn build_shown(ctx: &Context, session: &Arc<Session>) -> Shown {
         .iter()
         .map(|view| {
             let context = OverlayContext {
+                mode: session.mode,
                 options: session.options.clone(),
                 display_bounds: view.spec.bounds,
                 virtual_bounds: session.virtual_bounds,
@@ -613,9 +614,16 @@ fn render_bar_of(ui: &mut egui::Ui, window: &mut DisplayWindow, view: &ToolbarVi
     command.and_then(|c| apply_command(window, c))
 }
 
-/// What the toolbar shows now; `None` without annotations.
+/// What the toolbar shows now; `None` without annotations, except for an area of the Studio, which has to be confirmed.
 fn toolbar_view(window: &DisplayWindow, height: f32, ui_width: f32) -> Option<ToolbarView> {
-    let a = window.annotator.as_ref()?;
+    let a = window.annotator.as_ref();
+    let confirms = window.context.mode == SelectMode::StudioSource
+        && window.state.mode == Mode::Idle
+        && window.state.selection.is_some();
+    // Nothing to offer
+    if a.is_none() && !confirms {
+        return None;
+    }
     let scale = window.view.spec.scale_factor;
     let mut position = toolbar_position(
         window.state.selection,
@@ -626,8 +634,9 @@ fn toolbar_view(window: &DisplayWindow, height: f32, ui_width: f32) -> Option<To
     position.left /= scale;
     position.top = position.top.map(|t| t / scale);
     Some(ToolbarView {
-        active: active_annotation_tool(window.state.region_tool, a.tool()),
-        can_undo: a.can_undo(),
+        tools: a.is_some(),
+        active: a.and_then(|a| active_annotation_tool(window.state.region_tool, a.tool())),
+        can_undo: a.is_some_and(Annotator::can_undo),
         position,
         height,
         width: ui_width,
@@ -798,6 +807,8 @@ fn paint_window(ui: &mut egui::Ui, window: &mut DisplayWindow, origin: Pos2) {
         scale_factor: spec.scale_factor,
         state: &window.state,
         options: &window.context.options,
+        takes_display: window.context.mode == SelectMode::StudioSource
+            && ui.input(|i| i.pointer.has_pointer()),
     });
     let surface = Surface {
         painter: ui.painter(),
@@ -966,6 +977,7 @@ mod tests {
     fn summary_names_selection_pointer_and_hover() {
         // The summary starts with the selection and pointer and shows the rectangle once set
         let context = OverlayContext {
+            mode: SelectMode::Rectangle,
             options: Default::default(),
             display_bounds: PhysRect::new(0.0, 0.0, 100.0, 100.0),
             virtual_bounds: PhysRect::new(0.0, 0.0, 100.0, 100.0),

@@ -45,6 +45,7 @@ use sx_feature_recovery::Recovery;
 use sx_feature_scrolling::{Scrolling, ScrollingSignal};
 use sx_feature_settings::{Settings, SettingsDeps};
 use sx_feature_studio::Studio;
+use sx_feature_studio::commands::Desktop;
 use sx_feature_studio::hub::StudioHub;
 use sx_feature_tasks::Tasks;
 use sx_feature_tools_data::{DataTools, DataToolsFeature, Ocr, OcrHost};
@@ -232,9 +233,19 @@ pub fn all_with(
         .add(Editor::new(platform, cfg.editor.unwrap_or_default()))
         .add(Capture::new(platform, cfg.capture))
         // The Studio opens what the recorder's Studio job leaves
-        .add(Studio::new(optional.studio.take().unwrap_or_else(|| {
-            studio_hub(platform, cfg.os, cfg.arch, &cfg.path_env)
-        })))
+        .add(
+            Studio::new(
+                optional
+                    .studio
+                    .take()
+                    .unwrap_or_else(|| studio_hub(platform, cfg.os, cfg.arch, &cfg.path_env)),
+            )
+            .with_personal_folder(&personal)
+            .with_desktop(Desktop {
+                dialogs: Arc::clone(&platform.dialogs),
+                launcher: Arc::clone(&platform.launcher),
+            }),
+        )
         // The recorder is built with the host's windows when a host was given
         .add(match optional.recording_host.clone() {
             // A host with windows answers the recorder's questions

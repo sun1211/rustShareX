@@ -140,12 +140,20 @@ impl WindowContent for RecorderBarWindow {
         }
     }
 
-    fn wants_open(&self, _view: &ReadView) -> Option<bool> {
-        Some(!matches!(
-            self.hub.snapshot().state,
-            // The terminal states close the bar like Idle does
-            RecorderState::Idle | RecorderState::Done | RecorderState::Aborted | RecorderState::Failed
-        ))
+    fn wants_open(&self, view: &ReadView) -> Option<bool> {
+        // The Studio has its own pill
+        let studio = view.get::<RecordingState>().is_some_and(|s| s.studio);
+        Some(
+            !studio
+                && !matches!(
+                    self.hub.snapshot().state,
+                    // The terminal states close the bar like Idle does
+                    RecorderState::Idle
+                        | RecorderState::Done
+                        | RecorderState::Aborted
+                        | RecorderState::Failed
+                ),
+        )
     }
 
     fn configure(&self, builder: ViewportBuilder) -> ViewportBuilder {

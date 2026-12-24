@@ -1,0 +1,8 @@
+--- broken on purpose: the history begins before the gaps are closed (libs/studio-model/src/project.rs)
+--- command: cargo test -p sx-studio-model --test timeline
+test undo_never_brings_the_gaps_of_an_old_project_back ... FAILED
+libs/studio-model/tests/timeline.rs:627:9:
+assertion `left == right` failed: a gap before clip-2
+  left: 3000
+ right: 2000
+passed 26, failed 1

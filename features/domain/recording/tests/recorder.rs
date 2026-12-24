@@ -575,6 +575,7 @@ fn heard(r: &Rig) -> Arc<Mutex<Vec<String>>> {
             Note::State(state) => format!("{state:?}").to_lowercase(),
             Note::Countdown(left) => format!("countdown:{left}"),
             Note::Encoding(_) => "encoding%".to_owned(),
+            Note::LeftOut(_) => "left-out".to_owned(),
         };
         sink.lock().unwrap().push(text);
     }));

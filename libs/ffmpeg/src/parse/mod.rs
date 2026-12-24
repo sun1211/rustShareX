@@ -21,7 +21,7 @@ pub use devices::{
     parse_dshow_devices, parse_pulse_sources,
 };
 pub use encoders::parse_encoders;
-pub use media::{MediaInfo, count_audio_tracks, parse_media_info};
+pub use media::{MediaInfo, audio_track_names, parse_media_info};
 pub use progress::parse_input_start;
 pub use progress::{
     FfmpegProgress, MAX_LINE_BYTES, ProgressStreamParser, encode_percentage, parse_stderr_duration,

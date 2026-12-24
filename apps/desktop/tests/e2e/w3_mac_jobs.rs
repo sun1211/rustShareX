@@ -13,7 +13,7 @@
 //! jobs show the recorder bar and the engine's `running` state (there is no recorder tray); the file and folder
 //! uploads take their file from the shell's dialog, so the run carries `file` as the main window and the CLI hand it
 //! over. `NOT_PORTED` lists the jobs that have no such check and why; `the_table_covers_every_job_but_none` keeps the
-//! two lists equal to the 81 jobs.
+//! two lists equal to the 82 jobs.
 #![cfg(feature = "e2e")]
 #![cfg(target_os = "macos")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
@@ -813,6 +813,10 @@ const NOT_PORTED: &[(&str, &str)] = &[
         "without a last region the recorder answers not started; $TS falls back to the custom region",
     ),
     (
+        "StudioRecording",
+        "a job of the rebuild (X19) with its own suite: `studio_recording`",
+    ),
+    (
         "StripMetadata",
         "the result message has no toast yet (the data tools' silent-mode sink is empty)",
     ),
@@ -833,7 +837,7 @@ const NOT_PORTED: &[(&str, &str)] = &[
 /// Covers: [MAC-39] the table covers every job but none
 #[test]
 fn the_table_covers_every_job_but_none() {
-    // Scenario: the job catalog is the source of truth for the 81 jobs
+    // Scenario: the job catalog is the source of truth for the 82 jobs
     let mut listed: Vec<&str> = PORTED
         .iter()
         .copied()
@@ -848,7 +852,7 @@ fn the_table_covers_every_job_but_none() {
     expected.sort_unstable();
     // A job in both lists, or in neither, shows up as a difference
     assert_eq!(listed, expected);
-    assert_eq!(listed.len(), 81);
+    assert_eq!(listed.len(), 82);
 }
 
 /// Covers: [MAC-39][F-T-10] R-03: the OCR region job leaves the app answering while the overlay waits for the user (the overlay

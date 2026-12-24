@@ -4,8 +4,8 @@
 use sx_beautify::BackgroundSources;
 use sx_geometry::{Image as ImageSpace, Rect};
 use sx_raster::{Paint, RasterError, RgbaImage, Surface};
-use sx_studio_model::{Crop, FrameLook, Padding};
-use sx_studio_scene::{Layer, SceneLayout, SceneRenderer, canvas_size};
+use sx_studio_model::{Crop, FrameLook, Moment, Padding};
+use sx_studio_scene::{Layer, SceneLayout, SceneRenderer, Shot, canvas_size};
 use sx_test_support::images::{Rgba as GoldenRgba, Tolerance};
 
 /// A picture whose quarters are red, green, blue and white with a black frame, so any wrong crop or place shows.
@@ -47,7 +47,7 @@ fn render(look: &FrameLook, longest: u32) -> RgbaImage {
         size,
     )
     .unwrap()
-    .render(&source, 0.0, &[])
+    .render(&source, &Shot::default(), &[])
     .unwrap()
 }
 
@@ -162,13 +162,26 @@ fn the_same_input_gives_the_same_bytes() {
     assert_eq!(render(&look, 320), render(&look, 320));
 }
 
+/// A moment of a timeline without cuts.
+fn at(ms: f64) -> Shot<'static> {
+    let at = Moment {
+        output_ms: ms,
+        timeline_ms: ms,
+        source_ms: ms,
+    };
+    Shot {
+        at,
+        ..Shot::default()
+    }
+}
+
 /// A layer that covers the recording.
 struct Cover;
 
 impl Layer for Cover {
-    fn draw(&self, surface: &mut Surface, layout: &SceneLayout, time_ms: f64) -> Result<(), RasterError> {
+    fn draw(&self, surface: &mut Surface, layout: &SceneLayout, shot: &Shot<'_>) -> Result<(), RasterError> {
         // Only from the first second on
-        if time_ms < 1000.0 {
+        if shot.at.timeline_ms < 1000.0 {
             return Ok(());
         }
         surface.draw_rect(layout.content, &Paint::default())
@@ -181,10 +194,13 @@ fn a_layer_draws_over_the_recording() {
     let look = look("native", Padding::all(50.0));
     let source = source();
     let renderer = SceneRenderer::new(&look, &BackgroundSources::default(), (160, 90), (320, 180)).unwrap();
-    let plain = renderer.render(&source, 0.0, &[]).unwrap();
+    let plain = renderer.render(&source, &Shot::default(), &[]).unwrap();
     let layers: [&dyn Layer; 1] = [&Cover];
-    assert_eq!(renderer.render(&source, 0.0, &layers).unwrap(), plain);
-    let covered = renderer.render(&source, 1000.0, &layers).unwrap();
+    assert_eq!(
+        renderer.render(&source, &Shot::default(), &layers).unwrap(),
+        plain
+    );
+    let covered = renderer.render(&source, &at(1000.0), &layers).unwrap();
     let pixel = |image: &RgbaImage, x: usize, y: usize| image.data()[(y * 320 + x) * 4..][..3].to_vec();
     assert_eq!(pixel(&covered, 100, 60), [0, 0, 0]);
     assert_eq!(pixel(&plain, 100, 60), [255, 0, 0]);
@@ -208,7 +224,7 @@ fn timing_of_a_preview_frame() {
         let started = std::time::Instant::now();
         // Enough frames for a stable mean
         for _ in 0..60 {
-            renderer.render(frame, 0.0, &[]).unwrap();
+            renderer.render(frame, &Shot::default(), &[]).unwrap();
         }
         let mean = started.elapsed().as_secs_f64() * 1000.0 / 60.0;
         println!(

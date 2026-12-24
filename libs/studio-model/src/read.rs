@@ -50,7 +50,48 @@ fn copy_known(source: &Map<String, Value>, target: &mut Map<String, Value>) {
 pub(crate) trait Span {
     /// The start and the end.
     fn span_mut(&mut self) -> (&mut i64, &mut i64);
+    /// The start and the end.
+    fn span(&self) -> (i64, i64);
+    /// The unique name.
+    fn id(&self) -> &str;
+    /// The unique name.
+    fn id_mut(&mut self) -> &mut String;
+    /// The row on the timeline; most kinds have one row.
+    fn track(&self) -> u32 {
+        0
+    }
+    /// Changes the row, where there is more than one.
+    fn set_track(&mut self, _track: u32) {}
 }
+
+/// Gives a type its place and its name.
+macro_rules! span {
+    ($($name:ty $(, $track:ident)?);+) => {$(
+        impl crate::read::Span for $name {
+            fn span_mut(&mut self) -> (&mut i64, &mut i64) {
+                (&mut self.start_ms, &mut self.end_ms)
+            }
+            fn span(&self) -> (i64, i64) {
+                (self.start_ms, self.end_ms)
+            }
+            fn id(&self) -> &str {
+                &self.id
+            }
+            fn id_mut(&mut self) -> &mut String {
+                &mut self.id
+            }
+            $(
+                fn track(&self) -> u32 {
+                    self.$track
+                }
+                fn set_track(&mut self, track: u32) {
+                    self.$track = track;
+                }
+            )?
+        }
+    )+};
+}
+pub(crate) use span;
 
 /// The items of a list with sound times; an entry without a text `id` is dropped, any other bad field keeps its default.
 pub(crate) fn items<T: Default + Serialize + DeserializeOwned + Span>(source: &Value, key: &str) -> Vec<T> {

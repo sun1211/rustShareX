@@ -38,6 +38,7 @@ const SECOND: [&str; 4] = [
 /// The bar of a display `size` points big, and the rectangle it took.
 fn draw(size: Vec2) -> (Harness<'static, Rect>, Rect) {
     let view = ToolbarView {
+        tools: true,
         active: None,
         can_undo: false,
         position: ToolbarPosition {

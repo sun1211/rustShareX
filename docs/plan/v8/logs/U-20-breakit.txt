@@ -1,0 +1,8 @@
+--- broken on purpose: the telemetry of the second recording ignores the bars beside its picture (libs/cursor-telemetry/src/append.rs)
+--- command: cargo test -p sx-cursor-telemetry --test telemetry
+test a_second_recording_is_shifted_in_time_and_place ... FAILED
+libs/cursor-telemetry/tests/telemetry.rs:208:5:
+assertion `left == right` failed
+  left: [(0.0, 0.1, 0.1, Some(Move)), (2000.0, 0.0, 0.0, Some(Move)), (2500.0, 1.0, 0.75, Some(Click))]
+ right: [(0.0, 0.1, 0.1, Some(Move)), (2000.0, 0.125, 0.0, Some(Move)), (2500.0, 0.875, 0.75, Some(Click))]
+passed 8, failed 1

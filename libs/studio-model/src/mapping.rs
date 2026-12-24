@@ -2,8 +2,19 @@
 
 use crate::regions::{Clip, Trim};
 
+/// One moment in the three times there are.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Moment {
+    /// In the finished video.
+    pub output_ms: f64,
+    /// On the timeline; differs from the video where a speed region is.
+    pub timeline_ms: f64,
+    /// In the recording.
+    pub source_ms: f64,
+}
+
 /// The clips by their place on the timeline.
-fn sorted(clips: &[Clip]) -> Vec<&Clip> {
+pub(crate) fn sorted(clips: &[Clip]) -> Vec<&Clip> {
     let mut list: Vec<&Clip> = clips.iter().collect();
     list.sort_by_key(|clip| clip.start_ms);
     list
@@ -74,21 +85,23 @@ pub fn timeline_duration(clips: &[Clip], source_duration_ms: i64) -> i64 {
 
 /// Puts the clips one after the other without gaps. Each keeps its length and the footage it shows.
 pub fn pack_gaps(clips: &[Clip]) -> Vec<Clip> {
+    pack(sorted(clips).into_iter().cloned().collect())
+}
+
+/// [`pack_gaps`] in the order of the list, whatever the places say.
+pub(crate) fn pack(mut clips: Vec<Clip>) -> Vec<Clip> {
     let mut cursor = 0;
-    let mut packed = Vec::with_capacity(clips.len());
     // Every clip starts where the one before it ends
-    for clip in sorted(clips) {
-        let mut next = clip.clone();
+    for clip in &mut clips {
         // A clip that moves must first remember where its footage starts
         if clip.start_ms != cursor {
-            next.source_start_ms = Some(clip.source_start());
+            clip.source_start_ms = Some(clip.source_start());
         }
-        next.start_ms = cursor;
-        next.end_ms = cursor + (clip.end_ms - clip.start_ms);
-        cursor = next.end_ms;
-        packed.push(next);
+        clip.end_ms += cursor - clip.start_ms;
+        clip.start_ms = cursor;
+        cursor = clip.end_ms;
     }
-    packed
+    clips
 }
 
 /// The parts of the recording that no clip shows.

@@ -5,12 +5,16 @@
 //! Clean-room (ADR 0025): written from the spec and its constants, no source was copied.
 #![forbid(unsafe_code)]
 
+mod append;
 mod clock;
 mod file;
+mod press;
 mod sample;
 
+pub use append::append;
 pub use clock::PauseClock;
 pub use file::{TelemetryError, from_json, from_lines, telemetry_path, to_json, to_lines};
+pub use press::{Press, presses};
 pub use sample::{CursorShape, Interaction, Sample, SampleLog, map_button, normalize};
 
 /// Version written into the file.

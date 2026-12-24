@@ -13,11 +13,13 @@ use sx_contracts::flags::{AFTER_CAPTURE_NAMES, AFTER_UPLOAD_NAMES, AfterCaptureT
 use sx_contracts::jobs::JobKind;
 
 /// The job entries of the Capture submenu after Window ▸ and Monitor ▸, in order.
-pub const CAPTURE_JOBS: [JobKind; 6] = [
+pub const CAPTURE_JOBS: [JobKind; 7] = [
     JobKind::RectangleRegion,
     JobKind::LastRegion,
     JobKind::ScreenRecorder,
     JobKind::ScreenRecorderGIF,
+    // An addition after the recordings of the original (deviation X19)
+    JobKind::StudioRecording,
     JobKind::ScrollingCapture,
     JobKind::AutoCapture,
 ];

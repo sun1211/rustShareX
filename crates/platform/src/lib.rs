@@ -11,6 +11,7 @@ pub mod app_menus;
 pub mod bundle;
 pub mod capture;
 pub mod clipboard;
+pub mod cursor_shape;
 pub mod dialogs;
 pub mod displays;
 pub mod error;

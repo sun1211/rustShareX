@@ -3,9 +3,9 @@
 
 use crate::telemetry::{CaptureArea, TelemetryDeps, TelemetryRecorder};
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
-use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use sx_contracts::os::Os;
 use sx_ffmpeg::parse::parse_stderr_time;
@@ -18,12 +18,14 @@ use sx_platform::fs::FileSystem;
 use sx_platform::media::{PcmStream, SystemAudio};
 use sx_platform::time::Clock;
 use sx_recording_model::devices::DeviceCatalog;
-use sx_recording_model::extras::{ExtrasSettings, build_recording_extras};
+use sx_recording_model::extras::{ExtrasSettings, LeftOut, build_recording_extras, left_out};
 use sx_recording_model::setup_bar::SetupCapture;
-use sx_studio_model::CaptureSourceKind;
+use sx_studio_model::{CaptureSourceKind, SessionManifest, SessionState};
 
 /// Bytes of PCM audio per millisecond: 48 kHz, two channels, two bytes.
 const PCM_BYTES_PER_MS: f64 = 192.0;
+/// Bytes of one moment of both channels.
+const PCM_SAMPLE: f64 = 4.0;
 /// How much audio one read takes at most, 85 ms.
 const PCM_CHUNK: usize = 16 * 1024;
 /// How long the audio thread gets to end; a source without a sound can block it.
@@ -36,10 +38,10 @@ pub struct StudioSetup {
     pub tracks: Vec<StudioTrack>,
     /// The FFmpeg input arguments of the camera.
     pub camera: Option<Vec<String>>,
+    /// What was asked for but is not there.
+    pub left_out: LeftOut,
     /// The system audio of the OS, where no FFmpeg device carries it.
     pub system_audio: Option<Arc<dyn SystemAudio>>,
-    /// What the user picked.
-    pub source_kind: CaptureSourceKind,
     /// The services of the pointer telemetry.
     pub telemetry: TelemetryDeps,
     /// The clocks a capture device can use.
@@ -60,6 +62,7 @@ impl StudioServices {
         Self {
             telemetry: TelemetryDeps {
                 hooks: Arc::clone(&platform.hooks),
+                hotkeys: Arc::clone(&platform.hotkeys),
                 cursor: Arc::clone(&platform.cursor),
                 windows: Arc::clone(&platform.windows),
                 fs: Arc::clone(&platform.fs),
@@ -74,21 +77,14 @@ impl StudioServices {
     pub fn setup(&self, settings: &SetupCapture, devices: Option<&DeviceCatalog>, os: Os) -> StudioSetup {
         // Only macOS records its own sound without a device
         let native = os == Os::Macos && settings.system_audio && settings.system_audio_device_id.is_empty();
+        let mut wanted = ExtrasSettings::from(settings);
+        wanted.system_audio &= !native;
+        let missing = left_out(&wanted, devices);
         let wanted = ExtrasSettings {
-            system_audio: settings.system_audio && !native,
-            system_audio_device_id: settings.system_audio_device_id.clone(),
-            system_audio_gain: settings.system_audio_gain,
-            microphone: settings.microphone,
-            microphone_device_id: settings.microphone_device_id.clone(),
-            microphone_gain: settings.microphone_gain,
-            camera: settings.camera,
-            camera_device_id: settings.camera_device_id.clone(),
-            camera_resolution: settings.camera_resolution.clone(),
-            camera_fps: u32::try_from(settings.camera_fps).unwrap_or(30),
-            camera_position: settings.camera_position.clone(),
-            camera_shape: settings.camera_shape.clone(),
-            camera_width_percent: settings.camera_width_percent as f64,
-            camera_margin: settings.camera_margin as f64,
+            system_audio: wanted.system_audio && !missing.system_audio,
+            microphone: wanted.microphone && !missing.microphone,
+            camera: wanted.camera && !missing.camera,
+            ..wanted
         };
         let only = |system_audio: bool, microphone: bool, camera: bool| {
             let one = ExtrasSettings {
@@ -120,8 +116,8 @@ impl StudioServices {
             camera: only(false, false, true)
                 .and_then(|extras| extras.camera)
                 .map(|camera| camera.input_args),
+            left_out: missing,
             system_audio: native.then(|| Arc::clone(&self.system_audio)),
-            source_kind: CaptureSourceKind::Screen,
             telemetry: self.telemetry.clone(),
             time: Arc::clone(&self.time),
         }
@@ -140,10 +136,8 @@ struct PcmWriter {
 pub(crate) struct SystemSound {
     /// The segment it belongs to.
     pub segment: String,
-    /// The raw file.
+    /// The raw file; it begins with the picture.
     pub pcm: String,
-    /// How much later than the picture it begins, in milliseconds; set with the first audio.
-    pub offset_ms: Arc<Mutex<Option<f64>>>,
 }
 
 /// One Studio recording while it runs.
@@ -155,6 +149,10 @@ pub(crate) struct StudioRun {
     pub telemetry: Option<Arc<TelemetryRecorder>>,
     /// Length of the finished segments.
     recorded_ms: f64,
+    /// How long the video ran before the telemetry began: the part under the countdown.
+    offset_ms: Option<f64>,
+    /// What the user was told already.
+    told: LeftOut,
     pcm: Option<PcmWriter>,
     pub sounds: Vec<SystemSound>,
 }
@@ -167,7 +165,39 @@ pub(crate) fn camera_path(path: &str) -> String {
         .into_owned()
 }
 
+/// The raw system audio of the segment `path`.
+pub(crate) fn system_path(path: &str) -> String {
+    Path::new(path)
+        .with_extension("system.pcm")
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// The name of a file without its folder.
+pub(crate) fn file_name(path: &str) -> Option<String> {
+    Path::new(path)
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+}
+
 impl StudioRun {
+    /// The session as it is while the recording runs.
+    pub fn manifest(&self, kind: CaptureSourceKind) -> SessionManifest {
+        let camera = self.setup.camera.as_ref().map(|_| camera_path(&self.video));
+        SessionManifest {
+            video_file_name: file_name(&self.video).unwrap_or_default(),
+            webcam_file_name: camera.as_deref().and_then(file_name),
+            capture_source_kind: kind,
+            start_offset_ms: self.start_offset_ms().round() as i64,
+            state: SessionState::Recording,
+            clicks_captured: self
+                .telemetry
+                .as_ref()
+                .is_none_or(|telemetry| telemetry.hears_buttons()),
+            ..SessionManifest::default()
+        }
+    }
+
     /// The recording that will become `video`.
     pub fn new(setup: StudioSetup, fs: Arc<dyn FileSystem>, video: &str) -> Self {
         Self {
@@ -176,40 +206,67 @@ impl StudioRun {
             video: video.to_owned(),
             telemetry: None,
             recorded_ms: 0.0,
+            offset_ms: None,
+            told: LeftOut::default(),
             pcm: None,
             sounds: Vec::new(),
         }
     }
 
-    /// FFmpeg records the segment `path`: the telemetry gets the time of the picture and the system audio starts.
-    pub fn segment_began(&mut self, first: &FirstFrame, area: Rect<Physical>, path: &str) {
-        let age = first.age_ms(self.setup.time.uptime_ms(), self.setup.time.now_ms() as f64);
+    /// How old the picture `first` is now.
+    fn age(&self, first: &FirstFrame) -> f64 {
+        first.age_ms(self.setup.time.uptime_ms(), self.setup.time.now_ms() as f64)
+    }
+
+    /// The part of the video before the recording proper, in milliseconds.
+    pub fn start_offset_ms(&self) -> f64 {
+        self.offset_ms.unwrap_or_default()
+    }
+
+    /// The telemetry gets the time of the picture. `counted`: the first segment ran under a countdown until now, and the
+    /// recording proper begins here.
+    pub fn telemetry_began(&mut self, first: &FirstFrame, area: Rect<Physical>, counted: bool) {
+        let age = self.age(first);
+        // What was recorded under the countdown comes before the time zero of the telemetry
+        let offset = *self.offset_ms.get_or_insert(if counted { age } else { 0.0 });
         let telemetry = self.telemetry.get_or_insert_with(|| {
             TelemetryRecorder::start(self.setup.telemetry.clone(), CaptureArea::Rect(area), &self.video)
         });
         // The finished segments are as long as FFmpeg says, so no pause adds an error
-        telemetry.align(self.recorded_ms + age, area);
+        telemetry.align(self.recorded_ms + age - offset, area);
         telemetry.resume();
+    }
+
+    /// FFmpeg records the segment `path`: the system audio starts.
+    pub fn sound_began(&mut self, first: &FirstFrame, path: &str) {
+        let age = self.age(first);
+        // A recording without the sound of the OS has nothing to start
+        let Some(started) = self.setup.system_audio.as_ref().map(|audio| audio.start()) else {
+            return;
+        };
         // A refused permission leaves the recording without this sound
-        if let Some(stream) = self
-            .setup
-            .system_audio
-            .as_ref()
-            .and_then(|audio| audio.start().ok())
-        {
-            self.write_pcm(stream, age, path);
+        match started {
+            Ok(stream) => self.write_pcm(stream, age, path),
+            Err(_) => {
+                tracing::warn!("the system audio did not start");
+                self.setup.left_out.system_audio = true;
+            }
         }
+    }
+
+    /// What the recording goes on without, once; `None` when the user knows it already.
+    pub fn news_of_left_out(&mut self) -> Option<LeftOut> {
+        let missing = self.setup.left_out;
+        let news = missing.any() && missing != self.told;
+        self.told = missing;
+        news.then_some(missing)
     }
 
     /// Copies `stream` into a file next to the segment until the segment ends. `age_ms`: how old its picture is now.
     fn write_pcm(&mut self, mut stream: Box<dyn PcmStream>, age_ms: f64, segment: &str) {
         let sound = SystemSound {
             segment: segment.to_owned(),
-            pcm: Path::new(segment)
-                .with_extension("system.pcm")
-                .to_string_lossy()
-                .into_owned(),
-            offset_ms: Arc::default(),
+            pcm: system_path(segment),
         };
         let stop = Arc::new(AtomicBool::new(false));
         let (ended, done) = mpsc::channel();
@@ -217,21 +274,26 @@ impl StudioRun {
         let began = std::time::Instant::now();
         let copy = move || {
             let mut chunk = vec![0; PCM_CHUNK];
+            let mut first = true;
             // Until the segment ends, the source ends or the disk is full
             while let Ok(read) = stream.read(&mut chunk) {
                 // Nothing read is the end of the source; what came after the stop is not part of the segment
                 if read == 0 || flag.load(Ordering::SeqCst) {
                     break;
                 }
-                // The first bytes were recorded just before they arrived
-                target
-                    .offset_ms
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .get_or_insert_with(|| {
-                        let arrived = age_ms + began.elapsed().as_secs_f64() * 1000.0;
-                        (arrived - read as f64 / PCM_BYTES_PER_MS).max(0.0)
-                    });
+                // The first bytes were recorded just before they arrived. Silence fills the time since the picture, so that
+                // the file needs no other information, also after a crash
+                if first {
+                    let arrived = age_ms + began.elapsed().as_secs_f64() * 1000.0;
+                    let late = (arrived - read as f64 / PCM_BYTES_PER_MS).max(0.0);
+                    let silence = vec![
+                        0;
+                        (late * PCM_BYTES_PER_MS / PCM_SAMPLE).round() as usize
+                            * PCM_SAMPLE as usize
+                    ];
+                    let _ = fs.append(Path::new(&target.pcm), &silence);
+                    first = false;
+                }
                 // A failed write ends the sound, never the recording
                 if fs
                     .append(Path::new(&target.pcm), chunk.get(..read).unwrap_or_default())
@@ -284,6 +346,7 @@ impl StudioRun {
             telemetry.discard();
         }
         self.recorded_ms = 0.0;
+        self.offset_ms = None;
         // A missing file is fine
         for path in segments
             .iter()
@@ -293,6 +356,7 @@ impl StudioRun {
         {
             let _ = self.fs.delete(Path::new(&camera_path(path)));
         }
+        let _ = self.fs.delete(Path::new(&SessionManifest::path_for(&self.video)));
         // The raw sounds
         for sound in self.sounds.drain(..) {
             let _ = self.fs.delete(Path::new(&sound.pcm));

@@ -8,7 +8,7 @@
 use super::layout::{OverlaySpec, union_bounds};
 use super::options::RegionCaptureOptions;
 use super::state::{PhysRect, Pt, WindowHit};
-use crate::ports::{RegionSelector, SelectRequest, Selection};
+use crate::ports::{RegionSelector, SelectMode, SelectRequest, Selection};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use sx_contracts::image::RgbaImage;
@@ -32,6 +32,8 @@ pub struct Session {
     pub displays: Vec<DisplayView>,
     /// Union of all displays (a selection may span them).
     pub virtual_bounds: PhysRect,
+    /// What the user picks.
+    pub mode: SelectMode,
     /// What the overlay obeys.
     pub options: RegionCaptureOptions,
     /// Window and control rectangles to snap to, front first.
@@ -290,6 +292,7 @@ impl RegionSelector for OverlayHub {
             id: self.next_id(),
             virtual_bounds: union_bounds(&bounds),
             displays,
+            mode: request.mode,
             options: request.options.clone(),
             windows,
             allow_annotation: request.allow_annotation && !request.live,

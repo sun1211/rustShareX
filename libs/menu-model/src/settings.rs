@@ -13,7 +13,7 @@ use sx_contracts::flags::{AFTER_CAPTURE_NAMES, AFTER_UPLOAD_NAMES, AfterCaptureT
 
 /// Top-level keys of the application document that the menus and the main window read, copied by
 /// [`pick_menu_settings`]. None holds a secret or a path: they are switches, names and numbers.
-pub const MENU_SETTING_KEYS: [&str; 20] = [
+pub const MENU_SETTING_KEYS: [&str; 21] = [
     "DisableUpload",
     "DisableHotkeys",
     "HiddenTools",
@@ -34,6 +34,7 @@ pub const MENU_SETTING_KEYS: [&str; 20] = [
     "TrayAutoExpandCaptureMenu",
     "HistorySaveTasks",
     "HistoryCheckURL",
+    "StudioAutoZoom",
 ];
 
 /// The destination members of `DefaultTaskSettings`, by menu category.

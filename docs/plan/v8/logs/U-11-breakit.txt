@@ -1,0 +1,8 @@
+--- broken on purpose: the question is never asked (features/core/permissions/src/rules.rs)
+--- command: cargo test -p sx-feature-permissions --test permissions the_studio
+test the_studio_misses_clicks_only_on_macos_without_a_permission ... FAILED
+features/core/permissions/tests/permissions.rs:504:9:
+assertion `left == right` failed: Macos Denied NotDetermined
+  left: false
+ right: true
+passed 0, failed 1

@@ -40,16 +40,26 @@ impl Hotkeys {
     }
 }
 
-/// The sink for `GlobalHotkeys::set_sink`: posts `hotkeys.press` with origin `Hotkey`, stamped with the clock.
+/// The sink for `GlobalHotkeys::set_sink`: posts `hotkeys.press` with origin `Hotkey`, stamped with the clock. An id that
+/// is no workflow is the command another feature registered its key for, and runs as it is.
 pub fn press_sink(sender: InboxSender, clock: Arc<dyn Clock>) -> HotkeySink {
     Box::new(move |id| {
         // The press time is what the repeat limit compares.
         let at_ms = u64::try_from(clock.now().as_millis()).unwrap_or(u64::MAX);
-        sender.post(InboxItem {
-            request: CommandRequest {
+        // A workflow has rules of its own (repeat limit, fullscreen)
+        let request = if id.starts_with("workflow:") {
+            CommandRequest {
                 id: "hotkeys.press".into(),
                 params: serde_json::json!({ "id": id, "atMs": at_ms }),
-            },
+            }
+        } else {
+            CommandRequest {
+                id: id.to_owned().into(),
+                params: serde_json::json!({}),
+            }
+        };
+        sender.post(InboxItem {
+            request,
             origin: Origin::Hotkey,
             stamp: None,
         });

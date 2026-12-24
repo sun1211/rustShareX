@@ -14,8 +14,8 @@ use sx_platform::native::shell::files::NativeFileSystem;
 use sx_platform::native::shell::process::NativeProcessRunner;
 use sx_platform::process::ProcessRunner;
 use sx_raster::RgbaImage;
-use sx_studio_model::{Clip, Project, timeline_duration};
-use sx_studio_scene::{SceneRenderer, canvas_size};
+use sx_studio_model::{AudioRegion, Clip, Project, SourceAudio, SpeedRegion, timeline_duration};
+use sx_studio_scene::{SceneRenderer, Shot, canvas_size};
 
 /// An installed program of the FFmpeg package.
 fn tool(name: &str) -> Option<String> {
@@ -59,6 +59,7 @@ fn job(ffmpeg: &str, project: Project, output: &Path) -> ExportJob {
         longest: Some(320),
         fps: 30,
         output: output.to_string_lossy().into_owned(),
+        captions: false,
     }
 }
 
@@ -213,6 +214,136 @@ fn the_sound_follows_the_clips() {
     std::fs::remove_dir_all(folder).unwrap();
 }
 
+/// U-15: a speed region shortens the video, and the sound keeps its pitch and its place. Covers: [F-RL-TL-05][F-RL-EX-08]
+#[test]
+fn a_speed_region_shortens_the_file() {
+    // Nothing to test without it
+    let (Some(ffmpeg), Some(ffprobe)) = (tool("ffmpeg"), tool("ffprobe")) else {
+        // `tool` said so in the log
+        return;
+    };
+    let folder = folder("speed");
+    let output = folder.join("a.mp4");
+    let mut project = project();
+    let clip = |start_ms: i64, end_ms: i64, muted: bool| Clip {
+        id: format!("c{start_ms}"),
+        start_ms,
+        end_ms,
+        source_start_ms: Some(start_ms),
+        muted,
+        ..Clip::default()
+    };
+    // The region covers the second half of the first clip: 1 s + 1 s / 2 heard, then 1 s of silence
+    project.editor.clips = vec![clip(0, 2000, false), clip(2000, 3000, true)];
+    project.editor.speeds = vec![SpeedRegion {
+        id: "s".into(),
+        start_ms: 1000,
+        end_ms: 2000,
+        speed: 2.0,
+    }];
+    run(
+        &job(&ffmpeg, project, &output),
+        &CancelToken::default(),
+        |_, _| (),
+    )
+    .unwrap();
+    let frames = probe(&ffprobe, &output, "stream=nb_read_frames", "v");
+    assert_eq!(frames, ["nb_read_frames=75"]);
+    // Normal, double speed, after both
+    for (from, heard) in [(0.3, true), (1.1, true), (1.7, false)] {
+        let level = level(&ffmpeg, &output, from, 0.3, 440);
+        assert_eq!(level > -45.0, heard, "440 Hz at {from} s: {level} dB");
+    }
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+/// IT-U17-3: a sound file is heard only in its region, and the file stays as long as the timeline. Covers: [F-RL-TL-07][F-RL-EX-08]
+#[test]
+fn music_is_heard_in_its_region() {
+    // Nothing to test without it
+    let (Some(ffmpeg), Some(ffprobe)) = (tool("ffmpeg"), tool("ffprobe")) else {
+        // `tool` said so in the log
+        return;
+    };
+    let folder = folder("music");
+    let (music, output) = (folder.join("m.wav"), folder.join("a.mp4"));
+    // A tone the recording does not have
+    let made = Command::new(&ffmpeg)
+        .args([
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=2000:duration=5",
+        ])
+        .arg(&music)
+        .status()
+        .unwrap();
+    assert!(made.success());
+    let mut project = project();
+    project.editor.audio = vec![AudioRegion {
+        id: "m".into(),
+        start_ms: 2000,
+        end_ms: 4000,
+        audio_path: music.to_string_lossy().into_owned(),
+        ..AudioRegion::default()
+    }];
+    run(
+        &job(&ffmpeg, project, &output),
+        &CancelToken::default(),
+        |_, _| (),
+    )
+    .unwrap();
+    // Before, inside and after the region
+    for (from, heard) in [(1.0, false), (2.2, true), (3.2, true), (4.3, false)] {
+        let level = level(&ffmpeg, &output, from, 0.6, 2000);
+        assert_eq!(level > -40.0, heard, "2000 Hz at {from} s: {level} dB");
+    }
+    let sound = probe(&ffprobe, &output, "stream=duration", "a");
+    let seconds: f64 = sound[0].trim_start_matches("duration=").parse().unwrap();
+    assert!((seconds - 7.0).abs() <= 1.0 / 30.0, "{seconds} s of sound");
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+/// IT-U31-2: the microphone (880 Hz in the fixture) is silent in the second clip only; the system sound (440 Hz) goes on.
+/// Covers: [F-RL-LK-14][F-RL-EX-08]
+#[test]
+fn a_track_is_silent_in_one_clip_only() {
+    // Nothing to test without it
+    let Some(ffmpeg) = tool("ffmpeg") else {
+        // `tool` said so in the log
+        return;
+    };
+    let folder = folder("tracks");
+    let output = folder.join("a.mp4");
+    let mut project = project();
+    let clip = |id: &str, start_ms: i64| Clip {
+        id: id.into(),
+        start_ms,
+        end_ms: start_ms + 2000,
+        source_start_ms: Some(start_ms),
+        ..Clip::default()
+    };
+    project.editor.clips = vec![clip("a", 0), clip("b", 2000)];
+    let silent = SourceAudio {
+        volume: 0.0,
+        normalize: false,
+    };
+    assert!(project.editor.set_source_audio(Some("b"), "mic", silent));
+    run(
+        &job(&ffmpeg, project, &output),
+        &CancelToken::default(),
+        |_, _| (),
+    )
+    .unwrap();
+    let levels = |hertz| [0.5, 2.5].map(|from| level(&ffmpeg, &output, from, 1.0, hertz));
+    let (system, mic) = (levels(440), levels(880));
+    assert!(system.iter().all(|level| *level > -40.0), "440 Hz {system:?} dB");
+    assert!(mic[0] > -40.0 && mic[1] < -50.0, "880 Hz {mic:?} dB");
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
 /// The picture of the file is the scene the preview draws, for a time in the fast clip: 5 s on the timeline is 6 s in the
 /// recording. Covers: [F-RL-EX-01]
 #[test]
@@ -243,7 +374,7 @@ fn a_frame_of_the_file_is_the_scene_at_its_time() {
             SceneRenderer::new(&look, &BackgroundSources::default(), recording.size(), canvas).unwrap();
         let frame = recording.frame_at(source_ms, (320, 180)).unwrap();
         let frame = RgbaImage::new(320, 180, frame.rgba.clone()).unwrap();
-        let drawn = scene.render(&frame, 5000.0, &[]).unwrap();
+        let drawn = scene.render(&frame, &Shot::default(), &[]).unwrap();
         // Mean difference of all colour values
         let sum: u64 = drawn
             .data()
@@ -305,5 +436,42 @@ fn a_failed_export_says_why() {
     assert!(
         matches!(&result, Err(ExportError::Encoder(text)) if text.contains("No such file")),
         "{result:?}"
+    );
+}
+
+/// IT-U38-4: the caption files stand beside the video and have its times: the region at double speed halves what lies in it.
+/// Covers: [F-RL-EX-05]
+#[test]
+fn captions_are_written_beside_the_video() {
+    // Nothing to test without it
+    let Some(ffmpeg) = tool("ffmpeg") else {
+        // `tool` said so in the log
+        return;
+    };
+    let folder = folder("captions");
+    let mut project = project();
+    project.editor.clips.clear();
+    project.editor.zooms.clear();
+    project.editor.speeds = vec![SpeedRegion {
+        id: "s".into(),
+        start_ms: 0,
+        end_ms: 2000,
+        speed: 2.0,
+    }];
+    project.editor.captions.clear();
+    project.editor.add_caption(1000, 3000, "one");
+    project.editor.add_caption(4000, 5000, "two");
+    let mut job = job(&ffmpeg, project, &folder.join("a.mp4"));
+    job.captions = true;
+    run(&job, &CancelToken::default(), |_, _| {}).unwrap();
+    let mut files: Vec<_> = std::fs::read_dir(&folder).unwrap().collect();
+    files.sort_by_key(|file| file.as_ref().unwrap().file_name());
+    let names: Vec<_> = files.into_iter().map(|file| file.unwrap().file_name()).collect();
+    assert_eq!(names, ["a.mp4", "a.srt", "a.vtt"]);
+    // 1 s at double speed is 0.5 s; everything behind the region comes 1 s earlier
+    let srt = std::fs::read_to_string(folder.join("a.srt")).unwrap();
+    assert_eq!(
+        srt,
+        "1\n00:00:00,500 --> 00:00:02,000\none\n\n2\n00:00:03,000 --> 00:00:04,000\ntwo\n"
     );
 }

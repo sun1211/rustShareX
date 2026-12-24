@@ -5,6 +5,7 @@
 
 use crate::error::{PlatformError, PlatformResult};
 use sx_contracts::cancel::Cancel;
+use sx_contracts::cursor::CursorShape;
 use sx_contracts::image::{EncodedImage, RgbaImage};
 use sx_geometry::{Physical, Point, Rect};
 
@@ -117,6 +118,11 @@ pub struct CursorSnapshot {
 pub trait CursorSource: Send + Sync {
     /// `None` when the cursor is hidden or the OS cannot tell.
     fn snapshot(&self) -> PlatformResult<Option<CursorSnapshot>>;
+
+    /// Which known cursor is shown; `None` for a program's own cursor or when the OS cannot tell.
+    fn shape(&self) -> Option<CursorShape> {
+        None
+    }
 }
 
 /// How the OS lays the wallpaper out.

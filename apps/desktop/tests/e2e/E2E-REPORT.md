@@ -1159,8 +1159,8 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| every capture upload recording and tool job passes the capability check of this os | FS-04-01 FS-04-02 FS-04-03 | The jobs feature holds the capability table (`jobs.unsupported` says configured); on macOS the refused list is empty, on other systems no refused job is PrintScreen, FileUpload, ClipboardUpload or ShortenURL | pass | not run | not run | 2026-12-23 |
-| jobs status reports every job handled and none pending | FS-04-01 | Rust-only: `jobs.status` reports 81 handled, no job pending and none unhandled (what the five jobs that had no handler then do is checked by their `w3_mac_jobs` cases) | pass | not run | not run | 2026-12-23 |
+| every capture upload recording and tool job passes the capability check of this os | FS-04-01 FS-04-02 FS-04-03 | The jobs feature holds the capability table (`jobs.unsupported` says configured); on macOS the refused list is empty, on other systems no refused job is PrintScreen, FileUpload, ClipboardUpload or ShortenURL | pass | not run | not run | 2026-12-24 |
+| jobs status reports every job handled and none pending | FS-04-01 | Rust-only: `jobs.status` reports 81 handled, no job pending and none unhandled (what the five jobs that had no handler then do is checked by their `w3_mac_jobs` cases) | pass | not run | not run | 2026-12-24 |
 
 ## log-file  (Rust: apps/desktop/tests/e2e/log_file.rs · card R5-16 · $TS: apps/desktop/e2e/log-file.test.ts)
 
@@ -1364,16 +1364,16 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a recording without ffmpeg opens the prompt and cancel closes it | S-NEW-06 S-COM-09 | a recording on an app with no FFmpeg on the PATH opens the FFmpeg-missing prompt; Cancel closes it | pass | not run | not run | 2026-12-23 |
-| record on the setup bar starts the recording | S-REC-02 F-REC-21 | Record on the setup bar continues into the recorder bar | pass | not run | not run | 2026-12-23 |
-| the ffmpeg options window lists the devices ffmpeg reports | F-REC-02 S-REC-03 | FR-30: the options window asks for the device list when it opens; its status line counts the camera, the microphone and the loopback device of the fake (3), not the screen | pass | not run | not run | 2026-12-23 |
-| the ffmpeg options window opens | S-REC-03 | the `recording.open_options` job opens the window and it draws its content | pass | not run | not run | 2026-12-23 |
-| the setup bar offers the microphone ffmpeg reports | F-REC-21 S-REC-02 | FR-30: the bar opens, asks for the device list, and its microphone button then names `Test Microphone` | pass | not run | not run | 2026-12-23 |
-| the setup bar opens first and cancel records nothing | S-REC-02 F-REC-21 | with the bar on, the setup bar opens first and nothing records; Cancel closes it and starts nothing | pass | not run | not run | 2026-12-23 |
-| browse in the ffmpeg options window stores the picked program | F-REC-03 S-REC-03 | FR-31: with the custom path on, Browse… asks the (scripted) file dialog; the picked program is in the path box and in `ApplicationConfig.json` | pass | not run | not run | 2026-12-23 |
-| the ffmpeg options window shows the saved options and reset keeps the path and sources | F-REC-03 S-REC-03 | FR-31: the window opens on the saved custom path; Reset asks first, then the file has the default codec, the saved path and audio source, all under the file's own keys (no `cliPath`) | pass | not run | not run | 2026-12-23 |
-| the video tab shows the panel of the saved codec | F-REC-03 S-REC-03 | FR-31 (`$TS` cov-c-ffmpeg-options, NVIDIA panel): a saved `h264_nvenc` shows the NVENC panel and not the x264 one | pass | not run | not run | 2026-12-23 |
-| the device list uses the custom ffmpeg path of the settings | | | pass | not run | not run | 2026-12-23 |
+| a recording without ffmpeg opens the prompt and cancel closes it | S-NEW-06 S-COM-09 | a recording on an app with no FFmpeg on the PATH opens the FFmpeg-missing prompt; Cancel closes it | pass | not run | not run | 2026-12-24 |
+| record on the setup bar starts the recording | S-REC-02 F-REC-21 | Record on the setup bar continues into the recorder bar | pass | not run | not run | 2026-12-24 |
+| the ffmpeg options window lists the devices ffmpeg reports | F-REC-02 S-REC-03 | FR-30: the options window asks for the device list when it opens; its status line counts the camera, the microphone and the loopback device of the fake (3), not the screen | pass | not run | not run | 2026-12-24 |
+| the ffmpeg options window opens | S-REC-03 | the `recording.open_options` job opens the window and it draws its content | pass | not run | not run | 2026-12-24 |
+| the setup bar offers the microphone ffmpeg reports | F-REC-21 S-REC-02 | FR-30: the bar opens, asks for the device list, and its microphone button then names `Test Microphone` | pass | not run | not run | 2026-12-24 |
+| the setup bar opens first and cancel records nothing | S-REC-02 F-REC-21 | with the bar on, the setup bar opens first and nothing records; Cancel closes it and starts nothing | pass | not run | not run | 2026-12-24 |
+| browse in the ffmpeg options window stores the picked program | F-REC-03 S-REC-03 | FR-31: with the custom path on, Browse… asks the (scripted) file dialog; the picked program is in the path box and in `ApplicationConfig.json` | pass | not run | not run | 2026-12-24 |
+| the ffmpeg options window shows the saved options and reset keeps the path and sources | F-REC-03 S-REC-03 | FR-31: the window opens on the saved custom path; Reset asks first, then the file has the default codec, the saved path and audio source, all under the file's own keys (no `cliPath`) | pass | not run | not run | 2026-12-24 |
+| the video tab shows the panel of the saved codec | F-REC-03 S-REC-03 | FR-31 (`$TS` cov-c-ffmpeg-options, NVIDIA panel): a saved `h264_nvenc` shows the NVENC panel and not the x264 one | pass | not run | not run | 2026-12-24 |
+| the device list uses the custom ffmpeg path of the settings | | | pass | not run | not run | 2026-12-24 |
 
 ## recording-options  (Rust: apps/desktop/tests/e2e/recording_options.rs · card R8-09 · $TS: apps/desktop/e2e/recording-options.test.ts)
 
@@ -1446,17 +1446,17 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a duplicate hotkey marks both rows and the second fails | | | pass | not run | not run | 2026-12-23 |
-| add job and record saves and registers | | | pass | not run | not run | 2026-12-23 |
-| command is the win flag and escape clears | | | pass | not run | not run | 2026-12-23 |
-| duplicate move and remove change the saved list | | | pass | not run | not run | 2026-12-23 |
-| edit task opens the task settings | | | pass | not run | not run | 2026-12-23 |
+| a duplicate hotkey marks both rows and the second fails | | | pass | not run | not run | 2026-12-24 |
+| add job and record saves and registers | | | pass | not run | not run | 2026-12-24 |
+| command is the win flag and escape clears | | | pass | not run | not run | 2026-12-24 |
+| duplicate move and remove change the saved list | | | pass | not run | not run | 2026-12-24 |
+| edit task opens the task settings | | | pass | not run | not run | 2026-12-24 |
 | only edited workflows show in the tray menu | | | not run | not run | not run | |
-| recording ignores presses of other hotkeys | | | pass | not run | not run | 2026-12-23 |
+| recording ignores presses of other hotkeys | | | pass | not run | not run | 2026-12-24 |
 | the disable hotkeys workflow toggles off and on | | | not run | not run | not run | 2026-11-27 |
 | the job picker disables what this mac cannot run | | | not run | not run | not run | |
-| the macos defaults are registered | | | pass | not run | not run | 2026-12-23 |
-| the toolbar needs a selection | | | pass | not run | not run | 2026-12-23 |
+| the macos defaults are registered | | | pass | not run | not run | 2026-12-24 |
+| the toolbar needs a selection | | | pass | not run | not run | 2026-12-24 |
 | the tray disables and the banner enables | | | not run | not run | not run | |
 
 ## settings-lifecycle  (Rust: apps/desktop/tests/e2e/settings_lifecycle.rs · card R5-16 · $TS: apps/desktop/e2e/settings-lifecycle.test.ts)
@@ -1998,95 +1998,95 @@ One app per job (see the file's header). "Ignored" rows have no Rust test: the j
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| the table covers every job but none | MAC-39 | The ported jobs and the not-ported ones together are exactly the 81 jobs of the catalog (the `$TS` table of 81 entries) | pass | not run | not run | 2026-12-23 |
-| file upload | MAC-39 | FileUpload: The run carries the fixture picture (the shell's dialog answer); the upload task completes and the mock host got one upload | pass | not run | not run | 2026-12-23 |
-| folder upload | MAC-39 | FolderUpload: The run carries the fixture folder; its file's upload task completes and the mock host got one upload | pass | not run | not run | 2026-12-23 |
-| clipboard upload | MAC-39 | ClipboardUpload: The clipboard holds text; the text upload task completes against the mock host | pass | not run | not run | 2026-12-23 |
-| clipboard upload with content viewer | MAC-39 | ClipboardUploadWithContentViewer: The `clipboard-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-23 |
-| upload text | MAC-39 | UploadText: The `text-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-23 |
-| upload url | MAC-39 | UploadURL: The `url-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-23 |
-| drag drop upload | MAC-39 | DragDropUpload: The `drop` window draws (the job opens the drag-and-drop upload window; before FR-52 it opened a file dialog) | pass | not run | not run | 2026-12-23 |
-| shorten url | MAC-39 | ShortenURL: The `url-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-23 |
-| stop uploads | MAC-39 | StopUploads: An upload held 15 s by the mock host is running; the job stops it: the task ends cancelled, never completed, within 5 s of firing the job (measured about 0.1 s; before the upload engine handed the task's stop token to the HTTP client it ended 15.07 s after the stop, when the host answered) | pass | not run | not run | 2026-12-23 |
-| print screen | MAC-39 | PrintScreen: Full-screen capture saved: a task completes and one picture is on disk | pass | not run | not run | 2026-12-23 |
+| the table covers every job but none | MAC-39 | The ported jobs and the not-ported ones together are exactly the 81 jobs of the catalog (the `$TS` table of 81 entries) | pass | not run | not run | 2026-12-24 |
+| file upload | MAC-39 | FileUpload: The run carries the fixture picture (the shell's dialog answer); the upload task completes and the mock host got one upload | pass | not run | not run | 2026-12-24 |
+| folder upload | MAC-39 | FolderUpload: The run carries the fixture folder; its file's upload task completes and the mock host got one upload | pass | not run | not run | 2026-12-24 |
+| clipboard upload | MAC-39 | ClipboardUpload: The clipboard holds text; the text upload task completes against the mock host | pass | not run | not run | 2026-12-24 |
+| clipboard upload with content viewer | MAC-39 | ClipboardUploadWithContentViewer: The `clipboard-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-24 |
+| upload text | MAC-39 | UploadText: The `text-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-24 |
+| upload url | MAC-39 | UploadURL: The `url-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-24 |
+| drag drop upload | MAC-39 | DragDropUpload: The `drop` window draws (the job opens the drag-and-drop upload window; before FR-52 it opened a file dialog) | pass | not run | not run | 2026-12-24 |
+| shorten url | MAC-39 | ShortenURL: The `url-upload` window draws (the `$TS` `dialog`) | pass | not run | not run | 2026-12-24 |
+| stop uploads | MAC-39 | StopUploads: An upload held 15 s by the mock host is running; the job stops it: the task ends cancelled, never completed, within 5 s of firing the job (measured about 0.1 s; before the upload engine handed the task's stop token to the HTTP client it ended 15.07 s after the stop, when the host answered) | pass | not run | not run | 2026-12-24 |
+| print screen | MAC-39 | PrintScreen: Full-screen capture saved: a task completes and one picture is on disk | pass | not run | not run | 2026-12-24 |
 | active window | MAC-39 | Ignored: ActiveWindow: the fake capture cannot capture a window: the capture ends with error.capture | not run | not run | not run | |
 | custom window | MAC-39 | Ignored: CustomWindow: the fake capture cannot capture a window: the capture ends with error.capture | not run | not run | not run | |
-| active monitor | MAC-39 | ActiveMonitor: Capture of the active monitor saved: a task completes and one picture is on disk | pass | not run | not run | 2026-12-23 |
-| rectangle region | MAC-39 | RectangleRegion: The region overlay shows; Escape cancels it and no task starts | pass | not run | not run | 2026-12-23 |
-| custom region | MAC-39 | CustomRegion: Capture of the configured custom region saved: a task completes and one picture is on disk | pass | not run | not run | 2026-12-23 |
-| last region | MAC-39 | LastRegion: The region overlay shows; Escape cancels it and no task starts | pass | not run | not run | 2026-12-23 |
-| scrolling capture | MAC-39 | ScrollingCapture: The `scrolling-capture` window draws | pass | not run | not run | 2026-12-23 |
-| auto capture | MAC-39 | AutoCapture: The `auto-capture` window draws | pass | not run | not run | 2026-12-23 |
-| start auto capture | MAC-39 | StartAutoCapture: Auto capture starts without its window (repeat time 1 s, no wait for uploads, no minimise): a capture task completes; StopAutoCapture ends it | pass | not run | not run | 2026-12-23 |
-| stop auto capture | MAC-39 | StopAutoCapture: Auto capture started (repeat time 1 s, no wait for uploads), first shot taken; after the job no further shot is taken in 3 intervals | pass | not run | not run | 2026-12-23 |
-| screen recorder | MAC-39 | ScreenRecorder: The region overlay shows; Escape cancels it and the recorder records nothing (the recorder bar stays on `Waiting...`: finding) | pass | not run | not run | 2026-12-23 |
-| screen recorder active window | MAC-39, F-REC-01 | ScreenRecorderActiveWindow (R-08): the fake active window is 200 × 120 at (20, 30); the recording starts (the bar reads Recording, the engine is running) and the first recording run of the fake FFmpeg crops that window: `crop=200:120:20:30`. Was "not started" until R-08 | pass | not run | not run | 2026-12-23 |
-| screen recorder custom region | MAC-39 | ScreenRecorderCustomRegion: A recording of the custom region starts (fake FFmpeg): the bar reads Recording and the engine is running | pass | not run | not run | 2026-12-23 |
+| active monitor | MAC-39 | ActiveMonitor: Capture of the active monitor saved: a task completes and one picture is on disk | pass | not run | not run | 2026-12-24 |
+| rectangle region | MAC-39 | RectangleRegion: The region overlay shows; Escape cancels it and no task starts | pass | not run | not run | 2026-12-24 |
+| custom region | MAC-39 | CustomRegion: Capture of the configured custom region saved: a task completes and one picture is on disk | pass | not run | not run | 2026-12-24 |
+| last region | MAC-39 | LastRegion: The region overlay shows; Escape cancels it and no task starts | pass | not run | not run | 2026-12-24 |
+| scrolling capture | MAC-39 | ScrollingCapture: The `scrolling-capture` window draws | pass | not run | not run | 2026-12-24 |
+| auto capture | MAC-39 | AutoCapture: The `auto-capture` window draws | pass | not run | not run | 2026-12-24 |
+| start auto capture | MAC-39 | StartAutoCapture: Auto capture starts without its window (repeat time 1 s, no wait for uploads, no minimise): a capture task completes; StopAutoCapture ends it | pass | not run | not run | 2026-12-24 |
+| stop auto capture | MAC-39 | StopAutoCapture: Auto capture started (repeat time 1 s, no wait for uploads), first shot taken; after the job no further shot is taken in 3 intervals | pass | not run | not run | 2026-12-24 |
+| screen recorder | MAC-39 | ScreenRecorder: The region overlay shows; Escape cancels it and the recorder records nothing (the recorder bar stays on `Waiting...`: finding) | pass | not run | not run | 2026-12-24 |
+| screen recorder active window | MAC-39, F-REC-01 | ScreenRecorderActiveWindow (R-08): the fake active window is 200 × 120 at (20, 30); the recording starts (the bar reads Recording, the engine is running) and the first recording run of the fake FFmpeg crops that window: `crop=200:120:20:30`. Was "not started" until R-08 | pass | not run | not run | 2026-12-24 |
+| screen recorder custom region | MAC-39 | ScreenRecorderCustomRegion: A recording of the custom region starts (fake FFmpeg): the bar reads Recording and the engine is running | pass | not run | not run | 2026-12-24 |
 | start screen recorder | MAC-39 | Ignored: StartScreenRecorder: without a last region the recorder answers not started; $TS falls back to the custom region | not run | not run | not run | |
-| screen recorder gif | MAC-39 | ScreenRecorderGIF: The region overlay shows; Escape cancels it and the recorder records nothing (the recorder bar stays on `Waiting...`: finding) | pass | not run | not run | 2026-12-23 |
-| screen recorder gif active window | MAC-39, F-REC-01 | ScreenRecorderGIFActiveWindow (R-08): the same fake active window; the GIF recording starts (the bar reads Recording, the engine is running) and FFmpeg crops `crop=200:120:20:30`. Was "not started" until R-08 | pass | not run | not run | 2026-12-23 |
-| screen recorder gif custom region | MAC-39 | ScreenRecorderGIFCustomRegion: A GIF recording of the custom region starts (fake FFmpeg): the bar reads Recording and the engine is running | pass | not run | not run | 2026-12-23 |
+| screen recorder gif | MAC-39 | ScreenRecorderGIF: The region overlay shows; Escape cancels it and the recorder records nothing (the recorder bar stays on `Waiting...`: finding) | pass | not run | not run | 2026-12-24 |
+| screen recorder gif active window | MAC-39, F-REC-01 | ScreenRecorderGIFActiveWindow (R-08): the same fake active window; the GIF recording starts (the bar reads Recording, the engine is running) and FFmpeg crops `crop=200:120:20:30`. Was "not started" until R-08 | pass | not run | not run | 2026-12-24 |
+| screen recorder gif custom region | MAC-39 | ScreenRecorderGIFCustomRegion: A GIF recording of the custom region starts (fake FFmpeg): the bar reads Recording and the engine is running | pass | not run | not run | 2026-12-24 |
 | start screen recorder gif | MAC-39 | Ignored: StartScreenRecorderGIF: without a last region the recorder answers not started; $TS falls back to the custom region | not run | not run | not run | |
-| stop screen recording | MAC-39 | StopScreenRecording: A custom-region recording is running; the job stops it, the bar goes and a video file is saved | pass | not run | not run | 2026-12-23 |
-| pause screen recording | MAC-39 | PauseScreenRecording: A recording is running; the job pauses it (bar reads Paused) and again resumes it (Recording) | pass | not run | not run | 2026-12-23 |
-| abort screen recording | MAC-39 | AbortScreenRecording: A recording is running; the job aborts it: the bar goes, no file is saved and the engine counts one abort | pass | not run | not run | 2026-12-23 |
-| color picker | MAC-39 | ColorPicker: The `color-picker` window draws | pass | not run | not run | 2026-12-23 |
-| screen color picker | MAC-39 | ScreenColorPicker: The `screen-color-picker` window draws | pass | not run | not run | 2026-12-23 |
-| ruler | MAC-39 | Ruler: The `ruler` window draws | pass | not run | not run | 2026-12-23 |
-| mouse highlighter | MAC-39 | MouseHighlighter: The `mouse-highlighter` window draws | pass | not run | not run | 2026-12-23 |
-| pin to screen | MAC-39 | PinToScreen: The `pin-startup` window draws | pass | not run | not run | 2026-12-23 |
-| pin to screen from screen | MAC-39 | PinToScreenFromScreen: The region overlay shows and Escape cancels it (the drag that pins a region is `pin-to-screen-cases`). Was Ignored for an intermittent egui panic; 50 of 50 runs passed | pass | not run | not run | 2026-12-23 |
-| pin to screen from clipboard | MAC-39 | PinToScreenFromClipboard: A picture is on the clipboard; a `pin` window draws | pass | not run | not run | 2026-12-23 |
-| pin to screen from file | MAC-39 | PinToScreenFromFile: The open dialog answers with the fixture picture; a `pin` window draws | pass | not run | not run | 2026-12-23 |
-| pin to screen close all | MAC-39 | PinToScreenCloseAll: A pin is open (from a file); the job closes every pin | pass | not run | not run | 2026-12-23 |
-| image editor | MAC-39 | ImageEditor: The open dialog answers with the fixture picture; the `editor` window draws | pass | not run | not run | 2026-12-23 |
-| image beautifier | MAC-39 | ImageBeautifier: The open dialog answers with the fixture picture; the `editor` window draws | pass | not run | not run | 2026-12-23 |
-| image effects | MAC-39 | ImageEffects: The open dialog answers with the fixture picture; the `image-effects` window draws | pass | not run | not run | 2026-12-23 |
-| image viewer | MAC-39 | ImageViewer: The open dialog answers with the fixture picture; the `viewer` window draws | pass | not run | not run | 2026-12-23 |
-| background remover | MAC-39 | BackgroundRemover: The `background-remover` window draws | pass | not run | not run | 2026-12-23 |
-| image comparer | MAC-39 | ImageComparer: The `image-comparer` window draws | pass | not run | not run | 2026-12-23 |
-| icon converter | MAC-39 | IconConverter: The `icon-converter` window draws | pass | not run | not run | 2026-12-23 |
-| image combiner | MAC-39 | ImageCombiner: The `image-combiner` window draws | pass | not run | not run | 2026-12-23 |
-| image splitter | MAC-39 | ImageSplitter: The `image-splitter` window draws | pass | not run | not run | 2026-12-23 |
-| image resizer | MAC-39 | ImageResizer: The `image-resizer` window draws | pass | not run | not run | 2026-12-23 |
-| image converter | MAC-39 | ImageConverter: The `image-converter` window draws | pass | not run | not run | 2026-12-23 |
-| image watermark | MAC-39 | ImageWatermark: The `image-watermark` window draws | pass | not run | not run | 2026-12-23 |
-| image thumbnailer | MAC-39 | ImageThumbnailer: The `image-thumbnailer` window draws | pass | not run | not run | 2026-12-23 |
-| video converter | MAC-39 | VideoConverter: The `video-converter` window draws | pass | not run | not run | 2026-12-23 |
-| video trimmer | MAC-39 | VideoTrimmer: The `video-trimmer` window draws | pass | not run | not run | 2026-12-23 |
-| video thumbnailer | MAC-39 | VideoThumbnailer: The `video-thumbnailer` window draws | pass | not run | not run | 2026-12-23 |
-| analyze image | MAC-39 | AnalyzeImage: The `analyze-image` window draws | pass | not run | not run | 2026-12-23 |
-| ocr | MAC-39, F-T-10 | OCR (R-03): the region overlay shows while no `ocr` window exists; a drag of 100 × 60 at (20, 20) closes the overlay and opens the `ocr` window with its picture frame; the OCR feature counts one job started and none refused. Was "the job opens nothing" (NoRegion) until R-03 | pass | not run | not run | 2026-12-23 |
-| qr code | MAC-39 | QRCode: The `qr-code` window draws | pass | not run | not run | 2026-12-23 |
-| qr code decode from screen | MAC-39 | QRCodeDecodeFromScreen: The `qr-code` window draws | pass | not run | not run | 2026-12-23 |
-| qr code scan region | MAC-39 | QRCodeScanRegion: The `qr-code` window draws | pass | not run | not run | 2026-12-23 |
-| hash check | MAC-39 | HashCheck: The `hash-checker` window draws | pass | not run | not run | 2026-12-23 |
-| metadata | MAC-39 | Metadata: The `metadata-tool` window draws | pass | not run | not run | 2026-12-23 |
+| stop screen recording | MAC-39 | StopScreenRecording: A custom-region recording is running; the job stops it, the bar goes and a video file is saved | pass | not run | not run | 2026-12-24 |
+| pause screen recording | MAC-39 | PauseScreenRecording: A recording is running; the job pauses it (bar reads Paused) and again resumes it (Recording) | pass | not run | not run | 2026-12-24 |
+| abort screen recording | MAC-39 | AbortScreenRecording: A recording is running; the job aborts it: the bar goes, no file is saved and the engine counts one abort | pass | not run | not run | 2026-12-24 |
+| color picker | MAC-39 | ColorPicker: The `color-picker` window draws | pass | not run | not run | 2026-12-24 |
+| screen color picker | MAC-39 | ScreenColorPicker: The `screen-color-picker` window draws | pass | not run | not run | 2026-12-24 |
+| ruler | MAC-39 | Ruler: The `ruler` window draws | pass | not run | not run | 2026-12-24 |
+| mouse highlighter | MAC-39 | MouseHighlighter: The `mouse-highlighter` window draws | pass | not run | not run | 2026-12-24 |
+| pin to screen | MAC-39 | PinToScreen: The `pin-startup` window draws | pass | not run | not run | 2026-12-24 |
+| pin to screen from screen | MAC-39 | PinToScreenFromScreen: The region overlay shows and Escape cancels it (the drag that pins a region is `pin-to-screen-cases`). Was Ignored for an intermittent egui panic; 50 of 50 runs passed | pass | not run | not run | 2026-12-24 |
+| pin to screen from clipboard | MAC-39 | PinToScreenFromClipboard: A picture is on the clipboard; a `pin` window draws | pass | not run | not run | 2026-12-24 |
+| pin to screen from file | MAC-39 | PinToScreenFromFile: The open dialog answers with the fixture picture; a `pin` window draws | pass | not run | not run | 2026-12-24 |
+| pin to screen close all | MAC-39 | PinToScreenCloseAll: A pin is open (from a file); the job closes every pin | pass | not run | not run | 2026-12-24 |
+| image editor | MAC-39 | ImageEditor: The open dialog answers with the fixture picture; the `editor` window draws | pass | not run | not run | 2026-12-24 |
+| image beautifier | MAC-39 | ImageBeautifier: The open dialog answers with the fixture picture; the `editor` window draws | pass | not run | not run | 2026-12-24 |
+| image effects | MAC-39 | ImageEffects: The open dialog answers with the fixture picture; the `image-effects` window draws | pass | not run | not run | 2026-12-24 |
+| image viewer | MAC-39 | ImageViewer: The open dialog answers with the fixture picture; the `viewer` window draws | pass | not run | not run | 2026-12-24 |
+| background remover | MAC-39 | BackgroundRemover: The `background-remover` window draws | pass | not run | not run | 2026-12-24 |
+| image comparer | MAC-39 | ImageComparer: The `image-comparer` window draws | pass | not run | not run | 2026-12-24 |
+| icon converter | MAC-39 | IconConverter: The `icon-converter` window draws | pass | not run | not run | 2026-12-24 |
+| image combiner | MAC-39 | ImageCombiner: The `image-combiner` window draws | pass | not run | not run | 2026-12-24 |
+| image splitter | MAC-39 | ImageSplitter: The `image-splitter` window draws | pass | not run | not run | 2026-12-24 |
+| image resizer | MAC-39 | ImageResizer: The `image-resizer` window draws | pass | not run | not run | 2026-12-24 |
+| image converter | MAC-39 | ImageConverter: The `image-converter` window draws | pass | not run | not run | 2026-12-24 |
+| image watermark | MAC-39 | ImageWatermark: The `image-watermark` window draws | pass | not run | not run | 2026-12-24 |
+| image thumbnailer | MAC-39 | ImageThumbnailer: The `image-thumbnailer` window draws | pass | not run | not run | 2026-12-24 |
+| video converter | MAC-39 | VideoConverter: The `video-converter` window draws | pass | not run | not run | 2026-12-24 |
+| video trimmer | MAC-39 | VideoTrimmer: The `video-trimmer` window draws | pass | not run | not run | 2026-12-24 |
+| video thumbnailer | MAC-39 | VideoThumbnailer: The `video-thumbnailer` window draws | pass | not run | not run | 2026-12-24 |
+| analyze image | MAC-39 | AnalyzeImage: The `analyze-image` window draws | pass | not run | not run | 2026-12-24 |
+| ocr | MAC-39, F-T-10 | OCR (R-03): the region overlay shows while no `ocr` window exists; a drag of 100 × 60 at (20, 20) closes the overlay and opens the `ocr` window with its picture frame; the OCR feature counts one job started and none refused. Was "the job opens nothing" (NoRegion) until R-03 | pass | not run | not run | 2026-12-24 |
+| qr code | MAC-39 | QRCode: The `qr-code` window draws | pass | not run | not run | 2026-12-24 |
+| qr code decode from screen | MAC-39 | QRCodeDecodeFromScreen: The `qr-code` window draws | pass | not run | not run | 2026-12-24 |
+| qr code scan region | MAC-39 | QRCodeScanRegion: The `qr-code` window draws | pass | not run | not run | 2026-12-24 |
+| hash check | MAC-39 | HashCheck: The `hash-checker` window draws | pass | not run | not run | 2026-12-24 |
+| metadata | MAC-39 | Metadata: The `metadata-tool` window draws | pass | not run | not run | 2026-12-24 |
 | strip metadata | MAC-39 | Ignored: StripMetadata: the result message has no toast yet (the data tools' silent-mode sink is empty) | not run | not run | not run | |
-| index folder | MAC-39 | IndexFolder: The folder dialog answers with the fixture folder; the index file task completes | pass | not run | not run | 2026-12-23 |
-| clipboard viewer | MAC-39 | ClipboardViewer: The `clipboard-viewer` window draws | pass | not run | not run | 2026-12-23 |
-| borderless window | MAC-39 | BorderlessWindow: The `borderless-window` window draws | pass | not run | not run | 2026-12-23 |
+| index folder | MAC-39 | IndexFolder: The folder dialog answers with the fixture folder; the index file task completes | pass | not run | not run | 2026-12-24 |
+| clipboard viewer | MAC-39 | ClipboardViewer: The `clipboard-viewer` window draws | pass | not run | not run | 2026-12-24 |
+| borderless window | MAC-39 | BorderlessWindow: The `borderless-window` window draws | pass | not run | not run | 2026-12-24 |
 | active window borderless | MAC-39 | Ignored: ActiveWindowBorderless: the fake window controller keeps no call log to read | not run | not run | not run | |
 | active window top most | MAC-39 | Ignored: ActiveWindowTopMost: the fake window controller keeps no call log to read | not run | not run | not run | |
-| inspect window | MAC-39 | InspectWindow: The `inspect-window` window draws | pass | not run | not run | 2026-12-23 |
-| network monitor | MAC-39 | NetworkMonitor: The `network-monitor` window draws | pass | not run | not run | 2026-12-23 |
-| monitor test | MAC-39 | MonitorTest: The `monitor-test` window draws | pass | not run | not run | 2026-12-23 |
-| disable hotkeys | MAC-39 | DisableHotkeys: Registered accelerators drop to none with the tip `Hotkeys disabled.`; a second press restores them | pass | not run | not run | 2026-12-23 |
-| open main window | MAC-39 | OpenMainWindow: with `ShowTray` on, closing hides the main window to the tray (`window.state` visible false); the job shows it again (visible true). Was "no subscriber" until R-21 | pass | not run | not run | 2026-12-23 |
-| open screenshots folder | MAC-39 | OpenScreenshotsFolder: the shell is asked to open the screenshots folder (launcher log `path`, the default folder below the personal folder). Was "no subscriber" until B4 | pass | not run | not run | 2026-12-23 |
-| open history | MAC-39 | OpenHistory: The `history` window draws | pass | not run | not run | 2026-12-23 |
-| open image history | MAC-39 | OpenImageHistory: The `image-history` window draws | pass | not run | not run | 2026-12-23 |
-| toggle actions toolbar | MAC-39 | ToggleActionsToolbar: the job opens the strip (the `actions-toolbar` window draws), a second run closes it. Was ignored as "unknown viewport actions-toolbar"; the viewport is registered in `apps/desktop/src/e2e.rs` | pass | not run | not run | 2026-12-23 |
+| inspect window | MAC-39 | InspectWindow: The `inspect-window` window draws | pass | not run | not run | 2026-12-24 |
+| network monitor | MAC-39 | NetworkMonitor: The `network-monitor` window draws | pass | not run | not run | 2026-12-24 |
+| monitor test | MAC-39 | MonitorTest: The `monitor-test` window draws | pass | not run | not run | 2026-12-24 |
+| disable hotkeys | MAC-39 | DisableHotkeys: Registered accelerators drop to none with the tip `Hotkeys disabled.`; a second press restores them | pass | not run | not run | 2026-12-24 |
+| open main window | MAC-39 | OpenMainWindow: with `ShowTray` on, closing hides the main window to the tray (`window.state` visible false); the job shows it again (visible true). Was "no subscriber" until R-21 | pass | not run | not run | 2026-12-24 |
+| open screenshots folder | MAC-39 | OpenScreenshotsFolder: the shell is asked to open the screenshots folder (launcher log `path`, the default folder below the personal folder). Was "no subscriber" until B4 | pass | not run | not run | 2026-12-24 |
+| open history | MAC-39 | OpenHistory: The `history` window draws | pass | not run | not run | 2026-12-24 |
+| open image history | MAC-39 | OpenImageHistory: The `image-history` window draws | pass | not run | not run | 2026-12-24 |
+| toggle actions toolbar | MAC-39 | ToggleActionsToolbar: the job opens the strip (the `actions-toolbar` window draws), a second run closes it. Was ignored as "unknown viewport actions-toolbar"; the viewport is registered in `apps/desktop/src/e2e.rs` | pass | not run | not run | 2026-12-24 |
 | toggle tray menu | MAC-39 | Ignored: ToggleTrayMenu: the job pops the real macOS menu up and blocks in the menu's own event loop until a person closes it, so no E2E can run it. The job reaching the app is `wiring_shell_jobs`, the app acting on it is `app_shell_jobs` (fake tray), the request on the icon is a `sx-platform` test. By hand (macOS, 2026-12-13, `-sandbox` build): a second launch `-ToggleTrayMenu` popped the real menu up under the icon, with the main window shown and hidden, and Escape closed it; a `-ToggleTrayMenu` in the app's own start-up arguments showed no menu (open edge, see plan 8.3 R-21) | not run | not run | not run | |
-| animated gif trimmer | MAC-39 | AnimatedGifTrimmer: The `gif-trimmer` window draws | pass | not run | not run | 2026-12-23 |
-| exit sharex | MAC-39, FS-01-05 | ExitShareX with nothing recording: the app process ends with exit code 0 within 20 s. Was "no subscriber: the app keeps running" until R-21 | pass | not run | not run | 2026-12-23 |
-| a recording of the active window without one answers not started | MAC-39, F-REC-01 | R-08: with no active window in the fake window list the job ScreenRecorderActiveWindow ends as not started: the engine is not running and counts one `notStarted`, no media file is written and FFmpeg never starts a recording run | pass | not run | not run | 2026-12-23 |
-| analyze image captures a region through the overlay | MAC-39, F-T-12 | R-03: in the `analyze-image` window the Region button shows the overlay; a drag of 100 × 60 at (20, 20) gives the window a picture named "Captured region" and closes the overlay | pass | not run | not run | 2026-12-23 |
-| qr code scan region decodes a drawn code in the picked region | MAC-39, F-T-11 | R-03: the screen shows the QR code of `https://example.test/qr-region?id=42` (300 × 300 display, code 200 × 200 centred); QRCodeScanRegion opens the `qr-code` window and the overlay with the content box empty; a drag around the code puts exactly that text in the content box | pass | not run | not run | 2026-12-23 |
-| the gif trimmer job opens the window on its file and length | MAC-39, F-T-19 | R-10: AnimatedGifTrimmer with a missing file opens `gif-trimmer` with "This is not a valid animated GIF."; with a 2 s GIF (made by the machine's FFmpeg) it shows that path in `gt-file` and "Duration: 00:02…" in `gt-duration` | pass | not run | not run | 2026-12-23 |
-| the ocr region job keeps the app answering until the user decides | MAC-39, F-T-10 | R-03 freeze test: the OCR job is started and left unanswered for 2 s; `state.inspect` answers at least 10 times (every 100 ms), the overlay stays and no `ocr` window opens; Escape closes the overlay, no window opens and no job is refused; a second start shows the overlay again | pass | not run | not run | 2026-12-23 |
-| the video converter job opens the window on its file | MAC-39, F-T-16 | R-10: VideoConverter without a file opens `video-converter` with an empty `vc-input`; the same job with a file puts that path in `vc-input` | pass | not run | not run | 2026-12-23 |
-| the video trimmer job opens the window on its file and length | MAC-39, F-T-18 | R-10: VideoTrimmer with a missing file opens `video-trimmer` with "The video could not be read."; with a 2 s video (made by the machine's FFmpeg) it shows that path in `vt-file` and "Duration: 00:02…" in `vt-duration` | pass | not run | not run | 2026-12-23 |
+| animated gif trimmer | MAC-39 | AnimatedGifTrimmer: The `gif-trimmer` window draws | pass | not run | not run | 2026-12-24 |
+| exit sharex | MAC-39, FS-01-05 | ExitShareX with nothing recording: the app process ends with exit code 0 within 20 s. Was "no subscriber: the app keeps running" until R-21 | pass | not run | not run | 2026-12-24 |
+| a recording of the active window without one answers not started | MAC-39, F-REC-01 | R-08: with no active window in the fake window list the job ScreenRecorderActiveWindow ends as not started: the engine is not running and counts one `notStarted`, no media file is written and FFmpeg never starts a recording run | pass | not run | not run | 2026-12-24 |
+| analyze image captures a region through the overlay | MAC-39, F-T-12 | R-03: in the `analyze-image` window the Region button shows the overlay; a drag of 100 × 60 at (20, 20) gives the window a picture named "Captured region" and closes the overlay | pass | not run | not run | 2026-12-24 |
+| qr code scan region decodes a drawn code in the picked region | MAC-39, F-T-11 | R-03: the screen shows the QR code of `https://example.test/qr-region?id=42` (300 × 300 display, code 200 × 200 centred); QRCodeScanRegion opens the `qr-code` window and the overlay with the content box empty; a drag around the code puts exactly that text in the content box | pass | not run | not run | 2026-12-24 |
+| the gif trimmer job opens the window on its file and length | MAC-39, F-T-19 | R-10: AnimatedGifTrimmer with a missing file opens `gif-trimmer` with "This is not a valid animated GIF."; with a 2 s GIF (made by the machine's FFmpeg) it shows that path in `gt-file` and "Duration: 00:02…" in `gt-duration` | pass | not run | not run | 2026-12-24 |
+| the ocr region job keeps the app answering until the user decides | MAC-39, F-T-10 | R-03 freeze test: the OCR job is started and left unanswered for 2 s; `state.inspect` answers at least 10 times (every 100 ms), the overlay stays and no `ocr` window opens; Escape closes the overlay, no window opens and no job is refused; a second start shows the overlay again | pass | not run | not run | 2026-12-24 |
+| the video converter job opens the window on its file | MAC-39, F-T-16 | R-10: VideoConverter without a file opens `video-converter` with an empty `vc-input`; the same job with a file puts that path in `vc-input` | pass | not run | not run | 2026-12-24 |
+| the video trimmer job opens the window on its file and length | MAC-39, F-T-18 | R-10: VideoTrimmer with a missing file opens `video-trimmer` with "The video could not be read."; with a 2 s video (made by the machine's FFmpeg) it shows that path in `vt-file` and "Duration: 00:02…" in `vt-duration` | pass | not run | not run | 2026-12-24 |
 
 ## w3-mac-permissions  (Rust: apps/desktop/tests/e2e/w3_mac_permissions.rs · card R5-16 · $TS: apps/desktop/e2e/w3-mac-permissions.test.ts)
 
@@ -2583,11 +2583,27 @@ The pass counter of `ui.inspect` (every viewport) stays still while nothing on s
 - 3 cases pass, macOS, 2026-12-24: `cargo xtask e2e --suite studio_recording` = `3 passed; 0 failed; finished in 3.69s` (fake FFmpeg records, the FFmpeg of the machine decodes the fixture). Windows and Linux: not run.
 - The `StudioRecording` job records, the second press stops it, and the editor opens after the session is on the disk (F-RL-REC-01, S-STU-10).
 - A seek to 2.0 s shows exactly the scene of frame 60 (F-RL-AP-07, F-RL-AP-08, S-STU-12). Space plays and pauses (F-RL-AP-07).
-- Same day, `capture_overlay` 31 passed, 2 ignored; `visual_capture` 1 passed: `s_cap_01` was red before see-through windows lost their background fill.
+- Same day, `capture_overlay` 31 passed, 2 ignored; `visual_capture` 1 passed. `s_cap_01` was red in the baseline run; since then see-through windows lost their background fill, and
+  another display was connected. Which of the two made it green was not tested.
 | a seek shows the scene of that frame | | | pass | not run | not run | 2026-12-24 |
 | space plays and pauses | | | pass | not run | not run | 2026-12-24 |
 | the job records and the editor opens on the session | | | pass | not run | not run | 2026-12-24 |
+| a bound hotkey records for the studio | | | pass | not run | not run | 2026-12-24 |
+| a closed pill leaves the recording alone | | | pass | not run | not run | 2026-12-24 |
+| a missing sound is told and the recording goes on | | | pass | not run | not run | 2026-12-24 |
+| a seek shows the scene of that frame | | | pass | not run | not run | 2026-12-24 |
+| space plays and pauses | | | pass | not run | not run | 2026-12-24 |
+| the camera floats in the chosen shape until it is off | | | pass | not run | not run | 2026-12-24 |
+| the picker takes a window the display or an area | | | pass | not run | not run | 2026-12-24 |
+| the pill pauses restarts and cancels | | | pass | not run | not run | 2026-12-24 |
+| the tray entry records for the studio | | | pass | not run | not run | 2026-12-24 |
+| without the permission record asks about the clicks | | | pass | not run | not run | 2026-12-24 |
 
 ## studio-export  (Rust: apps/desktop/tests/e2e/studio_export.rs · card K-09 of plan v8 · no `$TS` counterpart, X19)
 - 2 cases pass, macOS, 2026-12-24: `cargo xtask e2e --suite studio_export` = `2 passed; 0 failed; finished in 2.08s` (real FFmpeg, mock file host). Windows and Linux: not run.
 - The exported MP4 runs the file task and the file host receives exactly its bytes; a cancelled export leaves no file and uploads nothing (F-RL-EX-06).
+| a cancelled export leaves nothing | | | pass | not run | not run | 2026-12-24 |
+| the exported file is uploaded | | | pass | not run | not run | 2026-12-24 |
+| a cancelled export leaves nothing | | | pass | not run | not run | 2026-12-24 |
+| captions are exported beside the video | | | pass | not run | not run | 2026-12-24 |
+| the exported file is uploaded | | | pass | not run | not run | 2026-12-24 |

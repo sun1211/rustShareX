@@ -1,0 +1,8 @@
+--- broken on purpose: the keys work while a text is written (features/domain/studio/src/selection.rs)
+--- command: cargo test -p sx-feature-studio --all-features --test selection
+test keys_belong_to_a_text_while_it_is_written ... FAILED
+features/domain/studio/tests/selection.rs:13:5:
+assertion failed: !accepts_keys(true, false)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+passed 3, failed 1

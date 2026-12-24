@@ -286,6 +286,7 @@ pub fn install_main_window_with(
         ("workflows", WORKFLOWS_EN),
         ("permissions", PERMISSIONS_EN),
         ("logs", LOGS_EN),
+        ("recovery", sx_feature_recovery::RECOVERY_EN),
         ("editor", EDITOR_EN),
         ("history", HISTORY_EN),
         ("remote_storage", sx_feature_remote_storage::REMOTE_STORAGE_EN),
@@ -879,6 +880,8 @@ pub struct DesktopApp {
     launches: LaunchQueue,
     // The questions about opened `.sxcu` files that wait for an answer
     opened: Vec<OpenedQuestion>,
+    /// The questions of the Studio.
+    studio_questions: crate::studio_questions::StudioQuestions,
     // The `-ImageEffect` imports and their two questions; absent until the app wires it
     effect_imports: Option<crate::effect_import::EffectImports>,
     // The questions uploaders ask (email, YouTube, server trust, a custom uploader's select); absent until the app wires it
@@ -945,6 +948,7 @@ impl DesktopApp {
             observer: TrayObserver::default(),
             launches,
             opened: Vec::new(),
+            studio_questions: crate::studio_questions::StudioQuestions::default(),
             effect_imports: None,
             upload_dialogs: None,
             shell_jobs: None,
@@ -1860,6 +1864,7 @@ impl crate::ui_host::App for DesktopApp {
         // The command lines of this launch and of later launches run here; an answered question imports its file
         self.run_launch();
         self.answer_opened();
+        self.studio_questions.update(&mut self.shell);
         // An answered `-ImageEffect` question imports the package or offers to enable the effects
         if let Some(imports) = &mut self.effect_imports {
             imports.answer(&mut self.shell, &self.log);

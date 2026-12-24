@@ -7,6 +7,7 @@
 pub mod cancel;
 pub mod capabilities;
 pub mod contrib;
+pub mod cursor;
 pub mod events;
 pub mod flags;
 pub mod ids;

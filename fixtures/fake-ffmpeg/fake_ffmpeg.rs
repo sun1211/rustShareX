@@ -80,6 +80,17 @@ fn main() {
         println!();
         std::process::exit(if has("-encoders") { 0 } else { 1 });
     }
+    // The live preview of a camera: raw pictures of one colour at 15 a second until nobody reads them.
+    if argv.windows(2).any(|w| w[0] == "-f" && w[1] == "rawvideo") && !is_file_input(&argv) {
+        // `...,crop=W:H,...` of the filter is the size of the pictures
+        let size = after(&argv, "-vf").and_then(|f| f.split("crop=").nth(1)).unwrap_or("2:2");
+        let sides: Vec<usize> = size.split([':', ',']).take(2).filter_map(|s| s.parse().ok()).collect();
+        let picture = [200u8, 100, 50, 255].repeat(sides.iter().product());
+        while std::io::stdout().write_all(&picture).is_ok() {
+            std::thread::sleep(Duration::from_millis(66));
+        }
+        return;
+    }
     let Some(output) = argv.last().cloned() else { std::process::exit(1) };
     // A Studio recording writes the camera into a second file: every output stands behind a `-y`, except in the argv of
     // the thumbnailer, whose only output is the last argument.

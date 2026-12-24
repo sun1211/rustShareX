@@ -46,8 +46,8 @@ impl PreviewTexture {
     }
 }
 
-/// Draws the preview in the middle of `area`.
-pub fn render_preview(ui: &mut Ui, look: &Look<'_>, preview: &PreviewTexture, area: Rect) {
+/// Draws the preview in the middle of `area`; answers where it is.
+pub fn render_preview(ui: &mut Ui, look: &Look<'_>, preview: &PreviewTexture, area: Rect) -> Rect {
     let picture = preview.texture().map(|texture| {
         // The largest size of the same shape that fits: scale = min(width share, height share)
         let full = texture.size_vec2();
@@ -63,6 +63,7 @@ pub fn render_preview(ui: &mut Ui, look: &Look<'_>, preview: &PreviewTexture, ar
     let name = look.i18n.tr("studio-preview");
     response.widget_info(|| WidgetInfo::labeled(egui::accesskit::Role::Image, true, &name));
     sx_ui_kit::a11y::annotate(ui.ctx(), &response, "s-stu-12");
+    place
 }
 
 /// Paints the whole picture into `place`.

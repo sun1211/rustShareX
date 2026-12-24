@@ -5,10 +5,10 @@ use sx_contracts::capabilities::{PlatformFeature as P, SupportLevel};
 use sx_contracts::flags::{AfterCaptureTasks, AfterUploadTasks};
 use sx_contracts::jobs::JobKind;
 use sx_menu_model::{
-    Capabilities, CaptureWindow, DestinationItem, DestinationList, DisabledReason, ExtraTool, LabelArgs,
-    MenuAction, MenuContext, MenuItem, MenuNode, Monitor, Platform, SettingsWindow, TOOL_CATEGORIES, ToolId,
-    WorkflowEntry, build_main_menu, build_tools_menu, build_tray_menu, flatten_items, is_tool_hidden,
-    tool_of_item_id, truncate_title, with_tool_visibility,
+    CAPTURE_JOBS, Capabilities, CaptureWindow, DestinationItem, DestinationList, DisabledReason, ExtraTool,
+    LabelArgs, MenuAction, MenuContext, MenuItem, MenuNode, Monitor, Platform, SettingsWindow,
+    TOOL_CATEGORIES, ToolId, WorkflowEntry, build_main_menu, build_tools_menu, build_tray_menu,
+    flatten_items, is_tool_hidden, tool_of_item_id, truncate_title, with_tool_visibility,
 };
 
 /// Every feature the TS test context lists as full.
@@ -231,6 +231,7 @@ fn capture_menu_is_the_same_for_main_window_and_tray() {
             "job:LastRegion",
             "job:ScreenRecorder",
             "job:ScreenRecorderGIF",
+            "job:StudioRecording",
             "job:ScrollingCapture",
             "job:AutoCapture",
             "capture-options",
@@ -710,5 +711,30 @@ fn a_job_the_platform_cannot_do_stays_listed_and_policy_wins_as_the_reason() {
     assert_eq!(
         item(capture, "job:PrintScreen").disabled_reason,
         Some(DisabledReason::Missing(P::CaptureDisplays))
+    );
+}
+
+/// U-U01-1: the Studio entry follows the two recordings, and without it the menu is the one of the original.
+/// Covers: [F-RL-REC-01]
+#[test]
+fn the_studio_recording_follows_the_classic_recordings() {
+    let jobs: Vec<JobKind> = CAPTURE_JOBS.to_vec();
+    let at = jobs.iter().position(|job| *job == JobKind::StudioRecording);
+    assert_eq!(at, Some(4));
+    // The others keep their order
+    let classic: Vec<JobKind> = jobs
+        .into_iter()
+        .filter(|job| *job != JobKind::StudioRecording)
+        .collect();
+    assert_eq!(
+        classic,
+        [
+            JobKind::RectangleRegion,
+            JobKind::LastRegion,
+            JobKind::ScreenRecorder,
+            JobKind::ScreenRecorderGIF,
+            JobKind::ScrollingCapture,
+            JobKind::AutoCapture,
+        ]
     );
 }

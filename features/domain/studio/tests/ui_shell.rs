@@ -5,17 +5,20 @@
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use serde_json::json;
+use std::sync::Arc;
 use sx_feature_studio::ui::preview::PreviewTexture;
-use sx_feature_studio::ui::shell::{FocusOnce, render_window};
+use sx_feature_studio::ui::shell::{FocusOnce, Parts, Shown, render_window};
 use sx_feature_studio::ui::transport::{Playhead, format_time};
 use sx_feature_studio::ui::{Look, StudioCmd};
 use sx_feature_studio::{STUDIO_EN, StudioState, StudioStatus, Tool};
 use sx_kernel::i18n::{I18n, KERNEL_EN};
+use sx_studio_model::Project;
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 
 struct Rig {
     state: StudioState,
     head: Playhead,
+    parts: Parts,
     cmds: Vec<StudioCmd>,
 }
 
@@ -34,7 +37,14 @@ fn window(status: StudioStatus) -> Harness<'static, Rig> {
                     theme: &theme,
                     i18n: &i18n,
                 };
-                let asked = render_window(ui, &look, &s.state, &PreviewTexture::default(), s.head);
+                let shown = Shown {
+                    texture: &PreviewTexture::default(),
+                    head: s.head,
+                    source_ms: 10_000,
+                    size: (1280, 720),
+                    sounds: &[],
+                };
+                let asked = render_window(ui, &look, &s.state, &shown, &mut s.parts);
                 s.cmds.extend(asked);
             },
             Rig {
@@ -42,6 +52,8 @@ fn window(status: StudioStatus) -> Harness<'static, Rig> {
                     status,
                     name: "ScreenRecording-1".into(),
                     duration_ms: 10_000,
+                    // An open recording always has a project
+                    project: Some(Arc::new(Project::default())),
                     ..StudioState::default()
                 },
                 head: Playhead {
@@ -49,6 +61,7 @@ fn window(status: StudioStatus) -> Harness<'static, Rig> {
                     position_ms: 2000,
                     duration_ms: 10_000,
                 },
+                parts: Parts::default(),
                 cmds: Vec::new(),
             },
         );

@@ -17,7 +17,7 @@ use sx_platform::fake::MemoryFileSystem;
 use sx_platform::native::shell::process::NativeProcessRunner;
 use sx_raster::RgbaImage;
 use sx_studio_model::{Padding, SessionManifest};
-use sx_studio_scene::{SceneRenderer, canvas_size};
+use sx_studio_scene::{SceneRenderer, Shot, canvas_size};
 
 /// The first installed FFmpeg of the usual places.
 fn ffmpeg() -> Option<String> {
@@ -123,7 +123,7 @@ fn a_seek_shows_the_scene_of_that_frame() {
     let frame = RgbaImage::new(size.0, size.1, frame.rgba.clone()).unwrap();
     let expected = SceneRenderer::new(&look, &BackgroundSources::default(), source.size(), canvas)
         .unwrap()
-        .render(&frame, 2000.0, &[])
+        .render(&frame, &Shot::default(), &[])
         .unwrap();
     assert!(*shown.picture == expected);
 }
@@ -233,4 +233,51 @@ fn playback_without_a_viewer_stops() {
     r.run("studio.play", json!({}));
     r.until("the stop", |hub| !hub.playing());
     assert!(r.hub.position_ms() < 5000, "{}", r.hub.position_ms());
+}
+
+/// IT-U07-2: the part under the countdown is not shown: the first clip begins after it, and so do the preview and its end.
+/// Covers: [F-RL-REC-11]
+#[test]
+fn the_editor_begins_after_the_countdown() {
+    // Nothing to test without it
+    let Some(program) = ffmpeg() else { return };
+    let mut r = rig(Some(program.clone()));
+    let video = recording();
+    let manifest = SessionManifest::path_for(&video.to_string_lossy());
+    r.fs.seed(
+        Path::new(&manifest),
+        br#"{"version":2,"videoFileName":"screen-720p30-10s.mkv","startOffsetMs":3000}"#,
+    );
+    r.run("studio.open", json!({ "path": manifest }));
+    let state = r.state();
+    let source = FrameSource::open(Arc::new(NativeProcessRunner), &program, &video).unwrap();
+    // The recording is a little longer than 10 s, because its sound is
+    let rest = source.duration_ms() - 3_000;
+    assert_eq!((state.status, state.duration_ms), (StudioStatus::Ready, rest));
+    let project = state.project.clone().unwrap();
+    let clips = &project.editor.clips;
+    assert_eq!(clips.len(), 1);
+    assert_eq!(
+        (clips[0].start_ms, clips[0].end_ms, clips[0].source_start()),
+        (0, i64::try_from(rest).unwrap(), 3_000)
+    );
+    // The first picture is frame 90 of the recording
+    r.until("the first picture", |hub| hub.preview().is_some());
+    let canvas = canvas_size(&project.editor.frame, source.size(), Some(960));
+    let frame = source.frame_at(3_000, canvas).unwrap();
+    assert_eq!(frame.number, 90);
+    let frame = RgbaImage::new(canvas.0, canvas.1, frame.rgba.clone()).unwrap();
+    let look = &project.editor.frame;
+    let expected = SceneRenderer::new(look, &BackgroundSources::default(), source.size(), canvas)
+        .and_then(|scene| scene.render(&frame, &Shot::default(), &[]))
+        .unwrap();
+    let shown = r.hub.preview().unwrap();
+    assert_eq!(shown.time_ms, 0);
+    assert!(
+        shown.picture.data() == expected.data(),
+        "another picture is shown"
+    );
+    // Playback ends with the timeline
+    r.run("studio.seek", json!({ "ms": 60_000 }));
+    assert_eq!(r.hub.position_ms(), rest);
 }

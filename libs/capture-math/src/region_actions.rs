@@ -12,6 +12,21 @@ pub const PENDING_HOVER_DRAG_THRESHOLD: f64 = 4.0;
 /// `RegionCaptureOptions.MinimumSize`.
 pub const MINIMUM_REGION_SIZE: f64 = 5.0;
 
+/// Smallest side of an area the Studio records (X19).
+pub const MINIMUM_AREA_SIZE: f64 = 32.0;
+
+/// `area` with both sides at least [`MINIMUM_AREA_SIZE`] and on whole pixels, moved back when it leaves `bounds`.
+pub fn grow_to_minimum_area(area: Rect<Physical>, bounds: Rect<Physical>) -> Rect<Physical> {
+    // One axis: position and size
+    let axis = |at: f64, size: f64, low: f64, room: f64| {
+        let size = size.round().max(MINIMUM_AREA_SIZE).min(room);
+        (at.round().min(low + room - size).max(low), size)
+    };
+    let (x, width) = axis(area.x, area.width, bounds.x, bounds.width);
+    let (y, height) = axis(area.y, area.height, bounds.y, bounds.height);
+    Rect::new(x, y, width, height)
+}
+
 /// Whether a region is at least the minimum size in both directions.
 pub fn is_region_big_enough(width: f64, height: f64) -> bool {
     width >= MINIMUM_REGION_SIZE && height >= MINIMUM_REGION_SIZE
@@ -282,6 +297,27 @@ mod tests {
             x1_click: "CaptureFullscreen".into(),
             x2_click: "CaptureActiveMonitor".into(),
         }
+    }
+
+    /// U-U04-1: the smallest area is 32 px and stays on its display. Covers: [F-RL-REC-08]
+    #[test]
+    fn an_area_grows_to_32_pixels_inside_its_display() {
+        let display = Rect::new(-300.0, 0.0, 300.0, 200.0);
+        let grown = |x, y, w, h| grow_to_minimum_area(Rect::new(x, y, w, h), display);
+        assert_eq!(
+            grown(-200.0, 50.0, 10.0, 10.0),
+            Rect::new(-200.0, 50.0, 32.0, 32.0)
+        );
+        // At the right and lower edge there is no room to grow into
+        assert_eq!(
+            grown(-10.0, 190.0, 10.0, 10.0),
+            Rect::new(-32.0, 168.0, 32.0, 32.0)
+        );
+        // A larger one keeps its size, on whole pixels
+        assert_eq!(
+            grown(-200.4, 50.0, 100.2, 33.0),
+            Rect::new(-200.0, 50.0, 100.0, 33.0)
+        );
     }
 
     /// Covers: [FS-05-03]

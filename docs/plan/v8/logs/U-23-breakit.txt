@@ -1,0 +1,8 @@
+--- broken on purpose: the effect does not end with its duration (libs/studio-scene/src/layers/click_effects.rs)
+--- command: cargo test -p sx-studio-scene --test motion
+test every_click_effect_has_its_pictures ... FAILED
+libs/studio-scene/tests/motion.rs:85:5:
+golden "studio_scene/click_spotlight_50" differs: 3727 of 230400 pixels beyond delta 2 (1.6176% > allowed 0.1000%), max channel delta 93, first at Some((316, 119)), psnr 38.78 dB; wrote /Users/tam/sharex-v8/crates/test-support/../../target/golden-diff/studio_scene/click_spotlight_50.actual.png and /Users/tam/sharex-v8/crates/test-support/../../target/golden-diff/studio_scene/click_spotlight_50.diff.png
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+passed 10, failed 1

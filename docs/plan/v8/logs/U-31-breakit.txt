@@ -1,0 +1,8 @@
+--- broken on purpose: one muted clip mutes all (libs/studio-model/src/source_audio.rs)
+--- command: cargo test -p sx-studio-model -p sx-feature-studio --all-features --test export --test edit
+test a_clip_is_separated_from_its_sound ... FAILED
+features/domain/studio/tests/edit.rs:304:5:
+assertion `left == right` failed
+  left: (true, true)
+ right: (true, false)
+passed 6, failed 1

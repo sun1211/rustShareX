@@ -1,0 +1,8 @@
+--- broken on purpose: the mirror is ignored (libs/studio-scene/src/layers/webcam.rs)
+--- command: cargo test -p sx-studio-scene --test motion
+test the_bubble_has_its_shapes_and_places ... FAILED
+libs/studio-scene/tests/motion.rs:85:5:
+golden "studio_scene/webcam_circle" differs: 22460 of 230400 pixels beyond delta 2 (9.7483% > allowed 0.1000%), max channel delta 141, first at Some((485, 198)), psnr 20.38 dB; wrote /Users/tam/sharex-v8/crates/test-support/../../target/golden-diff/studio_scene/webcam_circle.actual.png and /Users/tam/sharex-v8/crates/test-support/../../target/golden-diff/studio_scene/webcam_circle.diff.png
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+passed 10, failed 1

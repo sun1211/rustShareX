@@ -3,21 +3,42 @@
 //! Original: none (deviation X19, plan v8, ADR 0025).
 #![forbid(unsafe_code)]
 
+pub mod camera;
 pub mod commands;
+pub mod controls;
+pub mod crop_model;
 pub mod decode;
+pub mod edit;
 pub mod export;
+pub mod files;
 pub mod hub;
+pub mod hud_model;
+pub mod insert;
 pub mod jobs;
+pub mod kept;
 pub mod open;
+pub mod presets;
+pub mod scene;
+pub mod selection;
+pub mod separate;
+pub mod shortcuts;
 pub mod timeline;
+pub mod timeline_model;
 #[cfg(feature = "ui")]
 pub mod ui;
+pub mod waveform;
+pub mod webcam_track;
 
-pub use commands::{StudioState, StudioStatus, Tool};
+pub use commands::{HudState, StudioState, StudioStatus, Tool};
 
-use commands::StudioEnv;
+use commands::{Desktop, StudioEnv};
 use hub::StudioHub;
+use kept::Kept;
+use presets::{PRESETS_FILE, PresetStore};
+use shortcuts::SHORTCUTS_FILE;
+use std::path::Path;
 use std::sync::Arc;
+use sx_hotkeys_model::EditorShortcuts;
 use sx_kernel::{Feature, FeatureKind, InstallError, Installer};
 
 /// The strings of the Studio windows (Fluent).
@@ -26,12 +47,35 @@ pub const STUDIO_EN: &str = include_str!("../i18n/en.ftl");
 /// The feature.
 pub struct Studio {
     hub: Arc<StudioHub>,
+    presets: PresetStore,
+    shortcuts: Kept<EditorShortcuts>,
+    desktop: Option<Desktop>,
 }
 
 impl Studio {
     /// The Studio over a hub the window shares.
     pub fn new(hub: Arc<StudioHub>) -> Self {
-        Self { hub }
+        Self {
+            hub,
+            presets: PresetStore::default(),
+            shortcuts: Kept::default(),
+            desktop: None,
+        }
+    }
+
+    /// Lets the Studio ask for files and open pages.
+    #[must_use]
+    pub fn with_desktop(mut self, desktop: Desktop) -> Self {
+        self.desktop = Some(desktop);
+        self
+    }
+
+    /// Keeps the style presets and the keys in the personal folder.
+    #[must_use]
+    pub fn with_personal_folder(mut self, folder: &Path) -> Self {
+        self.presets = PresetStore::new(folder.join(PRESETS_FILE));
+        self.shortcuts = Kept::new(folder.join(SHORTCUTS_FILE));
+        self
     }
 }
 
@@ -49,9 +93,20 @@ impl Feature for Studio {
     }
 
     fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
-        ins.slice(false, StudioEnv::new(Arc::clone(&self.hub)))?;
+        // The environment and the state first, the commands read both
+        let kept = (self.presets.clone(), self.shortcuts.clone());
+        let env = StudioEnv::new(Arc::clone(&self.hub), kept, self.desktop.clone());
+        ins.slice(false, env)?;
         ins.slice(true, StudioState::default())?;
+        // Every module brings its own
         commands::install(ins)?;
+        edit::install(ins)?;
+        selection::install(ins)?;
+        insert::install(ins)?;
+        files::install(ins)?;
+        separate::install(ins)?;
+        presets::install(ins)?;
+        shortcuts::install(ins)?;
         jobs::install(ins)
     }
 }

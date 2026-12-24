@@ -1,16 +1,23 @@
 //! The commands of the Studio editor (plan v8 K-08).
 
 use crate::hub::StudioHub;
+use crate::insert::Combined;
 use crate::jobs::{ExportShared, ExportStatus};
-use crate::open::{display_name, read_project};
+use crate::kept::Kept;
+use crate::open::{display_name, is_fresh, read_project};
+use crate::presets::PresetStore;
+use crate::timeline_model::{Block, blocks};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Value, json};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use sx_contracts::origin::Origin;
 use sx_contracts::shared::app_config_view::AppConfigView;
+use sx_hotkeys_model::EditorShortcuts;
 use sx_kernel::jobs::{JobSpec, Pool};
 use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
-use sx_studio_model::Project;
+use sx_platform::dialogs::Dialogs;
+use sx_platform::launcher::Launcher;
+use sx_studio_model::{Clip, CopiedBlock, History, Project, Selection, StylePresets, suggest_zooms};
 
 /// What the window shows instead of, or besides, the recording.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -62,6 +69,21 @@ pub enum Tool {
     Settings,
 }
 
+/// The pill of the Studio (S-STU-01).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct HudState {
+    /// It is on the screen. During a recording it is there in any case.
+    pub open: bool,
+    /// How often it was asked for; its choices start over when this grows.
+    pub opens: u64,
+    /// The task settings of the job that opened it; they may hold what the user typed.
+    #[serde(skip)]
+    pub settings: Value,
+    /// The settings of a recording that waits for the answer whether it may go without clicks.
+    #[serde(skip)]
+    pub clicks_asked: Option<Value>,
+}
+
 /// What the window reads. Names and contents of the recording stay out of `state.inspect`.
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -76,12 +98,49 @@ pub struct StudioState {
     pub duration_ms: u64,
     /// Where the export is; it goes on when another recording is opened.
     pub export: ExportStatus,
+    /// The pill.
+    pub hud: HudState,
     /// The name in the header.
     #[serde(skip)]
     pub name: String,
     /// The open project.
     #[serde(skip)]
     pub project: Option<Arc<Project>>,
+    /// What is selected on the timeline.
+    pub selection: Selection,
+    /// There is a step to take back.
+    pub can_undo: bool,
+    /// There is a step to do again.
+    pub can_redo: bool,
+    /// Another recording is being put into the timeline.
+    pub inserting: bool,
+    /// The key of the text that says why the last change was refused.
+    pub notice: Option<&'static str>,
+    /// How often something was said; the window shows it again when this grows.
+    pub notices: u64,
+    /// The crop editor is open; the preview shows the whole recording.
+    pub cropping: bool,
+    /// The list of the keys is open.
+    pub keys_open: bool,
+    /// The marked times of the timeline.
+    pub marks: Vec<i64>,
+    /// The keys of the editor.
+    #[serde(skip)]
+    pub shortcuts: Arc<EditorShortcuts>,
+    /// The copied block; it may hold the user's words.
+    #[serde(skip)]
+    pub copied: Option<CopiedBlock>,
+    /// The saved looks; their names are the user's words.
+    #[serde(skip)]
+    pub style_presets: Arc<StylePresets>,
+}
+
+impl StudioState {
+    /// Tells the user something: the key of a text.
+    pub fn say(&mut self, key: &'static str) {
+        self.notice = Some(key);
+        self.notices += 1;
+    }
 }
 
 /// What the commands reach. Built by the feature; never written.
@@ -93,7 +152,29 @@ pub struct StudioEnv {
     found: Arc<Mutex<Option<Found>>>,
     /// The running export.
     pub export: Arc<ExportShared>,
+    /// The steps of the open project.
+    history: Arc<Mutex<Option<History>>>,
+    /// What `studio.insert` made, until `studio.inserted` takes it.
+    combined: Arc<Mutex<Option<Insertion>>>,
+    /// The saved looks.
+    pub(crate) presets: PresetStore,
+    /// The keys of the editor.
+    pub(crate) shortcuts: Kept<EditorShortcuts>,
+    /// Dialogs and the browser; a build without windows has neither.
+    pub(crate) desktop: Option<Desktop>,
 }
+
+/// What the Studio asks of the desktop.
+#[derive(Clone)]
+pub struct Desktop {
+    /// Asks for files.
+    pub dialogs: Arc<dyn Dialogs>,
+    /// Opens pages.
+    pub launcher: Arc<dyn Launcher>,
+}
+
+/// The `opens` an insertion belongs to, its place and the new file.
+type Insertion = (u64, i64, Combined);
 
 /// The result of reading a path.
 type Opened = Result<(Project, u64), &'static str>;
@@ -107,22 +188,58 @@ struct Found {
 
 impl StudioEnv {
     /// The environment over the hub.
-    pub fn new(hub: Arc<StudioHub>) -> Self {
+    pub fn new(
+        hub: Arc<StudioHub>,
+        (presets, shortcuts): (PresetStore, Kept<EditorShortcuts>),
+        desktop: Option<Desktop>,
+    ) -> Self {
         Self {
             hub,
+            presets,
+            shortcuts,
+            desktop,
             found: Arc::default(),
             export: Arc::default(),
+            history: Arc::default(),
+            combined: Arc::default(),
         }
     }
 
-    /// Reads `path` and opens its recording. `chosen`: the FFmpeg of the settings.
-    fn read(&self, path: &str, chosen: Option<&str>) -> Opened {
-        let project = read_project(&*self.hub.fs, path).ok_or("studio-failed-read")?;
+    /// The steps of the open project.
+    pub(crate) fn history(&self) -> MutexGuard<'_, Option<History>> {
+        self.history.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps the new file until the kernel takes it.
+    pub(crate) fn put_combined(&self, combined: Option<Insertion>) {
+        *self.combined.lock().unwrap_or_else(PoisonError::into_inner) = combined;
+    }
+
+    /// Takes the new file.
+    pub(crate) fn take_combined(&self) -> Option<Insertion> {
+        self.combined
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+    }
+
+    /// Reads `path` and opens its recording. `chosen`: the FFmpeg of the settings. `auto_zoom`: a new recording gets the suggested
+    /// zooms at once.
+    fn read(&self, path: &str, chosen: Option<&str>, auto_zoom: bool) -> Opened {
+        let mut project = read_project(&*self.hub.fs, path).ok_or("studio-failed-read")?;
         let ffmpeg = (self.hub.ffmpeg)(chosen).ok_or("studio-failed-ffmpeg")?;
         let duration = self
             .hub
-            .open(&ffmpeg, &project)
+            .open(&ffmpeg, &mut project)
             .map_err(|_| "studio-failed-video")?;
+        // Once, when the recording is new; from then on the zooms are the user's
+        if auto_zoom && is_fresh(path) {
+            let (total, samples) = self.hub.recording().unwrap_or_default();
+            let editor = &mut project.editor;
+            let (_, zooms) = suggest_zooms(&samples, &editor.clips, &editor.zooms, total);
+            editor.add_suggested_zooms(&zooms);
+            self.hub.update(editor);
+        }
         Ok((project, duration))
     }
 }
@@ -174,6 +291,13 @@ impl Command for Open {
                 opens: s.opens + 1,
                 tool: s.tool,
                 export: s.export,
+                shortcuts: Arc::clone(&s.shortcuts),
+                copied: s.copied.take(),
+                // The pill has done its work when the editor or Home opens
+                hud: HudState {
+                    opens: s.hud.opens,
+                    ..HudState::default()
+                },
                 status,
                 name,
                 ..StudioState::default()
@@ -184,14 +308,20 @@ impl Command for Open {
         let Some(path) = path else {
             return Ok(());
         };
-        let chosen = ctx.read::<AppConfigView>().ok().and_then(chosen_ffmpeg);
+        let config = ctx.read::<AppConfigView>().ok();
+        let chosen = config.and_then(chosen_ffmpeg);
+        let auto_zoom = config
+            .and_then(|config| config.menu_settings.get("StudioAutoZoom")?.as_bool())
+            .unwrap_or_default();
         ctx.request_job(JobSpec {
             pool: Pool::Io,
             key: None,
             group: None,
             name: "studio.open",
             run: Box::new(move |_env| {
-                let result = env.read(&path, chosen.as_deref());
+                env.presets.load(&*env.hub.fs);
+                env.shortcuts.load(&*env.hub.fs);
+                let result = env.read(&path, chosen.as_deref(), auto_zoom);
                 *env.found.lock().unwrap_or_else(PoisonError::into_inner) = Some(Found { run, result });
                 CommandRequest {
                     id: "studio.opened".into(),
@@ -208,8 +338,87 @@ impl Command for Open {
     }
 }
 
+/// Parameters of `studio.hud_open`.
+#[derive(Deserialize, Serialize)]
+pub struct HudOpenParams {
+    /// The effective task settings of the job.
+    #[serde(default)]
+    pub settings: Value,
+}
+
+/// Shows the pill.
+pub struct HudOpen;
+
+impl Command for HudOpen {
+    const ID: &'static str = "studio.hud_open";
+    type Params = HudOpenParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            // The Studio job of the recorder asks for it
+            reaction_safe: true,
+            origins: &Origin::ALL,
+            ..CommandMeta::new("cmd.studio.hud_open")
+        }
+    }
+
+    fn run(ctx: &mut Ctx, p: HudOpenParams) -> Result<(), CommandError> {
+        ctx.write::<StudioState, _>(|s| {
+            s.hud = HudState {
+                open: true,
+                opens: s.hud.opens + 1,
+                settings: p.settings,
+                clicks_asked: None,
+            };
+        })
+    }
+}
+
+/// Parameters of `studio.ask_clicks`.
+#[derive(Deserialize, Serialize)]
+pub struct AskClicksParams {
+    /// The task settings of the recording that waits; absent once the user answered.
+    #[serde(default)]
+    pub settings: Option<Value>,
+}
+
+/// Asks whether to record although no click will be heard; the app shows the question.
+pub struct AskClicks;
+
+impl Command for AskClicks {
+    const ID: &'static str = "studio.ask_clicks";
+    type Params = AskClicksParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.studio.ask_clicks")
+    }
+
+    fn run(ctx: &mut Ctx, p: AskClicksParams) -> Result<(), CommandError> {
+        ctx.write::<StudioState, _>(|s| s.hud.clicks_asked = p.settings)
+    }
+}
+
+/// Hides the pill.
+pub struct HudClose;
+
+impl Command for HudClose {
+    const ID: &'static str = "studio.hud_close";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.studio.hud_close")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        ctx.write::<StudioState, _>(|s| s.hud.open = false)
+    }
+}
+
 /// The FFmpeg the user chose in the settings (`FFmpegOptions.OverrideCLIPath`, `CLIPath`).
-pub(crate) fn chosen_ffmpeg(config: &AppConfigView) -> Option<String> {
+pub fn chosen_ffmpeg(config: &AppConfigView) -> Option<String> {
     let options = &config.ffmpeg_options;
     options
         .get("OverrideCLIPath")
@@ -255,9 +464,27 @@ impl Command for Done {
             .take()
             .filter(|found| found.run == p.run);
         let result = found.map_or(Err("studio-failed-read"), |found| found.result);
+        let steps = result.as_ref().ok().map(|(project, _)| {
+            let stored = project.history.as_ref();
+            // The steps of the file, or a history that begins with what was opened
+            stored
+                .and_then(|stored| History::from_value(stored, &project.editor))
+                .unwrap_or_else(|| History::new(&project.editor))
+        });
+        let can = steps
+            .as_ref()
+            .map_or((false, false), |steps| (steps.can_undo(), steps.can_redo()));
+        *env.history() = steps;
+        let presets = Arc::new(env.presets.get());
+        let shortcuts = Arc::new(env.shortcuts.get());
         // The recording, or the reason why there is none
         ctx.write::<StudioState, _>(|s| match result {
             Ok((project, duration)) => {
+                s.style_presets = presets;
+                s.shortcuts = shortcuts;
+                s.marks.clear();
+                s.cropping = false;
+                (s.can_undo, s.can_redo) = can;
                 s.status = StudioStatus::Ready;
                 s.duration_ms = duration;
                 s.project = Some(Arc::new(project));
@@ -362,6 +589,10 @@ pub struct Report {
     /// Frames written and frames of the whole video.
     export_done: u64,
     export_total: u64,
+    /// The blocks of the timeline without what they say.
+    blocks: Vec<Block>,
+    /// Where the footage of each clip starts.
+    sources: Vec<i64>,
 }
 
 /// FNV-1a over the pixels: the same picture gives the same text on every machine.
@@ -389,6 +620,7 @@ impl Command for State {
         let env = ctx.read::<StudioEnv>()?;
         let (hub, progress) = (Arc::clone(&env.hub), env.export.progress());
         let state = ctx.read::<StudioState>()?;
+        let editor = state.project.as_ref().map(|project| &project.editor);
         // The picture that the window shows now
         let preview = hub.preview();
         Ok(Report {
@@ -401,13 +633,91 @@ impl Command for State {
             export: state.export,
             export_done: progress.done,
             export_total: progress.total,
+            blocks: editor.map(blocks).unwrap_or_default(),
+            sources: editor
+                .map(|editor| editor.clips.iter().map(Clip::source_start).collect())
+                .unwrap_or_default(),
         })
+    }
+}
+
+/// Parameters of the commands that show or hide a part.
+#[derive(Deserialize, Serialize)]
+pub struct ShowParams {
+    /// Show it.
+    pub open: bool,
+}
+
+/// Opens or closes the crop editor.
+pub struct CropEditor;
+
+impl Command for CropEditor {
+    const ID: &'static str = "studio.crop";
+    type Params = ShowParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.studio.crop")
+    }
+
+    fn run(ctx: &mut Ctx, p: ShowParams) -> Result<(), CommandError> {
+        let open = p.open && ctx.read::<StudioState>()?.project.is_some();
+        ctx.read::<StudioEnv>()?.hub.set_cropping(open);
+        ctx.write::<StudioState, _>(|s| s.cropping = open)
+    }
+}
+
+/// Shows or hides the list of the keys.
+pub struct KeysDialog;
+
+impl Command for KeysDialog {
+    const ID: &'static str = "studio.keys_dialog";
+    type Params = ShowParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.studio.keys_dialog")
+    }
+
+    fn run(ctx: &mut Ctx, p: ShowParams) -> Result<(), CommandError> {
+        ctx.write::<StudioState, _>(|s| s.keys_open = p.open)
+    }
+}
+
+/// The documentation of the application.
+const DOCS: &str = "https://getsharex.com/docs";
+
+/// Opens the documentation in the browser.
+pub struct Docs;
+
+impl Command for Docs {
+    const ID: &'static str = "studio.docs";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.studio.docs")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        let desktop = ctx.read::<StudioEnv>()?.desktop.clone();
+        // A browser that does not start is not worth a message
+        if let Some(desktop) = desktop {
+            let _ = desktop.launcher.open_url(DOCS);
+        }
+        Ok(())
     }
 }
 
 /// Registers the commands.
 pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<Open>()?;
+    ins.command::<CropEditor>()?;
+    ins.command::<KeysDialog>()?;
+    ins.command::<Docs>()?;
+    ins.command::<HudOpen>()?;
+    ins.command::<HudClose>()?;
+    ins.command::<AskClicks>()?;
     ins.command::<Done>()?;
     // The transport
     ins.command::<Seek>()?;

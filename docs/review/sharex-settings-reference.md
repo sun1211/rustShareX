@@ -213,6 +213,12 @@ Source: `$ORIG/ShareX/ApplicationConfig.cs`
 | Actions toolbar | `ActionsToolbarList` | `List<HotkeyType>` | `new List<HotkeyType>() { HotkeyType.RectangleRegion, HotkeyType.PrintScreen, HotkeyType.ScreenRecorder, HotkeyType.None, HotkeyType.FileUpload, HotkeyType.ClipboardUploadWithContentViewer }` |  |  | desktop only |  |
 | Actions toolbar | `ActionsToolbarRunAtStartup` | `bool` | `false` |  |  | desktop only |  |
 | Actions toolbar | `ActionsToolbarPosition` | `Point` | `Point.Empty` |  |  |  |  |
+| Studio | `StudioHudPosition` | `Point` | `Point.Empty` |  |  |  | **Rebuild addition** (not in the original, X19): the middle of the upper edge of the Studio pill. |
+| Studio | `StudioWebcamPreview` | `bool` | `true` |  |  |  | **Rebuild addition** (not in the original, X19): shows the floating camera picture while the camera is on. |
+| Studio | `StudioWebcamPreviewShape` | `string` | `"circle"` |  |  |  | **Rebuild addition** (not in the original, X19): outline of the floating camera picture: `circle`, `squircle` or `rectangle`. |
+| Studio | `StudioWebcamPreviewDocked` | `bool` | `true` |  |  |  | **Rebuild addition** (not in the original, X19): keeps the floating camera picture above the Studio pill. |
+| Studio | `StudioWebcamPreviewPosition` | `Point` | `Point.Empty` |  |  |  | **Rebuild addition** (not in the original, X19): the upper left corner of the floating camera picture when it is not docked. |
+| Studio | `StudioAutoZoom` | `bool` | `false` |  |  |  | **Rebuild addition** (not in the original, X19): adds the suggested zooms when a new Studio recording opens. |
 | Actions toolbar | `ActionsToolbarLockPosition` | `bool` | `false` |  |  | desktop only |  |
 | Actions toolbar | `ActionsToolbarStayTopMost` | `bool` | `true` |  |  | desktop only |  |
 | Color Picker Form | `RecentColors` | `List<Color>` | `new List<Color>()` |  |  |  |  |

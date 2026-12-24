@@ -307,3 +307,10 @@ pub fn should_show_onboarding(items: &[ChecklistItem], done: bool) -> bool {
         .iter()
         .any(|i| i.status == ChecklistStatus::Missing || i.status == ChecklistStatus::Warning)
 }
+
+/// A Studio recording on macOS would have no clicks: the mouse can be listened to with Accessibility or with Input Monitoring, and
+/// neither is granted. A reading the system does not give is no reason to ask.
+pub fn studio_misses_clicks(os: Os, accessibility: Reading, input_monitoring: Reading) -> bool {
+    let missing = |reading| status_of(reading) == ChecklistStatus::Missing;
+    os == Os::Macos && missing(accessibility) && missing(input_monitoring)
+}

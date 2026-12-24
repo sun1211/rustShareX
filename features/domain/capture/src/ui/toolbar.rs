@@ -41,6 +41,8 @@ pub enum ToolbarCommand {
 /// What the bar shows.
 #[derive(Debug, Clone, Copy)]
 pub struct ToolbarView {
+    /// The drawing tools are offered; without them the bar only confirms or cancels.
+    pub tools: bool,
     /// The pressed drawing tool; `None` while the rectangle-region tool is active.
     pub active: Option<EditorTool>,
     /// Undo is dimmed without something to undo.
@@ -168,9 +170,12 @@ fn get_items(view: &ToolbarView) -> Vec<Item> {
         enabled: view.can_undo,
         ..plain_button(ToolbarCommand::Undo, Icon::Undo2, "region-undo", "Undo (Ctrl+Z)")
     };
+    items.extend([Item::Line, Item::Button(undo)]);
+    // Only the end buttons
+    if !view.tools {
+        items.clear();
+    }
     items.extend([
-        Item::Line,
-        Item::Button(undo),
         Item::Button(plain_button(
             ToolbarCommand::Confirm,
             Icon::Check,

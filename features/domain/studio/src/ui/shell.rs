@@ -1,9 +1,16 @@
 //! The window (S-STU-10): the header, the icon rail with its inspector, the preview and the transport; or Home.
 
+use super::crop::{CropState, render_crop_panel, render_crop_stage};
+use super::inspectors::{InspectorState, render_inspector};
+use super::keys::{KeyTarget, get_key_commands};
+use super::menus::{AddTarget, render_help};
 use super::preview::{PreviewTexture, render_preview};
-use super::transport::{Playhead, get_key_command, render_transport};
+use super::shortcuts_dialog::{KeysState, render_keys};
+use super::timeline::{TimelineData, TimelineState, get_wanted_height, render_timeline};
+use super::transport::{Playhead, render_transport};
 use super::{Look, StudioCmd};
 use crate::hub::StudioHub;
+use crate::timeline_model::total_of;
 use crate::{StudioState, StudioStatus, Tool};
 use egui::{Align, Layout, Rect, RichText, Stroke, Ui, UiBuilder, pos2, vec2};
 use serde_json::json;
@@ -13,18 +20,23 @@ use std::time::Duration;
 use sx_kernel::ReadView;
 use sx_shell::intents::Intent;
 use sx_shell::windows::{WindowContent, WindowCx};
+use sx_studio_model::{Editor, Project};
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{SPACE_8, SPACE_10, SPACE_12, SPACE_16};
-use sx_ui_kit::widgets::{ButtonVariant, IconButtonSpec, icon_button, panel_head};
+use sx_ui_kit::widgets::{ButtonVariant, IconButtonSpec, icon_button};
 
 /// Height of the header.
 const HEADER: f32 = 50.0;
+/// Width of the buttons at the end of the header.
+const HEADER_END: f32 = 140.0;
 /// Width of the icon rail.
 const RAIL: f32 = 50.0;
 /// Width of the inspector.
 const INSPECTOR: f32 = 300.0;
 /// Height of the row under the preview.
 const TRANSPORT: f32 = 50.0;
+/// Most of the window that the timeline takes; more rows scroll.
+const TIMELINE_PART: f32 = 0.42;
 /// When the frame after the first one is drawn.
 const NEXT_FRAME: Duration = Duration::from_millis(16);
 /// Side of the glyph of a message, and the height of the block with its text.
@@ -73,23 +85,27 @@ struct Places {
     inspector: Rect,
     preview: Rect,
     transport: Rect,
+    timeline: Rect,
 }
 
-/// Divides the window: the header above, then rail, inspector and the stage with the transport under it.
-fn get_places(window: Rect) -> Places {
+/// Divides the window: the header above, the timeline below, `timeline` high but at most [`TIMELINE_PART`] of the window; between them
+/// rail, inspector and the stage with the transport under it.
+fn get_places(window: Rect, timeline: f32) -> Places {
     let top = window.top() + HEADER;
     let stage = window.left() + RAIL + INSPECTOR;
-    let foot = window.bottom() - TRANSPORT;
+    let floor = window.bottom() - timeline.min(window.height() * TIMELINE_PART);
+    let foot = floor - TRANSPORT;
     let area = |left: f32, top: f32, right: f32, bottom: f32| {
         // A window smaller than its parts leaves nothing for the last one, never a negative size
         Rect::from_min_max(pos2(left, top), pos2(right.max(left), bottom.max(top)))
     };
     Places {
         header: area(window.left(), window.top(), window.right(), top),
-        rail: area(window.left(), top, window.left() + RAIL, window.bottom()),
-        inspector: area(window.left() + RAIL, top, stage, window.bottom()),
+        rail: area(window.left(), top, window.left() + RAIL, floor),
+        inspector: area(window.left() + RAIL, top, stage, floor),
         preview: area(stage, top, window.right(), foot).shrink(SPACE_16),
-        transport: area(stage, foot, window.right(), window.bottom()).shrink2(vec2(SPACE_16, 0.0)),
+        transport: area(stage, foot, window.right(), floor).shrink2(vec2(SPACE_16, 0.0)),
+        timeline: area(window.left(), floor, window.right(), window.bottom()),
     }
 }
 
@@ -97,6 +113,41 @@ fn get_places(window: Rect) -> Places {
 fn show_in<R>(ui: &mut Ui, place: Rect, layout: Layout, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.scope_builder(UiBuilder::new().max_rect(place).layout(layout), add)
         .inner
+}
+
+/// Undo, Redo and Help, from the right.
+fn render_header_end(ui: &mut Ui, look: &Look<'_>, state: &StudioState, out: &mut Vec<StudioCmd>) {
+    ui.add_space(SPACE_8);
+    out.extend(render_help(ui, look));
+    // Only an open recording has steps
+    for (id, icon, key, enabled, command) in [
+        (
+            "s-stu-redo",
+            Icon::Redo2,
+            "studio-redo",
+            state.can_redo,
+            "studio.redo",
+        ),
+        (
+            "s-stu-undo",
+            Icon::Undo2,
+            "studio-undo",
+            state.can_undo,
+            "studio.undo",
+        ),
+    ] {
+        let spec = IconButtonSpec {
+            id,
+            icon,
+            label: &look.i18n.tr(key),
+            shortcut: None,
+            variant: ButtonVariant::Ghost,
+            active: false,
+            enabled,
+        };
+        let clicked = icon_button(ui, look.theme, &spec).clicked();
+        out.extend(clicked.then(|| StudioCmd::new(command, json!({}))));
+    }
 }
 
 /// Home and the name of the recording.
@@ -146,16 +197,6 @@ fn render_rail(ui: &mut Ui, look: &Look<'_>, picked: Tool, out: &mut Vec<StudioC
     }
 }
 
-/// The inspector of the picked tool; its controls come with their cards.
-fn render_inspector(ui: &mut Ui, look: &Look<'_>, picked: Tool) {
-    let title = TOOLS
-        .iter()
-        .find(|(tool, ..)| *tool == picked)
-        .map(|(.., key)| look.i18n.tr(key))
-        .unwrap_or_default();
-    panel_head(ui, look.theme, "s-stu-inspector", &title, |_| ());
-}
-
 /// A glyph over a text in the middle of `place`.
 fn render_message(ui: &mut Ui, look: &Look<'_>, icon: Icon, text: &str, place: Rect) {
     let block = Rect::from_center_size(place.center(), vec2(place.width(), MESSAGE));
@@ -169,24 +210,32 @@ fn render_message(ui: &mut Ui, look: &Look<'_>, icon: Icon, text: &str, place: R
     });
 }
 
-/// The preview with its transport.
-fn render_stage(
+/// The row under the preview.
+fn render_row(
     ui: &mut Ui,
     look: &Look<'_>,
-    (texture, head): (&PreviewTexture, Playhead),
-    places: &Places,
+    head: Playhead,
+    (editor, total_ms): (&Editor, i64),
+    place: Rect,
     out: &mut Vec<StudioCmd>,
 ) {
-    // The keys work wherever the pointer is
-    out.extend(get_key_command(ui));
-    render_preview(ui, look, texture, places.preview);
+    let target = AddTarget {
+        editor,
+        at: get_time(head),
+        total_ms,
+    };
     let middle = Layout::left_to_right(Align::Center);
-    out.extend(show_in(ui, places.transport, middle, |ui| {
-        render_transport(ui, look, head)
+    out.extend(show_in(ui, place, middle, |ui| {
+        render_transport(ui, look, head, Some(&target))
     }));
 }
 
-/// The rail, the inspector and the lines between the parts.
+/// The position as the timeline counts it.
+fn get_time(head: Playhead) -> i64 {
+    i64::try_from(head.position_ms).unwrap_or(i64::MAX)
+}
+
+/// The rail and the ground of the inspector with the lines between the parts.
 fn render_sides(ui: &mut Ui, look: &Look<'_>, tool: Tool, places: &Places, out: &mut Vec<StudioCmd>) {
     let palette = look.theme.palette();
     let sides = places.rail.union(places.inspector);
@@ -199,23 +248,169 @@ fn render_sides(ui: &mut Ui, look: &Look<'_>, tool: Tool, places: &Places, out: 
     show_in(ui, places.rail, Layout::top_down(Align::Center), |ui| {
         render_rail(ui, look, tool, out);
     });
-    let inside = places.inspector.shrink(SPACE_12);
-    show_in(ui, inside, Layout::top_down(Align::Min), |ui| {
-        render_inspector(ui, look, tool);
-    });
+}
+
+/// The crop editor instead of the inspector and the preview.
+fn render_crop(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    editor: &Editor,
+    shown: &Shown<'_>,
+    (crop, places): (&mut CropState, &Places),
+    out: &mut Vec<StudioCmd>,
+) {
+    let now = (&editor.frame.crop_region, shown.size);
+    show_in(
+        ui,
+        places.inspector.shrink(SPACE_12),
+        Layout::top_down(Align::Min),
+        |ui| {
+            render_crop_panel(ui, look, now, crop, out);
+        },
+    );
+    render_crop_stage(ui, look, (shown.texture, places.preview), now, crop, out);
+}
+
+/// The inspector and the finished scene.
+fn render_scene(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    (state, project): (&StudioState, &Arc<Project>),
+    shown: &Shown<'_>,
+    (inspector, places): (&mut InspectorState, &Places),
+    out: &mut Vec<StudioCmd>,
+) {
+    show_in(
+        ui,
+        places.inspector.shrink(SPACE_12),
+        Layout::top_down(Align::Min),
+        |ui| {
+            render_inspector(ui, look, (state, project, shown.sounds), inspector, out);
+        },
+    );
+    render_preview(ui, look, shown.texture, places.preview);
+}
+
+/// The timeline under everything else.
+fn render_foot(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    data: &TimelineData<'_>,
+    timeline: &mut TimelineState,
+    place: Rect,
+) -> Vec<StudioCmd> {
+    let palette = look.theme.palette();
+    // A panel with a line above it
+    ui.painter().rect_filled(place, 0.0, palette.bg_panel);
+    ui.painter()
+        .hline(place.x_range(), place.top(), Stroke::new(1.0, palette.separator));
+    let inside = place.shrink2(vec2(SPACE_12, 0.0));
+    render_timeline(ui, look, data, timeline, inside)
+}
+
+/// What the window draws besides the state.
+pub struct Shown<'a> {
+    /// The picture of the preview.
+    pub texture: &'a PreviewTexture,
+    /// The position.
+    pub head: Playhead,
+    /// Length of the recording, which is not the length of the timeline.
+    pub source_ms: i64,
+    /// Width and height of the recording.
+    pub size: (u32, u32),
+    /// The names of its sound tracks.
+    pub sounds: &'a [String],
+}
+
+/// What the parts of the window keep between frames.
+#[derive(Default)]
+pub struct Parts {
+    /// The timeline.
+    pub timeline: TimelineState,
+    /// The inspectors and the crop editor.
+    pub inspector: InspectorState,
+    /// The list of the keys.
+    pub keys: KeysState,
 }
 
 /// Everything an open recording has.
 fn render_editor(
     ui: &mut Ui,
     look: &Look<'_>,
-    tool: Tool,
-    shown: (&PreviewTexture, Playhead),
+    state: &StudioState,
+    shown: &Shown<'_>,
+    parts: &mut Parts,
     places: &Places,
+) -> Vec<StudioCmd> {
+    let mut out = Vec::new();
+    render_sides(ui, look, state.tool, places, &mut out);
+    // An open recording always has a project
+    if let Some(project) = &state.project {
+        render_project(ui, look, (state, project), shown, (parts, places), &mut out);
+    }
+    out
+}
+
+/// The parts that show the project.
+fn render_project(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    (state, project): (&StudioState, &Arc<Project>),
+    shown: &Shown<'_>,
+    (parts, places): (&mut Parts, &Places),
     out: &mut Vec<StudioCmd>,
 ) {
-    render_sides(ui, look, tool, places, out);
-    render_stage(ui, look, shown, places, out);
+    let editor = &project.editor;
+    let inspector = &mut parts.inspector;
+    // The crop editor takes the place of the scene
+    if state.cropping {
+        render_crop(ui, look, editor, shown, (&mut inspector.crop, places), out);
+    } else {
+        render_scene(ui, look, (state, project), shown, (inspector, places), out);
+    }
+    // Over everything, and before the keys of the editor
+    if state.keys_open {
+        out.extend(render_keys(ui, look, &state.shortcuts, &mut parts.keys));
+    }
+    let total = total_of(editor, shown.source_ms);
+    render_row(ui, look, shown.head, (editor, total), places.transport, out);
+    render_edits(
+        ui,
+        look,
+        (state, editor),
+        shown,
+        (&mut parts.timeline, places),
+        out,
+    );
+}
+
+/// The timeline and the keys that change it.
+fn render_edits(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    (state, editor): (&StudioState, &Editor),
+    shown: &Shown<'_>,
+    (timeline, places): (&mut TimelineState, &Places),
+    out: &mut Vec<StudioCmd>,
+) {
+    let selection = &state.selection;
+    let target = KeyTarget {
+        editor,
+        selection,
+        at: get_time(shown.head),
+    };
+    // The keys work wherever the pointer is, but not under the list of the keys
+    if !state.keys_open {
+        out.extend(get_key_commands(ui, &state.shortcuts, &target));
+    }
+    let data = TimelineData {
+        editor,
+        source_ms: shown.source_ms,
+        selection,
+        position_ms: shown.head.position_ms,
+        marks: &state.marks,
+    };
+    out.extend(render_foot(ui, look, &data, timeline, places.timeline));
 }
 
 /// Draws the window and returns what the user asked for.
@@ -223,18 +418,27 @@ pub fn render_window(
     ui: &mut Ui,
     look: &Look<'_>,
     state: &StudioState,
-    texture: &PreviewTexture,
-    head: Playhead,
+    shown: &Shown<'_>,
+    parts: &mut Parts,
 ) -> Vec<StudioCmd> {
     let mut out = Vec::new();
     let window = ui.available_rect_before_wrap();
-    let places = get_places(window);
+    let open = state
+        .project
+        .as_ref()
+        .filter(|_| state.status == StudioStatus::Ready);
+    let wanted = open.map_or(0.0, |project| get_wanted_height(&project.editor));
+    let places = get_places(window, wanted);
     let palette = look.theme.palette();
     // The grounds first, the parts on top of them
     ui.painter().rect_filled(window, 0.0, palette.bg_app);
     ui.painter().rect_filled(places.header, 0.0, palette.bg_toolbar);
     show_in(ui, places.header, Layout::left_to_right(Align::Center), |ui| {
         render_header(ui, look, &state.name, &mut out);
+    });
+    let end = places.header.with_min_x(places.header.right() - HEADER_END);
+    show_in(ui, end, Layout::right_to_left(Align::Center), |ui| {
+        render_header_end(ui, look, state, &mut out);
     });
     let below = places.rail.union(places.preview).union(places.transport);
     // Only an open recording has tools
@@ -252,7 +456,7 @@ pub fn render_window(
         StudioStatus::Failed(why) => {
             render_message(ui, look, Icon::TriangleAlert, &look.i18n.tr(why), below);
         }
-        StudioStatus::Ready => render_editor(ui, look, state.tool, (texture, head), &places, &mut out),
+        StudioStatus::Ready => out.extend(render_editor(ui, look, state, shown, parts, &places)),
     }
     ui.painter().hline(
         window.x_range(),
@@ -278,6 +482,32 @@ pub struct StudioWindow {
     texture: PreviewTexture,
     seen_opens: AtomicU64,
     focus: FocusOnce,
+    parts: Parts,
+    told: Told,
+}
+
+/// The toast with a text.
+fn get_tip(text: String) -> Intent {
+    let request = sx_kernel::Request::new("notifications.show_tip", sx_contracts::origin::Origin::Ui);
+    Intent::Run(request.params(json!({ "text": text })))
+}
+
+/// What of the state was said already.
+#[derive(Debug, Default)]
+pub struct Told {
+    /// The opening and its number of notices.
+    seen: (u64, u64),
+}
+
+impl Told {
+    /// The key of a text that was not shown yet.
+    pub fn get_news(&mut self, state: &StudioState) -> Option<&'static str> {
+        let now = (state.opens, state.notices);
+        // Every opening counts from the beginning
+        let is_new = now != self.seen && state.notices > 0;
+        self.seen = now;
+        state.notice.filter(|_| is_new)
+    }
 }
 
 /// Brings the window to the front once per opening. A recording is stopped while another app has the keyboard, so without
@@ -291,6 +521,11 @@ pub struct FocusOnce {
 }
 
 impl FocusOnce {
+    /// Nothing of opening number `opens` was drawn yet.
+    pub fn is_new(&self, opens: u64) -> bool {
+        self.drawn != opens
+    }
+
     /// Whether to ask for the focus in this frame of opening number `opens`. The first frame only waits: it is drawn while the
     /// window is still hidden, and a window system drops the request of a hidden window.
     pub fn is_due(&mut self, opens: u64) -> bool {
@@ -318,6 +553,8 @@ impl StudioWindow {
             texture: PreviewTexture::default(),
             seen_opens: AtomicU64::new(0),
             focus: FocusOnce::default(),
+            parts: Parts::default(),
+            told: Told::default(),
         }
     }
 }
@@ -330,6 +567,10 @@ impl WindowContent for StudioWindow {
             i18n: cx.i18n,
         };
         send_title(ui.ctx(), look.i18n.tr("studio-title"));
+        // Another recording begins with its whole timeline
+        if self.focus.is_new(state.opens) {
+            self.parts = Parts::default();
+        }
         // The window is shown by now
         if self.focus.is_due(state.opens) {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Focus);
@@ -344,8 +585,20 @@ impl WindowContent for StudioWindow {
             position_ms: self.hub.position_ms(),
             duration_ms: state.duration_ms,
         };
+        let (size, sounds) = self.hub.footage().unwrap_or_default();
+        let shown = Shown {
+            texture: &self.texture,
+            head,
+            source_ms: self.hub.recording().map_or(0, |(length, _)| length),
+            size,
+            sounds: &sounds,
+        };
+        // What the commands had to say becomes a toast
+        if let Some(text) = self.told.get_news(&state) {
+            cx.intents.push(get_tip(look.i18n.tr(text)));
+        }
         // Every asked command becomes an intent
-        for command in render_window(ui, &look, &state, &self.texture, head) {
+        for command in render_window(ui, &look, &state, &shown, &mut self.parts) {
             cx.intents.push(Intent::Run(
                 sx_kernel::Request::new(command.id, sx_contracts::origin::Origin::Ui).params(command.params),
             ));

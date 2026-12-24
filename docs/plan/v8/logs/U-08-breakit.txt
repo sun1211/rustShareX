@@ -1,0 +1,8 @@
+--- broken on purpose: a missing microphone ends in another device (libs/recording-model/src/extras.rs)
+--- command: cargo test -p sx-recording-model -p sx-feature-recording
+test extras::tests::missing_sources_are_named ... FAILED
+libs/recording-model/src/extras.rs:380:9:
+assertion `left == right` failed
+  left: LeftOut { system_audio: false, microphone: false, camera: false }
+ right: LeftOut { system_audio: false, microphone: true, camera: false }
+passed 211, failed 1

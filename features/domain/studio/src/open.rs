@@ -1,8 +1,9 @@
 //! Reads what the editor can open: a recording session, a project file or a plain video (RL-AP-08).
 
 use std::path::Path;
+use sx_cursor_telemetry::{Sample, from_json, telemetry_path};
 use sx_platform::fs::FileSystem;
-use sx_studio_model::{Editor, Project, SessionManifest};
+use sx_studio_model::{Editor, Project, SessionManifest, Trim};
 
 /// The end of a session manifest's name.
 const SESSION: &str = ".session.json";
@@ -33,6 +34,19 @@ fn beside(path: &str, name: &str) -> String {
         .into_owned()
 }
 
+/// `path` is a new recording, not something the user worked on before.
+pub fn is_fresh(path: &str) -> bool {
+    path.ends_with(SESSION)
+}
+
+/// The telemetry of the recording `video`; empty when it has none or it cannot be read.
+pub fn read_telemetry(fs: &dyn FileSystem, video: &str) -> Vec<Sample> {
+    fs.read(Path::new(&telemetry_path(video)))
+        .ok()
+        .and_then(|bytes| from_json(&String::from_utf8_lossy(&bytes)).ok())
+        .unwrap_or_default()
+}
+
 /// The project behind `path`; `None` when the file cannot be read or says nothing useful.
 pub fn read_project(fs: &dyn FileSystem, path: &str) -> Option<Project> {
     let text = || {
@@ -58,6 +72,14 @@ pub fn read_project(fs: &dyn FileSystem, path: &str) -> Option<Project> {
         let manifest = SessionManifest::from_json(&text()?)?;
         let mut project = fresh(beside(path, &manifest.video_file_name));
         project.editor.frame.padding = manifest.capture_source_kind.default_padding();
+        // What ran under the countdown is not shown; the clip can still be made longer at its start
+        if manifest.start_offset_ms > 0 {
+            project.editor.legacy_trims.push(Trim {
+                id: "countdown".to_owned(),
+                start_ms: 0,
+                end_ms: manifest.start_offset_ms,
+            });
+        }
         // A window gets padding, a screen fills the canvas
         return Some(project);
     }

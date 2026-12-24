@@ -1,9 +1,9 @@
-//! The 88 window kinds of the shell and their static data (architect §7.10, App. B §3).
+//! The 90 window kinds of the shell and their static data (architect §7.10, App. B §3).
 //!
 //! Original: none (WinForms forms). Ported from: `$TS packages/ui-dom/src/windows/registry.ts` (`WINDOW_KINDS`,
 //! `windowKindFromSearch`). The ids are the `$TS` kinds, so an E2E `openWindow("<kind>")` maps one to one. The
 //! accessibility root id of each kind is the lower-case id of its screen (`s-com-01`); `main` keeps the id the
-//! walking skeleton and its E2E suites already anchor on. `studio` is not a `$TS` kind (deviation X19).
+//! walking skeleton and its E2E suites already anchor on. `studio`, `studio-hud` and `studio-webcam` are not `$TS` kinds (deviation X19).
 
 /// How the shell treats a window (architect §7.10).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -176,6 +176,10 @@ window_kinds! {
     ImportReport => ("import-report", "s-new-04", Tool, 640, 700),
     // Home and the editor of the Studio (X19); the minimum leaves the preview half of the window
     Studio => ("studio", "s-stu-10", Normal, 1280, 800, min 960, 600),
+    // The pill of the Studio (X19); it grows for its popovers
+    StudioHud => ("studio-hud", "s-stu-01", Tool, 760, 56),
+    // The floating camera of the Studio (X19)
+    StudioWebcam => ("studio-webcam", "s-stu-04", Tool, 230, 230),
 }
 
 impl ViewportKind {

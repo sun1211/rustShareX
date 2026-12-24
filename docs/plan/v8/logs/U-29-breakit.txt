@@ -1,0 +1,8 @@
+--- broken on purpose: the way out of Cinematic is only slowed once (libs/studio-model/src/motion_presets.rs)
+--- command: cargo test -p sx-studio-model
+test a_motion_preset_sets_its_values_and_is_recognised ... FAILED
+libs/studio-model/tests/presets.rs:28:5:
+[285.7142857142857, 285.7142857142857, 2.5, 0.67, 0.6615, 0.5529999999999999, 1.29, 2.5, 230.0] [285.714286, 408.163265, 2.5, 0.67, 0.6615, 0.553, 1.29, 2.5, 230.0]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+passed 41, failed 1

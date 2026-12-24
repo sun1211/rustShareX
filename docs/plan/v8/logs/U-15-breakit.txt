@@ -1,0 +1,8 @@
+--- broken on purpose: the region does not count for the speed (libs/studio-model/src/speed.rs)
+--- command: cargo test -p sx-studio-model --test timeline
+test a_speed_region_works_on_top_of_the_clip ... FAILED
+libs/studio-model/tests/timeline.rs:422:5:
+assertion `left == right` failed
+  left: [2.0, 2.0, 1.0, 1.0, 1.0]
+ right: [2.0, 1.0, 0.5, 0.5, 1.0]
+passed 26, failed 1

@@ -13,6 +13,8 @@ pub struct RecoveryDeps {
     pub fs: Arc<dyn FileSystem>,
     /// `<personal>/Recovery`; `None` in sandbox mode (no personal folder).
     pub folder: Option<PathBuf>,
+    /// Where the recordings are; the unfinished ones of the Studio are found by their session files.
+    pub recordings: PathBuf,
 }
 
 /// Holds [`RecoveryDeps`] in a slice so a command can reach them (`Command::run` has no `self`). Never written.
@@ -62,4 +64,7 @@ pub struct RecoveryState {
     /// The files offered, by name.
     #[serde(skip)]
     pub files: Vec<RecoveryFile>,
+    /// The session files of Studio recordings that were not finished, by path.
+    #[serde(skip)]
+    pub sessions: Vec<String>,
 }

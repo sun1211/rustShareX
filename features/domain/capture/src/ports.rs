@@ -42,10 +42,13 @@ pub trait CaptureShell: Send + Sync {
 }
 
 /// What the overlay is asked for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SelectMode {
     /// A rectangle (the only mode the capture asks for).
+    #[default]
     Rectangle,
+    /// What the Studio records: a window or a display with one click, or an area that is adjusted and then confirmed (X19).
+    StudioSource,
 }
 
 /// The request of one region pick.

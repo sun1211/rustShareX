@@ -1,0 +1,13 @@
+--- broken on purpose: the entry stands before the classic recordings (libs/menu-model/src/builders.rs)
+--- command: cargo test -p sx-menu-model
+test the_studio_recording_follows_the_classic_recordings ... FAILED
+test capture_menu_is_the_same_for_main_window_and_tray ... FAILED
+libs/menu-model/tests/menus.rs:723:5:
+assertion `left == right` failed
+  left: Some(2)
+ right: Some(4)
+libs/menu-model/tests/menus.rs:224:5:
+assertion `left == right` failed
+  left: ["job:PrintScreen", "capture:window", "capture:monitor", "job:RectangleRegion", "job:LastRegion", "job:StudioRecording", "job:ScreenRecorder", "job:ScreenRecorderGIF", "job:ScrollingCapture", "job:AutoCapture", "capture-options", "capture:show-cursor", "capture:delay"]
+ right: ["job:PrintScreen", "capture:window", "capture:monitor", "job:RectangleRegion", "job:LastRegion", "job:ScreenRecorder", "job:ScreenRecorderGIF", "job:StudioRecording", "job:ScrollingCapture", "job:AutoCapture", "capture-options", "capture:show-cursor", "capture:delay"]
+passed 52, failed 2

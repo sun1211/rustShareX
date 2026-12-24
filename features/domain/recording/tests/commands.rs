@@ -7,7 +7,7 @@
 use serde_json::json;
 use std::collections::VecDeque;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use sx_contracts::events::capture::FileCaptured;
@@ -26,6 +26,7 @@ use sx_platform::fake::MemoryFileSystem;
 use sx_platform::fs::FileSystem;
 use sx_platform::process::{OutputLine, OutputStream, Process, ProcessOutput, ProcessRunner, SpawnRequest};
 use sx_recording_model::state_machine::RecorderState;
+use sx_studio_model::SourceName;
 
 const BANNER: &str = "ffmpeg version 6.1.1 Copyright (c) 2000-2023 the FFmpeg developers";
 const FFMPEG: &str = "/opt/ffmpeg";
@@ -125,10 +126,13 @@ impl ProcessRunner for Runner {
 struct Host {
     region: Option<Rect<Physical>>,
     files: Mutex<Vec<String>>,
+    /// How often the user was asked for a region.
+    picks: AtomicUsize,
 }
 
 impl RecorderHost for Host {
     fn pick_region(&self) -> Option<Rect<Physical>> {
+        self.picks.fetch_add(1, Ordering::SeqCst);
         self.region
     }
     fn active_window_rect(&self, _client_area: bool) -> Option<Rect<Physical>> {
@@ -227,6 +231,8 @@ impl Feature for StartFileProbe {
 #[derive(Clone, Default, serde::Serialize)]
 struct StudioOpens {
     calls: Vec<String>,
+    /// The settings `studio.hud_open` received.
+    pills: Vec<serde_json::Value>,
 }
 
 /// Stands in for the studio feature's `studio.open`.
@@ -248,6 +254,25 @@ impl Command for StudioProbe {
     }
 }
 
+/// Stands in for the studio feature's `studio.hud_open`.
+struct PillProbe;
+
+impl Command for PillProbe {
+    const ID: &'static str = "studio.hud_open";
+    type Params = serde_json::Value;
+    type Output = ();
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: &Origin::ALL,
+            reaction_safe: true,
+            ..CommandMeta::new("cmd.studio.hud_open")
+        }
+    }
+    fn run(ctx: &mut Ctx, p: serde_json::Value) -> Result<(), CommandError> {
+        ctx.write::<StudioOpens, _>(|r| r.pills.push(p["settings"].clone()))
+    }
+}
+
 impl Feature for StudioProbe {
     fn id(&self) -> &'static str {
         "studio-probe"
@@ -260,7 +285,8 @@ impl Feature for StudioProbe {
     }
     fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
         ins.slice(true, StudioOpens::default())?;
-        ins.command::<StudioProbe>()
+        ins.command::<StudioProbe>()?;
+        ins.command::<PillProbe>()
     }
 }
 
@@ -286,6 +312,7 @@ fn rig(region: Option<Rect<Physical>>, ffmpeg: bool) -> Rig {
     let host = Arc::new(Host {
         region,
         files: Mutex::default(),
+        picks: AtomicUsize::default(),
     });
     let recording = Recording::with_host(
         &platform,
@@ -631,24 +658,27 @@ fn a_gif_run_that_asks_for_the_window_starts_the_file_task_with_review_on_the_gi
     assert_eq!(start_file_calls(&r).len(), 1);
 }
 
-/// The Studio job records its own files, a second press stops it, and the editor opens on the session: no file task runs, so
-/// the after-capture tasks of the classic recorder stay out of it.
+/// Studio's Record makes its own files, a second press of the job stops it, and the editor opens on the session: no file task
+/// runs, so the after-capture tasks of the classic recorder stay out of it.
 /// Covers: [F-RL-REC-01]
 #[test]
 fn the_studio_job_opens_the_editor_on_the_saved_session() {
+    // The pill has been asked to record
     let mut r = rig(region(), true);
-    let press = |r: &mut Rig| {
-        r.k.dispatch_as(
-            Origin::Job,
-            "recording.studio",
-            json!({ "taskSettings": settings() }),
-        )
-        .unwrap();
-    };
-    // The first press records, the second one stops
-    press(&mut r);
+    r.k.dispatch_as(
+        Origin::Ui,
+        "recording.studio_record",
+        json!({ "settings": settings() }),
+    )
+    .unwrap();
     until("recording", || r.recorder.state() == RecorderState::Recording);
-    press(&mut r);
+    assert!(state(&r).studio, "the recorder bar would open beside the pill");
+    r.k.dispatch_as(
+        Origin::Job,
+        "recording.studio",
+        json!({ "taskSettings": settings() }),
+    )
+    .unwrap();
     r.k.settle().unwrap();
     let opened = r.k.view().get::<StudioOpens>().unwrap().calls.clone();
     assert_eq!(opened.len(), 1, "{:?}", state(&r).notice);
@@ -662,15 +692,58 @@ fn the_studio_job_opens_the_editor_on_the_saved_session() {
     assert_eq!(state(&r).finished, 1);
 }
 
-/// A cancelled region opens nothing. Covers: [F-RL-REC-01]
+/// While nothing records the job opens the pill with the settings of the job, and records nothing by itself.
+/// Covers: [F-RL-REC-07]
 #[test]
-fn a_cancelled_studio_job_opens_nothing() {
-    let mut r = rig(None, true);
-    // The region selection answers nothing
+fn the_studio_job_opens_the_pill() {
+    let mut r = rig(region(), true);
     r.k.dispatch_as(
         Origin::Job,
         "recording.studio",
         json!({ "taskSettings": settings() }),
+    )
+    .unwrap();
+    // The job itself records nothing
+    r.k.settle().unwrap();
+    assert_eq!(r.k.view().get::<StudioOpens>().unwrap().pills, [settings()]);
+    assert_eq!((state(&r).running, state(&r).finished), (false, 0));
+}
+
+/// The source is asked for once: Source keeps it, and the recordings after it do not ask again.
+/// Covers: [F-RL-REC-07]
+#[test]
+fn a_picked_source_is_kept_for_the_recordings() {
+    let mut r = rig(region(), true);
+    r.k.dispatch_as(Origin::Ui, "recording.studio_pick", json!({}))
+        .unwrap();
+    r.k.settle().unwrap();
+    assert_eq!(state(&r).studio_source, Some(SourceName::Area(640, 360)));
+    assert!(!state(&r).picking_source);
+    // Two recordings of it
+    for _ in 0..2 {
+        r.k.dispatch_as(
+            Origin::Ui,
+            "recording.studio_record",
+            json!({ "settings": settings() }),
+        )
+        .unwrap();
+        until("recording", || r.recorder.state() == RecorderState::Recording);
+        r.recorder.stop();
+        r.k.settle().unwrap();
+    }
+    assert_eq!(state(&r).finished, 2);
+    assert_eq!(r.host.picks.load(Ordering::SeqCst), 1);
+}
+
+/// A cancelled region opens nothing. Covers: [F-RL-REC-01]
+#[test]
+fn a_cancelled_studio_recording_opens_nothing() {
+    let mut r = rig(None, true);
+    // The region selection answers nothing
+    r.k.dispatch_as(
+        Origin::Ui,
+        "recording.studio_record",
+        json!({ "settings": settings() }),
     )
     .unwrap();
     r.k.settle().unwrap();

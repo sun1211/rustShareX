@@ -5,29 +5,50 @@
 //! Clean-room (ADR 0025): field names, defaults and limits are cited from the spec, no source was copied.
 #![forbid(unsafe_code)]
 
+mod annotation;
+mod audio;
+mod caption_files;
 mod captions;
+mod copies;
 mod cursor;
 mod frame;
+mod history;
 mod mapping;
+mod motion_presets;
+mod placing;
 mod project;
 mod read;
 mod regions;
+mod sequence;
 mod session;
+mod source_audio;
+mod speed;
+mod style_presets;
+mod suggest;
 mod webcam;
 mod zoom;
 
-pub use captions::{CaptionAnimation, CaptionCue, CaptionSettings, CaptionStyle, CaptionWord};
+pub use caption_files::{to_srt, to_vtt};
+pub use captions::{CaptionAnimation, CaptionCue, CaptionSettings, CaptionStyle, CaptionWord, ShownCue};
+pub use copies::CopiedBlock;
 pub use cursor::{ClickEffect, CursorLook, CursorStyle, IdleHide};
 pub use frame::{Crop, FrameLook, Padding, aspect_ratio_value};
+pub use history::{History, MAX_HISTORY, Selection, Snapshot};
 pub use mapping::{
-    clip_at, clips_to_trims, pack_gaps, source_to_timeline, timeline_duration, timeline_to_source,
+    Moment, clip_at, clips_to_trims, pack_gaps, source_to_timeline, timeline_duration, timeline_to_source,
     trims_to_clips,
 };
+pub use motion_presets::MotionPreset;
+pub use placing::{Edge, MIN_BLOCK_MS, PlaceError, usual_length};
 pub use project::{Editor, PROJECT_VERSION, Project, ProjectError, SourceAudio, TrackSounds};
 pub use regions::{
     Annotation, AnnotationKind, ArrowDirection, AudioRegion, Clip, Figure, Point, SPEEDS, Size, SpeedRegion,
     TextAlign, TextStyle, Trim,
 };
-pub use session::{CaptureSourceKind, SESSION_VERSION, SessionManifest};
+pub use sequence::Footage;
+pub use session::{CaptureSourceKind, SESSION_VERSION, SessionManifest, SessionState, SourceName};
+pub use speed::{effective_speed, output_duration, output_to_timeline, timeline_to_output};
+pub use style_presets::{StylePreset, StylePresets};
+pub use suggest::{SuggestStatus, Suggested, suggest_zooms};
 pub use webcam::{TimeRange, Webcam, WebcamFrame, WebcamPosition, WebcamShape};
 pub use zoom::{BlurTuning, Easing, FocusSpace, ZOOM_SCALES, ZoomFocus, ZoomMode, ZoomMotion, ZoomRegion};

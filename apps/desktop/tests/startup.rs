@@ -132,7 +132,7 @@ fn startup_gives_the_jobs_feature_the_capability_table_before_anything_else() {
     assert!(results[0].ok, "jobs.configure failed");
     let gate = jobs_gate(&mut composed);
     assert_eq!(gate["configured"], true);
-    // This machine's own table refuses none of the 81 jobs (the macOS table supports what the native backends offer)
+    // This machine's own table refuses none of the 82 jobs (the macOS table supports what the native backends offer)
     if cfg!(target_os = "macos") {
         assert_eq!(gate["unsupported"], json!([]), "{gate}");
     }

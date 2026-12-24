@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Component, Path};
 use sx_platform::error::{PlatformError, PlatformResult};
 use sx_platform::fs::FileSystem;
+use sx_studio_model::{SessionManifest, SessionState};
 
 /// How a removal ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -113,4 +114,64 @@ pub fn cleanup(fs: &dyn FileSystem, folder: &Path, path: &Path, ok: bool, kept: 
         Some(kept) if is_independent_copy(fs, folder, kept) => remove(fs, path),
         _ => Outcome::KeptNoCopy,
     }
+}
+
+/// The end of a session file's name.
+const SESSION: &str = ".session.json";
+
+/// The session files in `folder` whose recording was not finished, sorted. A folder that cannot be read has none.
+pub fn unfinished(fs: &dyn FileSystem, folder: &Path) -> Vec<String> {
+    let entries = fs.list(folder).unwrap_or_default();
+    // Session files whose recording never reached its end
+    let mut found: Vec<String> = entries
+        .into_iter()
+        .filter(|entry| !entry.is_dir && entry.name.ends_with(SESSION))
+        .map(|entry| folder.join(entry.name))
+        .filter(|path| {
+            let text = fs.read(path).ok().and_then(|bytes| String::from_utf8(bytes).ok());
+            let session = text.and_then(|text| SessionManifest::from_json(&text));
+            session.is_some_and(|session| session.state == SessionState::Recording)
+        })
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect();
+    found.sort();
+    found
+}
+
+/// Whether `name` is a file of the recording `stem`: the video, its parts, its telemetry, the camera or the session file. Other
+/// files that only begin like it stay.
+fn is_part_of(name: &str, stem: &str) -> bool {
+    // Another recording
+    let Some(rest) = name.strip_prefix(stem).and_then(|rest| rest.strip_prefix('.')) else {
+        // Not one of its files
+        return false;
+    };
+    let whole = [
+        "mkv",
+        "mkv.cursor.json",
+        "mkv.cursor.json.part",
+        "webcam.mkv",
+        "joined.mkv",
+    ];
+    // `part<number>.` and whatever the segment left
+    let part = rest
+        .strip_prefix("part")
+        .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));
+    whole.contains(&rest) || part
+}
+
+/// Moves every file of the session `path` to the trash, the session file last: when one cannot be moved, the session is offered
+/// again.
+pub fn trash_session(fs: &dyn FileSystem, path: &Path) -> PlatformResult<()> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let stem = name.strip_suffix(SESSION).unwrap_or(&name);
+    let folder = path.parent().unwrap_or(path);
+    // Every file is tried in the order of the listing; the first refusal ends it
+    for entry in fs.list(folder)? {
+        // Folders and other recordings stay
+        if !entry.is_dir && is_part_of(&entry.name, stem) {
+            fs.trash(&folder.join(&entry.name))?;
+        }
+    }
+    fs.trash(path)
 }

@@ -1,0 +1,13 @@
+--- broken on purpose: a moved clip takes its footage from its new place (libs/studio-model/src/sequence.rs)
+--- command: cargo test -p sx-studio-model --test timeline
+test a_moved_clip_keeps_its_footage ... FAILED
+test effects_follow_their_footage ... FAILED
+libs/studio-model/tests/timeline.rs:97:5:
+assertion `left == right` failed
+  left: [("c", 0, 1000, 0), ("a", 1000, 2000, 0), ("b", 2000, 3000, 5000)]
+ right: [("c", 0, 1000, 8000), ("a", 1000, 2000, 0), ("b", 2000, 3000, 5000)]
+libs/studio-model/tests/timeline.rs:225:5:
+assertion `left == right` failed
+  left: ([("over the cut", 1800, 2000)], (2100, 9000))
+ right: ([("over the cut", 0, 200), ("over the cut-part-1", 1800, 2000), ("gone", 300, 700)], (2100, 9000))
+passed 25, failed 2

@@ -8,7 +8,9 @@
 //! recording-service.ts` (`start`, `toggle`, `stop`, `pause`, `abort`) and the hotkey routing of `app-service.ts`.
 
 use crate::ffmpeg::state::{FfmpegDeps, FfmpegSettings};
-use crate::recorder::{NotStarted, Note, Outcome, Recorder, RecorderConfig, RecorderHost, StartMethod};
+use crate::recorder::{
+    Listener, NotStarted, Note, Outcome, PickedSource, Recorder, RecorderConfig, RecorderHost, StartMethod,
+};
 use crate::settings::{RecordingSettings, setup_capture};
 use crate::studio::StudioServices;
 use serde::{Deserialize, Serialize, Serializer};
@@ -21,13 +23,15 @@ use sx_contracts::events::Event;
 use sx_contracts::events::capture::FileCaptured;
 use sx_contracts::ids::TaskId;
 use sx_contracts::origin::Origin;
+use sx_contracts::shared::app_config_view::AppConfigView;
 use sx_contracts::shared::task_list::TaskList;
 use sx_geometry::{Physical, Rect};
+use sx_kernel::inbox::{InboxItem, InboxSender};
 use sx_kernel::jobs::{JobSpec, Pool};
 use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
 use sx_recording_model::plan::RecordingOutput;
 use sx_recording_model::state_machine::{RecorderState, is_recording_active};
-use sx_studio_model::SessionManifest;
+use sx_studio_model::{SessionManifest, SourceName};
 
 /// What the recorder asks the app, plus the two things the commands need to see of a run: the rectangle of the
 /// settings' custom region and the file the recorder handed to the file task.
@@ -39,6 +43,8 @@ pub struct Relay {
     review: Mutex<bool>,
     /// The effective task settings of the run that is recording, for the file task it ends in (ADR 0023).
     run_settings: Mutex<Option<Value>>,
+    /// What the next Studio recording records; it stays for the recordings after it.
+    source: Mutex<Option<PickedSource>>,
 }
 
 impl Relay {
@@ -50,7 +56,20 @@ impl Relay {
             delivered: Mutex::default(),
             review: Mutex::default(),
             run_settings: Mutex::default(),
+            source: Mutex::default(),
         }
+    }
+
+    /// Asks the user for the source of the Studio recordings; a cancelled pick keeps the one before.
+    fn choose_source(&self) -> Option<PickedSource> {
+        let picked = self.app.pick_source()?;
+        *self.source.lock().unwrap_or_else(PoisonError::into_inner) = Some(picked.clone());
+        Some(picked)
+    }
+
+    /// The source picked last.
+    fn source(&self) -> Option<PickedSource> {
+        self.source.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     /// Keeps the settings of the run that starts now; a run that brought none (null or an empty object) keeps none.
@@ -90,6 +109,12 @@ impl Relay {
 impl RecorderHost for Relay {
     fn pick_region(&self) -> Option<Rect<Physical>> {
         self.app.pick_region()
+    }
+    fn pick_source(&self) -> Option<PickedSource> {
+        // A source picked before is recorded where it is now; without one, or when it is gone, the user picks
+        self.source()
+            .and_then(|picked| self.app.current_source(&picked))
+            .or_else(|| self.choose_source())
     }
     fn active_window_rect(&self, client_area: bool) -> Option<Rect<Physical>> {
         self.app.active_window_rect(client_area)
@@ -230,6 +255,8 @@ impl RecordingDeps {
                 }
                 Note::Countdown(left) => live.countdown = Some(left),
                 Note::Encoding(percent) => live.encoding = Some(percent),
+                // [`left_out_sink`] posts it
+                Note::LeftOut(_) => {}
             }
         }));
         Self {
@@ -330,6 +357,23 @@ impl RecordingDeps {
             .unwrap_or_else(|| folder.join("ScreenRecording"))
     }
 
+    /// The FFmpeg of the task settings, else the one the FFmpeg options window chose; `None` when it does not work.
+    fn find_ffmpeg(&self, settings: &RecordingSettings, fallback: &FfmpegSettings) -> Option<String> {
+        let own = settings.options.override_cli_path;
+        // The user's own FFmpeg goes first
+        let chosen = if own {
+            &settings.options.cli_path
+        } else {
+            &fallback.cli_path
+        };
+        // Only a working FFmpeg is passed on; the recorder reports the rest as "no FFmpeg"
+        match self.ffmpeg.locator().check(own || fallback.override_path, chosen) {
+            crate::ffmpeg::locate::FfmpegStatus::Ready { path, .. } => Some(path),
+            crate::ffmpeg::locate::FfmpegStatus::Missing
+            | crate::ffmpeg::locate::FfmpegStatus::Unusable { .. } => None,
+        }
+    }
+
     /// The encoders `ffmpeg -encoders` lists; `None` when it cannot be asked.
     fn encoders(&self, ffmpeg: &str) -> Option<std::collections::HashSet<String>> {
         let request = sx_platform::process::SpawnRequest {
@@ -420,6 +464,13 @@ pub struct RecordingState {
     pub listing: bool,
     /// How many listings finished (the windows reload their lists when it grows).
     pub device_lists: u32,
+    /// The run under way records for the Studio, whose own pill replaces the recorder bar.
+    pub studio: bool,
+    /// The user is picking the source of the Studio recordings.
+    pub picking_source: bool,
+    /// The source of the next Studio recording. A window title is the user's own, so inspect skips it.
+    #[serde(skip)]
+    pub studio_source: Option<SourceName>,
 }
 
 /// The state, countdown or second-pass percentage of the recording changed; the recorder bar redraws from it.
@@ -477,6 +528,171 @@ impl Command for Refresh {
                 encoding_percent: percent,
             });
         }
+        Ok(())
+    }
+}
+
+/// The recorder's listener that posts `recording.left_out`: the recorder runs on a thread of its own.
+pub fn left_out_sink(sender: InboxSender) -> Listener {
+    Arc::new(move |note| {
+        // Every other note is for the windows
+        if let Note::LeftOut(missing) = note {
+            sender.post(InboxItem {
+                request: CommandRequest {
+                    id: LeftOutTip::ID.into(),
+                    params: json!({
+                        "systemAudio": missing.system_audio,
+                        "microphone": missing.microphone,
+                        "camera": missing.camera,
+                    }),
+                },
+                origin: Origin::Job,
+                stamp: None,
+            });
+        }
+    })
+}
+
+/// Parameters of `recording.left_out`.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LeftOutParams {
+    /// The sound of the computer is missing.
+    system_audio: bool,
+    /// The microphone is missing.
+    microphone: bool,
+    /// The camera is missing.
+    camera: bool,
+}
+
+/// Tells the user what a Studio recording goes on without. One toast with a line per source, because a second toast would
+/// replace the first.
+pub struct LeftOutTip;
+
+impl Command for LeftOutTip {
+    const ID: &'static str = "recording.left_out";
+    type Params = LeftOutParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: JOB_ONLY,
+            ..CommandMeta::new("cmd.recording.left_out")
+        }
+    }
+
+    fn run(ctx: &mut Ctx, p: LeftOutParams) -> Result<(), CommandError> {
+        let lines = [
+            (
+                p.system_audio,
+                "Computer audio is not available. Recording without it.",
+            ),
+            (
+                p.microphone,
+                "The microphone is not available. Recording without it.",
+            ),
+            (p.camera, "The camera is not available. Recording without it."),
+        ];
+        let text: Vec<&str> = lines
+            .into_iter()
+            .filter_map(|(missing, line)| missing.then_some(line))
+            .collect();
+        ctx.enqueue(CommandRequest {
+            id: "notifications.show_tip".into(),
+            params: json!({ "text": text.join("\n") }),
+        });
+        Ok(())
+    }
+}
+
+/// Parameters of `recording.recover`.
+#[derive(Deserialize, Serialize)]
+pub struct RecoverParams {
+    /// The session file of the recording.
+    pub path: String,
+}
+
+/// Finishes the files of a Studio recording the app could not finish, and opens it.
+pub struct Recover;
+
+impl Command for Recover {
+    const ID: &'static str = "recording.recover";
+    type Params = RecoverParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recording.recover")
+    }
+
+    fn run(ctx: &mut Ctx, p: RecoverParams) -> Result<(), CommandError> {
+        let deps = Arc::clone(&ctx.read::<RecordingEnv>()?.0);
+        let config = ctx.read::<AppConfigView>().ok().cloned().unwrap_or_default();
+        let settings = RecordingSettings::from_json(&json!({
+            "CaptureSettings": { "FFmpegOptions": config.ffmpeg_options }
+        }));
+        let fallback = ctx.read::<FfmpegSettings>().cloned().unwrap_or_default();
+        ctx.request_job(JobSpec {
+            pool: Pool::Io,
+            key: None,
+            group: None,
+            name: "recording.recover",
+            run: Box::new(move |_env| {
+                // Without FFmpeg the files stay as they are, and the next start offers them again
+                let result = deps
+                    .find_ffmpeg(&settings, &fallback)
+                    .ok_or_else(|| "FFmpeg was not found.".to_owned())
+                    .and_then(|ffmpeg| deps.recorder.recover(&ffmpeg, &p.path));
+                CommandRequest {
+                    id: "recording.recovered".into(),
+                    params: json!({ "path": p.path, "error": result.err() }),
+                }
+            }),
+            failure: CommandRequest {
+                id: "recording.recovered".into(),
+                params: json!({ "path": "", "error": "The recording could not be recovered." }),
+            },
+        });
+        Ok(())
+    }
+}
+
+/// Parameters of `recording.recovered`.
+#[derive(Deserialize, Serialize)]
+pub struct RecoveredParams {
+    /// The session file.
+    path: String,
+    /// Why it failed.
+    error: Option<String>,
+}
+
+/// Opens the recovered recording, or says why there is none.
+pub struct Recovered;
+
+impl Command for Recovered {
+    const ID: &'static str = "recording.recovered";
+    type Params = RecoveredParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: JOB_ONLY,
+            ..CommandMeta::new("cmd.recording.recovered")
+        }
+    }
+
+    fn run(ctx: &mut Ctx, p: RecoveredParams) -> Result<(), CommandError> {
+        // A failure keeps every file
+        let request = match p.error {
+            None => CommandRequest {
+                id: "studio.open".into(),
+                params: json!({ "path": p.path }),
+            },
+            Some(error) => CommandRequest {
+                id: "notifications.show_tip".into(),
+                params: json!({ "text": format!("{error} The files of the recording were kept.") }),
+            },
+        };
+        ctx.enqueue(request);
         Ok(())
     }
 }
@@ -564,6 +780,7 @@ fn start_inner(
     ctx.write::<RecordingState, _>(|s| {
         s.running = true;
         s.highlighter = wants_highlighter;
+        s.studio = output == RecordingOutput::Studio;
     })?;
     ctx.request_job(JobSpec {
         pool: Pool::Io,
@@ -571,23 +788,8 @@ fn start_inner(
         group: None,
         name: "recording.run",
         run: Box::new(move |_env| {
-            // FFmpeg is found here, where the probe may take a moment: the settings' own path first
-            let status = deps.ffmpeg.locator().check(
-                settings.options.override_cli_path || fallback.override_path,
-                // // The settings' own path wins over the one the FFmpeg options window chose
-                // The settings' own path wins over the one the FFmpeg options window chose
-                if settings.options.override_cli_path {
-                    &settings.options.cli_path
-                } else {
-                    &fallback.cli_path
-                },
-            );
-            // Only a working FFmpeg is passed on; the recorder reports the rest as "no FFmpeg"
-            let path = match status {
-                crate::ffmpeg::locate::FfmpegStatus::Ready { path, .. } => Some(path),
-                crate::ffmpeg::locate::FfmpegStatus::Missing
-                | crate::ffmpeg::locate::FfmpegStatus::Unusable { .. } => None,
-            };
+            // Found here, where the probe may take a moment
+            let path = deps.find_ffmpeg(&settings, &fallback);
             deps.relay.set_custom(settings.custom_region);
             deps.relay.set_run_settings(&run_settings);
             let mut config = deps.config(&settings, path);
@@ -702,13 +904,121 @@ start_command!(
 );
 
 start_command!(
-    Studio,
-    "recording.studio",
-    "cmd.recording.studio",
+    StudioRecord,
+    "recording.studio_record",
+    "cmd.recording.studio_record",
     StartMethod::Region,
     RecordingOutput::Studio,
-    true
+    false
 );
+
+/// The Studio job: opens the pill of the Studio, or stops the running recording (X19, plan v8 U-05).
+pub struct Studio;
+
+impl Command for Studio {
+    const ID: &'static str = "recording.studio";
+    type Params = StartParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recording.studio")
+    }
+
+    fn run(ctx: &mut Ctx, p: StartParams) -> Result<(), CommandError> {
+        let recorder = Arc::clone(&ctx.read::<RecordingEnv>()?.0.recorder);
+        // The second press stops the running recording
+        if is_recording_active(recorder.state()) {
+            recorder.stop();
+            return Ok(());
+        }
+        ctx.enqueue(CommandRequest {
+            id: "studio.hud_open".into(),
+            params: json!({ "settings": p.settings }),
+        });
+        Ok(())
+    }
+}
+
+/// Asks for the source of the Studio recordings.
+pub struct StudioPick;
+
+impl Command for StudioPick {
+    const ID: &'static str = "recording.studio_pick";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recording.studio_pick")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        let deps = Arc::clone(&ctx.read::<RecordingEnv>()?.0);
+        // One pick at a time, and none while something records
+        if ctx.read::<RecordingState>()?.picking_source || is_recording_active(deps.recorder.state()) {
+            return Ok(());
+        }
+        ctx.write::<RecordingState, _>(|s| s.picking_source = true)?;
+        let done = || CommandRequest {
+            id: StudioPicked::ID.into(),
+            params: json!({}),
+        };
+        ctx.request_job(JobSpec {
+            pool: Pool::Io,
+            key: None,
+            group: None,
+            name: "recording.studio_pick",
+            // Blocks until the user picked or cancelled
+            run: Box::new(move |_env| {
+                deps.relay.choose_source();
+                done()
+            }),
+            failure: done(),
+        });
+        Ok(())
+    }
+}
+
+/// The pick ended: the state shows the source.
+pub struct StudioPicked;
+
+impl Command for StudioPicked {
+    const ID: &'static str = "recording.studio_picked";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: JOB_ONLY,
+            ..CommandMeta::new("cmd.recording.studio_picked")
+        }
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        let source = ctx.read::<RecordingEnv>()?.0.relay.source();
+        ctx.write::<RecordingState, _>(|s| {
+            s.picking_source = false;
+            s.studio_source = source.map(|picked| picked.name);
+        })
+    }
+}
+
+/// Throws away what was recorded and records the same source again.
+pub struct Restart;
+
+impl Command for Restart {
+    const ID: &'static str = "recording.restart";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recording.restart")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        ctx.read::<RecordingEnv>()?.0.recorder.restart();
+        Ok(())
+    }
+}
 
 /// Stops the running recording and keeps the file.
 pub struct Stop;
@@ -748,6 +1058,27 @@ impl Command for Pause {
         } else {
             recorder.pause();
         }
+        Ok(())
+    }
+}
+
+/// Marks a zoom at the pointer in the running Studio recording (X19, plan v8 U-03).
+pub struct MarkZoom;
+
+impl Command for MarkZoom {
+    const ID: &'static str = crate::telemetry::MARK_ZOOM_ID;
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: &[Origin::Hotkey],
+            ..CommandMeta::new("cmd.recording.mark_zoom")
+        }
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        ctx.read::<RecordingEnv>()?.0.recorder.mark_zoom();
         Ok(())
     }
 }
@@ -990,8 +1321,11 @@ impl Command for RecordingDone {
         if matches!(outcome, Outcome::NotStarted(NotStarted::Ffmpeg)) {
             crate::ffmpeg::commands::ensure(ctx)?;
         }
+        // Record may have asked for the source on its own thread
+        let source = deps.relay.source().map(|picked| picked.name);
         ctx.write::<RecordingState, _>(|s| {
             s.running = false;
+            s.studio_source = source;
             s.highlighter = false;
             s.notice = notice;
             // Each outcome has its own counter
@@ -1119,12 +1453,20 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<GifStart>()?;
     // Not in the original: the Studio recording (X19)
     ins.command::<Studio>()?;
+    ins.command::<StudioRecord>()?;
+    ins.command::<StudioPick>()?;
+    ins.command::<StudioPicked>()?;
     // The controls of the running recording
     ins.command::<Stop>()?;
     ins.command::<Pause>()?;
+    ins.command::<Restart>()?;
+    ins.command::<MarkZoom>()?;
     ins.command::<Abort>()?;
     // The completion only the job may send
     ins.command::<RecordingDone>()?;
+    ins.command::<LeftOutTip>()?;
+    ins.command::<Recover>()?;
+    ins.command::<Recovered>()?;
     ins.command::<OpenSetup>()?;
     ins.command::<OpenOptions>()?;
     ins.command::<SetupRecord>()?;

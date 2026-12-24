@@ -7,14 +7,16 @@
 //! supervisor, so a stop is `q` on stdin.
 
 use crate::ffmpeg::supervise::{SuperviseError, Watch, failure_text, run, run_watched};
-use crate::studio::{StudioRun, StudioSetup, camera_path};
+use crate::studio::{StudioRun, StudioSetup, camera_path, file_name, system_path};
 use crate::telemetry::TelemetryRecorder;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use sx_contracts::cancel::{CancelSource, CancelToken};
 use sx_contracts::os::Os;
+use sx_cursor_telemetry::{from_lines, telemetry_path, to_json};
 use sx_ffmpeg::FfmpegOptions;
 use sx_ffmpeg::custom::{CustomCommandValues, build_custom_command_args};
 use sx_ffmpeg::parse::parse_input_start;
@@ -24,13 +26,14 @@ use sx_geometry::{Physical, Rect};
 use sx_platform::fs::FileSystem;
 use sx_platform::process::{ProcessRunner, SpawnRequest};
 use sx_recording_model::devices::CatalogDevice;
+use sx_recording_model::extras::LeftOut;
 use sx_recording_model::mac_screen::{RecordingDisplay, resolve_avfoundation_screen};
 use sx_recording_model::plan::{
     PlanCapture, PlanInput, RecordingOutput, RecordingPlan, concat_args, concat_list, hardware_encoders,
     joined_path, plan_recording, segment_path,
 };
 use sx_recording_model::state_machine::{RecorderEvent, RecorderState, is_recording_active, next_state};
-use sx_studio_model::SessionManifest;
+use sx_studio_model::{CaptureSourceKind, SessionManifest, SessionState, SourceName};
 
 /// How the rectangle to record is found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,10 +80,47 @@ pub enum Outcome {
     NotStarted(NotStarted),
 }
 
+/// The window, display or area a Studio recording records.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PickedSource {
+    /// Its rectangle.
+    pub rect: Rect<Physical>,
+    /// What it is called.
+    pub name: SourceName,
+    /// The id of a window.
+    pub window_id: Option<String>,
+}
+
+impl PickedSource {
+    /// An area of the screen.
+    pub fn area(rect: Rect<Physical>) -> Self {
+        Self {
+            rect,
+            name: SourceName::Area(rect.width.max(0.0) as u32, rect.height.max(0.0) as u32),
+            window_id: None,
+        }
+    }
+
+    /// What the session says it is: a display and an area are both a part of the screen.
+    pub fn kind(&self) -> CaptureSourceKind {
+        self.window_id
+            .as_ref()
+            .map_or(CaptureSourceKind::Screen, |_| CaptureSourceKind::Window)
+    }
+}
+
 /// What the recorder asks of the app around it.
 pub trait RecorderHost: Send + Sync {
     /// The region the user picks; `None` = cancelled.
     fn pick_region(&self) -> Option<Rect<Physical>>;
+    /// The window, display or area a Studio recording records; `None` = cancelled.
+    fn pick_source(&self) -> Option<PickedSource> {
+        self.pick_region().map(PickedSource::area)
+    }
+    /// A source picked earlier as it is now; `None` when it is gone.
+    fn current_source(&self, picked: &PickedSource) -> Option<PickedSource> {
+        Some(picked.clone())
+    }
     /// The active window's rectangle (its client area when asked).
     fn active_window_rect(&self, client_area: bool) -> Option<Rect<Physical>>;
     /// The custom region of the task settings.
@@ -114,6 +154,8 @@ pub enum Note {
     Countdown(u32),
     /// The second pass is this far (0..=100).
     Encoding(f64),
+    /// The Studio records without these sources.
+    LeftOut(LeftOut),
 }
 
 /// A listener; it runs while the recorder's lock is held, so it must not call the recorder.
@@ -142,6 +184,20 @@ impl Default for Timing {
 enum Counted {
     Done,
     Aborted,
+    /// FFmpeg ended while the seconds were counted.
+    Over,
+}
+
+/// A Studio recording whose FFmpeg already runs under the countdown (plan v8 D16).
+struct Warm<'a> {
+    studio: &'a mut StudioRun,
+    prepared: &'a Prepared,
+    /// The first frame, once FFmpeg reported it.
+    first: Option<FirstFrame>,
+    /// The countdown is over.
+    counted: bool,
+    /// There was one.
+    under_countdown: bool,
 }
 
 /// What `prepare` decided.
@@ -152,6 +208,8 @@ struct Prepared {
     target: String,
     /// The file the user gets.
     final_path: String,
+    /// What a Studio recording records.
+    source_kind: CaptureSourceKind,
 }
 
 /// `path` with another extension.
@@ -385,7 +443,15 @@ impl Recorder {
             return Err(NotStarted::Ffmpeg);
         };
         // The rectangle comes from where the method says
+        let mut source_kind = CaptureSourceKind::Screen;
+        // Studio asks with its own picker
         let picked = match method {
+            StartMethod::Region if output == RecordingOutput::Studio => {
+                self.host.pick_source().map(|picked| {
+                    source_kind = picked.kind();
+                    picked.rect
+                })
+            }
             StartMethod::Region => self.host.pick_region(),
             StartMethod::ActiveWindow => self.host.active_window_rect(config.client_area),
             StartMethod::CustomRegion => self.host.custom_region(),
@@ -427,6 +493,7 @@ impl Recorder {
             plan,
             target,
             final_path,
+            source_kind,
         })
     }
 
@@ -437,7 +504,7 @@ impl Recorder {
         prepared: &Prepared,
         options: &FfmpegOptions,
         path: &str,
-        studio: Option<&StudioRun>,
+        (studio, lead): (Option<&StudioRun>, f64),
     ) -> Option<Vec<String>> {
         let plan = &prepared.plan;
         // The region as it is now: a move while waiting or paused changed it
@@ -472,7 +539,8 @@ impl Recorder {
             fps: f64::from(plan.fps),
             capture_area: capture_rect(&capture_area),
             draw_cursor: true,
-            duration: (plan.duration_seconds > 0.0).then_some(plan.duration_seconds),
+            // The part under the countdown is not part of the wanted length
+            duration: (plan.duration_seconds > 0.0).then_some(plan.duration_seconds + lead),
             sources: mac.map(|m| PlatformSources {
                 avfoundation: Some(m.source),
                 ..PlatformSources::default()
@@ -491,18 +559,22 @@ impl Recorder {
     }
 
     /// The start delay: one announced second at a time. A start command skips the rest, a restart counts again, an abort
-    /// ends it before FFmpeg starts.
-    fn countdown(&self, seconds: f64) -> Counted {
+    /// ends it. `over` ends it as well: the FFmpeg that runs under it is gone.
+    fn countdown(&self, seconds: f64, over: &AtomicBool) -> Counted {
         let total = seconds.ceil().max(1.0) as u32;
         let mut remaining = total;
         let mut s = self.lock();
         Self::go(&mut s, RecorderEvent::Countdown);
         // One pass per announced second
         while remaining > 0 {
+            // Nothing records any more
+            if over.load(Ordering::SeqCst) {
+                return Counted::Over;
+            }
             Self::tell(&s, Note::Countdown(remaining));
             let deadline = Instant::now() + self.timing.countdown_step;
             // Wait out the second unless a command arrives first
-            while s.intent == Intent::None {
+            while s.intent == Intent::None && !over.load(Ordering::SeqCst) {
                 let left = deadline.saturating_duration_since(Instant::now());
                 // The second is over
                 if left.is_zero() {
@@ -537,6 +609,82 @@ impl Recorder {
         Counted::Done
     }
 
+    /// Makes the tokens of the segment that starts now the ones the commands use.
+    fn install_tokens(&self, stop: &CancelToken, cancel: &CancelToken) {
+        let mut s = self.lock();
+        s.stop = stop.clone();
+        s.cancel = cancel.clone();
+        // A command that came before the segment existed still applies to it
+        match s.intent {
+            Intent::Stop | Intent::Pause => s.stop.cancel(),
+            Intent::Abort | Intent::Restart => s.cancel.cancel(),
+            Intent::None | Intent::Resume => {}
+        }
+    }
+
+    /// Runs `ffmpeg`, with a countdown of `seconds` beside it when there is one. The commands reach the countdown first and
+    /// FFmpeg's tokens after it.
+    fn run_counted<T>(
+        &self,
+        seconds: Option<f64>,
+        (stop, cancel): (&CancelToken, &CancelToken),
+        (warm, area): (&Mutex<Warm<'_>>, Rect<Physical>),
+        ffmpeg: impl FnOnce() -> T,
+    ) -> T {
+        // Without a countdown there is nothing to do beside it
+        let Some(seconds) = seconds else {
+            return ffmpeg();
+        };
+        let over = AtomicBool::new(false);
+        let count = || {
+            // What the end of the seconds means for FFmpeg
+            match self.countdown(seconds, &over) {
+                Counted::Done => {
+                    self.install_tokens(stop, cancel);
+                    let mut warm = warm.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                    warm.counted = true;
+                    self.begin_studio(&mut warm, area);
+                }
+                Counted::Aborted => cancel.cancel(),
+                Counted::Over => {}
+            }
+        };
+        std::thread::scope(|scope| {
+            let counting = std::thread::Builder::new()
+                .name("countdown".into())
+                .spawn_scoped(scope, count);
+            // Without a free thread nobody would end the countdown: the recording is given up
+            if counting.is_err() {
+                cancel.cancel();
+            }
+            let result = ffmpeg();
+            over.store(true, Ordering::SeqCst);
+            // Under the lock, so that the countdown is not just about to wait
+            drop(self.lock());
+            self.wake.notify_all();
+            result
+        })
+    }
+
+    /// The recording proper begins when the first frame is there and the countdown is over, whichever comes last.
+    fn begin_studio(&self, warm: &mut Warm<'_>, area: Rect<Physical>) {
+        // The other one is still to come
+        let Some(first) = warm.first.filter(|_| warm.counted) else {
+            return;
+        };
+        // The telemetry runs before anyone can press Pause
+        warm.studio.telemetry_began(&first, area, warm.under_countdown);
+        // Now it is known how long the countdown was and whether clicks are heard
+        self.write_manifest(warm.prepared, warm.studio);
+        let mut s = self.lock();
+        s.telemetry.clone_from(&warm.studio.telemetry);
+        Self::go(&mut s, RecorderEvent::Started);
+        // Said once the recording runs, so that nobody waits for a sound that never comes
+        if let Some(missing) = warm.studio.news_of_left_out() {
+            Self::tell(&s, Note::LeftOut(missing));
+        }
+    }
+
     /// The segment loop, the join, the second pass and the hand-over.
     fn record(
         &self,
@@ -553,10 +701,12 @@ impl Recorder {
         let mut retry = false;
         // One pass per segment; a pause, a restart and the end of a segment all come back here
         loop {
-            // 1. The start delay, before the first segment only
-            if segments.is_empty() && plan.start_delay_seconds > 0.0 && !retry {
+            // 1. The start delay, before the first segment only. The Studio records under it, see below
+            let delayed = segments.is_empty() && plan.start_delay_seconds > 0.0;
+            // Studio counts over a running FFmpeg instead
+            if delayed && !retry && studio.is_none() {
                 // An abort during the delay ends the recording
-                if self.countdown(plan.start_delay_seconds) == Counted::Aborted {
+                if self.countdown(plan.start_delay_seconds, &AtomicBool::new(false)) == Counted::Aborted {
                     let mut s = self.lock();
                     Self::go(&mut s, RecorderEvent::Abort);
                     // return Outcome::Aborted
@@ -566,20 +716,18 @@ impl Recorder {
             }
             retry = false;
             let path = segment_path(&prepared.target, index);
-            let (stop, cancel) = {
-                let mut s = self.lock();
-                s.stop = CancelToken::default();
-                s.cancel = CancelToken::default();
-                // A command that came before the segment existed still applies to it
-                match s.intent {
-                    Intent::Stop | Intent::Pause => s.stop.cancel(),
-                    Intent::Abort | Intent::Restart => s.cancel.cancel(),
-                    Intent::None | Intent::Resume => {}
-                }
-                (s.stop.clone(), s.cancel.clone())
-            };
+            // An attempt that failed under the countdown counts again: the seconds belong to the recording that works
+            let warm = delayed && studio.is_some();
+            let (stop, cancel) = (CancelToken::default(), CancelToken::default());
+            // Under the countdown the commands go to the countdown first
+            if !warm {
+                self.install_tokens(&stop, &cancel);
+            }
             // No usable source cannot be recorded
-            let Some(args) = self.segment_args(config, prepared, &options, &path, studio.as_ref()) else {
+            let lead = if warm { plan.start_delay_seconds } else { 0.0 };
+            // The arguments differ per segment
+            let Some(args) = self.segment_args(config, prepared, &options, &path, (studio.as_ref(), lead))
+            else {
                 // Nothing to record fails the run
                 return self.finish_failed(&segments, "There is nothing to record.".to_owned());
             };
@@ -592,27 +740,46 @@ impl Recorder {
             let began = Instant::now();
             // The first progress line is the first frame: the state becomes Recording
             let area = self.lock().live_rect.unwrap_or(plan.rect);
-            let mut on_frame = |first: &FirstFrame| {
-                // The telemetry runs before anyone can press Pause
-                if let Some(studio) = studio.as_mut() {
-                    studio.segment_began(first, area, &path);
-                    self.lock().telemetry.clone_from(&studio.telemetry);
-                }
-                let mut s = self.lock();
-                Self::go(&mut s, RecorderEvent::Started);
+            let watch = |on_frame: &mut dyn FnMut(&FirstFrame)| {
+                run_watched(
+                    self.runner.as_ref(),
+                    request,
+                    &cancel,
+                    &stop,
+                    None,
+                    &mut |_| {},
+                    Watch {
+                        first_frame: Some(self.timing.first_frame),
+                        on_frame,
+                    },
+                )
             };
-            let result = run_watched(
-                self.runner.as_ref(),
-                request,
-                &cancel,
-                &stop,
-                None,
-                &mut |_| {},
-                Watch {
-                    first_frame: Some(self.timing.first_frame),
-                    on_frame: &mut on_frame,
-                },
-            );
+            // The Studio's own files begin with the first frame, the classic recording only changes its state
+            let result = match studio.as_mut() {
+                Some(studio) => {
+                    let warmed = Mutex::new(Warm {
+                        studio,
+                        prepared,
+                        first: None,
+                        counted: !warm,
+                        under_countdown: warm,
+                    });
+                    let seconds = warm.then_some(plan.start_delay_seconds);
+                    self.run_counted(seconds, (&stop, &cancel), (&warmed, area), || {
+                        watch(&mut |first: &FirstFrame| {
+                            let mut warmed = warmed.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                            warmed.studio.sound_began(first, &path);
+                            self.write_manifest(warmed.prepared, warmed.studio);
+                            warmed.first = Some(*first);
+                            self.begin_studio(&mut warmed, area);
+                        })
+                    })
+                }
+                None => watch(&mut |_: &FirstFrame| {
+                    let mut s = self.lock();
+                    Self::go(&mut s, RecorderEvent::Started);
+                }),
+            };
             // The Studio needs the exact length of the segment
             if let (Some(studio), Ok(done)) = (studio.as_mut(), &result) {
                 studio.segment_ended(&done.log, began.elapsed().as_secs_f64() * 1000.0);
@@ -810,9 +977,9 @@ impl Recorder {
     }
 
     /// Runs FFmpeg to its end; true when it left the file `output`.
-    fn makes(&self, prepared: &Prepared, args: Vec<String>, output: &str) -> bool {
+    fn makes(&self, ffmpeg: &str, args: Vec<String>, output: &str) -> bool {
         let request = SpawnRequest {
-            program: prepared.ffmpeg.clone(),
+            program: ffmpeg.to_owned(),
             args,
             ..SpawnRequest::default()
         };
@@ -832,18 +999,23 @@ impl Recorder {
     }
 
     /// Makes one file of the segments. The segments stay when it fails.
-    fn join(&self, prepared: &Prepared, segments: &[String], output: &str) -> bool {
-        let _ = self.fs.delete(Path::new(output));
+    fn join(&self, ffmpeg: &str, segments: &[String], output: &str) -> bool {
         // One segment is the file itself
         if let [only] = segments {
+            let _ = self.fs.delete(Path::new(output));
             return self.fs.rename(Path::new(only), Path::new(output)).is_ok();
         }
+        self.concat(ffmpeg, segments, output)
+    }
+
+    /// Like [`Self::join`], but also writes a single segment anew: one that FFmpeg could not finish has no length.
+    fn concat(&self, ffmpeg: &str, segments: &[String], output: &str) -> bool {
         let (joined, list) = (joined_path(output), format!("{output}.concat.txt"));
         let ok = self
             .fs
             .write_atomic(Path::new(&list), concat_list(segments).as_bytes(), false)
             .is_ok()
-            && self.makes(prepared, studio_concat_args(&list, &joined), &joined)
+            && self.makes(ffmpeg, studio_concat_args(&list, &joined), &joined)
             && self.fs.rename(Path::new(&joined), Path::new(output)).is_ok();
         let _ = self.fs.delete(Path::new(&list));
         // Only a complete file replaces the segments
@@ -851,6 +1023,113 @@ impl Recorder {
             self.delete_all(segments, "");
         }
         ok
+    }
+
+    /// Puts the raw system audio `pcm` into its segment. The segment is replaced only by a complete one.
+    fn mix(&self, ffmpeg: &str, segment: &str, pcm: &str, kbps: f64) {
+        // A source that never delivered anything has no file
+        if self.fs.stat(Path::new(pcm)).is_err() {
+            return;
+        }
+        let mixed = joined_path(segment);
+        // The raw file begins with the picture
+        let args = studio_system_args(segment, pcm, 0.0, kbps, &mixed);
+        // Now the sound is in the segment
+        if self.makes(ffmpeg, args, &mixed) && self.fs.rename(Path::new(&mixed), Path::new(segment)).is_ok() {
+            let _ = self.fs.delete(Path::new(pcm));
+        }
+    }
+
+    /// Writes the manifest of a running recording. Without it only the recovery of a crash is lost.
+    fn write_manifest(&self, prepared: &Prepared, studio: &StudioRun) {
+        let manifest = studio.manifest(prepared.source_kind);
+        let path = SessionManifest::path_for(&prepared.final_path);
+        let written = self
+            .fs
+            .write_atomic(Path::new(&path), manifest.to_json().as_bytes(), false);
+        // The recording itself goes on
+        if written.is_err() {
+            tracing::warn!("the session manifest could not be written");
+        }
+    }
+
+    /// Finishes the files of a recording that the app could not finish: `manifest` is its session file. Every file stays when
+    /// it fails.
+    ///
+    /// # Errors
+    /// What went wrong, for the user.
+    pub fn recover(&self, ffmpeg: &str, manifest: &str) -> Result<(), String> {
+        let bytes = self.fs.read(Path::new(manifest)).unwrap_or_default();
+        let session = SessionManifest::from_json(&String::from_utf8_lossy(&bytes))
+            .ok_or_else(|| "The recording could not be read.".to_owned())?;
+        let video = Path::new(manifest)
+            .with_file_name(&session.video_file_name)
+            .to_string_lossy()
+            .into_owned();
+        let exists = |path: &str| self.fs.stat(Path::new(path)).is_ok_and(|stat| stat.size > 0);
+        // 1. The segments that are there, each with its raw system audio
+        let segments: Vec<String> = (0..)
+            .map(|index| segment_path(&video, index))
+            .take_while(|segment| self.fs.stat(Path::new(segment)).is_ok())
+            .filter(|segment| exists(segment))
+            .collect();
+        // Every segment gets its sound
+        for segment in &segments {
+            self.mix(
+                ffmpeg,
+                segment,
+                &system_path(segment),
+                FfmpegOptions::default().aac_bitrate,
+            );
+        }
+        let parts: Vec<String> = segments
+            .iter()
+            .map(|segment| camera_path(segment))
+            .filter(|part| exists(part))
+            .collect();
+        // Joining makes the camera begin at zero, so its delay is read before
+        let delay = parts.first().map(|part| self.start_of(ffmpeg, part));
+        // 2. The video, unless the app ended after it was joined
+        let joined = segments.is_empty() || self.concat(ffmpeg, &segments, &video);
+        // The raw segments stay when joining failed
+        if !joined || !exists(&video) {
+            // Nothing is shown as recorded
+            return Err("The recording segments could not be joined.".to_owned());
+        }
+        let camera = camera_path(&video);
+        // The camera is worth less than the video: without it the recording still opens
+        let filmed = (parts.is_empty() || self.concat(ffmpeg, &parts, &camera)) && exists(&camera);
+        // 3. The telemetry up to its last flush
+        self.recover_telemetry(&video);
+        // 4. From now on the session is an ordinary one
+        let session = SessionManifest {
+            webcam_file_name: filmed.then(|| file_name(&camera)).flatten(),
+            time_offset_ms: delay.unwrap_or(session.time_offset_ms),
+            state: SessionState::Done,
+            ..session
+        };
+        self.fs
+            .write_atomic(Path::new(manifest), session.to_json().as_bytes(), false)
+            .map_err(|_| "The recording could not be saved.".to_owned())
+    }
+
+    /// Makes the final telemetry file of the part file, when that is all there is.
+    fn recover_telemetry(&self, video: &str) {
+        let path = telemetry_path(video);
+        let part = format!("{path}.part");
+        // A recording without a pointer, or one whose telemetry was finished
+        let Ok(bytes) = self.fs.read(Path::new(&part)) else {
+            return;
+        };
+        let text = to_json(&from_lines(&String::from_utf8_lossy(&bytes)));
+        // The part is only removed once the final file is there
+        if self
+            .fs
+            .write_atomic(Path::new(&path), text.as_bytes(), false)
+            .is_ok()
+        {
+            let _ = self.fs.delete(Path::new(&part));
+        }
     }
 
     /// The files of a Studio recording: the video with every sound, the camera, the telemetry and the manifest. When
@@ -861,29 +1140,18 @@ impl Recorder {
             Self::go(&mut s, RecorderEvent::Stop);
         }
         let video = &prepared.final_path;
+        let ffmpeg = prepared.ffmpeg.as_str();
         // 1. The system audio of each segment goes into the segment; a failure leaves the raw file beside the video
         for sound in &studio.sounds {
-            let offset = *sound
-                .offset_ms
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            // A source that never delivered anything has no file
-            let Some(offset) = offset else { continue };
-            let mixed = joined_path(&sound.segment);
-            let kbps = prepared.plan.options.aac_bitrate;
-            let args = studio_system_args(&sound.segment, &sound.pcm, offset / 1000.0, kbps, &mixed);
-            // The segment is replaced only by a complete one
-            if self.makes(prepared, args, &mixed)
-                && self
-                    .fs
-                    .rename(Path::new(&mixed), Path::new(&sound.segment))
-                    .is_ok()
-            {
-                let _ = self.fs.delete(Path::new(&sound.pcm));
-            }
+            self.mix(
+                ffmpeg,
+                &sound.segment,
+                &sound.pcm,
+                prepared.plan.options.aac_bitrate,
+            );
         }
         // 2. The video, then the camera
-        if !self.join(prepared, segments, video) {
+        if !self.join(ffmpeg, segments, video) {
             studio.keep();
             return self.fail("The recording segments could not be joined.".to_owned());
         }
@@ -894,26 +1162,20 @@ impl Recorder {
             .map(|_| camera_path(video))
             .filter(|camera| {
                 let parts: Vec<String> = segments.iter().map(|segment| camera_path(segment)).collect();
-                self.join(prepared, &parts, camera)
+                self.join(ffmpeg, &parts, camera)
             });
         // 3. The telemetry; without it the video is still complete, and the part file stays
         if let Some(telemetry) = &studio.telemetry {
             let _ = telemetry.finish();
         }
         // 4. The manifest names the files
-        let name = |path: &str| {
-            Path::new(path)
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-        };
         let manifest = SessionManifest {
-            video_file_name: name(video).unwrap_or_default(),
-            webcam_file_name: camera.as_deref().and_then(name),
+            webcam_file_name: camera.as_deref().and_then(file_name),
             time_offset_ms: camera
                 .as_deref()
-                .map_or(0, |camera| self.start_of(prepared, camera)),
-            capture_source_kind: studio.setup.source_kind,
-            ..SessionManifest::default()
+                .map_or(0, |camera| self.start_of(ffmpeg, camera)),
+            state: SessionState::Done,
+            ..studio.manifest(prepared.source_kind)
         };
         let path = SessionManifest::path_for(video);
         // Without the manifest the editor cannot find the parts, the parts themselves are safe
@@ -931,9 +1193,9 @@ impl Recorder {
     }
 
     /// When the first picture of a file is shown, in milliseconds: the camera may have started after the screen.
-    fn start_of(&self, prepared: &Prepared, path: &str) -> i64 {
+    fn start_of(&self, ffmpeg: &str, path: &str) -> i64 {
         let request = SpawnRequest {
-            program: prepared.ffmpeg.clone(),
+            program: ffmpeg.to_owned(),
             args: ["-hide_banner", "-nostdin", "-i", path]
                 .map(str::to_owned)
                 .to_vec(),
@@ -1159,6 +1421,15 @@ impl Recorder {
             if let Some(telemetry) = &s.telemetry {
                 telemetry.pause();
             }
+        }
+    }
+
+    /// Marks a zoom at the pointer; without a Studio recording nothing happens.
+    pub fn mark_zoom(&self) {
+        let telemetry = self.lock().telemetry.clone();
+        // Only a Studio recording has a telemetry
+        if let Some(telemetry) = telemetry {
+            telemetry.mark_zoom();
         }
     }
 

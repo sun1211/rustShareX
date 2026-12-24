@@ -1,0 +1,13 @@
+--- broken on purpose: music starts at the beginning of the video (libs/ffmpeg/src/export.rs)
+--- command: cargo test -p sx-ffmpeg -p sx-feature-studio --all-features --test export
+test music_is_heard_in_its_region ... FAILED
+test music_is_cut_made_as_loud_as_chosen_and_put_in_its_place ... FAILED
+features/domain/studio/tests/export.rs:301:9:
+assertion `left == right` failed: 2000 Hz at 1 s: -21.2 dB
+  left: true
+ right: false
+libs/ffmpeg/tests/export.rs:66:5:
+assertion `left == right` failed
+  left: "[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,adelay=0:all=1[s0];[2:a:0]atrim=start=0:end=1.5,asetpts=PTS-STARTPTS,volume=0.5,adelay=0:all=1[s1];[3:a:0]atrim=start=0:end=1.5,asetpts=PTS-STARTPTS,loudnorm,aresample=48000,volume=1,adelay=0:all=1[s2];[s0][s1][s2]amix=inputs=3:normalize=0:duration=longest,apad[a]"
+ right: "[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,adelay=0:all=1[s0];[2:a:0]atrim=start=0:end=1.5,asetpts=PTS-STARTPTS,volume=0.5,adelay=500:all=1[s1];[3:a:0]atrim=start=0:end=1.5,asetpts=PTS-STARTPTS,loudnorm,aresample=48000,volume=1,adelay=0:all=1[s2];[s0][s1][s2]amix=inputs=3:normalize=0:duration=longest,apad[a]"
+passed 12, failed 2

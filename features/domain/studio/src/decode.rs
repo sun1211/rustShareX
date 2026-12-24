@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
-use sx_ffmpeg::parse::{count_audio_tracks, parse_media_info};
+use sx_ffmpeg::parse::{audio_track_names, parse_media_info};
 use sx_ffmpeg::{DecodeRange, build_decode_args};
 use sx_platform::error::PlatformError;
 use sx_platform::process::{ProcessControl, ProcessRunner, SpawnRequest};
@@ -62,7 +62,7 @@ pub struct FrameSource {
     fps: f64,
     size: (u32, u32),
     duration_ms: u64,
-    sounds: usize,
+    sounds: Vec<String>,
     current: Arc<Mutex<Current>>,
     /// The frame used last is at the back.
     cache: Mutex<VecDeque<Arc<Frame>>>,
@@ -105,7 +105,7 @@ impl FrameSource {
             fps,
             size: (width, height),
             duration_ms: info.duration_ms,
-            sounds: count_audio_tracks(&said),
+            sounds: audio_track_names(&said),
             current: Arc::default(),
             cache: Mutex::default(),
         })
@@ -126,9 +126,9 @@ impl FrameSource {
         self.duration_ms
     }
 
-    /// How many sound tracks the file has.
-    pub fn sounds(&self) -> usize {
-        self.sounds
+    /// The names of the sound tracks of the file: `system`, `mic`, or `mixed` for a file from elsewhere.
+    pub fn sounds(&self) -> &[String] {
+        &self.sounds
     }
 
     /// The frame shown at `time_ms`: frame floor(time x fps), or the last one when the time is past the end.

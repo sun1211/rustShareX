@@ -5,12 +5,14 @@
 //! `$TS` recording window store. Drawing code reads the hub and answers its questions; the recorder thread blocks on
 //! the answer, so the hub is the only place the two threads meet.
 
+pub use crate::recorder::PickedSource;
 use crate::recorder::{Note, Recorder, RecorderHost};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 use sx_geometry::{Physical, Rect};
 use sx_recording_model::mac_screen::RecordingDisplay;
 use sx_recording_model::state_machine::RecorderState;
+pub use sx_studio_model::SourceName;
 
 /// How long an unanswered question waits before it counts as "no" (nobody is looking at the bar).
 const QUESTION_TIMEOUT: Duration = Duration::from_secs(120);
@@ -19,6 +21,14 @@ const QUESTION_TIMEOUT: Duration = Duration::from_secs(120);
 pub trait ScreenServices: Send + Sync {
     /// The region the user picks; `None` = cancelled.
     fn pick_region(&self) -> Option<Rect<Physical>>;
+    /// The window, display or area a Studio recording records; `None` = cancelled.
+    fn pick_source(&self) -> Option<PickedSource> {
+        self.pick_region().map(PickedSource::area)
+    }
+    /// A source picked earlier as it is now; `None` when it is gone.
+    fn current_source(&self, picked: &PickedSource) -> Option<PickedSource> {
+        Some(picked.clone())
+    }
     /// The active window's rectangle.
     fn active_window_rect(&self, client_area: bool) -> Option<Rect<Physical>>;
     /// The union of the screens.
@@ -127,6 +137,8 @@ impl RecorderHub {
             }
             Note::Countdown(seconds) => inner.countdown = Some(seconds),
             Note::Encoding(percent) => inner.percent = Some(percent),
+            // The kernel shows it as a toast
+            Note::LeftOut(_) => {}
         }
     }
 
@@ -179,6 +191,14 @@ impl RecorderHost for RecorderHub {
 
     fn pick_region(&self) -> Option<Rect<Physical>> {
         self.services.pick_region()
+    }
+
+    fn pick_source(&self) -> Option<PickedSource> {
+        self.services.pick_source()
+    }
+
+    fn current_source(&self, picked: &PickedSource) -> Option<PickedSource> {
+        self.services.current_source(picked)
     }
 
     fn active_window_rect(&self, client_area: bool) -> Option<Rect<Physical>> {

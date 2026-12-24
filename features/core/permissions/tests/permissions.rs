@@ -484,3 +484,23 @@ fn empty_checklist_needs_no_onboarding() {
     assert!(!should_show_onboarding(&[], false));
     assert!(!should_show_onboarding(&[], true));
 }
+
+/// U-U11-1: only macOS without both permissions records no clicks. Covers: [F-RL-REC-15]
+#[test]
+fn the_studio_misses_clicks_only_on_macos_without_a_permission() {
+    use sx_contracts::os::Os;
+    use sx_feature_permissions::rules::{Reading as R, studio_misses_clicks};
+    // The system, Accessibility, Input Monitoring, and whether clicks are missing
+    for (os, accessibility, monitoring, missing) in [
+        (Os::Macos, R::Denied, R::NotDetermined, true),
+        (Os::Macos, R::NotDetermined, R::Denied, true),
+        (Os::Macos, R::Granted, R::Denied, false),
+        (Os::Macos, R::Denied, R::Granted, false),
+        (Os::Macos, R::Unknown, R::Denied, false),
+        (Os::Windows, R::Denied, R::Denied, false),
+        (Os::Linux, R::NotApplicable, R::NotApplicable, false),
+    ] {
+        let answer = studio_misses_clicks(os, accessibility, monitoring);
+        assert_eq!(answer, missing, "{os:?} {accessibility:?} {monitoring:?}");
+    }
+}

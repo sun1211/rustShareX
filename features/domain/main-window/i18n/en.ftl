@@ -136,6 +136,7 @@ menu-capture-RectangleRegion = Region
 menu-capture-ScreenRecorder = Screen recording
 menu-capture-ScreenRecorderGIF = Screen recording (GIF)
 menu-capture-ScrollingCapture = Scrolling capture
+menu-capture-StudioRecording = Studio recording
 menu-capture-monitor = Monitor
 menu-capture-noWindows = No windows
 menu-capture-window = Window

@@ -19,6 +19,7 @@ fn make_ctx(
     let mut opts = RegionCaptureOptions::default();
     options(&mut opts);
     let mut ctx = OverlayContext {
+        mode: SelectMode::Rectangle,
         options: opts,
         display_bounds: rect(0.0, 0.0, 1000.0, 800.0),
         virtual_bounds: rect(0.0, 0.0, 2000.0, 800.0),
@@ -534,4 +535,77 @@ fn insert_acts_as_the_left_button() {
     let (finished, _) = run_from(&[mv(300.0, 250.0), key("Insert")], &ctx, Some(started));
     assert_eq!(finished.mode, Mode::Idle);
     assert_eq!(finished.selection, Some(rect(100.0, 100.0, 200.0, 150.0)));
+}
+
+/// The Studio's pick on the default context (one window at 100,100 300x200 on a 1000x800 display).
+fn ctx_studio() -> OverlayContext {
+    make_ctx(|c| c.mode = SelectMode::StudioSource, |_| {})
+}
+
+/// A drag of the left button.
+fn studio_drag(from: (f64, f64), to: (f64, f64)) -> [Event; 4] {
+    [
+        mv(from.0, from.1),
+        down(from.0, from.1),
+        mv(to.0, to.1),
+        up(to.0, to.1),
+    ]
+}
+
+/// U-U04-1: drags of an area: towards the top left, outside the display, past the opposite edge, too small.
+/// Covers: [F-RL-REC-08]
+#[test]
+fn a_studio_area_is_normalized_clamped_flipped_and_at_least_32_px() {
+    let ctx = ctx_studio();
+    type Drag = ((f64, f64), (f64, f64));
+    let area = |drags: &[Drag]| {
+        let events: Vec<Event> = drags
+            .iter()
+            .flat_map(|(from, to)| studio_drag(*from, *to))
+            .collect();
+        let (state, effects) = run(&events, &ctx);
+        // An area waits to be confirmed
+        assert_eq!(effects, []);
+        state.selection.unwrap()
+    };
+    let drawn = ((700.0, 500.0), (500.0, 400.0));
+    assert_eq!(area(&[drawn]), rect(500.0, 400.0, 200.0, 100.0));
+    // Moved far beyond the right and lower edge
+    assert_eq!(
+        area(&[drawn, ((600.0, 450.0), (5000.0, 5000.0))]),
+        rect(800.0, 700.0, 200.0, 100.0)
+    );
+    // The left handle dragged past the right edge
+    assert_eq!(
+        area(&[drawn, ((500.0, 450.0), (900.0, 450.0))]),
+        rect(700.0, 400.0, 200.0, 100.0)
+    );
+    // 10 px become 32, when drawn and when resized
+    assert_eq!(
+        area(&[((500.0, 400.0), (510.0, 410.0))]),
+        rect(500.0, 400.0, 32.0, 32.0)
+    );
+    assert_eq!(
+        area(&[drawn, ((700.0, 450.0), (510.0, 450.0))]),
+        rect(500.0, 400.0, 32.0, 100.0)
+    );
+}
+
+/// A click takes the window under it, or the display beside every window; an area ends with Enter. Covers: [F-RL-REC-08]
+#[test]
+fn a_studio_click_takes_a_window_or_the_display_and_enter_the_area() {
+    let ctx = ctx_studio();
+    let done = |events: &[Event]| run(events, &ctx).1;
+    assert_eq!(
+        done(&[mv(150.0, 150.0), down(150.0, 150.0), up(150.0, 150.0)]),
+        [complete(rect(100.0, 100.0, 300.0, 200.0), Some("w1"))]
+    );
+    assert_eq!(
+        done(&[mv(600.0, 600.0), down(600.0, 600.0), up(600.0, 600.0)]),
+        [complete(rect(0.0, 0.0, 1000.0, 800.0), None)]
+    );
+    // A drag that starts on a window is an area too
+    let mut events = studio_drag((150.0, 150.0), (250.0, 250.0)).to_vec();
+    events.push(key("Enter"));
+    assert_eq!(done(&events), [complete(rect(150.0, 150.0, 100.0, 100.0), None)]);
 }

@@ -1,14 +1,17 @@
 //! Drawing of one frame.
 
+use crate::camera::{Shot, look_through};
+use crate::layers::motion_blur::taps;
 use crate::layout::SceneLayout;
 use sx_beautify::{BackgroundSources, BackgroundType, BeautifyOptions, draw_background};
 use sx_color::Rgba;
-use sx_geometry::{Image as ImageSpace, Rect};
+use sx_geometry::Rect;
 use sx_raster::{Image, ImageFilter, Paint, Path, RasterError, RgbaImage, Sampling, Surface, TileMode};
-use sx_studio_model::{Crop, FrameLook};
+use sx_studio_model::{BlurTuning, Crop, FrameLook, ZoomMotion};
+use sx_studio_motion::Camera;
 
 /// Canvas width at which the effect sizes below are pixels; other widths scale them.
-const REFERENCE_WIDTH: f64 = 640.0;
+const SHADOW_WIDTH: f64 = 640.0;
 
 /// One of the shadows under the recording, at full strength 1.
 struct Shadow {
@@ -36,19 +39,28 @@ const SHADOWS: [Shadow; 2] = [
 
 /// Something drawn over the recording: the cursor, the camera, a caption.
 pub trait Layer {
-    /// Draws the layer as it is at `time_ms` of the recording.
+    /// Draws the layer as it is in `shot`.
     ///
     /// # Errors
     /// Any error of the drawing engine.
-    fn draw(&self, surface: &mut Surface, layout: &SceneLayout, time_ms: f64) -> Result<(), RasterError>;
+    fn draw(&self, surface: &mut Surface, layout: &SceneLayout, shot: &Shot<'_>) -> Result<(), RasterError>;
+
+    /// Whether the camera moves and enlarges it with the recording.
+    fn in_scene(&self) -> bool {
+        true
+    }
 }
 
 /// Draws the frames of one look at one size.
 pub struct SceneRenderer {
     layout: SceneLayout,
     crop: Crop,
-    /// The background with the shadows: the same in every frame, and the slowest part.
-    backdrop: Image,
+    /// The background; the camera does not move it.
+    background: Image,
+    /// The shadows of the recording. They and the background are the same in every frame, and the slowest part.
+    shadows: Image,
+    /// Strength and tuning of the blur while the camera moves.
+    blur: (f64, BlurTuning),
 }
 
 impl SceneRenderer {
@@ -63,16 +75,26 @@ impl SceneRenderer {
         canvas: (u32, u32),
     ) -> Result<Self, RasterError> {
         let layout = SceneLayout::new(look, source, canvas);
-        let mut surface = Surface::new(canvas.0, canvas.1)?;
-        let scale = f64::from(canvas.0) / REFERENCE_WIDTH;
-        // From back to front, without the recording
-        draw_background(&mut surface, &background(look, sources, scale), sources)?;
-        draw_shadows(&mut surface, &layout, look.shadow_intensity, scale)?;
+        let scale = f64::from(canvas.0) / SHADOW_WIDTH;
+        // Whatever never moves is drawn once
+        let mut below = Surface::new(canvas.0, canvas.1)?;
+        draw_background(&mut below, &background(look, sources, scale), sources)?;
+        let mut shadows = Surface::new(canvas.0, canvas.1)?;
+        draw_shadows(&mut shadows, &shape_of(&layout), look.shadow_intensity, scale)?;
         Ok(Self {
             layout,
             crop: look.crop_region,
-            backdrop: surface.snapshot(),
+            background: below.snapshot(),
+            shadows: shadows.snapshot(),
+            blur: (0.0, BlurTuning::default()),
         })
+    }
+
+    /// Blurs the recording while the camera moves, as `motion` says.
+    #[must_use]
+    pub fn with_motion_blur(mut self, motion: &ZoomMotion) -> Self {
+        self.blur = (motion.zoom_motion_blur, motion.zoom_motion_blur_tuning);
+        self
     }
 
     /// Where the recording is.
@@ -80,25 +102,89 @@ impl SceneRenderer {
         &self.layout
     }
 
-    /// Draws the frame at `time_ms`. `frame` is the whole picture of the recording in any size; the layers follow in order.
+    /// Draws the frame of `shot`. `frame` is the whole picture of the recording in any size; the layers follow in order.
     ///
     /// # Errors
     /// Any error of the drawing engine.
     pub fn render(
         &self,
         frame: &RgbaImage,
-        time_ms: f64,
+        shot: &Shot<'_>,
         layers: &[&dyn Layer],
     ) -> Result<RgbaImage, RasterError> {
-        let (width, height) = self.layout.canvas;
-        let mut surface = Surface::new(width, height)?;
-        surface.draw_image(&self.backdrop, 0.0, 0.0, None)?;
-        self.draw_recording(&mut surface, frame)?;
+        let canvas = self.layout.canvas;
+        let mut surface = Surface::new(canvas.0, canvas.1)?;
+        let cameras = taps(&shot.camera, self.blur.0, &self.blur.1, canvas);
+        // One picture, or the average of several while the camera moves
+        if let [camera] = cameras.as_slice() {
+            self.draw_scene(&mut surface, frame, camera)?;
+        } else {
+            self.draw_average(&mut surface, frame, &cameras)?;
+        }
         // Later layers cover earlier ones
         for layer in layers {
-            layer.draw(&mut surface, &self.layout, time_ms)?;
+            surface.save();
+            // Annotations do not follow the camera
+            let placed = if layer.in_scene() {
+                look_through(&mut surface, &shot.camera, canvas)
+            } else {
+                Ok(())
+            };
+            let drawn = placed.and_then(|()| layer.draw(&mut surface, &self.layout, shot));
+            // The camera must not outlive a failure
+            surface.restore();
+            drawn?;
         }
         surface.read_rgba()
+    }
+
+    /// The average of what `cameras` see.
+    fn draw_average(
+        &self,
+        surface: &mut Surface,
+        frame: &RgbaImage,
+        cameras: &[Camera],
+    ) -> Result<(), RasterError> {
+        let (width, height) = self.layout.canvas;
+        let mut one = Surface::new(width, height)?;
+        // The picture number n goes over the average of the ones before with the share 1 / n
+        for (number, camera) in cameras.iter().enumerate() {
+            self.draw_scene(&mut one, frame, camera)?;
+            let share = Paint {
+                color: Rgba {
+                    r: 0,
+                    g: 0,
+                    b: 0,
+                    a: (255.0 / (number as f64 + 1.0)).round() as u8,
+                },
+                ..Paint::default()
+            };
+            surface.draw_image(&one.snapshot(), 0.0, 0.0, Some(&share))?;
+        }
+        Ok(())
+    }
+
+    /// The background, and over it the recording with its shadows as `camera` sees them.
+    fn draw_scene(
+        &self,
+        surface: &mut Surface,
+        frame: &RgbaImage,
+        camera: &Camera,
+    ) -> Result<(), RasterError> {
+        surface.draw_image(&self.background, 0.0, 0.0, None)?;
+        surface.save();
+        let whole = Rect::new(
+            0.0,
+            0.0,
+            f64::from(self.layout.canvas.0),
+            f64::from(self.layout.canvas.1),
+        );
+        let drawn = look_through(surface, camera, self.layout.canvas)
+            .and_then(|()| surface.draw_image_rect(&self.shadows, whole, whole, Sampling::Linear, None))
+            .and_then(|()| self.draw_recording(surface, frame));
+        // The camera must not outlive a failure
+        surface.restore();
+        drawn
     }
 
     /// The visible part of the recording inside its round corners.
@@ -110,8 +196,7 @@ impl SceneRenderer {
             self.crop.width * width,
             self.crop.height * height,
         );
-        let mut shape = Path::new();
-        shape.add_round_rect(self.layout.content, self.layout.radius, self.layout.radius);
+        let shape = shape_of(&self.layout);
         surface.save();
         let drawn = surface.clip_path(&shape, true).and_then(|()| {
             let picture = Image::from_rgba(frame)?;
@@ -156,10 +241,17 @@ fn background(look: &FrameLook, sources: &BackgroundSources, scale: f64) -> Beau
     options
 }
 
-/// The shadows under the recording. An intensity of 0.5 is the full strength of the table, 1 is twice as far and as dark.
-fn draw_shadows(
+/// The outline of the recording.
+fn shape_of(layout: &SceneLayout) -> Path {
+    let mut shape = Path::new();
+    shape.add_round_rect(layout.content, layout.radius, layout.radius);
+    shape
+}
+
+/// The shadows under `shape`. An intensity of 0.5 is the full strength of the table, 1 is twice as far and as dark.
+pub(crate) fn draw_shadows(
     surface: &mut Surface,
-    layout: &SceneLayout,
+    shape: &Path,
     intensity: f64,
     scale: f64,
 ) -> Result<(), RasterError> {
@@ -182,14 +274,13 @@ fn draw_shadows(
             image_filter: Some(ImageFilter::blur(sigma, sigma, TileMode::Decal)?),
             ..Paint::default()
         };
-        let content = layout.content;
-        let place = Rect::<ImageSpace>::new(
-            content.x,
-            content.y + shadow.offset * scale * strength,
-            content.width,
-            content.height,
-        );
-        surface.draw_round_rect(place, layout.radius, layout.radius, &paint)?;
+        surface.save();
+        let drawn = surface
+            .translate(0.0, shadow.offset * scale * strength)
+            .and_then(|()| surface.draw_path(shape, &paint));
+        // The shift must not outlive a failure
+        surface.restore();
+        drawn?;
     }
     Ok(())
 }

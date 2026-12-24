@@ -1,0 +1,8 @@
+--- broken on purpose: every shape is a circle (features/domain/studio/src/ui/webcam_preview.rs)
+--- command: cargo test -p sx-feature-studio --all-features --lib webcam_preview
+test ui::webcam_preview::tests::the_picture_is_cut_to_the_shape ... FAILED
+features/domain/studio/src/ui/webcam_preview.rs:328:13:
+assertion `left == right` failed: Squircle
+  left: ([36, 36], 0)
+ right: ([36, 36], 255)
+passed 0, failed 1

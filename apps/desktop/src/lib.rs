@@ -40,6 +40,7 @@ pub mod settings_host;
 pub mod shell_jobs;
 pub mod startup;
 pub mod studio_host;
+pub mod studio_questions;
 pub mod task_lists;
 pub mod tip_sink;
 pub mod tool_options;
@@ -328,6 +329,8 @@ pub fn run(args: &[String]) -> i32 {
         platform.clipboard = Arc::new(fakes.clipboard.clone());
         platform.launcher = Arc::new(fakes.launcher.clone());
         platform.sound = Arc::new(fakes.sound.clone());
+        // The sound of the computer is refused, as without the permission: a test must never record what the developer listens to
+        platform.system_audio = Arc::new(sx_platform::fake::FakeMediaDevices::default());
         // Global hotkeys are faked too: the real ones would grab keys of the developer's machine
         platform.hotkeys = Arc::new(fakes.hotkeys.clone());
         // Native pickers and the printer are scripted: a real dialog would block the test for ever
@@ -343,7 +346,12 @@ pub fn run(args: &[String]) -> i32 {
         e2e::register_fakes(fakes);
         // Fixed permission answers let a test show a denied row
         if let Some(json) = e2e_fakes::E2eFakes::from_env(&env).permissions {
-            platform.permissions = Arc::new(e2e::fake_permissions(&json));
+            let permissions = e2e::fake_permissions(&json);
+            // Whoever may not listen to the mouse gets no hook, as on macOS
+            if permissions.hides_clicks() {
+                platform.hooks = Arc::new(sx_platform::fake::FakeInputHooks::refused());
+            }
+            platform.permissions = Arc::new(permissions);
         }
         platform
     };
@@ -719,9 +727,19 @@ fn show(
                 editor_uploads.clone(),
             );
             video_host::install_video_windows(&mut shell, &app_log, video_host_slot.clone());
-            studio_host::install_studio_window(&mut shell, &app_log, Arc::clone(&studio), waker.as_fn());
+            studio_host::install_studio_windows(
+                &mut shell,
+                &app_log,
+                (Arc::clone(&studio), waker.as_fn()),
+                recorder.clone(),
+                &platform_for_editor,
+            );
             // A recorder note off the UI thread wakes it
             recorder.set_waker(waker.as_fn());
+            // What a Studio recording goes on without reaches the user as a toast
+            if let (Some(recorder), Some(runtime)) = (recorder.recorder(), shell.dispatcher().runtime()) {
+                recorder.subscribe(sx_feature_recording::commands::left_out_sink(runtime.sender()));
+            }
             // A picture queued off the UI thread (auto capture, scrolling capture) wakes it the same way
             editor_uploads.set_waker(waker.as_fn());
             app::install_settings_dialogs(

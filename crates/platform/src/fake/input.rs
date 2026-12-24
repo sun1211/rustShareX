@@ -211,12 +211,21 @@ impl InputSynthesizer for FakeInputSynthesizer {
 #[derive(Clone, Default)]
 pub struct FakeInputHooks {
     sink: Arc<Mutex<Option<Arc<dyn Fn(MouseEvent) + Send + Sync>>>>,
+    refused: bool,
 }
 
 impl FakeInputHooks {
     /// Not started.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Hooks the system does not permit.
+    pub fn refused() -> Self {
+        Self {
+            refused: true,
+            ..Self::default()
+        }
     }
 
     /// Delivers `event` when started; false when stopped.
@@ -235,6 +244,10 @@ impl FakeInputHooks {
 
 impl InputHooks for FakeInputHooks {
     fn start(&self, sink: MouseSink) -> PlatformResult<()> {
+        // As macOS without the permission
+        if self.refused {
+            return Err(PlatformError::Permission("input-monitoring".into()));
+        }
         *lock(&self.sink) = Some(Arc::from(sink));
         Ok(())
     }

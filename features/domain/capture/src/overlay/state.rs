@@ -2,6 +2,7 @@
 //! of the virtual screen. Original: `RegionCaptureWindow` pointer and key handlers. Ported from: `$TS` `region-overlay/state.ts`.
 
 use super::options::RegionCaptureOptions;
+use crate::ports::SelectMode;
 use sx_geometry::{Physical, Rect};
 
 /// A rectangle in virtual physical pixels.
@@ -49,6 +50,8 @@ pub struct WindowHit {
 /// What one overlay knows about its surroundings.
 #[derive(Clone, Debug)]
 pub struct OverlayContext {
+    /// What the user picks.
+    pub mode: SelectMode,
     /// The options.
     pub options: RegionCaptureOptions,
     /// This overlay's display.
@@ -630,6 +633,17 @@ fn reduce_down(state: &OverlayState, button: Button, raw: Pt, ctx: &OverlayConte
             selection_window_id: Some(hover.id.clone()),
             ..pressed
         }),
+        // The Studio: a click beside every window means the display; a drag of 4 px starts an area, as on a window
+        (PressAction::AdoptHover, None) | (PressAction::Create, _)
+            if ctx.mode == SelectMode::StudioSource =>
+        {
+            step(OverlayState {
+                mode: Mode::PendingHover,
+                selection: Some(ctx.display_bounds),
+                selection_window_id: None,
+                ..pressed
+            })
+        }
         (PressAction::AdoptHover, None) | (PressAction::Create, _) => step(OverlayState {
             mode: Mode::Creating,
             selection: Some(Rect::new(point.x, point.y, 0.0, 0.0)),
@@ -640,7 +654,9 @@ fn reduce_down(state: &OverlayState, button: Button, raw: Pt, ctx: &OverlayConte
 }
 
 fn reduce_up(state: &OverlayState, button: Button, raw: Pt, ctx: &OverlayContext) -> Step {
-    use sx_capture_math::region_actions::{ReleaseNext, ReleaseSelection, ReleaseState, decide_release};
+    use sx_capture_math::region_actions::{
+        ReleaseNext, ReleaseSelection, ReleaseState, decide_release, grow_to_minimum_area,
+    };
     // Only the left button ends a drag
     if button != Button::Left {
         return step(state.clone());
@@ -653,6 +669,16 @@ fn reduce_up(state: &OverlayState, button: Button, raw: Pt, ctx: &OverlayContext
         node: None,
         ..state.clone()
     };
+    // The Studio adjusts a drawn area until it is confirmed
+    if ctx.mode == SelectMode::StudioSource && state.mode != Mode::PendingHover {
+        return step(OverlayState {
+            mode: Mode::Idle,
+            selection: state
+                .selection
+                .map(|area| grow_to_minimum_area(area, ctx.display_bounds)),
+            ..released
+        });
+    }
     // Moving or resizing ends in adjust mode
     if matches!(state.mode, Mode::Moving | Mode::Resizing) {
         return step(OverlayState {
@@ -666,8 +692,8 @@ fn reduce_up(state: &OverlayState, button: Button, raw: Pt, ctx: &OverlayContext
             mode: Mode::Idle,
             ..released
         };
-        // A click on a hovered window captures it at once only with quick capture
-        return if ctx.options.quick_capture {
+        // A click on a hovered window captures it at once only with quick capture; the Studio always takes it
+        return if ctx.options.quick_capture || ctx.mode == SelectMode::StudioSource {
             complete(next, sel, state.selection_window_id.clone())
         } else {
             step(next)

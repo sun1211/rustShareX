@@ -1,7 +1,8 @@
 //! Play, the position and the seek bar under the preview.
 
+use super::menus::{AddTarget, render_add};
 use super::{Look, StudioCmd};
-use egui::{Key, RichText, Ui};
+use egui::{RichText, Ui};
 use serde_json::json;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::SPACE_10;
@@ -29,13 +30,6 @@ pub fn format_time(ms: u64) -> String {
     format!("{}:{:02}.{}", tenths / 600, tenths / 10 % 60, tenths % 10)
 }
 
-/// The command of the keys of this frame: Space plays or pauses, except while a text field has the keyboard.
-pub fn get_key_command(ui: &Ui) -> Option<StudioCmd> {
-    let typing = ui.ctx().egui_wants_keyboard_input();
-    let pressed = !typing && ui.input(|input| input.key_pressed(Key::Space));
-    pressed.then(|| StudioCmd::new("studio.play", json!({})))
-}
-
 /// The glyph and the text of the Play button.
 fn get_play(playing: bool) -> (Icon, &'static str) {
     // The button shows what a click does
@@ -46,11 +40,36 @@ fn get_play(playing: bool) -> (Icon, &'static str) {
     }
 }
 
-/// Draws the row and returns what the user asked for.
-pub fn render_transport(ui: &mut Ui, look: &Look<'_>, head: Playhead) -> Option<StudioCmd> {
+/// Cuts the clip under the playhead in two.
+fn render_split(ui: &mut Ui, look: &Look<'_>, at: i64) -> Option<StudioCmd> {
+    let spec = IconButtonSpec {
+        id: "s-stu-split",
+        icon: Icon::Scissors,
+        label: &look.i18n.tr("studio-split"),
+        shortcut: None,
+        variant: ButtonVariant::Ghost,
+        active: false,
+        enabled: true,
+    };
+    icon_button(ui, look.theme, &spec)
+        .clicked()
+        .then(|| StudioCmd::new("studio.edit", json!({ "op": "splitClip", "at": at })))
+}
+
+/// Draws the row and returns what the user asked for; `add` is where the Add menu and Split work.
+pub fn render_transport(
+    ui: &mut Ui,
+    look: &Look<'_>,
+    head: Playhead,
+    add: Option<&AddTarget<'_>>,
+) -> Option<StudioCmd> {
     let mut asked = None;
     ui.horizontal_centered(|ui| {
         ui.spacing_mut().item_spacing.x = SPACE_10;
+        // An open recording always has a timeline
+        if let Some(target) = add {
+            asked = render_add(ui, look, target).or(render_split(ui, look, target.at));
+        }
         let (icon, key) = get_play(head.playing);
         let spec = IconButtonSpec {
             id: "s-stu-play",

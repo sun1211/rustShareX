@@ -1,0 +1,8 @@
+--- broken on purpose: WebVTT with commas in the times (libs/studio-model/src/caption_files.rs)
+--- command: cargo test -p sx-studio-model --test timeline
+test captions_become_subtitle_files ... FAILED
+libs/studio-model/tests/timeline.rs:727:5:
+assertion `left == right` failed
+  left: "WEBVTT\n\n00:00:01,000 --> 00:00:02,500\nHello\nworld\n\n01:02:03,004 --> 01:02:04,000\nTom &amp; &lt;Jerry&gt;\n"
+ right: "WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nHello\nworld\n\n01:02:03.004 --> 01:02:04.000\nTom &amp; &lt;Jerry&gt;\n"
+passed 26, failed 1

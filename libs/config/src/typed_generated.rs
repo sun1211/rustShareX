@@ -10,7 +10,7 @@ use sx_sharex_json::{KnownOrRaw, NamedEnum, Value};
 
 /// The plain enums of the settings (`[Flags]` enums stay names in a `String`).
 pub mod enums {
-    use super::{NamedEnum};
+    use super::NamedEnum;
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum AIProvider {
@@ -45,10 +45,8 @@ pub mod enums {
     }
 
     impl NamedEnum for AccountType {
-        const MEMBERS: &'static [(&'static str, i64, Self)] = &[
-            ("Anonymous", 0, Self::Anonymous),
-            ("User", 1, Self::User),
-        ];
+        const MEMBERS: &'static [(&'static str, i64, Self)] =
+            &[("Anonymous", 0, Self::Anonymous), ("User", 1, Self::User)];
 
         fn name(self) -> &'static str {
             match self {
@@ -299,10 +297,8 @@ pub mod enums {
     }
 
     impl NamedEnum for CameraOverlayShape {
-        const MEMBERS: &'static [(&'static str, i64, Self)] = &[
-            ("Rectangle", 0, Self::Rectangle),
-            ("Circle", 1, Self::Circle),
-        ];
+        const MEMBERS: &'static [(&'static str, i64, Self)] =
+            &[("Rectangle", 0, Self::Rectangle), ("Circle", 1, Self::Circle)];
 
         fn name(self) -> &'static str {
             match self {
@@ -972,10 +968,8 @@ pub mod enums {
     }
 
     impl NamedEnum for FTPSEncryption {
-        const MEMBERS: &'static [(&'static str, i64, Self)] = &[
-            ("Explicit", 0, Self::Explicit),
-            ("Implicit", 1, Self::Implicit),
-        ];
+        const MEMBERS: &'static [(&'static str, i64, Self)] =
+            &[("Explicit", 0, Self::Explicit), ("Implicit", 1, Self::Implicit)];
 
         fn name(self) -> &'static str {
             match self {
@@ -1240,7 +1234,11 @@ pub mod enums {
             ("FileUpload", 1, Self::FileUpload),
             ("FolderUpload", 2, Self::FolderUpload),
             ("ClipboardUpload", 3, Self::ClipboardUpload),
-            ("ClipboardUploadWithContentViewer", 4, Self::ClipboardUploadWithContentViewer),
+            (
+                "ClipboardUploadWithContentViewer",
+                4,
+                Self::ClipboardUploadWithContentViewer,
+            ),
             ("UploadText", 5, Self::UploadText),
             ("UploadURL", 6, Self::UploadURL),
             ("DragDropUpload", 7, Self::DragDropUpload),
@@ -1262,8 +1260,16 @@ pub mod enums {
             ("ScreenRecorderCustomRegion", 23, Self::ScreenRecorderCustomRegion),
             ("StartScreenRecorder", 24, Self::StartScreenRecorder),
             ("ScreenRecorderGIF", 25, Self::ScreenRecorderGIF),
-            ("ScreenRecorderGIFActiveWindow", 26, Self::ScreenRecorderGIFActiveWindow),
-            ("ScreenRecorderGIFCustomRegion", 27, Self::ScreenRecorderGIFCustomRegion),
+            (
+                "ScreenRecorderGIFActiveWindow",
+                26,
+                Self::ScreenRecorderGIFActiveWindow,
+            ),
+            (
+                "ScreenRecorderGIFCustomRegion",
+                27,
+                Self::ScreenRecorderGIFCustomRegion,
+            ),
             ("StartScreenRecorderGIF", 28, Self::StartScreenRecorderGIF),
             ("StopScreenRecording", 29, Self::StopScreenRecording),
             ("PauseScreenRecording", 30, Self::PauseScreenRecording),
@@ -1684,10 +1690,8 @@ pub mod enums {
     }
 
     impl NamedEnum for MouseHighlightMode {
-        const MEMBERS: &'static [(&'static str, i64, Self)] = &[
-            ("Circle", 0, Self::Circle),
-            ("Ripple", 1, Self::Ripple),
-        ];
+        const MEMBERS: &'static [(&'static str, i64, Self)] =
+            &[("Circle", 0, Self::Circle), ("Ripple", 1, Self::Ripple)];
 
         fn name(self) -> &'static str {
             match self {
@@ -1704,10 +1708,8 @@ pub mod enums {
     }
 
     impl NamedEnum for OAuthInfoSignatureMethod {
-        const MEMBERS: &'static [(&'static str, i64, Self)] = &[
-            ("HMAC_SHA1", 0, Self::HMAC_SHA1),
-            ("RSA_SHA1", 1, Self::RSA_SHA1),
-        ];
+        const MEMBERS: &'static [(&'static str, i64, Self)] =
+            &[("HMAC_SHA1", 0, Self::HMAC_SHA1), ("RSA_SHA1", 1, Self::RSA_SHA1)];
 
         fn name(self) -> &'static str {
             match self {
@@ -2185,10 +2187,8 @@ pub mod enums {
     }
 
     impl NamedEnum for ThumbnailTitleLocation {
-        const MEMBERS: &'static [(&'static str, i64, Self)] = &[
-            ("Top", 0, Self::Top),
-            ("Bottom", 1, Self::Bottom),
-        ];
+        const MEMBERS: &'static [(&'static str, i64, Self)] =
+            &[("Top", 0, Self::Top), ("Bottom", 1, Self::Bottom)];
 
         fn name(self) -> &'static str {
             match self {
@@ -2437,16 +2437,23 @@ pub mod enums {
             }
         }
     }
-
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ApplicationConfig {
-    #[serde(rename = "ApplicationVersion", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "ApplicationVersion",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub application_version: Slot<String>,
     #[serde(rename = "DefaultTaskSettings")]
     pub default_task_settings: TaskSettings,
-    #[serde(rename = "FirstTimeRunDate", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "FirstTimeRunDate",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub first_time_run_date: Slot<String>,
     #[serde(rename = "ShowStartScreen", default)]
     pub show_start_screen: bool,
@@ -2472,7 +2479,11 @@ pub struct ApplicationConfig {
     pub use_white_share_x_icon: bool,
     #[serde(rename = "RememberMainFormPosition", default)]
     pub remember_main_form_position: bool,
-    #[serde(rename = "MainFormPosition", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "MainFormPosition",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub main_form_position: Slot<Value>,
     #[serde(rename = "RememberMainFormSize", default)]
     pub remember_main_form_size: bool,
@@ -2592,11 +2603,23 @@ pub struct ApplicationConfig {
     pub show_large_file_size_warning: i64,
     #[serde(rename = "UseMachineSpecificUploadersConfig", default)]
     pub use_machine_specific_uploaders_config: bool,
-    #[serde(rename = "CustomUploadersConfigPath", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "CustomUploadersConfigPath",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub custom_uploaders_config_path: Slot<String>,
-    #[serde(rename = "CustomHotkeysConfigPath", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "CustomHotkeysConfigPath",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub custom_hotkeys_config_path: Slot<String>,
-    #[serde(rename = "CustomScreenshotsPath2", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "CustomScreenshotsPath2",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub custom_screenshots_path2: Slot<String>,
     #[serde(rename = "DropSize", default)]
     pub drop_size: i64,
@@ -2608,7 +2631,11 @@ pub struct ApplicationConfig {
     pub drop_opacity: i64,
     #[serde(rename = "DropHoverOpacity", default)]
     pub drop_hover_opacity: i64,
-    #[serde(rename = "AutoCaptureRegion", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "AutoCaptureRegion",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub auto_capture_region: Slot<Value>,
     #[serde(rename = "AutoCaptureRepeatTime", default)]
     pub auto_capture_repeat_time: f64,
@@ -2616,14 +2643,42 @@ pub struct ApplicationConfig {
     pub auto_capture_minimize_to_tray: bool,
     #[serde(rename = "AutoCaptureWaitUpload", default)]
     pub auto_capture_wait_upload: bool,
-    #[serde(rename = "ScreenRecordRegion", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "ScreenRecordRegion",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub screen_record_region: Slot<Value>,
     #[serde(rename = "ActionsToolbarList", default)]
     pub actions_toolbar_list: Vec<KnownOrRaw<enums::HotkeyType>>,
     #[serde(rename = "ActionsToolbarRunAtStartup", default)]
     pub actions_toolbar_run_at_startup: bool,
-    #[serde(rename = "ActionsToolbarPosition", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "ActionsToolbarPosition",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub actions_toolbar_position: Slot<Value>,
+    #[serde(
+        rename = "StudioHudPosition",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
+    pub studio_hud_position: Slot<Value>,
+    #[serde(rename = "StudioWebcamPreview", default)]
+    pub studio_webcam_preview: bool,
+    #[serde(rename = "StudioWebcamPreviewShape", default)]
+    pub studio_webcam_preview_shape: String,
+    #[serde(rename = "StudioWebcamPreviewDocked", default)]
+    pub studio_webcam_preview_docked: bool,
+    #[serde(
+        rename = "StudioWebcamPreviewPosition",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
+    pub studio_webcam_preview_position: Slot<Value>,
+    #[serde(rename = "StudioAutoZoom", default)]
+    pub studio_auto_zoom: bool,
     #[serde(rename = "ActionsToolbarLockPosition", default)]
     pub actions_toolbar_lock_position: bool,
     #[serde(rename = "ActionsToolbarStayTopMost", default)]
@@ -2698,7 +2753,11 @@ pub struct TaskSettings {
     pub upload_settings: Slot<Box<TaskSettingsUpload>>,
     #[serde(rename = "UseDefaultActions", default)]
     pub use_default_actions: bool,
-    #[serde(rename = "ExternalPrograms", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "ExternalPrograms",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub external_programs: Slot<Vec<ExternalProgram>>,
     #[serde(rename = "UseDefaultToolsSettings", default)]
     pub use_default_tools_settings: bool,
@@ -2706,7 +2765,11 @@ pub struct TaskSettings {
     pub tools_settings: Slot<Box<TaskSettingsTools>>,
     #[serde(rename = "UseDefaultAdvancedSettings", default)]
     pub use_default_advanced_settings: bool,
-    #[serde(rename = "AdvancedSettings", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "AdvancedSettings",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub advanced_settings: Slot<Box<TaskSettingsAdvanced>>,
     #[serde(rename = "WatchFolderEnabled", default)]
     pub watch_folder_enabled: bool,
@@ -2808,7 +2871,11 @@ pub struct TaskSettingsImage {
     pub image_png_filter: Slot<Value>,
     #[serde(rename = "ImageJPEGQuality", default)]
     pub image_jpeg_quality: i64,
-    #[serde(rename = "ImageJPEGSubsampling", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "ImageJPEGSubsampling",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub image_jpeg_subsampling: Slot<Value>,
     #[serde(rename = "ImageGIFQuality")]
     pub image_gif_quality: KnownOrRaw<enums::GIFQuality>,
@@ -2880,7 +2947,11 @@ pub struct TaskSettingsCapture {
     pub capture_auto_hide_desktop_icons: bool,
     #[serde(rename = "HDRScreenshotColorCorrection", default)]
     pub hdr_screenshot_color_correction: bool,
-    #[serde(rename = "CaptureCustomRegion", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "CaptureCustomRegion",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub capture_custom_region: Slot<Value>,
     #[serde(rename = "CaptureCustomWindow", default)]
     pub capture_custom_window: String,
@@ -3436,7 +3507,11 @@ impl Config for ImageCombinerOptions {
 pub struct VideoConverterOptions {
     #[serde(rename = "InputFilePath", default, skip_serializing_if = "Slot::is_missing")]
     pub input_file_path: Slot<String>,
-    #[serde(rename = "OutputFolderPath", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "OutputFolderPath",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub output_folder_path: Slot<String>,
     #[serde(rename = "OutputFileName", default, skip_serializing_if = "Slot::is_missing")]
     pub output_file_name: Slot<String>,
@@ -3500,7 +3575,11 @@ pub struct VideoThumbnailOptions {
     pub draw_shadow: bool,
     #[serde(rename = "DrawBorder", default)]
     pub draw_border: bool,
-    #[serde(rename = "DefaultOutputDirectory", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "DefaultOutputDirectory",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub default_output_directory: Slot<String>,
     #[serde(rename = "LastVideoPath", default, skip_serializing_if = "Slot::is_missing")]
     pub last_video_path: Slot<String>,
@@ -3548,7 +3627,11 @@ pub struct AIOptions {
     pub gemini_api_key: Slot<String>,
     #[serde(rename = "GeminiModel", default)]
     pub gemini_model: String,
-    #[serde(rename = "OpenRouterAPIKey", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "OpenRouterAPIKey",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub open_router_api_key: Slot<String>,
     #[serde(rename = "OpenRouterModel", default)]
     pub open_router_model: String,
@@ -4044,7 +4127,11 @@ impl Config for ProxyInfo {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HotkeysConfig {
-    #[serde(rename = "ApplicationVersion", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "ApplicationVersion",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub application_version: Slot<String>,
     #[serde(rename = "Hotkeys", default)]
     pub hotkeys: Vec<HotkeySettings>,
@@ -4086,7 +4173,11 @@ impl Config for HotkeyInfo {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct UploadersConfig {
-    #[serde(rename = "ApplicationVersion", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "ApplicationVersion",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub application_version: Slot<String>,
     #[serde(rename = "ImgurAccountType")]
     pub imgur_account_type: KnownOrRaw<enums::AccountType>,
@@ -4100,7 +4191,11 @@ pub struct UploadersConfig {
     pub imgur_o_auth2_info: Slot<Box<OAuth2Info>>,
     #[serde(rename = "ImgurUploadSelectedAlbum", default)]
     pub imgur_upload_selected_album: bool,
-    #[serde(rename = "ImgurSelectedAlbum", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "ImgurSelectedAlbum",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub imgur_selected_album: Slot<Box<ImgurAlbumData>>,
     #[serde(rename = "ImgurAlbumList", default, skip_serializing_if = "Slot::is_missing")]
     pub imgur_album_list: Slot<Vec<ImgurAlbumData>>,
@@ -4110,9 +4205,17 @@ pub struct UploadersConfig {
     pub flickr_o_auth_info: Slot<Box<OAuthInfo>>,
     #[serde(rename = "FlickrSettings")]
     pub flickr_settings: FlickrSettings,
-    #[serde(rename = "PhotobucketOAuthInfo", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "PhotobucketOAuthInfo",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub photobucket_o_auth_info: Slot<Box<OAuthInfo>>,
-    #[serde(rename = "PhotobucketAccountInfo", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "PhotobucketAccountInfo",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub photobucket_account_info: Slot<Box<PhotobucketAccountInfo>>,
     #[serde(rename = "CheveretoUploader")]
     pub chevereto_uploader: CheveretoUploader,
@@ -4152,7 +4255,11 @@ pub struct UploadersConfig {
     pub pastie_is_public: bool,
     #[serde(rename = "PrivateBinSettings")]
     pub private_bin_settings: PrivateBinSettings,
-    #[serde(rename = "DropboxOAuth2Info", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "DropboxOAuth2Info",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub dropbox_o_auth2_info: Slot<Box<OAuth2Info>>,
     #[serde(rename = "DropboxUploadPath", default)]
     pub dropbox_upload_path: String,
@@ -4168,7 +4275,11 @@ pub struct UploadersConfig {
     pub ftp_selected_text: i64,
     #[serde(rename = "FTPSelectedFile", default)]
     pub ftp_selected_file: i64,
-    #[serde(rename = "OneDriveV2OAuth2Info", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "OneDriveV2OAuth2Info",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub one_drive_v2_o_auth2_info: Slot<Box<OAuth2Info>>,
     #[serde(rename = "OneDriveV2SelectedFolder")]
     pub one_drive_v2_selected_folder: OneDriveFileInfo,
@@ -4176,9 +4287,17 @@ pub struct UploadersConfig {
     pub one_drive_auto_create_shareable_link: bool,
     #[serde(rename = "OneDriveUseDirectLink", default)]
     pub one_drive_use_direct_link: bool,
-    #[serde(rename = "GoogleDriveOAuth2Info", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "GoogleDriveOAuth2Info",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub google_drive_o_auth2_info: Slot<Box<OAuth2Info>>,
-    #[serde(rename = "GoogleDriveUserInfo", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "GoogleDriveUserInfo",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub google_drive_user_info: Slot<Box<OAuthUserInfo>>,
     #[serde(rename = "GoogleDriveIsPublic", default)]
     pub google_drive_is_public: bool,
@@ -4352,7 +4471,11 @@ pub struct UploadersConfig {
     pub b2_custom_url: String,
     #[serde(rename = "PlikSettings")]
     pub plik_settings: PlikSettings,
-    #[serde(rename = "YouTubeOAuth2Info", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "YouTubeOAuth2Info",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub you_tube_o_auth2_info: Slot<Box<OAuth2Info>>,
     #[serde(rename = "YouTubeUserInfo", default, skip_serializing_if = "Slot::is_missing")]
     pub you_tube_user_info: Slot<Box<OAuthUserInfo>>,
@@ -4362,9 +4485,17 @@ pub struct UploadersConfig {
     pub you_tube_use_shortened_link: bool,
     #[serde(rename = "YouTubeShowDialog", default)]
     pub you_tube_show_dialog: bool,
-    #[serde(rename = "GoogleCloudStorageOAuth2Info", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "GoogleCloudStorageOAuth2Info",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub google_cloud_storage_o_auth2_info: Slot<Box<OAuth2Info>>,
-    #[serde(rename = "GoogleCloudStorageUserInfo", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "GoogleCloudStorageUserInfo",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub google_cloud_storage_user_info: Slot<Box<OAuthUserInfo>>,
     #[serde(rename = "GoogleCloudStorageBucket", default)]
     pub google_cloud_storage_bucket: String,
@@ -4628,7 +4759,11 @@ pub struct OAuthInfo {
     pub consumer_key: Slot<String>,
     #[serde(rename = "ConsumerSecret", default, skip_serializing_if = "Slot::is_missing")]
     pub consumer_secret: Slot<String>,
-    #[serde(rename = "ConsumerPrivateKey", default, skip_serializing_if = "Slot::is_missing")]
+    #[serde(
+        rename = "ConsumerPrivateKey",
+        default,
+        skip_serializing_if = "Slot::is_missing"
+    )]
     pub consumer_private_key: Slot<String>,
     #[serde(rename = "SignatureMethod")]
     pub signature_method: KnownOrRaw<enums::OAuthInfoSignatureMethod>,

@@ -582,6 +582,14 @@ impl FakePermissions {
         lock(&self.unreadable).insert(kind);
     }
 
+    /// Neither of the permissions that let an app listen to the mouse is granted.
+    pub fn hides_clicks(&self) -> bool {
+        let status = lock(&self.status);
+        [PermissionKind::Accessibility, PermissionKind::InputMonitoring]
+            .iter()
+            .all(|kind| status.get(kind) != Some(&PermissionStatus::Granted))
+    }
+
     /// Sets what the user answers when asked.
     pub fn answer_request(&self, kind: PermissionKind, status: PermissionStatus) {
         lock(&self.on_request).insert(kind, status);

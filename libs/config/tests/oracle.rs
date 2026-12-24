@@ -169,6 +169,12 @@ fn damaged_text_reads_and_writes_like_ts() {
             .collect();
         let written = encode_text(&decoded.value).unwrap();
         let mut tree: J = serde_json::from_str(&written).unwrap();
+        // Only the application settings have keys that `$TS` does not know
+        if cls == "ApplicationConfig" {
+            tree.as_object_mut()
+                .unwrap()
+                .retain(|key, _| !STUDIO_KEYS.contains(&key.as_str()));
+        }
         apply_known_defaults(&mut tree, &preset);
         let want: J = serde_json::from_str(row["output"].as_str().unwrap()).unwrap();
         // Collect the first divergences with enough context to fix them
@@ -254,6 +260,30 @@ fn view(task: &J) -> J {
     ])
 }
 
+/// The keys of the Studio (deviation X19), which `$TS` does not have. Every other difference still fails.
+const STUDIO_KEYS: [&str; 6] = [
+    "StudioHudPosition",
+    "StudioWebcamPreview",
+    "StudioWebcamPreviewShape",
+    "StudioWebcamPreviewDocked",
+    "StudioWebcamPreviewPosition",
+    "StudioAutoZoom",
+];
+
+/// A written file without the lines of [`STUDIO_KEYS`]; the two places are written only once the user moved a window.
+fn without_studio(text: &str) -> String {
+    // One line per key
+    let is_studio = |line: &str| {
+        STUDIO_KEYS
+            .iter()
+            .any(|key| line.trim_start().starts_with(&format!("\"{key}\":")))
+    };
+    let (studio, others): (Vec<&str>, Vec<&str>) =
+        text.split_inclusive('\n').partition(|line| is_studio(line));
+    assert_eq!(studio.len(), STUDIO_KEYS.len() - 2, "{studio:?}");
+    others.concat()
+}
+
 /// The hex SHA-256 of a text.
 fn sha(text: &str) -> String {
     Sha256::digest(text.as_bytes())
@@ -282,6 +312,7 @@ fn application_migrations_match_ts() {
             .value;
         migrate_application_config(&mut decoded, &context(row));
         let written = encode_text(&decoded).unwrap();
+        let written = without_studio(&written);
         // The recorded view of the migrated text
         let tree: J = serde_json::from_str(&written).unwrap();
         let got = json!([

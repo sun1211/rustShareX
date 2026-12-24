@@ -49,10 +49,13 @@ fn check_name(name: &str) -> Result<(), CommandError> {
     }
 }
 
-/// Params of `recovery.scan`: none.
+/// Params of `recovery.scan`.
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct ScanParams {}
+pub struct ScanParams {
+    /// Look for unfinished Studio recordings too. Only right at the start, when none can be under way.
+    pub sessions: bool,
+}
 
 /// Answer of `recovery.scan`.
 #[derive(Serialize)]
@@ -73,7 +76,7 @@ impl Command for Scan {
         CommandMeta::new("cmd.recovery.scan")
     }
 
-    fn run(ctx: &mut Ctx, _p: ScanParams) -> Result<ScanStarted, CommandError> {
+    fn run(ctx: &mut Ctx, p: ScanParams) -> Result<ScanStarted, CommandError> {
         let (deps, folder) = enabled(ctx)?;
         // A new generation makes every older answer stale.
         let generation = ctx.write::<RecoveryState, _>(|s| {
@@ -88,10 +91,15 @@ impl Command for Scan {
             name: "recovery.scan",
             run: Box::new(move |_env| {
                 // A failed listing is reported for this generation, never a panic.
-                match jobs::scan(deps.fs.as_ref(), &folder) {
+                let mut request = match jobs::scan(deps.fs.as_ref(), &folder) {
                     Ok(files) => scanned(generation, &files, false),
                     Err(_) => scanned(generation, &[], true),
+                };
+                // The recordings are in a folder of their own
+                if p.sessions {
+                    request.params["sessions"] = json!(jobs::unfinished(deps.fs.as_ref(), &deps.recordings));
                 }
+                request
             }),
             // A panicking job still ends the scan.
             failure: scanned(generation, &[], true),
@@ -117,6 +125,9 @@ pub struct ScannedParams {
     pub files: Vec<RecoveryFile>,
     /// The folder could not be read.
     pub failed: bool,
+    /// The unfinished Studio recordings; absent when they were not looked for.
+    #[serde(default)]
+    pub sessions: Option<Vec<String>>,
 }
 
 /// Stores the files a scan found.
@@ -138,6 +149,10 @@ impl Command for Scanned {
                 return;
             }
             s.scanning = false;
+            // A scan of the folder alone says nothing about the recordings
+            if let Some(sessions) = p.sessions {
+                s.sessions = sessions;
+            }
             // A failed listing keeps the old list and shows a key; a good one replaces it.
             if p.failed {
                 s.last_error = Some(STORAGE_ERROR.to_owned());
@@ -242,6 +257,116 @@ impl Command for Discard {
         check_name(&p.name)?;
         // An explicit user choice: the file goes without looking for another copy.
         remove_job(ctx, p.name, |deps, path| jobs::remove(deps.fs.as_ref(), path))
+    }
+}
+
+/// Params naming one unfinished Studio recording.
+#[derive(Deserialize, Serialize)]
+pub struct SessionParams {
+    /// Its session file.
+    pub path: String,
+}
+
+/// Takes a recording from the list, or refuses one that was never offered.
+fn take_session(ctx: &mut Ctx, path: &str) -> Result<(), CommandError> {
+    let listed = ctx.write::<RecoveryState, _>(|s| {
+        let before = s.sessions.len();
+        s.sessions.retain(|session| session != path);
+        before != s.sessions.len()
+    })?;
+    // Only what the user was offered can be opened or thrown away
+    if listed {
+        Ok(())
+    } else {
+        Err(CommandError::InvalidParams("not a listed recording".to_owned()))
+    }
+}
+
+/// Finishes the files of an unfinished recording and opens it in the Studio.
+pub struct OpenSession;
+
+impl Command for OpenSession {
+    const ID: &'static str = "recovery.open_session";
+    type Params = SessionParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recovery.open_session")
+    }
+
+    fn run(ctx: &mut Ctx, p: SessionParams) -> Result<(), CommandError> {
+        take_session(ctx, &p.path)?;
+        // The recorder knows how its files belong together
+        ctx.enqueue(CommandRequest {
+            id: "recording.recover".into(),
+            params: json!({ "path": p.path }),
+        });
+        Ok(())
+    }
+}
+
+/// Moves the files of an unfinished recording to the trash.
+pub struct DiscardSession;
+
+impl Command for DiscardSession {
+    const ID: &'static str = "recovery.discard_session";
+    type Params = SessionParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.recovery.discard_session")
+    }
+
+    fn run(ctx: &mut Ctx, p: SessionParams) -> Result<(), CommandError> {
+        take_session(ctx, &p.path)?;
+        let deps = Arc::clone(&ctx.read::<RecoveryEnv>()?.0);
+        // The answer says when the trash refused the files
+        ctx.request_job(JobSpec {
+            pool: Pool::Io,
+            key: None,
+            group: None,
+            name: "recovery.discard_session",
+            run: Box::new(move |_env| {
+                let moved = jobs::trash_session(deps.fs.as_ref(), std::path::Path::new(&p.path));
+                session_discarded(moved.is_err())
+            }),
+            failure: session_discarded(true),
+        });
+        Ok(())
+    }
+}
+
+/// The completion request of a discarded recording.
+fn session_discarded(failed: bool) -> CommandRequest {
+    CommandRequest {
+        id: "recovery.session_discarded".into(),
+        params: json!({ "failed": failed }),
+    }
+}
+
+/// The answer of the job that discards a recording.
+#[derive(Deserialize, Serialize)]
+pub struct SessionDiscardedParams {
+    /// A file could not be moved; the session is found again at the next start.
+    pub failed: bool,
+}
+
+/// Records how the discarding ended.
+pub struct SessionDiscarded;
+
+impl Command for SessionDiscarded {
+    const ID: &'static str = "recovery.session_discarded";
+    type Params = SessionDiscardedParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        meta_job("cmd.recovery.session_discarded")
+    }
+
+    fn run(ctx: &mut Ctx, p: SessionDiscardedParams) -> Result<(), CommandError> {
+        ctx.write::<RecoveryState, _>(|s| {
+            s.last_error = p.failed.then(|| STORAGE_ERROR.to_owned());
+        })
     }
 }
 
@@ -421,6 +546,10 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<Discard>()?;
     ins.command::<Cleanup>()?;
     ins.command::<Removed>()?;
+    // The unfinished recordings of the Studio
+    ins.command::<OpenSession>()?;
+    ins.command::<DiscardSession>()?;
+    ins.command::<SessionDiscarded>()?;
     // The crash handling of the windows and the log.
     ins.command::<RendererGone>()?;
     ins.command::<ReportFailure>()?;

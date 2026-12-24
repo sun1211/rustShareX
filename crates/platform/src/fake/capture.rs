@@ -16,6 +16,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use sx_contracts::cancel::Cancel;
+use sx_contracts::cursor::CursorShape;
 use sx_contracts::image::RgbaImage;
 use sx_geometry::{Physical, Point, Rect};
 
@@ -465,6 +466,7 @@ impl WindowController for ScriptedWindowInspector {
 #[derive(Clone, Default)]
 pub struct FakeCursorAndWallpaper {
     cursor: Arc<Mutex<Option<CursorSnapshot>>>,
+    shape: Arc<Mutex<Option<CursorShape>>>,
     wallpaper: Arc<Mutex<Option<DesktopWallpaper>>>,
 }
 
@@ -479,6 +481,11 @@ impl FakeCursorAndWallpaper {
         *lock(&self.cursor) = cursor;
     }
 
+    /// Sets the kind of the cursor.
+    pub fn set_shape(&self, shape: Option<CursorShape>) {
+        *lock(&self.shape) = shape;
+    }
+
     /// Sets the wallpaper.
     pub fn set_wallpaper(&self, wallpaper: Option<DesktopWallpaper>) {
         *lock(&self.wallpaper) = wallpaper;
@@ -488,6 +495,10 @@ impl FakeCursorAndWallpaper {
 impl CursorSource for FakeCursorAndWallpaper {
     fn snapshot(&self) -> PlatformResult<Option<CursorSnapshot>> {
         Ok(lock(&self.cursor).clone())
+    }
+
+    fn shape(&self) -> Option<CursorShape> {
+        *lock(&self.shape)
     }
 }
 

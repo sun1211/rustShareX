@@ -1,0 +1,8 @@
+--- broken on purpose: the pause counts from the last press instead of the last accepted one (features/domain/recording/src/telemetry.rs)
+--- command: cargo test -p sx-feature-recording --test telemetry
+test zoom_marks_keep_500_ms_between_them ... FAILED
+features/domain/recording/tests/telemetry.rs:327:5:
+assertion `left == right` failed
+  left: [(0.0, 0.25, 0.5)]
+ right: [(0.0, 0.25, 0.5), (600.0, 0.25, 0.5)]
+passed 10, failed 1

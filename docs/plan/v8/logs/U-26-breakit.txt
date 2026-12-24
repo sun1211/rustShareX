@@ -1,0 +1,8 @@
+--- broken on purpose: the crop does not count for the focus (libs/studio-motion/src/follow.rs)
+--- command: cargo test -p sx-studio-motion --test camera
+test a_focus_goes_through_the_crop ... FAILED
+libs/studio-motion/tests/camera.rs:224:5:
+assertion `left == right` failed
+  left: ZoomFocus { cx: 0.5, cy: 0.375 }
+ right: ZoomFocus { cx: 0.5, cy: 0.25 }
+passed 8, failed 1

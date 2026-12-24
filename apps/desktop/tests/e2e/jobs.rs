@@ -71,7 +71,7 @@ fn every_capture_upload_recording_and_tool_job_passes_the_capability_check_of_th
     .unwrap();
 }
 
-/// Covers: [FS-04-01] Rust-only: every one of the 81 jobs has a handler in the running app and none waits for a later card
+/// Covers: [FS-04-01] Rust-only: every one of the 82 jobs has a handler in the running app and none waits for a later card
 #[test]
 fn jobs_status_reports_every_job_handled_and_none_pending() {
     run_test(&APP, &options(), "jobs", "status", |s| {
@@ -80,8 +80,8 @@ fn jobs_status_reports_every_job_handled_and_none_pending() {
         assert_eq!(status["notYetPorted"], json!([]), "{status}");
         // 2. No job is a wiring gap either
         assert_eq!(status["unhandled"], json!([]), "{status}");
-        // 3. All 81 jobs (the 82 members of the enum without `None`) have a handler
-        assert_eq!(status["handled"], json!(81), "{status}");
+        // 3. All 82 jobs (the 83 members of the enum without `None`) have a handler
+        assert_eq!(status["handled"], json!(82), "{status}");
         Ok(())
     })
     .unwrap();

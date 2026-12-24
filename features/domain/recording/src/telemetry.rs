@@ -10,15 +10,15 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use sx_cursor_telemetry::{
-    Interaction, PauseClock, SAMPLE_INTERVAL_MS, Sample, SampleLog, map_button, normalize, telemetry_path,
-    to_json, to_lines,
+    CursorShape, Interaction, PauseClock, SAMPLE_INTERVAL_MS, Sample, SampleLog, map_button, normalize,
+    telemetry_path, to_json, to_lines,
 };
 use sx_geometry::{Physical, Point, Rect};
 use sx_kernel::scheduler::Clock;
 use sx_platform::capture::CursorSource;
 use sx_platform::error::PlatformResult;
 use sx_platform::fs::FileSystem;
-use sx_platform::input::{InputHooks, MouseEvent};
+use sx_platform::input::{GlobalHotkeys, InputHooks, MouseEvent};
 use sx_platform::windows::WindowInspector;
 
 /// Recording time between two writes of the part file.
@@ -38,6 +38,8 @@ pub enum CaptureArea {
 pub struct TelemetryDeps {
     /// Button presses.
     pub hooks: Arc<dyn InputHooks>,
+    /// The mark-zoom key.
+    pub hotkeys: Arc<dyn GlobalHotkeys>,
     /// The pointer's position.
     pub cursor: Arc<dyn CursorSource>,
     /// The bounds of a recorded window.
@@ -57,6 +59,10 @@ struct State {
     /// The last position inside the area, for a sample without a pointer.
     last: (f64, f64),
     visible: bool,
+    /// The last shape written.
+    shape: Option<CursorShape>,
+    /// When the last zoom mark was accepted, on the caller's clock.
+    marked_at_ms: Option<f64>,
     /// Samples already in the part file.
     flushed: usize,
     flushed_at_ms: f64,
@@ -74,6 +80,13 @@ pub struct TelemetryRecorder {
     worker: Mutex<Option<JoinHandle<()>>>,
     hears_buttons: bool,
 }
+
+/// Id of the mark-zoom key: the command a press runs.
+pub const MARK_ZOOM_ID: &str = "recording.mark_zoom";
+/// The mark-zoom key: Cmd on macOS, Ctrl elsewhere.
+const MARK_ZOOM_KEY: &str = "CmdOrCtrl+Alt+Z";
+/// Marks closer than this to the last accepted one are ignored.
+const MARK_ZOOM_PAUSE_MS: f64 = 500.0;
 
 /// Milliseconds of the caller's clock.
 fn now_ms(clock: &dyn Clock) -> f64 {
@@ -108,6 +121,10 @@ impl TelemetryRecorder {
         let part = PathBuf::from(format!("{}.part", path.to_string_lossy()));
         // The part of an older video with this name does not belong to this one; without one there is nothing to do
         let _ = deps.fs.delete(&part);
+        // Someone else may own the key: the recording goes on without it
+        if deps.hotkeys.register(MARK_ZOOM_ID, MARK_ZOOM_KEY).is_err() {
+            tracing::warn!("the mark-zoom key is not available");
+        }
         // Only a window is looked up again while it is recorded
         let (window, bounds) = match area {
             CaptureArea::Rect(rect) => (None, rect),
@@ -135,6 +152,8 @@ impl TelemetryRecorder {
                     bounds,
                     last: (0.5, 0.5),
                     visible: true,
+                    shape: None,
+                    marked_at_ms: None,
                     flushed: 0,
                     flushed_at_ms: 0.0,
                     ended: false,
@@ -202,6 +221,7 @@ impl TelemetryRecorder {
         }
         let bounds = self.window_bounds();
         let snapshot = self.deps.cursor.snapshot();
+        let shape = self.deps.cursor.shape();
         let mut state = self.lock();
         // A window that is gone or cannot be read keeps its last place
         if let Some(bounds) = bounds {
@@ -214,7 +234,7 @@ impl TelemetryRecorder {
         let time = state.clock.now_ms(now_ms(&*self.deps.clock));
         // An error says nothing about the cursor, so it leaves no sample
         if let Ok(cursor) = snapshot {
-            Self::sample_position(&mut state, time, cursor.map(|c| c.position));
+            Self::sample_position(&mut state, time, cursor.map(|c| c.position), shape);
         }
         // The part file is written without the lock: the mouse hook must never wait for the disk
         if time - state.flushed_at_ms >= FLUSH_INTERVAL_MS {
@@ -238,7 +258,12 @@ impl TelemetryRecorder {
     }
 
     /// Logs the pointer at `at`; `None` = the cursor is hidden, which is logged once.
-    fn sample_position(state: &mut State, time: f64, at: Option<Point<Physical>>) {
+    fn sample_position(
+        state: &mut State,
+        time: f64,
+        at: Option<Point<Physical>>,
+        shape: Option<CursorShape>,
+    ) {
         let was_visible = std::mem::replace(&mut state.visible, at.is_some());
         // The position of a hidden cursor is the last one seen
         if let Some(at) = at {
@@ -250,6 +275,9 @@ impl TelemetryRecorder {
         let mut sample = Sample::new(time, state.last.0, state.last.1, Interaction::Move);
         // Only a change is written; readers keep the last state
         sample.cursor_visible = (was_visible != state.visible).then_some(state.visible);
+        // An unknown shape is left out, and so is one that is already in force
+        sample.cursor_shape = shape.filter(|shape| state.shape != Some(*shape));
+        state.shape = sample.cursor_shape.or(state.shape);
         state.log.push(sample);
     }
 
@@ -275,6 +303,23 @@ impl TelemetryRecorder {
             mouse_button: Some(button),
             ..Sample::new(time, cx, cy, interaction)
         });
+    }
+
+    /// The mark-zoom key was pressed: the pointer's place becomes a zoom mark.
+    pub fn mark_zoom(&self) {
+        let now = now_ms(&*self.deps.clock);
+        let mut state = self.lock();
+        let too_soon = state
+            .marked_at_ms
+            .is_some_and(|last| now - last < MARK_ZOOM_PAUSE_MS);
+        // Nothing is recorded in a pause or after the end, and a held key is one mark
+        if state.ended || state.clock.is_paused() || too_soon {
+            return;
+        }
+        state.marked_at_ms = Some(now);
+        let time = state.clock.now_ms(now);
+        let (cx, cy) = state.last;
+        state.log.push(Sample::new(time, cx, cy, Interaction::ManualZoom));
     }
 
     /// Stops the recording time and the samples.
@@ -320,11 +365,13 @@ impl TelemetryRecorder {
         Ok(())
     }
 
-    /// Ends the samples: the hook and the thread stop. Stopping twice is fine.
+    /// Ends the samples: the hook, the mark-zoom key and the thread stop. Stopping twice is fine.
     pub fn stop(&self) {
         self.lock().ended = true;
         self.wake.notify_all();
         let _ = self.deps.hooks.stop();
+        // The key belongs to other programs again
+        let _ = self.deps.hotkeys.unregister(MARK_ZOOM_ID);
         let worker = self.worker.lock().unwrap_or_else(PoisonError::into_inner).take();
         // Wait for the thread, so no write follows the end
         if let Some(worker) = worker {

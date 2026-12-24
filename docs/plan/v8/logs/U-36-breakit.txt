@@ -1,0 +1,13 @@
+--- broken on purpose: a fixed key can be given away (libs/hotkeys-model/src/editor_shortcuts.rs)
+--- command: cargo test -p sx-hotkeys-model
+test a_key_belongs_to_one_action_only ... FAILED
+test the_file_keeps_the_keys_and_never_a_conflict ... FAILED
+libs/hotkeys-model/tests/editor_shortcuts.rs:45:5:
+assertion `left == right` failed
+  left: Ok(())
+ right: Err(Fixed(NextAnnotation))
+libs/hotkeys-model/tests/editor_shortcuts.rs:78:5:
+assertion `left == right` failed
+  left: EditorKey { key: "tab", ctrl: false, shift: false, alt: false }
+ right: EditorKey { key: "z", ctrl: false, shift: false, alt: false }
+passed 30, failed 2

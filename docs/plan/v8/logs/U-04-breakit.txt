@@ -1,0 +1,8 @@
+--- broken on purpose: an area has no least size (features/domain/capture/src/overlay/state.rs)
+--- command: cargo test -p sx-feature-capture --lib a_studio
+test overlay::state::tests::a_studio_area_is_normalized_clamped_flipped_and_at_least_32_px ... FAILED
+features/domain/capture/src/overlay/state_tests.rs:584:5:
+assertion `left == right` failed
+  left: Rect { x: 500.0, y: 400.0, width: 10.0, height: 10.0, space: PhantomData<sx_geometry::Physical> }
+ right: Rect { x: 500.0, y: 400.0, width: 32.0, height: 32.0, space: PhantomData<sx_geometry::Physical> }
+passed 1, failed 1

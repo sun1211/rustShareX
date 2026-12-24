@@ -1,0 +1,23 @@
+--- broken on purpose: a change leaves no step to take back (features/domain/studio/src/edit.rs)
+--- command: cargo test -p sx-feature-studio --all-features --test edit
+test edits_can_be_taken_back ... FAILED
+test the_selected_blocks_are_merged_copied_and_removed ... FAILED
+test a_clip_is_separated_from_its_sound ... FAILED
+test another_recording_is_put_into_the_timeline ... FAILED
+features/domain/studio/tests/edit.rs:168:5:
+assertion `left == right` failed
+  left: (1, 4000)
+ right: (2, 10020)
+features/domain/studio/tests/edit.rs:444:5:
+assertion `left == right` failed
+  left: (Some("studio-merge-refused"), [(0, 4000, 0), (4000, 7010, 4000)])
+ right: (None, [(0, 10020, 0)])
+features/domain/studio/tests/edit.rs:330:5:
+assertion failed: editor.audio.is_empty() && !editor.clips[0].muted
+
+---- another_recording_is_put_into_the_timeline stdout ----
+features/domain/studio/tests/edit.rs:266:5:
+assertion `left == right` failed
+  left: ([(0, 10020, 2000), (10020, 12020, 0)], 2)
+ right: ([(0, 2000, 0)], 2)
+passed 3, failed 4

@@ -10,6 +10,7 @@ fn display() -> Rect<Physical> {
 
 fn state_for(options: &RegionCaptureOptions, selection: Option<Rect<Physical>>) -> OverlayState {
     let ctx = OverlayContext {
+        mode: crate::ports::SelectMode::Rectangle,
         options: options.clone(),
         display_bounds: display(),
         virtual_bounds: display(),
@@ -37,6 +38,7 @@ fn scene(options: &RegionCaptureOptions, selection: Option<Rect<Physical>>, live
         scale_factor: 1.0,
         state: &state,
         options,
+        takes_display: false,
     })
 }
 
@@ -163,4 +165,42 @@ fn cut_out_is_one_blit_clipped_to_the_display() {
             Rect::new(350.0, 20.0, 50.0, 50.0)
         ))
     );
+}
+
+/// In the Studio's pick the display is outlined while no window is under the pointer. Covers: [F-RL-REC-08]
+#[test]
+fn the_display_is_outlined_when_a_click_would_take_it() {
+    let options = RegionCaptureOptions::default();
+    let mut state = state_for(&options, None);
+    let outlines = |state: &OverlayState| {
+        build_scene(&DrawInput {
+            live: false,
+            frame_size: None,
+            pixels: None,
+            origin: Pt { x: 0.0, y: 0.0 },
+            size: (400.0, 300.0),
+            scale_factor: 1.0,
+            state,
+            options: &options,
+            takes_display: true,
+        })
+        .into_iter()
+        .filter_map(|op| {
+            // Only outlines matter
+            if let Op::Stroke { rect, .. } = op {
+                Some(rect)
+            } else {
+                None
+            }
+        })
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(outlines(&state), [Rect::new(1.0, 1.0, 398.0, 298.0)]);
+    // A window under the pointer is the target instead
+    let window = Rect::new(20.0, 30.0, 120.0, 80.0);
+    state.hover = Some(crate::overlay::state::WindowHit {
+        id: "w1".into(),
+        bounds: window,
+    });
+    assert_eq!(outlines(&state), [Rect::new(20.0, 30.0, 120.0, 80.0)]);
 }

@@ -12,6 +12,7 @@ same runs without a process; this binary is for the recording E2E (R8).
 | `-list_devices` | `FAKE_FFMPEG_DEVICES=1` | stderr avfoundation listing: camera `[0] Test Camera`, `[1] Capture screen 0`, audio `[0] Test Microphone`, `[1] BlackHole 2ch` | 1 | — |
 | `-list_devices`, `-encoders`, `-sources` | no devices | stdout empty line | `-encoders` 0, others 1 | — |
 | file input (`-f concat`, or `-i *.mp4/.mkv/.webm/.avi/.mov/.txt`) | — | stderr one `frame=   10 …` line | 0 | writes `fake media` to the last argument |
+| `-f rawvideo` from a device (the camera preview, plan v8 U-09) | — | stdout pictures of one colour in the `crop=W:H` size, 15 a second | killed, or 0 when nobody reads | — |
 | anything else (a recording) | — | stderr `frame=… time=…` line every 100 ms | 0 on stop | writes `fake media` to the last argument |
 | recording, stdin receives `q` | — | — | 0 | rewrites the output and exits (ignored when argv has `-i pipe:0`: raw audio) |
 | several outputs, each after a `-y` (Studio, plan v8 K-04) | — | — | 0 | writes `fake media` to each of them |

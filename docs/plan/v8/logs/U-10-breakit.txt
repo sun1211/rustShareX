@@ -1,0 +1,8 @@
+--- broken on purpose: discarded recordings are deleted, not put into the trash (features/core/recovery/src/jobs.rs)
+--- command: cargo test -p sx-feature-recovery --test sessions
+test a_discarded_recording_goes_to_the_trash ... FAILED
+features/core/recovery/tests/sessions.rs:143:5:
+assertion `left == right` failed
+  left: []
+ right: ["Rec-1.mkv.cursor.json.part", "Rec-1.part0.mkv", "Rec-1.part0.system.pcm", "Rec-1.part1.mkv"]
+passed 2, failed 1

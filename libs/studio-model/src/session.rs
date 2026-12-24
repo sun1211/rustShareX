@@ -21,6 +21,28 @@ pub enum CaptureSourceKind {
     Window,
 }
 
+/// How far a session is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SessionState {
+    /// The files are still written, or the app ended before they were finished.
+    Recording,
+    /// Every file is complete; also what a manifest without a state means.
+    #[default]
+    Done,
+}
+
+/// What the source of a recording is called.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SourceName {
+    /// A window with its title.
+    Window(String),
+    /// A whole display; the first one is 1.
+    Display(u32),
+    /// An area with its width and height in pixels.
+    Area(u32, u32),
+}
+
 impl CaptureSourceKind {
     /// The padding a new project starts with.
     pub fn default_padding(self) -> Padding {
@@ -47,6 +69,13 @@ pub struct SessionManifest {
     pub time_offset_ms: i64,
     /// What was recorded.
     pub capture_source_kind: CaptureSourceKind,
+    /// The part of the video that ran under the countdown. The telemetry begins after it.
+    #[serde(deserialize_with = "round_ms")]
+    pub start_offset_ms: i64,
+    /// Written with the first frame and again at the end, so that an interrupted recording can be found.
+    pub state: SessionState,
+    /// False when the system did not let the app hear the mouse: the telemetry has positions only.
+    pub clicks_captured: bool,
 }
 
 impl Default for SessionManifest {
@@ -57,6 +86,9 @@ impl Default for SessionManifest {
             webcam_file_name: None,
             time_offset_ms: 0,
             capture_source_kind: CaptureSourceKind::Screen,
+            start_offset_ms: 0,
+            state: SessionState::Done,
+            clicks_captured: true,
         }
     }
 }

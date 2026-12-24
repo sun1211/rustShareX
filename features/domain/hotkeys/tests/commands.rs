@@ -379,6 +379,18 @@ fn stale_and_foreign_presses_do_nothing() {
     assert!(r.triggered().is_empty());
 }
 
+/// A key another feature registered runs the command that is its id; here the stand-in's, which gets no index.
+/// Covers: [F-RL-REC-06]
+#[test]
+fn a_key_of_another_feature_runs_its_command() {
+    let mut r = rig(HotkeyPlatform::Windows);
+    r.os.register("workflows.trigger", "Ctrl+Alt+Z").unwrap();
+    // The press arrives without a hotkey of the list behind it
+    assert!(r.os.press("workflows.trigger"));
+    r.k.settle().unwrap();
+    assert_eq!(r.triggered(), [usize::MAX]);
+}
+
 /// Edge case: a key the OS cannot spell is a failed registration, not silently dropped.
 #[test]
 fn a_key_without_an_accelerator_is_invalid() {

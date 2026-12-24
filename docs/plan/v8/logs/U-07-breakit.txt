@@ -1,0 +1,8 @@
+--- broken on purpose: the telemetry begins when FFmpeg starts (features/domain/recording/src/studio.rs)
+--- command: cargo test -p sx-feature-recording --test studio
+test ffmpeg_starts_under_the_countdown ... FAILED
+features/domain/recording/tests/studio.rs:439:5:
+SessionManifest { version: 2, video_file_name: "rec.mkv", webcam_file_name: Some("rec.webcam.mkv"), time_offset_ms: 40, capture_source_kind: Window, start_offset_ms: 0, state: Done, clicks_captured: true }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+passed 8, failed 1

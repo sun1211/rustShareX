@@ -6,8 +6,10 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use sx_contracts::os::Os;
-use sx_cursor_telemetry::{Interaction, from_json};
-use sx_feature_recording::recorder::{Outcome, Recorder, RecorderConfig, RecorderHost, StartMethod};
+use sx_cursor_telemetry::{Interaction, Sample, from_json, to_lines};
+use sx_feature_recording::recorder::{
+    Note, Outcome, PickedSource, Recorder, RecorderConfig, RecorderHost, StartMethod, Timing,
+};
 use sx_feature_recording::studio::StudioSetup;
 use sx_feature_recording::telemetry::TelemetryDeps;
 use sx_ffmpeg::FfmpegOptions;
@@ -15,14 +17,18 @@ use sx_ffmpeg::studio::StudioTrack;
 use sx_geometry::{Physical, Point, Rect};
 use sx_kernel::scheduler::FakeClock;
 use sx_platform::error::{PlatformError, PlatformResult};
-use sx_platform::fake::{FakeCursorAndWallpaper, FakeInputHooks, MemoryFileSystem, ScriptedWindowInspector};
+use sx_platform::fake::{
+    FakeCursorAndWallpaper, FakeGlobalHotkeys, FakeInputHooks, FakeMediaDevices, MemoryFileSystem,
+    ScriptedWindowInspector,
+};
 use sx_platform::fs::FileSystem;
 use sx_platform::input::MouseEvent;
 use sx_platform::media::{PcmStream, SystemAudio};
 use sx_platform::process::{OutputLine, OutputStream, Process, ProcessOutput, ProcessRunner, SpawnRequest};
+use sx_recording_model::extras::LeftOut;
 use sx_recording_model::plan::PlanCapture;
 use sx_recording_model::state_machine::RecorderState;
-use sx_studio_model::{CaptureSourceKind, SessionManifest};
+use sx_studio_model::{CaptureSourceKind, SessionManifest, SessionState, SourceName};
 
 /// FFmpeg with a script: a capture prints its first frame and runs until `q`, everything else ends at once. Every output
 /// file exists from the start.
@@ -121,6 +127,13 @@ impl RecorderHost for Host {
     fn pick_region(&self) -> Option<Rect<Physical>> {
         Some(Rect::new(100.0, 100.0, 200.0, 100.0))
     }
+    fn pick_source(&self) -> Option<PickedSource> {
+        self.pick_region().map(|rect| PickedSource {
+            name: SourceName::Window("Notes".to_owned()),
+            window_id: Some("101".to_owned()),
+            ..PickedSource::area(rect)
+        })
+    }
     fn active_window_rect(&self, _client_area: bool) -> Option<Rect<Physical>> {
         None
     }
@@ -161,8 +174,9 @@ impl PcmStream for Tone {
     }
 }
 
-/// The clock of the capture devices, standing at 100.6 s since the start of the computer.
-struct Uptime;
+/// The clock of the capture devices in ms since the start of the computer. It stands until a test moves it.
+#[derive(Clone)]
+struct Uptime(Arc<Mutex<f64>>);
 
 impl sx_platform::time::Clock for Uptime {
     fn now_ms(&self) -> u64 {
@@ -172,7 +186,7 @@ impl sx_platform::time::Clock for Uptime {
         0
     }
     fn uptime_ms(&self) -> Option<f64> {
-        Some(100_600.0)
+        Some(*self.0.lock().unwrap())
     }
 }
 
@@ -181,6 +195,7 @@ struct Rig {
     fs: MemoryFileSystem,
     hooks: FakeInputHooks,
     clock: FakeClock,
+    uptime: Uptime,
     recorder: Arc<Recorder>,
 }
 
@@ -192,17 +207,39 @@ fn rig(dies: Option<usize>) -> Rig {
         ..Ffmpeg::default()
     };
     Rig {
-        recorder: Recorder::new(Arc::new(ffmpeg.clone()), Arc::new(fs.clone()), Arc::new(Host)),
+        // A second of the countdown takes 60 ms
+        recorder: Recorder::with_timing(
+            Arc::new(ffmpeg.clone()),
+            Arc::new(fs.clone()),
+            Arc::new(Host),
+            Timing {
+                countdown_step: Duration::from_millis(60),
+                ..Timing::default()
+            },
+        ),
         ffmpeg,
         fs,
         hooks: FakeInputHooks::default(),
         clock: FakeClock::default(),
+        uptime: Uptime(Arc::new(Mutex::new(100_600.0))),
     }
 }
 
 impl Rig {
     /// Starts a recording of a window with a microphone, a camera and system audio, and waits until it runs.
     fn start(&self) -> std::thread::JoinHandle<Outcome> {
+        let running = self.start_after(0.0);
+        self.until("recording", || self.recorder.state() == RecorderState::Recording);
+        running
+    }
+
+    /// Starts the same recording after a countdown of `delay` seconds.
+    fn start_after(&self, delay: f64) -> std::thread::JoinHandle<Outcome> {
+        self.start_with(delay, Arc::new(Tone))
+    }
+
+    /// Starts it with another sound of the computer.
+    fn start_with(&self, delay: f64, sound: Arc<dyn SystemAudio>) -> std::thread::JoinHandle<Outcome> {
         // One of everything
         let setup = StudioSetup {
             tracks: vec![StudioTrack {
@@ -211,16 +248,17 @@ impl Rig {
                 gain: 1.0,
             }],
             camera: Some(vec!["-i".into(), "CAM".into()]),
-            system_audio: Some(Arc::new(Tone)),
-            source_kind: CaptureSourceKind::Window,
+            left_out: LeftOut::default(),
+            system_audio: Some(sound),
             telemetry: TelemetryDeps {
                 hooks: Arc::new(self.hooks.clone()),
+                hotkeys: Arc::new(FakeGlobalHotkeys::new()),
                 cursor: Arc::new(FakeCursorAndWallpaper::default()),
                 windows: Arc::new(ScriptedWindowInspector::default()),
                 fs: Arc::new(self.fs.clone()),
                 clock: Arc::new(self.clock.clone()),
             },
-            time: Arc::new(Uptime),
+            time: Arc::new(self.uptime.clone()),
         };
         let config = RecorderConfig {
             ffmpeg: Some("/fake/ffmpeg".into()),
@@ -235,8 +273,8 @@ impl Rig {
                 two_pass_encoding: true,
                 require_hardware_encoder: false,
                 video_bitrate: 3000.0,
-                start_delay_enabled: false,
-                start_delay: 0.0,
+                start_delay_enabled: delay > 0.0,
+                start_delay: delay,
                 fixed_duration: false,
                 duration: 0.0,
             },
@@ -248,9 +286,7 @@ impl Rig {
             encoders: None,
         };
         let recorder = Arc::clone(&self.recorder);
-        let running = std::thread::spawn(move || recorder.start_studio(StartMethod::Region, &config, setup));
-        self.until("recording", || self.recorder.state() == RecorderState::Recording);
-        running
+        std::thread::spawn(move || recorder.start_studio(StartMethod::Region, &config, setup))
     }
 
     fn until(&self, what: &str, condition: impl Fn() -> bool) {
@@ -374,4 +410,174 @@ fn a_failure_keeps_what_was_recorded() {
             "{file} is not in {files:?}"
         );
     }
+}
+
+/// IT-U07-1: FFmpeg runs from the first second of the countdown; the session says how long, and the telemetry starts at zero
+/// when the countdown ends. Covers: [F-RL-REC-11]
+#[test]
+fn ffmpeg_starts_under_the_countdown() {
+    // FFmpeg runs while the countdown is shown
+    let r = rig(None);
+    let running = r.start_after(3.0);
+    r.until("the countdown over FFmpeg", || {
+        r.recorder.state() == RecorderState::Countdown && r.ffmpeg.captures().len() == 1
+    });
+    // The first frame was taken at 100.0 s; the countdown ends at 103.0 s
+    *r.uptime.0.lock().unwrap() = 103_000.0;
+    r.until("recording", || r.recorder.state() == RecorderState::Recording);
+    r.pass(500);
+    r.click();
+    r.recorder.stop();
+    assert!(matches!(running.join().unwrap(), Outcome::Done { .. }));
+    assert_eq!(
+        r.ffmpeg.captures().len(),
+        1,
+        "the countdown was recorded by another FFmpeg"
+    );
+    let manifest = r.fs.read(Path::new("/out/rec.session.json")).unwrap();
+    let manifest = SessionManifest::from_json(&String::from_utf8(manifest).unwrap()).unwrap();
+    assert!(
+        (2_900..=3_100).contains(&manifest.start_offset_ms),
+        "{manifest:?}"
+    );
+    let telemetry = r.fs.read(Path::new("/out/rec.mkv.cursor.json")).unwrap();
+    let telemetry = from_json(&String::from_utf8(telemetry).unwrap()).unwrap();
+    let click = telemetry
+        .iter()
+        .find(|sample| sample.interaction == Some(Interaction::Click))
+        .unwrap();
+    assert_eq!(click.time_ms, 500.0);
+}
+
+/// IT-U07-3: a cancelled countdown leaves nothing, although FFmpeg was recording. Covers: [F-RL-REC-11]
+#[test]
+fn a_cancelled_countdown_leaves_no_files() {
+    let r = rig(None);
+    let running = r.start_after(600.0);
+    // The countdown has not ended yet
+    r.until("the raw files", || !r.files().is_empty());
+    assert_eq!(r.recorder.state(), RecorderState::Countdown);
+    r.recorder.abort(true);
+    assert_eq!(running.join().unwrap(), Outcome::Aborted);
+    assert_eq!(r.files(), Vec::<String>::new());
+}
+
+/// Stop during the countdown starts the recording at once, as in the classic recorder; an FFmpeg that dies under the countdown
+/// ends it. Covers: [F-RL-REC-11]
+#[test]
+fn the_countdown_can_be_skipped_and_ends_with_ffmpeg() {
+    let r = rig(None);
+    let running = r.start_after(600.0);
+    r.until("the countdown", || r.recorder.state() == RecorderState::Countdown);
+    r.until("FFmpeg", || r.ffmpeg.captures().len() == 1);
+    r.recorder.stop();
+    r.until("recording", || r.recorder.state() == RecorderState::Recording);
+    r.recorder.stop();
+    assert!(matches!(running.join().unwrap(), Outcome::Done { .. }));
+    // The other one: FFmpeg ends with an error after its first frame
+    let r = rig(Some(0));
+    assert!(matches!(
+        r.start_after(600.0).join().unwrap(),
+        Outcome::Failed { .. }
+    ));
+}
+
+/// E-U08-2 without the toast: a refused system audio is told once, also over a pause, and the recording goes on without it.
+/// Covers: [F-RL-REC-12]
+#[test]
+fn a_refused_system_audio_is_told_once() {
+    let r = rig(None);
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&told);
+    r.recorder.subscribe(Arc::new(move |note| {
+        // The other notes are of no interest here
+        if let Note::LeftOut(missing) = note {
+            sink.lock().unwrap().push(missing);
+        }
+    }));
+    // These devices refuse the sound
+    let running = r.start_with(0.0, Arc::new(FakeMediaDevices::default()));
+    r.until("recording", || r.recorder.state() == RecorderState::Recording);
+    r.recorder.pause();
+    r.until("paused", || r.recorder.state() == RecorderState::Paused);
+    r.recorder.resume();
+    r.until("second segment", || {
+        r.recorder.state() == RecorderState::Recording && r.ffmpeg.captures().len() == 2
+    });
+    r.recorder.stop();
+    assert!(matches!(running.join().unwrap(), Outcome::Done { .. }));
+    let expected = LeftOut {
+        system_audio: true,
+        ..LeftOut::default()
+    };
+    assert_eq!(*told.lock().unwrap(), [expected]);
+}
+
+/// IT-U10-2: what a killed app leaves (two segments, the raw sound of one, the camera of the other, the telemetry up to its last
+/// flush, a session that says "recording") becomes an ordinary session. Covers: [F-RL-REC-13]
+#[test]
+fn a_killed_recording_is_finished_later() {
+    let r = rig(None);
+    let sample = Sample::new(250.0, 0.5, 0.5, Interaction::Click);
+    let session = SessionManifest {
+        video_file_name: "rec.mkv".into(),
+        webcam_file_name: Some("rec.webcam.mkv".into()),
+        start_offset_ms: 3_000,
+        state: SessionState::Recording,
+        ..SessionManifest::default()
+    };
+    // What a killed app leaves behind
+    for (name, bytes) in [
+        ("rec.part0.mkv", "media".to_owned()),
+        ("rec.part0.system.pcm", "sound".to_owned()),
+        ("rec.part1.mkv", "media".to_owned()),
+        ("rec.part1.webcam.mkv", "media".to_owned()),
+        (
+            "rec.mkv.cursor.json.part",
+            to_lines(std::slice::from_ref(&sample)) + "{\"timeMs\": 9",
+        ),
+        ("rec.session.json", session.to_json()),
+    ] {
+        r.fs.seed(&Path::new("/out").join(name), bytes.as_bytes());
+    }
+    r.recorder
+        .recover("/fake/ffmpeg", "/out/rec.session.json")
+        .unwrap();
+    assert_eq!(
+        r.files(),
+        [
+            "rec.mkv",
+            "rec.mkv.cursor.json",
+            "rec.session.json",
+            "rec.webcam.mkv"
+        ]
+    );
+    let read = |name: &str| String::from_utf8(r.fs.read(&Path::new("/out").join(name)).unwrap()).unwrap();
+    assert_eq!(from_json(&read("rec.mkv.cursor.json")).unwrap(), [sample]);
+    let expected = SessionManifest {
+        // The camera file starts 40 ms late
+        time_offset_ms: 40,
+        state: SessionState::Done,
+        ..session
+    };
+    assert_eq!(
+        SessionManifest::from_json(&read("rec.session.json")),
+        Some(expected)
+    );
+}
+
+/// The session is on the disk from the first frame, says that it is not finished, and goes with an abort.
+/// Covers: [F-RL-REC-13]
+#[test]
+fn the_session_is_written_with_the_first_frame() {
+    let r = rig(None);
+    let running = r.start();
+    // Long before the end
+    let bytes = r.fs.read(Path::new("/out/rec.session.json")).unwrap();
+    let session = SessionManifest::from_json(&String::from_utf8(bytes).unwrap()).unwrap();
+    assert_eq!(session.state, SessionState::Recording);
+    assert_eq!(session.webcam_file_name.as_deref(), Some("rec.webcam.mkv"));
+    r.recorder.abort(true);
+    assert_eq!(running.join().unwrap(), Outcome::Aborted);
+    assert_eq!(r.files(), Vec::<String>::new());
 }

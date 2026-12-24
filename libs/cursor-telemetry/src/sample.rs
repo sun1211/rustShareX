@@ -1,6 +1,7 @@
 //! One telemetry sample and the rules every sample goes through.
 
 use crate::MAX_POINTER_SAMPLES;
+pub use sx_contracts::cursor::CursorShape;
 
 /// What the user did at a sample.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -61,77 +62,6 @@ pub fn map_button(button: u8) -> Option<Interaction> {
         2 => Some(Interaction::RightClick),
         3 => Some(Interaction::MiddleClick),
         _ => None,
-    }
-}
-
-/// The shape of the cursor.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CursorShape {
-    /// The normal arrow.
-    Arrow,
-    /// The text beam.
-    Text,
-    /// The pointing hand over a link.
-    Pointer,
-    /// The cross.
-    Crosshair,
-    /// The open hand.
-    OpenHand,
-    /// The closed hand.
-    ClosedHand,
-    /// Resize left-right.
-    ResizeEw,
-    /// Resize up-down.
-    ResizeNs,
-    /// Not allowed.
-    NotAllowed,
-    /// Move in all directions.
-    Move,
-    /// Resize from top-left to bottom-right.
-    ResizeNwse,
-    /// Resize from top-right to bottom-left.
-    ResizeNesw,
-}
-
-impl CursorShape {
-    /// Every shape; the order is part of the format.
-    pub const ALL: [Self; 12] = [
-        Self::Arrow,
-        Self::Text,
-        Self::Pointer,
-        Self::Crosshair,
-        Self::OpenHand,
-        Self::ClosedHand,
-        Self::ResizeEw,
-        Self::ResizeNs,
-        Self::NotAllowed,
-        Self::Move,
-        Self::ResizeNwse,
-        Self::ResizeNesw,
-    ];
-
-    /// The text in the file.
-    pub fn as_str(self) -> &'static str {
-        // One name per shape, as the spec lists them
-        match self {
-            Self::Arrow => "arrow",
-            Self::Text => "text",
-            Self::Pointer => "pointer",
-            Self::Crosshair => "crosshair",
-            Self::OpenHand => "open-hand",
-            Self::ClosedHand => "closed-hand",
-            Self::ResizeEw => "resize-ew",
-            Self::ResizeNs => "resize-ns",
-            Self::NotAllowed => "not-allowed",
-            Self::Move => "move",
-            Self::ResizeNwse => "resize-nwse",
-            Self::ResizeNesw => "resize-nesw",
-        }
-    }
-
-    /// Reads the text of a file; an unknown one is `None`.
-    pub fn parse(text: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|shape| shape.as_str() == text)
     }
 }
 

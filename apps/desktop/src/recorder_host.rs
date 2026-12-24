@@ -10,9 +10,9 @@ use std::sync::Arc;
 use sx_contracts::cancel::CancelToken;
 use sx_feature_capture::overlay::hub::OverlayHub;
 use sx_feature_capture::overlay::options::RegionCaptureOptions;
-use sx_feature_capture::ports::{RegionSelector, SelectMode, SelectRequest};
+use sx_feature_capture::ports::{RegionSelector, SelectMode, SelectRequest, Selection};
 use sx_feature_recording::RECORDING_EN;
-use sx_feature_recording::hub::{RecorderHub, ScreenServices};
+use sx_feature_recording::hub::{PickedSource, RecorderHub, ScreenServices, SourceName};
 use sx_feature_recording::ui::model::BarSettings;
 use sx_feature_recording::ui::window::{
     FfmpegDownloaderWindow, FfmpegOptionsWindow, FfmpegPromptWindow, RecorderBarWindow, RecorderBorderWindow,
@@ -22,7 +22,7 @@ use sx_geometry::{Physical, Rect};
 use sx_platform::bundle::Platform;
 use sx_platform::capture::{DisplayCaptureRequest, ScreenCapturer};
 use sx_platform::displays::Displays;
-use sx_platform::windows::WindowInspector;
+use sx_platform::windows::{WindowInfo, WindowInspector};
 use sx_recording_model::mac_screen::RecordingDisplay;
 use sx_shell::{Shell, ViewportKind};
 
@@ -46,8 +46,9 @@ impl DesktopScreens {
     }
 }
 
-impl ScreenServices for DesktopScreens {
-    fn pick_region(&self) -> Option<Rect<Physical>> {
+impl DesktopScreens {
+    /// Asks the overlay over the frozen screens.
+    fn select(&self, mode: SelectMode) -> Option<Selection> {
         let request = DisplayCaptureRequest {
             display_ids: None,
             include_cursor: false,
@@ -58,18 +59,86 @@ impl ScreenServices for DesktopScreens {
             .capturer
             .capture_displays(&request, &CancelToken::default())
             .ok()?;
-        let options = RegionCaptureOptions::default();
+        let options = RegionCaptureOptions {
+            // The Studio records whole windows, not the controls in them
+            detect_controls: mode == SelectMode::Rectangle,
+            ..RegionCaptureOptions::default()
+        };
         // A recording region is a plain rectangle, no annotation
-        self.overlay
-            .select(&SelectRequest {
-                frames: &frames,
-                mode: SelectMode::Rectangle,
-                allow_annotation: false,
-                live: false,
-                options: &options,
-                last_region: None,
-            })
-            .map(|selection| selection.rect)
+        self.overlay.select(&SelectRequest {
+            frames: &frames,
+            mode,
+            allow_annotation: false,
+            live: false,
+            options: &options,
+            last_region: None,
+        })
+    }
+}
+
+/// What a window is called: its title, or its program when it has none.
+fn get_window_name(window: &WindowInfo) -> String {
+    // Some windows have no title
+    if window.title.trim().is_empty() {
+        window.process_name.clone()
+    } else {
+        window.title.clone()
+    }
+}
+
+impl DesktopScreens {
+    /// The window `id` as it is now.
+    fn window(&self, id: &str) -> Option<WindowInfo> {
+        self.windows
+            .list_windows(false)
+            .ok()?
+            .into_iter()
+            .find(|window| window.id == id)
+    }
+
+    /// The number of the display that `rect` covers; `None` for a smaller part.
+    fn display_name(&self, rect: Rect<Physical>) -> Option<SourceName> {
+        let list = self.displays.list().ok()?;
+        let index = list.iter().position(|display| display.bounds == rect)?;
+        Some(SourceName::Display(u32::try_from(index).ok()?.saturating_add(1)))
+    }
+}
+
+impl ScreenServices for DesktopScreens {
+    fn pick_region(&self) -> Option<Rect<Physical>> {
+        self.select(SelectMode::Rectangle).map(|selection| selection.rect)
+    }
+
+    fn pick_source(&self) -> Option<PickedSource> {
+        let selection = self.select(SelectMode::StudioSource)?;
+        // A window has its title, a display its number, and anything else is an area
+        let name = match &selection.window_id {
+            Some(id) => self
+                .window(id)
+                .map(|window| SourceName::Window(get_window_name(&window))),
+            None => self.display_name(selection.rect),
+        };
+        let area = PickedSource::area(selection.rect);
+        Some(PickedSource {
+            name: name.unwrap_or(area.name),
+            window_id: selection.window_id,
+            ..area
+        })
+    }
+
+    fn current_source(&self, picked: &PickedSource) -> Option<PickedSource> {
+        // A part of the screen stays where it is; a window may have moved, or may be gone
+        match &picked.window_id {
+            Some(id) => self
+                .window(id)
+                .filter(|window| !window.is_minimized)
+                .map(|window| PickedSource {
+                    rect: window.bounds,
+                    name: SourceName::Window(get_window_name(&window)),
+                    window_id: Some(window.id),
+                }),
+            None => Some(picked.clone()),
+        }
     }
 
     fn active_window_rect(&self, _client_area: bool) -> Option<Rect<Physical>> {

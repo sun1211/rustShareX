@@ -5,15 +5,19 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 use sx_contracts::image::RgbaImage;
-use sx_cursor_telemetry::{Interaction, Sample, from_json, from_lines};
+use sx_cursor_telemetry::{CursorShape, Interaction, Sample, from_json, from_lines};
 use sx_feature_recording::telemetry::{CaptureArea, TelemetryDeps, TelemetryRecorder};
 use sx_geometry::{Physical, Point, Rect};
+use sx_kernel::observe::{MemorySink, RedactingLayer};
 use sx_kernel::scheduler::{FakeClock, SystemClock};
 use sx_platform::capture::CursorSnapshot;
-use sx_platform::fake::{FakeCursorAndWallpaper, FakeInputHooks, MemoryFileSystem, ScriptedWindowInspector};
+use sx_platform::fake::{
+    FakeCursorAndWallpaper, FakeGlobalHotkeys, FakeInputHooks, MemoryFileSystem, ScriptedWindowInspector,
+};
 use sx_platform::fs::FileSystem;
 use sx_platform::input::MouseEvent;
 use sx_platform::windows::WindowInfo;
+use tracing_subscriber::layer::SubscriberExt;
 
 const VIDEO: &str = "/rec/a.mkv";
 const JSON: &str = "/rec/a.mkv.cursor.json";
@@ -23,6 +27,7 @@ const PART: &str = "/rec/a.mkv.cursor.json.part";
 #[derive(Default)]
 struct Rig {
     hooks: FakeInputHooks,
+    hotkeys: FakeGlobalHotkeys,
     cursor: FakeCursorAndWallpaper,
     windows: ScriptedWindowInspector,
     fs: MemoryFileSystem,
@@ -33,6 +38,7 @@ impl Rig {
     fn deps(&self) -> TelemetryDeps {
         TelemetryDeps {
             hooks: Arc::new(self.hooks.clone()),
+            hotkeys: Arc::new(self.hotkeys.clone()),
             cursor: Arc::new(self.cursor.clone()),
             windows: Arc::new(self.windows.clone()),
             fs: Arc::new(self.fs.clone()),
@@ -262,4 +268,100 @@ fn a_hidden_cursor_is_one_sample_until_it_is_back() {
             (132.0, 0.25, None)
         ]
     );
+}
+
+/// IT-U02-2: a change of the shape is written once; a shape the OS cannot name leaves no field.
+/// Covers: [F-RL-REC-03]
+#[test]
+fn a_new_cursor_shape_is_written_once() {
+    let rig = Rig::default();
+    let recorder = TelemetryRecorder::without_worker(rig.deps(), area(), VIDEO);
+    rig.point(550.0, 350.0);
+    let seen = [
+        Some(CursorShape::Arrow),
+        Some(CursorShape::Arrow),
+        Some(CursorShape::Text),
+        Some(CursorShape::Text),
+        None,
+        Some(CursorShape::Arrow),
+    ];
+    // One tick each
+    for shape in seen {
+        rig.cursor.set_shape(shape);
+        recorder.tick();
+        rig.pass(33);
+    }
+    recorder.finish().unwrap();
+    let got: Vec<_> = rig.file().iter().map(|s| s.cursor_shape).collect();
+    let (arrow, text) = (Some(CursorShape::Arrow), Some(CursorShape::Text));
+    assert_eq!(got, [arrow, None, text, None, None, arrow]);
+}
+
+/// The mark-zoom key as the OS knows it.
+const MARK_KEY: &str = "CmdOrCtrl+Alt+Z";
+
+/// IT-U03-1: a held key is one mark; the 500 ms count from the last accepted press. A pause accepts none.
+/// Covers: [F-RL-REC-06]
+#[test]
+fn zoom_marks_keep_500_ms_between_them() {
+    let rig = Rig::default();
+    let recorder = TelemetryRecorder::without_worker(rig.deps(), area(), VIDEO);
+    // One sample first, so that the marks have a place
+    rig.point(550.0, 350.0);
+    recorder.tick();
+    // Presses at 0, 300 and 600 ms
+    for _ in 0..3 {
+        recorder.mark_zoom();
+        rig.pass(300);
+    }
+    recorder.pause();
+    rig.pass(1000);
+    recorder.mark_zoom();
+    recorder.finish().unwrap();
+    let marks: Vec<_> = rig
+        .file()
+        .iter()
+        .filter(|s| s.interaction == Some(Interaction::ManualZoom))
+        .map(|s| (s.time_ms, s.cx, s.cy))
+        .collect();
+    assert_eq!(marks, [(0.0, 0.25, 0.5), (600.0, 0.25, 0.5)]);
+}
+
+/// IT-U03-2: the key is taken only while the recording runs, whichever way it ends. Covers: [F-RL-REC-06]
+#[test]
+fn the_mark_key_is_free_after_the_recording() {
+    // A finished, a discarded and a kept recording
+    for end in [
+        |r: &TelemetryRecorder| r.finish().map(|_| ()).unwrap(),
+        TelemetryRecorder::discard,
+        TelemetryRecorder::stop,
+    ] {
+        let rig = Rig::default();
+        let recorder = TelemetryRecorder::without_worker(rig.deps(), area(), VIDEO);
+        assert_eq!(rig.hotkeys.accelerators(), [MARK_KEY]);
+        end(&recorder);
+        assert!(rig.hotkeys.accelerators().is_empty());
+    }
+}
+
+/// IT-U03-3: another program owns the key: a warning in the log, and the recording goes on. Covers: [F-RL-REC-06]
+#[test]
+fn a_taken_mark_key_does_not_stop_the_recording() {
+    // Another app has the key
+    let rig = Rig::default();
+    rig.hotkeys.occupy(MARK_KEY);
+    rig.point(550.0, 350.0);
+    let sink = Arc::new(MemorySink::new());
+    let subscriber =
+        tracing_subscriber::registry().with(RedactingLayer::new(vec![sink.clone()], Arc::new(|| 0)));
+    tracing::subscriber::with_default(subscriber, || {
+        let recorder = TelemetryRecorder::without_worker(rig.deps(), area(), VIDEO);
+        recorder.tick();
+        recorder.finish().unwrap();
+    });
+    // The recording goes on; the log says why there are no marks
+    assert_eq!(rig.file().len(), 1);
+    let warnings: Vec<_> = sink.entries().iter().map(|e| format!("{e:?}")).collect();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("mark-zoom key"), "{warnings:?}");
 }

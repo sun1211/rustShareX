@@ -1,0 +1,4 @@
+--- broken on purpose: an annotation cannot reach out of the recording (libs/studio-model/src/regions.rs)
+--- command: cargo test -p sx-studio-model -p sx-studio-scene
+
+passed 0, failed 0

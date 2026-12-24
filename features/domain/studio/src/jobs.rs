@@ -94,10 +94,15 @@ impl Cancel for Either<'_> {
     }
 }
 
-/// `<name>.mp4` beside the recording; a number keeps it apart from a file that is there.
-fn output_beside(fs: &dyn FileSystem, video: &str, name: &str) -> String {
+/// `<name>.mp4` beside the recording; a number keeps it apart from a file that is there. With `captions` their two files need a free
+/// name as well.
+fn output_beside(fs: &dyn FileSystem, video: &str, name: &str, captions: bool) -> String {
     let at = |file: &str| Path::new(video).with_file_name(file);
-    let file = unique_file_name(&format!("{name}.mp4"), &|file| fs.stat(&at(file)).is_ok());
+    // A subtitle file of the user must not be written over
+    let is_there = |file: &str, extension| fs.stat(&at(file).with_extension(extension)).is_ok();
+    let file = unique_file_name(&format!("{name}.mp4"), &|file| {
+        fs.stat(&at(file)).is_ok() || captions && (is_there(file, "srt") || is_there(file, "vtt"))
+    });
     at(&file).to_string_lossy().into_owned()
 }
 
@@ -110,6 +115,9 @@ pub struct ExportParams {
     /// Pictures per second.
     #[serde(default)]
     pub fps: Option<u32>,
+    /// Write the captions as `.srt` and `.vtt` beside the video.
+    #[serde(default)]
+    pub captions: bool,
 }
 
 /// Writes the open project as an MP4 beside its recording.
@@ -149,7 +157,7 @@ impl Command for Export {
             group: None,
             name: "studio.export",
             run: Box::new(move |job_env| {
-                let output = output_beside(&*env.hub.fs, &project.video_path, &name);
+                let output = output_beside(&*env.hub.fs, &project.video_path, &name, p.captions);
                 let written = (env.hub.ffmpeg)(chosen.as_deref())
                     .ok_or_else(|| ExportError::Encoder("FFmpeg was not found".to_owned()))
                     .and_then(|ffmpeg| {
@@ -159,6 +167,7 @@ impl Command for Export {
                             longest: p.longest,
                             fps: p.fps.unwrap_or(DEFAULT_FPS).max(1),
                             output: output.clone(),
+                            captions: p.captions,
                         };
                         export(
                             &env.hub.process,

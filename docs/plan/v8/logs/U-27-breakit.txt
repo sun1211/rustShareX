@@ -1,0 +1,23 @@
+--- broken on purpose: the picture is blurred while the camera stands (libs/studio-scene/src/layers/motion_blur.rs)
+--- command: cargo test -p sx-studio-scene --test motion
+test every_shape_has_its_picture ... FAILED
+test a_zoom_enlarges_the_recording ... FAILED
+test the_bubble_has_its_shapes_and_places ... FAILED
+test every_click_effect_has_its_pictures ... FAILED
+libs/studio-scene/tests/motion.rs:85:5:
+golden "studio_scene/cursor_arrow" differs: 118992 of 230400 pixels beyond delta 2 (51.6458% > allowed 0.1000%), max channel delta 105, first at Some((0, 0)), psnr 25.63 dB; wrote /Users/tam/sharex-v8/crates/test-support/../../target/golden-diff/studio_scene/cursor_arrow.actual.png and /Users/tam/sharex-v8/crates/test-support/../../target/golden-diff/studio_scene/cursor_arrow.diff.png
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+libs/studio-scene/tests/motion.rs:85:5:
+golden "studio_scene/zoom_on_the_way" differs: 138791 of 230400 pixels beyond delta 2 (60.2391% > allowed 0.1000%), max channel delta 99, first at Some((0, 0)), psnr 24.72 dB; wrote /Users/tam/sharex-v8/crates/test-support/../../target/golden-diff/studio_scene/zoom_on_the_way.actual.png and /Users/tam/sharex-v8/crates/test-support/../../target/golden-diff/studio_scene/zoom_on_the_way.diff.png
+
+---- the_bubble_has_its_shapes_and_places stdout ----
+libs/studio-scene/tests/motion.rs:85:5:
+golden "studio_scene/webcam_circle" differs: 105453 of 230400 pixels beyond delta 2 (45.7695% > allowed 0.1000%), max channel delta 105, first at Some((0, 0)), psnr 26.05 dB; wrote /Users/tam/sharex-v8/crates/test-support/../../target/golden-diff/studio_scene/webcam_circle.actual.png and /Users/tam/sharex-v8/crates/test-support/../../target/golden-diff/studio_scene/webcam_circle.diff.png
+
+---- every_click_effect_has_its_pictures stdout ----
+libs/studio-scene/tests/motion.rs:85:5:
+golden "studio_scene/click_spotlight_0" differs: 118947 of 230400 pixels beyond delta 2 (51.6263% > allowed 0.1000%), max channel delta 105, first at Some((0, 0)), psnr 25.64 dB; wrote /Users/tam/sharex-v8/crates/test-support/../../target/golden-diff/studio_scene/click_spotlight_0.actual.png and /Users/tam/sharex-v8/crates/test-support/../../target/golden-diff/studio_scene/click_spotlight_0.diff.png
+
+
+passed 7, failed 4

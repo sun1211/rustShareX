@@ -202,6 +202,7 @@ fn rig(rules: Vec<ProcessRule>, hold: &[&str], timing: Timing) -> Rig {
             Note::State(state) => format!("{state:?}").to_lowercase(),
             Note::Countdown(left) => format!("countdown:{left}"),
             Note::Encoding(_) => "encoding%".to_owned(),
+            Note::LeftOut(_) => "left-out".to_owned(),
         };
         sink.lock().unwrap().push(text);
     }));

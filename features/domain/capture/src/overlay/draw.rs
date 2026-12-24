@@ -107,6 +107,8 @@ pub struct DrawInput<'a> {
     pub state: &'a OverlayState,
     /// The options.
     pub options: &'a RegionCaptureOptions,
+    /// The pointer is on this display, and a click beside every window takes the display.
+    pub takes_display: bool,
 }
 
 // Design S-CAP-01: accent frame and handles, the HUD is always dark (kit .hud-text), the crosshair is 55 % white
@@ -204,6 +206,14 @@ pub fn build_scene(input: &DrawInput<'_>) -> Vec<Op> {
         let b = hover.bounds;
         ops.push(Op::Stroke {
             rect: lrect(b.x - input.origin.x, b.y - input.origin.y, b.width, b.height),
+            color: ACCENT,
+            width: 2.0,
+        });
+    }
+    // The Studio takes the whole display where no window is; the line is inside, or half of it would be off the screen
+    if let (true, None, None) = (input.takes_display, &state.hover, selection) {
+        ops.push(Op::Stroke {
+            rect: lrect(1.0, 1.0, width - 2.0, height - 2.0),
             color: ACCENT,
             width: 2.0,
         });

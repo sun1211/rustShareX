@@ -16,9 +16,17 @@ use std::sync::Arc;
 use sx_kernel::{Feature, FeatureKind, InstallError, Installer};
 use sx_platform::bundle::Platform;
 
+/// The strings of the feature (Fluent).
+pub const RECOVERY_EN: &str = include_str!("../i18n/en.ftl");
+
 /// The feature. Holds the platform pieces its jobs need (the kernel's job environment does not carry them yet).
 pub struct Recovery {
     deps: Arc<RecoveryDeps>,
+}
+
+/// The folder the recorder writes to.
+fn recordings(platform: &Platform) -> PathBuf {
+    platform.paths.documents().join("ShareX").join("Screenshots")
 }
 
 impl Recovery {
@@ -28,6 +36,7 @@ impl Recovery {
             deps: Arc::new(RecoveryDeps {
                 fs: Arc::clone(&platform.fs),
                 folder: Some(folder.into()),
+                recordings: recordings(platform),
             }),
         }
     }
@@ -38,6 +47,7 @@ impl Recovery {
             deps: Arc::new(RecoveryDeps {
                 fs: Arc::clone(&platform.fs),
                 folder: None,
+                recordings: recordings(platform),
             }),
         }
     }

@@ -4,7 +4,8 @@
 //!
 //! Ported from: `$TS features/recording/extras.ts`.
 
-use crate::devices::{CatalogDevice, DeviceCatalog, resolve_stored_device};
+use crate::devices::{CatalogDevice, DeviceCatalog, StoredDeviceStatus, resolve_stored_device};
+use crate::setup_bar::SetupCapture;
 use sx_contracts::os::Os;
 use sx_ffmpeg::camera::{CameraOverlay, CameraOverlayPosition, CameraOverlayShape};
 use sx_ffmpeg::mix::{ExtraAudioInput, PCM_PIPE_ARGS};
@@ -41,6 +42,27 @@ pub struct ExtrasSettings {
     pub camera_width_percent: f64,
     /// Margin in pixels.
     pub camera_margin: f64,
+}
+
+impl From<&SetupCapture> for ExtrasSettings {
+    fn from(settings: &SetupCapture) -> Self {
+        Self {
+            system_audio: settings.system_audio,
+            system_audio_device_id: settings.system_audio_device_id.clone(),
+            system_audio_gain: settings.system_audio_gain,
+            microphone: settings.microphone,
+            microphone_device_id: settings.microphone_device_id.clone(),
+            microphone_gain: settings.microphone_gain,
+            camera: settings.camera,
+            camera_device_id: settings.camera_device_id.clone(),
+            camera_resolution: settings.camera_resolution.clone(),
+            camera_fps: u32::try_from(settings.camera_fps).unwrap_or(30),
+            camera_position: settings.camera_position.clone(),
+            camera_shape: settings.camera_shape.clone(),
+            camera_width_percent: settings.camera_width_percent as f64,
+            camera_margin: settings.camera_margin as f64,
+        }
+    }
 }
 
 /// `Size1280x720` → `1280x720`; anything else → `1280x720`.
@@ -104,6 +126,52 @@ fn pick_device(devices: &[CatalogDevice], stored: &str) -> Option<CatalogDevice>
     resolve_stored_device(devices, stored)
         .device
         .or_else(|| devices.first().cloned())
+}
+
+/// The sources a recording was asked for but goes on without.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LeftOut {
+    /// The sound of the computer.
+    pub system_audio: bool,
+    /// The microphone.
+    pub microphone: bool,
+    /// The camera.
+    pub camera: bool,
+}
+
+impl LeftOut {
+    /// Something is missing.
+    pub fn any(self) -> bool {
+        self.system_audio || self.microphone || self.camera
+    }
+}
+
+/// Which of the wanted sources no device can deliver: the chosen one is gone, or there is none at all. The Studio never
+/// records another device than the chosen one; [`build_recording_extras`] takes the first one instead.
+pub fn left_out(settings: &ExtrasSettings, catalog: Option<&DeviceCatalog>) -> LeftOut {
+    // Wanted, but its device is gone or there is none at all
+    let gone = |wanted: bool, devices: Option<&Vec<CatalogDevice>>, stored: &str| {
+        let devices = devices.map(Vec::as_slice).unwrap_or_default();
+        let missing = resolve_stored_device(devices, stored).status == StoredDeviceStatus::Missing;
+        wanted && (missing || devices.is_empty())
+    };
+    LeftOut {
+        system_audio: gone(
+            settings.system_audio,
+            catalog.map(|c| &c.system_audio),
+            &settings.system_audio_device_id,
+        ),
+        microphone: gone(
+            settings.microphone,
+            catalog.map(|c| &c.microphones),
+            &settings.microphone_device_id,
+        ),
+        camera: gone(
+            settings.camera,
+            catalog.map(|c| &c.cameras),
+            &settings.camera_device_id,
+        ),
+    }
 }
 
 /// The extras for the settings, `None` when none apply. `system_audio_pipe` says the OS helper can feed PCM on stdin.
@@ -292,6 +360,41 @@ mod tests {
         assert_eq!(
             last_args(&build_recording_extras(&native, Some(&linux()), Os::Linux, false)),
             ["mic0"]
+        );
+    }
+
+    /// U-U08-1: a chosen device that is gone and a kind without any device are left out, everything else is there.
+    /// Covers: [F-RL-REC-12]
+    #[test]
+    fn missing_sources_are_named() {
+        let wanted = ExtrasSettings {
+            microphone: true,
+            microphone_device_id: "gone".into(),
+            camera: true,
+            ..settings()
+        };
+        let mic = LeftOut {
+            microphone: true,
+            ..LeftOut::default()
+        };
+        assert_eq!(left_out(&wanted, Some(&linux())), mic);
+        // The default microphone is attached
+        let default = ExtrasSettings {
+            microphone_device_id: String::new(),
+            ..wanted.clone()
+        };
+        assert!(!left_out(&default, Some(&linux())).any());
+        // Nobody could list the devices; what was not asked for is not missing
+        let unlisted = left_out(
+            &ExtrasSettings {
+                camera: false,
+                ..wanted
+            },
+            None,
+        );
+        assert_eq!(
+            (unlisted.system_audio, unlisted.microphone, unlisted.camera),
+            (true, true, false)
         );
     }
 

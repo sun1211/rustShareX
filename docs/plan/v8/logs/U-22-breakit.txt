@@ -1,0 +1,8 @@
+--- broken on purpose: the pauses are found from what was asked before (libs/studio-motion/src/idle.rs)
+--- command: cargo test -p sx-studio-motion --test cursor
+test a_long_pause_hides_the_cursor ... FAILED
+libs/studio-motion/tests/cursor.rs:200:5:
+assertion `left == right` failed
+  left: 1.0
+ right: 0.0
+passed 9, failed 1

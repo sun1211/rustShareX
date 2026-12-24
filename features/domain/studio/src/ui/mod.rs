@@ -1,9 +1,17 @@
-//! The egui window of the Studio: Home and the editor (S-STU-10), its preview and transport (S-STU-12). Every branch is one
+//! The egui windows of the Studio: the pill (S-STU-01), the camera (S-STU-04), Home and the editor (S-STU-10), its preview and transport (S-STU-12). Every branch is one
 //! `render_*` call (convention §8).
 
+pub mod crop;
+pub mod hud;
+pub mod inspectors;
+pub mod keys;
+pub mod menus;
 pub mod preview;
 pub mod shell;
+pub mod shortcuts_dialog;
+pub mod timeline;
 pub mod transport;
+pub mod webcam_preview;
 
 use sx_kernel::i18n::I18n;
 use sx_ui_kit::theme::Theme;

@@ -6504,6 +6504,7 @@ dependencies = [
  "sx-feature-print",
  "sx-feature-recent",
  "sx-feature-recording",
+ "sx-feature-recovery",
  "sx-feature-remote-storage",
  "sx-feature-scrolling",
  "sx-feature-settings",
@@ -7061,7 +7062,9 @@ dependencies = [
 name = "sx-cursor-telemetry"
 version = "0.0.0"
 dependencies = [
+ "serde",
  "serde_json",
+ "sx-contracts",
  "thiserror 2.0.21",
 ]
 
@@ -7426,6 +7429,8 @@ dependencies = [
  "sx-studio-model",
  "sx-ui-kit",
  "sx-zip-safe",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -7437,6 +7442,7 @@ dependencies = [
  "sx-contracts",
  "sx-kernel",
  "sx-platform",
+ "sx-studio-model",
  "tracing",
 ]
 
@@ -7504,16 +7510,22 @@ dependencies = [
  "egui_kittest",
  "serde",
  "serde_json",
+ "sx-annotations",
  "sx-beautify",
+ "sx-codecs",
  "sx-contracts",
+ "sx-cursor-telemetry",
  "sx-feature-studio",
  "sx-ffmpeg",
+ "sx-hotkeys-model",
  "sx-kernel",
  "sx-pipeline-plan",
  "sx-platform",
  "sx-raster",
+ "sx-recording-model",
  "sx-shell",
  "sx-studio-model",
+ "sx-studio-motion",
  "sx-studio-scene",
  "sx-ui-kit",
  "thiserror 2.0.21",
@@ -7762,6 +7774,8 @@ name = "sx-hotkeys-model"
 version = "0.0.0"
 dependencies = [
  "proptest",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -7975,18 +7989,31 @@ version = "0.0.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sx-cursor-telemetry",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "sx-studio-motion"
+version = "0.0.0"
+dependencies = [
+ "sx-cursor-telemetry",
+ "sx-studio-model",
 ]
 
 [[package]]
 name = "sx-studio-scene"
 version = "0.0.0"
 dependencies = [
+ "serde_json",
+ "sx-annotations",
  "sx-beautify",
  "sx-color",
+ "sx-cursor-telemetry",
  "sx-geometry",
  "sx-raster",
  "sx-studio-model",
+ "sx-studio-motion",
  "sx-test-support",
 ]
 

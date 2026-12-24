@@ -1,7 +1,7 @@
 //! The other blocks of the timeline: clips, speed, annotations, audio and the legacy trims (`Recordly-analysis.md` §5.3,
 //! defaults cited from `$RL` `types.ts`).
 
-use crate::read::{Span, items, round_ms, round_optional_ms};
+use crate::read::{items, round_ms, round_optional_ms, span};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -12,17 +12,7 @@ const DEFAULT_SPEED: f64 = 1.5;
 /// Font of a new text.
 const ANNOTATION_FONT: &str = "sans-serif";
 
-/// Gives a region type its place on the timeline.
-macro_rules! span {
-    ($($name:ty),+) => {$(
-        impl Span for $name {
-            fn span_mut(&mut self) -> (&mut i64, &mut i64) {
-                (&mut self.start_ms, &mut self.end_ms)
-            }
-        }
-    )+};
-}
-span!(Clip, Trim, SpeedRegion, Annotation, AudioRegion);
+span!(Clip; Trim; SpeedRegion; Annotation, track_index; AudioRegion, track_index);
 
 /// A piece of the recording on the timeline.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

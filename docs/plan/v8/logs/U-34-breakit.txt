@@ -1,0 +1,8 @@
+--- broken on purpose: the size of the cursor is stored as its smoothing (features/domain/studio/src/controls.rs)
+--- command: cargo test -p sx-feature-studio --all-features --test controls
+test a_control_stores_what_its_name_says ... FAILED
+features/domain/studio/tests/controls.rs:130:9:
+assertion `left == right` failed: Size
+  left: "cursorSmoothing"
+ right: "cursorSize"
+passed 5, failed 1

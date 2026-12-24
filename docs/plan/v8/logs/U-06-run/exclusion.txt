@@ -1,0 +1,4 @@
+sharing 0 ready 150886  | red window none over green | FFmpeg avfoundation frame 60 = e80001
+sharing 1 ready 150891  | red window normal over green | FFmpeg avfoundation frame 60 = e80001
+27.3
+ffmpeg version 9.0.2 Copyright (c) 2000-

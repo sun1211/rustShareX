@@ -69,7 +69,7 @@ pub fn run(
     results.push(step(dispatcher, configure, log));
     results.push(step(
         dispatcher,
-        Request::new("recovery.scan", Origin::Launch).params(json!({})),
+        Request::new("recovery.scan", Origin::Launch).params(json!({ "sessions": true })),
         log,
     ));
     log.info(&format!("start-up: {} steps ran", results.len()));

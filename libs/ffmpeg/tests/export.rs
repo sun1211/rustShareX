@@ -2,7 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use sx_ffmpeg::{
-    ExportArgsInput, ExportSound, SoundPiece, build_export_args, build_export_sound, tempo_chain,
+    ExportArgsInput, ExportSound, Music, SoundPiece, TrackLevel, build_export_args, build_export_sound,
+    build_sound_args, tempo_chain,
 };
 
 fn sound(tracks: usize) -> ExportSound {
@@ -12,11 +13,13 @@ fn sound(tracks: usize) -> ExportSound {
         from_ms,
         to_ms,
         speed,
+        levels: Vec::new(),
     };
     ExportSound {
         input: "/r/a.mkv".into(),
         tracks,
         pieces: vec![piece(0, 0, 2000, 1.0), piece(2000, 5000, 6000, 2.0)],
+        music: Vec::new(),
     }
 }
 
@@ -42,6 +45,45 @@ fn every_piece_is_cut_sped_up_and_put_in_its_place() {
     // Two tracks give four pieces
     assert!(build_export_sound(&sound(2)).contains("[s0][s1][s2][s3]amix=inputs=4"));
     assert_eq!(build_export_sound(&sound(0)), "");
+}
+
+/// U-U17-1: two sounds over the recording, one brought to a common loudness. Covers: [F-RL-TL-07][F-RL-EX-08]
+#[test]
+fn music_is_cut_made_as_loud_as_chosen_and_put_in_its_place() {
+    let music = |input: &str, at_ms, volume, normalize| Music {
+        input: input.into(),
+        at_ms,
+        length_ms: 1500,
+        volume,
+        normalize,
+    };
+    let mut both = sound(1);
+    both.pieces.truncate(1);
+    both.music = vec![
+        music("/m/a.mp3", 500, 0.5, false),
+        music("/m/b.wav", 0, 1.0, true),
+    ];
+    assert_eq!(
+        build_export_sound(&both),
+        "[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,adelay=0:all=1[s0];\
+         [2:a:0]atrim=start=0:end=1.5,asetpts=PTS-STARTPTS,volume=0.5,adelay=500:all=1[s1];\
+         [3:a:0]atrim=start=0:end=1.5,asetpts=PTS-STARTPTS,loudnorm,aresample=48000,volume=1,adelay=0:all=1[s2];\
+         [s0][s1][s2]amix=inputs=3:normalize=0:duration=longest,apad[a]"
+    );
+    // Over a recording without sound the music is the first input after the pictures
+    both.tracks = 0;
+    assert!(build_export_sound(&both).starts_with("[1:a:0]atrim=start=0:end=1.5"));
+    let args = build_export_args(&ExportArgsInput {
+        sound: both,
+        ..input(0)
+    });
+    let files: Vec<&String> = args
+        .iter()
+        .zip(args.iter().skip(1))
+        .filter(|(a, _)| *a == "-i")
+        .map(|(_, b)| b)
+        .collect();
+    assert_eq!(files, ["pipe:0", "/m/a.mp3", "/m/b.wav"]);
 }
 
 /// One step plays 0.5 to 2 times; other speeds are products. Covers: [F-RL-EX-08]
@@ -75,4 +117,42 @@ fn the_mp4_is_bt709_and_starts_before_it_is_loaded() {
         !silent.contains("/r/a.mkv") && !silent.contains("aac"),
         "{silent}"
     );
+}
+
+/// U-U31-1: the microphone is silent in the second clip only, and quieter in the first one. Covers: [F-RL-LK-14][F-RL-EX-08]
+#[test]
+fn each_track_of_a_clip_has_its_own_loudness() {
+    let level = |volume| TrackLevel {
+        volume,
+        normalize: false,
+    };
+    let mut two = sound(2);
+    // The tracks are system and microphone
+    two.pieces[0].levels = vec![level(1.0), level(0.5)];
+    two.pieces[1].levels = vec![level(1.0), level(0.0)];
+    let graph = build_export_sound(&two);
+    assert_eq!(
+        graph,
+        "[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,adelay=0:all=1[s0];\
+         [1:a:0]atrim=start=5:end=6,asetpts=PTS-STARTPTS,atempo=2,adelay=2000:all=1[s1];\
+         [1:a:1]atrim=start=0:end=2,asetpts=PTS-STARTPTS,volume=0.5,adelay=0:all=1[s2];\
+         [s0][s1][s2]amix=inputs=3:normalize=0:duration=longest,apad[a]"
+    );
+    // The same as a file of its own: the recording is the only input
+    let args = build_sound_args(&two, 2500, "/r/s.m4a");
+    assert_eq!(args.iter().filter(|arg| *arg == "-i").count(), 1);
+    assert!(args.contains(&graph.replace("[1:a", "[0:a")));
+    assert_eq!(args.last().unwrap(), "/r/s.m4a");
+    // A recording with every track silent is not opened, so music is the first input
+    for piece in &mut two.pieces {
+        piece.levels = vec![level(0.0), level(0.0)];
+    }
+    two.music = vec![Music {
+        input: "/m/a.mp3".into(),
+        at_ms: 0,
+        length_ms: 1000,
+        volume: 1.0,
+        normalize: false,
+    }];
+    assert!(build_export_sound(&two).starts_with("[1:a:0]atrim=start=0:end=1,"));
 }
