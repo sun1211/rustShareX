@@ -1,0 +1,28 @@
+checkpoint C at 05237984 docs(v8): real run of gradients, video background, webcam crop and waveform
+cargo test --workspace: exit 101
+  5794 passed, 2 failed, 10 ignored
+error: 1 target failed:
+error: test failed, to rerun pass `-p sx-studio-scene --test scene`
+test a_gradient_has_its_angle_and_all_its_colors ... FAILED
+test frames_match_their_goldens ... FAILED
+test result: FAILED. 6 passed; 2 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.03s
+cargo xtask e2e: exit 1
+  1105 passed, 12 failed, 14 ignored
+test a_history_window_opens_at_its_saved_size_and_place ... FAILED
+test fifty_open_close_cycles_grow_at_most_2_mb ... FAILED
+test main_window_opens_at_the_saved_size_and_position ... FAILED
+test opens_from_the_main_navigation_at_1120_by_760_with_the_empty_library_and_the_applied_immediately_status ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.41s
+test result: FAILED. 1 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 65.49s
+test result: FAILED. 11 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 40.40s
+test result: FAILED. 16 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 25.71s
+test result: FAILED. 54 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 109.19s
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.86s
+test s_cap_01_region_capture_overlay ... FAILED
+test s_ed_01_editor_with_a_rectangle_s_ed_04_exit_confirmation ... FAILED
+test s_ed_02_start_screen_and_s_ed_03_new_image ... FAILED
+test s_ed_07_effect_parameter_dialog ... FAILED
+test s_ed_08_toolbar_customization ... FAILED
+test s_fx_01_the_window_s_fx_02_the_packager_s_fx_03_the_clear_confirmation ... FAILED
+test s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options ... FAILED
+test s_view_01_the_image_viewer_on_a_grey_picture ... FAILED

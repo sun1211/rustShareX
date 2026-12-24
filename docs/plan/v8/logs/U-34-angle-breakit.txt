@@ -1,0 +1,4 @@
+--- libs/studio-model/src/wallpaper.rs: 'self.angle.to_radians()' -> '135_f64.to_radians()'
+thread 'a_gradient_has_its_angle_and_all_its_colors' (34741063) panicked at libs/studio-scene/tests/scene.rs:261:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p sx-studio-scene --test scene`
