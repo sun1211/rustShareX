@@ -1,4 +1,8 @@
 --- broken on purpose: the text cursor is taken for the pointing hand (crates/platform/src/native/macos/cursor.rs)
 --- command: cargo test -p sx-platform --lib --features native-tests every_known_cursor
-
-passed 1, failed 0
+test native::macos::tests::every_known_cursor_has_its_own_shape ... FAILED
+crates/platform/src/native/macos/tests.rs:126:5:
+assertion `left == right` failed
+  left: Some(Pointer)
+ right: Some(Text)
+passed 0, failed 1

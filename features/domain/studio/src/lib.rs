@@ -10,6 +10,7 @@ pub mod crop_model;
 pub mod decode;
 pub mod edit;
 pub mod export;
+pub mod export_choices;
 pub mod files;
 pub mod gif;
 pub mod hub;
@@ -34,6 +35,7 @@ pub mod webcam_track;
 pub use commands::{HudState, StudioState, StudioStatus, Tool};
 
 use commands::{Desktop, StudioEnv};
+use export_choices::{ChoiceStore, EXPORT_FILE};
 use hub::StudioHub;
 use kept::Kept;
 use presets::{PRESETS_FILE, PresetStore};
@@ -52,6 +54,7 @@ pub struct Studio {
     hub: Arc<StudioHub>,
     presets: PresetStore,
     shortcuts: Kept<EditorShortcuts>,
+    choices: ChoiceStore,
     desktop: Option<Desktop>,
     projects: Option<PathBuf>,
 }
@@ -63,6 +66,7 @@ impl Studio {
             hub,
             presets: PresetStore::default(),
             shortcuts: Kept::default(),
+            choices: Kept::default(),
             desktop: None,
             projects: None,
         }
@@ -78,8 +82,10 @@ impl Studio {
     /// Keeps the style presets, the keys and the projects in the personal folder.
     #[must_use]
     pub fn with_personal_folder(mut self, folder: &Path) -> Self {
+        // Each kind has a file of its own
         self.presets = PresetStore::new(folder.join(PRESETS_FILE));
         self.shortcuts = Kept::new(folder.join(SHORTCUTS_FILE));
+        self.choices = Kept::new(folder.join(EXPORT_FILE));
         self.projects = Some(folder.join(PROJECTS));
         self
     }
@@ -100,7 +106,7 @@ impl Feature for Studio {
 
     fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
         // The environment and the state first, the commands read both
-        let kept = (self.presets.clone(), self.shortcuts.clone());
+        let kept = (self.presets.clone(), self.shortcuts.clone(), self.choices.clone());
         let desktop = (self.desktop.clone(), self.projects.clone());
         let env = StudioEnv::new(Arc::clone(&self.hub), kept, desktop);
         ins.slice(false, env)?;
@@ -115,6 +121,7 @@ impl Feature for Studio {
         presets::install(ins)?;
         project::install(ins)?;
         shortcuts::install(ins)?;
+        export_choices::install(ins)?;
         jobs::install(ins)
     }
 }

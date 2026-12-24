@@ -1,0 +1,8 @@
+--- broken on purpose: a larger file takes the place of the full one (features/domain/studio/src/gif.rs)
+--- command: cargo test -p sx-feature-studio --all-features --test export
+test a_gif_never_grows_when_it_is_made_smaller ... FAILED
+features/domain/studio/tests/export.rs:608:5:
+assertion `left == right` failed
+  left: (1109740, false, 0)
+ right: (347367, false, 0)
+passed 10, failed 1

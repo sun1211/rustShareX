@@ -16,7 +16,7 @@ use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::main_window::tasks_of;
 use sx_e2e_client::mock_http::{MockReply, Received};
 use sx_e2e_client::session::{FileSession, Session, run_test};
-use task_support::{FILE_ROUTE, input_file, options, set};
+use task_support::{FILE_ROUTE, discard_changes, input_file, options, set};
 
 static APP: FileSession = OnceLock::new();
 
@@ -36,9 +36,44 @@ fn open(s: &mut Session, name: &str) -> Result<PathBuf, String> {
     // A copy, so that the export lands in the folder of the test
     trigger_job(&mut s.client, "studio.open", json!({ "path": video }))?;
     wait_for(Duration::from_secs(20), "the first picture", || {
-        studio(s).ok().filter(|state| state["previewMs"] == 0)
+        let _ = discard_changes(s);
+        // The header names the file once the window shows it
+        let ready = studio(s).ok()?["previewMs"] == 0;
+        (ready && label(s, "s-stu-name")?.contains(name)).then_some(())
     })?;
     Ok(video)
+}
+
+/// The label of a widget of the editor.
+fn label(s: &mut Session, id: &str) -> Option<String> {
+    let tree = s.client.inspect("studio").ok()?;
+    let nodes = tree["nodes"].as_array()?;
+    let node = nodes.iter().find(|node| node["id"] == id)?;
+    // A picture has a label, a text its value
+    let text = node["label"].as_str().or_else(|| node["value"].as_str());
+    Some(text.unwrap_or_default().to_owned())
+}
+
+/// Clicks a widget of the editor.
+fn click(s: &mut Session, id: &str) -> Result<(), String> {
+    let place = json!({ "viewport": "studio", "id": id });
+    s.client.call("ui.clickId", place)?;
+    s.client.settle(Duration::from_secs(5))
+}
+
+/// Presses a button that starts an export. The app is busy until the export ends, so nothing waits for a quiet moment here.
+fn start(s: &mut Session, id: &str) -> Result<(), String> {
+    s.client
+        .call("ui.clickId", json!({ "viewport": "studio", "id": id }))
+        .map(|_| ())
+}
+
+/// Waits until the export that runs has written its file.
+fn exported(s: &mut Session, file: &std::path::Path) -> Result<(), String> {
+    wait_for(Duration::from_secs(60), "the exported file", || {
+        let done = studio(s).ok()?["export"] == "done";
+        (done && file.is_file()).then_some(())
+    })
 }
 
 fn uploads(s: &Session) -> Vec<Received> {
@@ -165,6 +200,110 @@ fn captions_are_exported_beside_the_video() {
             let srt = std::fs::read_to_string(video.with_extension("srt")).unwrap();
             assert_eq!(srt, "1\n00:00:01,000 --> 00:00:02,500\nHello\n");
             Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// E-U41-4: the dialog shows the choices of one format at a time, and the GIF is written with them.
+/// Covers: [F-RL-EX-02][F-RL-EX-03][F-RL-EX-04]
+#[test]
+fn the_dialog_exports_a_gif() {
+    run_test(
+        &APP,
+        &options(env!("CARGO_BIN_EXE_sharex-desktop")),
+        "studio_export",
+        "gif",
+        |s| {
+            when_idle(&mut s.client)?;
+            let video = open(s, "moving")?;
+            // One second is enough
+            let split = json!({ "op": "splitClip", "at": 1000 });
+            trigger_job(&mut s.client, "studio.edit", split)?;
+            let clips = studio(s)?["blocks"].clone();
+            let rest = clips
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|block| block["kind"] == "clip" && block["startMs"] == 1000)
+                .unwrap()["id"]
+                .clone();
+            trigger_job(
+                &mut s.client,
+                "studio.edit",
+                json!({ "op": "deleteClip", "id": rest }),
+            )?;
+            click(s, "s-stu-export")?;
+            assert!(label(s, "s-stu-18-fhd").is_some() && label(s, "s-stu-18-loop").is_none());
+            click(s, "s-stu-18-gif")?;
+            assert!(label(s, "s-stu-18-fhd").is_none() && label(s, "s-stu-18-loop").is_some());
+            click(s, "s-stu-18-fps-20")?;
+            start(s, "s-stu-18-save")?;
+            let file = video.with_extension("gif");
+            exported(s, &file)?;
+            let said = label(s, "s-stu-18-done").unwrap_or_default();
+            assert!(said.contains("moving.gif"), "{said}");
+            let bytes = std::fs::read(&file).unwrap();
+            // The head of the format, then the width and the height
+            assert_eq!(&bytes[..6], b"GIF89a");
+            let side = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]);
+            assert_eq!((side(6), side(8)), (1280, 720));
+            // Every picture starts with its delay in hundredths of a second: 20 a second are 5
+            let head = [0x21, 0xf9, 0x04];
+            let delays: Vec<u16> = bytes
+                .windows(6)
+                .filter(|part| part.starts_with(&head))
+                .map(|part| u16::from_le_bytes([part[4], part[5]]))
+                .collect();
+            assert!(delays.len() >= 15 && delays.contains(&5), "{delays:?}");
+            click(s, "s-stu-18-mp4")?;
+            click(s, "s-stu-18-close")
+        },
+    )
+    .unwrap();
+}
+
+/// E-U41-5: "Save" leaves the file and nothing else happens; "Save and run tasks" sends it to the file host.
+/// Covers: [F-RL-EX-06]
+#[test]
+fn only_the_second_button_runs_the_tasks() {
+    run_test(
+        &APP,
+        &options(env!("CARGO_BIN_EXE_sharex-desktop")),
+        "studio_export",
+        "buttons",
+        |s| {
+            when_idle(&mut s.client)?;
+            s.server.reply(
+                FILE_ROUTE,
+                MockReply {
+                    body: br#"{"link":"https://i.example.test/b.mp4"}"#.to_vec(),
+                    ..MockReply::default()
+                },
+            );
+            set(
+                s,
+                &[
+                    ("DefaultTaskSettings.AfterCaptureJob", json!("UploadImageToHost")),
+                    ("DefaultTaskSettings.FileDestination", json!("CustomFileUploader")),
+                ],
+            )?;
+            let video = open(s, "two-ways")?;
+            let before = uploads(s).len();
+            click(s, "s-stu-export")?;
+            start(s, "s-stu-18-save")?;
+            exported(s, &video.with_extension("mp4"))?;
+            when_idle(&mut s.client)?;
+            assert_eq!(uploads(s).len(), before);
+            // The second file gets a number
+            start(s, "s-stu-18-run")?;
+            exported(s, &video.with_file_name("two-ways (2).mp4"))?;
+            let sent = wait_for(Duration::from_secs(20), "the upload", || {
+                (uploads(s).len() > before).then(|| uploads(s).pop()).flatten()
+            })?;
+            assert!(String::from_utf8_lossy(&sent.body).contains("filename=\"two-ways (2).mp4\""));
+            assert_eq!(uploads(s).len(), before + 1);
+            click(s, "s-stu-18-close")
         },
     )
     .unwrap();

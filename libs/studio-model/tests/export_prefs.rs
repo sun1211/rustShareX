@@ -116,3 +116,21 @@ fn a_gif_shrinks_in_measured_steps() {
     assert_eq!(smaller_gif((1000, 500), 100, 100), None);
     assert_eq!(smaller_gif((320, 160), 10_000, 100), None);
 }
+
+/// U-U41-2: the other side of a typed size follows the canvas and is even; the typed one stays, so that a wrong one can be told.
+/// Covers: [F-RL-EX-02]
+#[test]
+fn the_other_side_follows_the_canvas() {
+    assert_eq!(sx_studio_model::typed_size(0, 1000, (1280, 720)), (1000, 562));
+    assert_eq!(sx_studio_model::typed_size(1, 1080, (1280, 720)), (1920, 1080));
+    let mut prefs = ExportPrefs {
+        resolution: Resolution::Custom,
+        custom: sx_studio_model::typed_size(0, 1919, (1280, 720)),
+        ..ExportPrefs::default()
+    };
+    assert_eq!(prefs.custom, (1919, 1080));
+    assert!(!prefs.is_valid());
+    // The typed size is not used by the other choices
+    prefs.resolution = Resolution::Fhd;
+    assert!(prefs.is_valid());
+}

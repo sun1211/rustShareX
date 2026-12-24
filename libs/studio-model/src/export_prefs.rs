@@ -154,7 +154,25 @@ pub fn is_side(pixels: u32) -> bool {
     (SIDES.0..=SIDES.1).contains(&pixels) && pixels.is_multiple_of(2)
 }
 
+/// The typed size after one of its sides (0 is the width) became `pixels`: the other side follows the shape of `canvas` and is even.
+pub fn typed_size(side: usize, pixels: u32, canvas: (u32, u32)) -> (u32, u32) {
+    let ratio = f64::from(canvas.0.max(1)) / f64::from(canvas.1.max(1));
+    let even = |value: f64| ((value / 2.0).round() as u32 * 2).max(SIDES.0);
+    // width / height is the ratio
+    if side == 0 {
+        (pixels, even(f64::from(pixels) / ratio))
+    } else {
+        (even(f64::from(pixels) * ratio), pixels)
+    }
+}
+
 impl ExportPrefs {
+    /// The size can be encoded; only a typed one can be wrong.
+    pub fn is_valid(&self) -> bool {
+        let typed = self.format == ExportFormat::Mp4 && self.resolution == Resolution::Custom;
+        !typed || is_side(self.custom.0) && is_side(self.custom.1)
+    }
+
     /// Reads the stored text; what is missing or not offered gets its default.
     pub fn from_json(text: &str) -> Self {
         let stored: Value = serde_json::from_str(text).unwrap_or_default();

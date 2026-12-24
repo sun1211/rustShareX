@@ -1,6 +1,7 @@
 //! The window (S-STU-10): the header, the icon rail with its inspector, the preview and the transport; or Home.
 
 use super::crop::{CropState, render_crop_panel, render_crop_stage};
+use super::export_dialog::{ExportSource, render_export};
 use super::inspectors::{InspectorState, render_inspector};
 use super::keys::{KeyTarget, get_key_commands};
 use super::menus::{AddTarget, get_project_keys, render_help, render_project_menu};
@@ -11,6 +12,7 @@ use super::timeline::{TimelineData, TimelineState, get_wanted_height, render_tim
 use super::transport::{Playhead, render_transport};
 use super::{Look, StudioCmd};
 use crate::hub::StudioHub;
+use crate::jobs::ExportShared;
 use crate::timeline_model::total_of;
 use crate::{StudioState, StudioStatus, Tool};
 use egui::{Align, Layout, Rect, RichText, Stroke, Ui, UiBuilder, pos2, vec2};
@@ -23,13 +25,13 @@ use sx_shell::intents::Intent;
 use sx_shell::windows::{WindowContent, WindowCx};
 use sx_studio_model::{Editor, Project};
 use sx_ui_kit::icons::Icon;
-use sx_ui_kit::theme::generated::{SPACE_4, SPACE_8, SPACE_10, SPACE_12, SPACE_16};
-use sx_ui_kit::widgets::{ButtonVariant, IconButtonSpec, icon_button};
+use sx_ui_kit::theme::generated::{H_SM, SPACE_4, SPACE_8, SPACE_10, SPACE_12, SPACE_16};
+use sx_ui_kit::widgets::{ButtonSpec, ButtonVariant, IconButtonSpec, button_ex, icon_button};
 
 /// Height of the header.
 const HEADER: f32 = 50.0;
 /// Width of the buttons at the end of the header.
-const HEADER_END: f32 = 140.0;
+const HEADER_END: f32 = 230.0;
 /// Width of the icon rail.
 const RAIL: f32 = 50.0;
 /// Width of the inspector.
@@ -116,9 +118,24 @@ fn show_in<R>(ui: &mut Ui, place: Rect, layout: Layout, add: impl FnOnce(&mut Ui
         .inner
 }
 
-/// Undo, Redo and Help, from the right.
+/// Export, Undo, Redo and Help, from the right.
 fn render_header_end(ui: &mut Ui, look: &Look<'_>, state: &StudioState, out: &mut Vec<StudioCmd>) {
     ui.add_space(SPACE_8);
+    let spec = ButtonSpec {
+        id: "s-stu-export",
+        label: &look.i18n.tr("studio-export"),
+        icon: None,
+        hint: None,
+        variant: ButtonVariant::Primary,
+        active: false,
+        enabled: state.project.is_some(),
+        height: H_SM,
+    };
+    // The choices come first
+    if button_ex(ui, look.theme, &spec).clicked() {
+        out.push(StudioCmd::new("studio.export_dialog", json!({ "open": true })));
+    }
+    ui.add_space(SPACE_4);
     out.extend(render_help(ui, look));
     // Only an open recording has steps
     for (id, icon, key, enabled, command) in [
@@ -323,6 +340,8 @@ pub struct Shown<'a> {
     pub size: (u32, u32),
     /// The names of its sound tracks.
     pub sounds: &'a [String],
+    /// The running or the last export.
+    pub export: &'a ExportShared,
 }
 
 /// What the parts of the window keep between frames.
@@ -375,6 +394,17 @@ fn render_project(
     if state.keys_open {
         out.extend(render_keys(ui, look, &state.shortcuts, &mut parts.keys));
     }
+    // The same for the export
+    if state.exporting {
+        let source = ExportSource {
+            project,
+            size: shown.size,
+            source_ms: shown.source_ms,
+            has_sound: !shown.sounds.is_empty(),
+            shared: shown.export,
+        };
+        out.extend(render_export(ui, look, state, &source));
+    }
     let total = total_of(editor, shown.source_ms);
     render_row(ui, look, shown.head, (editor, total), places.transport, out);
     render_edits(
@@ -402,8 +432,8 @@ fn render_edits(
         selection,
         at: get_time(shown.head),
     };
-    // The keys work wherever the pointer is, but not under the list of the keys
-    if !state.keys_open {
+    // The keys work wherever the pointer is, but not under a dialog
+    if !state.keys_open && !state.exporting {
         out.extend(get_key_commands(ui, &state.shortcuts, &target));
     }
     let data = TimelineData {
@@ -609,6 +639,7 @@ impl WindowContent for StudioWindow {
             source_ms: self.hub.recording().map_or(0, |(length, _)| length),
             size,
             sounds: &sounds,
+            export: &self.hub.export,
         };
         // What the commands had to say becomes a toast
         if let Some(text) = self.told.get_news(&state) {

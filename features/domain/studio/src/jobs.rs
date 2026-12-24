@@ -231,6 +231,12 @@ impl Command for Export {
                 "no recording is open, or an export runs".to_owned(),
             ));
         };
+        // The dialog says it before; a script learns it here
+        if p.prefs.is_some_and(|prefs| !prefs.is_valid()) {
+            return Err(CommandError::InvalidParams(
+                "sides are even and between 2 and 8192".to_owned(),
+            ));
+        }
         let (project, name) = (project.as_ref().clone(), state.name.clone());
         let env = ctx.read::<StudioEnv>()?.clone();
         let chosen = ctx.read::<AppConfigView>().ok().and_then(chosen_ffmpeg);

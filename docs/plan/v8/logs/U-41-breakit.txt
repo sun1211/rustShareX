@@ -1,0 +1,8 @@
+--- broken on purpose: sides may be odd (libs/studio-model/src/export_prefs.rs)
+--- command: cargo test -p sx-studio-model
+test the_other_side_follows_the_canvas ... FAILED
+libs/studio-model/tests/export_prefs.rs:131:5:
+assertion `left == right` failed
+  left: (1919, 1079)
+ right: (1919, 1080)
+passed 48, failed 1

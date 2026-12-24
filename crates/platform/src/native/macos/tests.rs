@@ -28,6 +28,7 @@ use crate::windows::{WindowController, WindowInspector};
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 use sx_contracts::cancel::CancelToken;
+use sx_contracts::cursor::CursorShape;
 use sx_contracts::image::RgbaImage;
 use sx_geometry::{Physical, Point, Rect};
 

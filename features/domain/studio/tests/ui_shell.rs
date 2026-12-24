@@ -6,16 +6,20 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use serde_json::json;
 use std::sync::Arc;
+use sx_feature_studio::gif::Shrunk;
+use sx_feature_studio::jobs::ExportStatus;
+use sx_feature_studio::ui::export_dialog::get_shrunk_text;
 use sx_feature_studio::ui::preview::PreviewTexture;
 use sx_feature_studio::ui::shell::{FocusOnce, Parts, Shown, render_window};
 use sx_feature_studio::ui::transport::{Playhead, format_time};
 use sx_feature_studio::ui::{Look, StudioCmd};
 use sx_feature_studio::{STUDIO_EN, StudioState, StudioStatus, Tool};
 use sx_kernel::i18n::{I18n, KERNEL_EN};
-use sx_studio_model::Project;
+use sx_studio_model::{ExportFormat, ExportPrefs, Project, Resolution};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 
 struct Rig {
+    export: sx_feature_studio::jobs::ExportShared,
     state: StudioState,
     head: Playhead,
     parts: Parts,
@@ -43,11 +47,13 @@ fn window(status: StudioStatus) -> Harness<'static, Rig> {
                     source_ms: 10_000,
                     size: (1280, 720),
                     sounds: &[],
+                    export: &s.export,
                 };
                 let asked = render_window(ui, &look, &s.state, &shown, &mut s.parts);
                 s.cmds.extend(asked);
             },
             Rig {
+                export: sx_feature_studio::jobs::ExportShared::default(),
                 state: StudioState {
                     status,
                     name: "ScreenRecording-1".into(),
@@ -169,4 +175,110 @@ fn the_window_comes_to_the_front_once_per_opening() {
     // The next recording opens it again
     assert!(!focus.is_due(2) && focus.is_waiting());
     assert!(focus.is_due(2) && !focus.is_waiting());
+}
+
+/// E-U41-4 on the window: MP4 and GIF each show their own choices, a wrong size is told and exports nothing, and the two buttons
+/// differ in the after-capture tasks. Covers: [F-RL-EX-02][F-RL-EX-04]
+#[test]
+fn the_export_dialog_shows_the_choices_of_the_format() {
+    let mut h = window(StudioStatus::Ready);
+    let open = click(&mut h, "s-stu-export");
+    assert_eq!(
+        open,
+        StudioCmd::new("studio.export_dialog", json!({ "open": true }))
+    );
+    h.state_mut().state.exporting = true;
+    h.step();
+    h.step();
+    let video = [
+        "s-stu-18-fhd",
+        "s-stu-18-fps-24",
+        "s-stu-18-fast",
+        "s-stu-18-captions",
+        "s-stu-18-estimate",
+    ];
+    let gif = [
+        "s-stu-18-gif-medium",
+        "s-stu-18-fps-15",
+        "s-stu-18-loop",
+        "s-stu-18-optimize",
+    ];
+    assert!(video.iter().all(|id| has(&h, id)) && !gif.iter().any(|id| has(&h, id)));
+    // 0.8 x 8 Mbit/s without sound for 10 s are 8 MB
+    assert_eq!(label(&h, "s-stu-18-estimate"), "Estimated file size: 8.0 MB");
+    assert_eq!(label(&h, "s-stu-18-output"), "Output: 1920 × 1080 px");
+    // The other format
+    let chosen = click(&mut h, "s-stu-18-gif");
+    assert_eq!(
+        (chosen.id, &chosen.params["prefs"]["format"]),
+        ("studio.export_choose", &json!("gif"))
+    );
+    h.state_mut().state.export_prefs.format = ExportFormat::Gif;
+    h.step();
+    h.step();
+    assert!(gif.iter().all(|id| has(&h, id)) && !video.iter().any(|id| has(&h, id)));
+    assert_eq!(label(&h, "s-stu-18-output"), "Output: 1280 × 720 px");
+    // The same choices, with and without the tasks
+    for (id, tasks) in [("s-stu-18-save", false), ("s-stu-18-run", true)] {
+        let asked = click(&mut h, id);
+        assert_eq!(
+            (asked.id, &asked.params["prefs"]["runTasks"]),
+            ("studio.export", &json!(tasks))
+        );
+    }
+    // U-U41-2 in the dialog
+    h.state_mut().state.export_prefs = ExportPrefs {
+        resolution: Resolution::Custom,
+        custom: (1919, 1080),
+        ..ExportPrefs::default()
+    };
+    h.step();
+    h.step();
+    assert_eq!(
+        label(&h, "s-stu-18-invalid"),
+        "Enter even dimensions between 2 and 8192 pixels."
+    );
+    h.state_mut().cmds.clear();
+    h.get_by(|n| n.author_id() == Some("s-stu-18-run")).click();
+    h.step();
+    h.step();
+    assert!(h.state().cmds.is_empty());
+    // One that runs can only be stopped
+    h.state_mut().state.export = ExportStatus::Running;
+    h.step();
+    h.step();
+    assert!(has(&h, "s-stu-18-progress") && !has(&h, "s-stu-18-run"));
+    assert_eq!(click(&mut h, "s-stu-18-stop").id, "studio.export_cancel");
+}
+
+/// What the smaller GIF saved, in the words of `$RL` `settings.json` `export.optimize*`. Covers: [F-RL-EX-03]
+#[test]
+fn the_smaller_gif_is_told() {
+    let mut i18n = I18n::new();
+    i18n.add_resource("en", "studio", STUDIO_EN).unwrap();
+    let theme = Theme::new(Mode::Dark, Accent::default_accent());
+    let look = Look {
+        theme: &theme,
+        i18n: &i18n,
+    };
+    // Bytes before and after, and whether the attempt failed
+    let said = |before, after, failed| {
+        get_shrunk_text(
+            &look,
+            Shrunk {
+                before,
+                after,
+                failed,
+            },
+        )
+    };
+    assert_eq!(said(10_000_000, 2_500_000, false), "Saved 7.5 MB (75% smaller)");
+    assert_eq!(
+        said(9000, 9000, false),
+        "0% smaller — original GIF was already compact."
+    );
+    assert_eq!(
+        said(9000, 9000, true),
+        "Optimization unavailable. Original GIF kept."
+    );
 }

@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::session::{FileSession, Session, run_test};
-use task_support::{input_file, options};
+use task_support::{discard_changes, input_file, options};
 
 static APP: FileSession = OnceLock::new();
 
@@ -38,6 +38,7 @@ fn open(s: &mut Session, name: &str) -> Result<PathBuf, String> {
     trigger_job(&mut s.client, "studio.open", json!({ "path": video }))?;
     // The header names the file once the window shows it
     wait_for(Duration::from_secs(20), "the opened recording", || {
+        let _ = discard_changes(s);
         let ready = studio(s).ok()?["previewMs"] == 0;
         (ready && label(s, WINDOW, "s-stu-name")?.contains(name)).then_some(())
     })?;
@@ -493,6 +494,92 @@ fn a_new_key_replaces_the_old_one() {
             // The other tests of this app split with the first key
             trigger_job(&mut s.client, "studio.reset_keys", json!({}))?;
             Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// Waits for the question about the changes and presses its button `index`.
+fn answer(s: &mut Session, index: usize) -> Result<(), String> {
+    let id = format!("s-com-05-opt-{index}");
+    // The dialog is a window of its own
+    wait_for(Duration::from_secs(10), "the question", || {
+        label(s, "dialog", "s-com-05-opt-1").filter(|text| text.contains("Don't Save"))
+    })?;
+    s.client
+        .call("ui.clickId", json!({ "viewport": "dialog", "id": id }))?;
+    wait_for(Duration::from_secs(10), "the end of the question", || {
+        label(s, "dialog", "s-com-05-opt-1").is_none().then_some(())
+    })
+}
+
+/// E-U39-4: closing a changed project without a name asks; Cancel keeps it, Save asks for a name and closes the window, and the file has
+/// the change. Covers: [F-RL-AP-02]
+#[test]
+fn closing_a_changed_project_asks() {
+    run_test(
+        &APP,
+        &options(env!("CARGO_BIN_EXE_sharex-desktop")),
+        "studio_editor",
+        "closing",
+        |s| {
+            let video = open(s, "closing")?;
+            seek(s, 2000)?;
+            key(s, "B", &[COMMAND])?;
+            // What the close button of the window asks for
+            trigger_job(&mut s.client, "studio.leave", json!({ "to": "close" }))?;
+            answer(s, 2)?;
+            assert_eq!(blocks(s, "clip")?.len(), 2);
+            // The second time it is saved
+            let path = video.with_file_name("kept.sxstudio");
+            let file = json!({ "kind": "save", "path": path });
+            s.client.call("platform.fake.dialogs.answer", file)?;
+            trigger_job(&mut s.client, "studio.leave", json!({ "to": "close" }))?;
+            answer(s, 0)?;
+            wait_for(Duration::from_secs(10), "the closed window", || {
+                s.client.inspect(WINDOW).is_err().then_some(())
+            })?;
+            let stored: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+            assert_eq!(stored["editor"]["clipRegions"].as_array().unwrap().len(), 2);
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// E-U39-5: a project whose recording was moved asks for it, and opens with it. Covers: [F-RL-AP-02]
+#[test]
+fn a_moved_recording_is_asked_for() {
+    run_test(
+        &APP,
+        &options(env!("CARGO_BIN_EXE_sharex-desktop")),
+        "studio_editor",
+        "moved",
+        |s| {
+            let video = open(s, "moved")?;
+            // A project beside its recording
+            let path = video.with_file_name("trip.sxstudio");
+            let file = json!({ "kind": "save", "path": path });
+            s.client.call("platform.fake.dialogs.answer", file)?;
+            trigger_job(&mut s.client, "studio.save", json!({}))?;
+            wait_for(Duration::from_secs(10), "the project", || {
+                path.is_file().then_some(())
+            })?;
+            trigger_job(&mut s.client, "studio.open", json!({}))?;
+            // The recording goes while the project is closed
+            let elsewhere = video.with_file_name("elsewhere.mkv");
+            std::fs::rename(&video, &elsewhere).unwrap();
+            trigger_job(&mut s.client, "studio.open", json!({ "path": path }))?;
+            wait_for(Duration::from_secs(20), "the dialog", || {
+                label(s, WINDOW, "s-stu-22-locate")
+            })?;
+            let file = json!({ "kind": "open", "path": elsewhere });
+            s.client.call("platform.fake.dialogs.answer", file)?;
+            click(s, "s-stu-22-locate")?;
+            wait_for(Duration::from_secs(20), "the editor", || {
+                let ready = studio(s).ok()?["previewMs"] == 0;
+                (ready && label(s, WINDOW, "s-stu-name")? == "trip").then_some(())
+            })
         },
     )
     .unwrap();

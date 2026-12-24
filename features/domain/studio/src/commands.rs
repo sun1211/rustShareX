@@ -1,5 +1,6 @@
 //! The commands of the Studio editor (plan v8 K-08).
 
+use crate::export_choices::ChoiceStore;
 use crate::hub::StudioHub;
 use crate::insert::Combined;
 use crate::jobs::{ExportShared, ExportStatus};
@@ -19,7 +20,9 @@ use sx_kernel::jobs::{JobSpec, Pool};
 use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
 use sx_platform::dialogs::Dialogs;
 use sx_platform::launcher::Launcher;
-use sx_studio_model::{Clip, CopiedBlock, History, Project, Selection, StylePresets, suggest_zooms};
+use sx_studio_model::{
+    Clip, CopiedBlock, ExportPrefs, History, Project, Selection, StylePresets, suggest_zooms,
+};
 
 /// What the window shows instead of, or besides, the recording.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -129,6 +132,10 @@ pub struct StudioState {
     pub cropping: bool,
     /// The list of the keys is open.
     pub keys_open: bool,
+    /// The export dialog is open.
+    pub exporting: bool,
+    /// What it offers first.
+    pub export_prefs: ExportPrefs,
     /// The marked times of the timeline.
     pub marks: Vec<i64>,
     /// The keys of the editor.
@@ -167,6 +174,8 @@ pub struct StudioEnv {
     pub(crate) presets: PresetStore,
     /// The keys of the editor.
     pub(crate) shortcuts: Kept<EditorShortcuts>,
+    /// The choices of the export dialog.
+    pub(crate) choices: ChoiceStore,
     /// Dialogs and the browser; a build without windows has neither.
     pub(crate) desktop: Option<Desktop>,
     /// The folder the project dialogs begin with.
@@ -199,7 +208,7 @@ impl StudioEnv {
     /// The environment over the hub.
     pub fn new(
         hub: Arc<StudioHub>,
-        (presets, shortcuts): (PresetStore, Kept<EditorShortcuts>),
+        (presets, shortcuts, choices): (PresetStore, Kept<EditorShortcuts>, ChoiceStore),
         (desktop, projects): (Option<Desktop>, Option<PathBuf>),
     ) -> Self {
         Self {
@@ -207,6 +216,7 @@ impl StudioEnv {
             hub,
             presets,
             shortcuts,
+            choices,
             desktop,
             projects,
             found: Arc::default(),
@@ -318,6 +328,7 @@ impl Command for Open {
                 tool: s.tool,
                 export: s.export,
                 shortcuts: Arc::clone(&s.shortcuts),
+                export_prefs: s.export_prefs,
                 copied: s.copied.take(),
                 // The pill has done its work when the editor or Home opens
                 hud: HudState {
@@ -352,6 +363,7 @@ impl Command for Open {
             run: Box::new(move |_env| {
                 env.presets.load(&*env.hub.fs);
                 env.shortcuts.load(&*env.hub.fs);
+                env.choices.load(&*env.hub.fs);
                 let result = env.read(&path, chosen.as_deref(), auto_zoom);
                 *env.found.lock().unwrap_or_else(PoisonError::into_inner) = Some(Found { run, result });
                 CommandRequest {
@@ -510,11 +522,13 @@ impl Command for Done {
         *env.history() = steps;
         let presets = Arc::new(env.presets.get());
         let shortcuts = Arc::new(env.shortcuts.get());
+        let choices = env.choices.get();
         // The recording, or the reason why there is none
         ctx.write::<StudioState, _>(|s| match result {
             Ok((project, duration)) => {
                 s.style_presets = presets;
                 s.shortcuts = shortcuts;
+                s.export_prefs = choices;
                 s.marks.clear();
                 s.cropping = false;
                 (s.can_undo, s.can_redo) = can;

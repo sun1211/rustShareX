@@ -2590,12 +2590,12 @@ The pass counter of `ui.inspect` (every viewport) stays still while nothing on s
 | the job records and the editor opens on the session | | | pass | not run | not run | 2026-12-24 |
 | a bound hotkey records for the studio | | | pass | not run | not run | 2026-12-24 |
 | a closed pill leaves the recording alone | | | pass | not run | not run | 2026-12-24 |
-| a missing sound is told and the recording goes on | | | fail | not run | not run | 2026-12-24 |
+| a missing sound is told and the recording goes on | | | pass | not run | not run | 2026-12-24 |
 | a seek shows the scene of that frame | | | pass | not run | not run | 2026-12-24 |
 | space plays and pauses | | | pass | not run | not run | 2026-12-24 |
-| the camera floats in the chosen shape until it is off | | | fail | not run | not run | 2026-12-24 |
-| the picker takes a window the display or an area | | | fail | not run | not run | 2026-12-24 |
-| the pill pauses restarts and cancels | | | fail | not run | not run | 2026-12-24 |
+| the camera floats in the chosen shape until it is off | | | pass | not run | not run | 2026-12-24 |
+| the picker takes a window the display or an area | | | pass | not run | not run | 2026-12-24 |
+| the pill pauses restarts and cancels | | | pass | not run | not run | 2026-12-24 |
 | the tray entry records for the studio | | | pass | not run | not run | 2026-12-24 |
 | without the permission record asks about the clicks | | | pass | not run | not run | 2026-12-24 |
 
@@ -2603,4 +2603,9 @@ The pass counter of `ui.inspect` (every viewport) stays still while nothing on s
 - 2 cases pass, macOS, 2026-12-24: `cargo xtask e2e --suite studio_export` = `2 passed; 0 failed; finished in 2.08s` (real FFmpeg, mock file host). Windows and Linux: not run.
 - The exported MP4 runs the file task and the file host receives exactly its bytes; a cancelled export leaves no file and uploads nothing (F-RL-EX-06).
 | a cancelled export leaves nothing | | | pass | not run | not run | 2026-12-24 |
+| the exported file is uploaded | | | pass | not run | not run | 2026-12-24 |
+| a cancelled export leaves nothing | | | pass | not run | not run | 2026-12-24 |
+| captions are exported beside the video | | | pass | not run | not run | 2026-12-24 |
+| only the second button runs the tasks | | | fail | not run | not run | 2026-12-24 |
+| the dialog exports a gif | | | pass | not run | not run | 2026-12-24 |
 | the exported file is uploaded | | | pass | not run | not run | 2026-12-24 |

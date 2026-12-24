@@ -1,4 +1,8 @@
 --- broken on purpose: an annotation cannot reach out of the recording (libs/studio-model/src/regions.rs)
 --- command: cargo test -p sx-studio-model -p sx-studio-scene
-
-passed 0, failed 0
+test a_stored_annotation_may_lie_outside_the_picture ... FAILED
+libs/studio-model/tests/timeline.rs:484:5:
+assertion `left == right` failed
+  left: (100.0, 0.0)
+ right: (110.0, -10.0)
+passed 75, failed 1

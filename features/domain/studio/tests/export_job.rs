@@ -150,3 +150,44 @@ fn a_cancelled_export_starts_no_task() {
     assert!(captured.lock().unwrap().is_empty());
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+/// U-U41-1 with the numbers of `$RL` and E-U41-5 as a rule: the file has the size and the kind of the choices, "Save" starts no
+/// after-capture task, and a size that cannot be encoded is refused. Covers: [F-RL-EX-02][F-RL-EX-03][F-RL-EX-06]
+#[test]
+fn the_choices_of_the_dialog_reach_the_file() {
+    // Nothing to test without FFmpeg
+    let Some((mut k, folder, captured)) = open("choices") else {
+        return;
+    };
+    let odd = json!({ "prefs": {
+        "format": "mp4", "resolution": "custom", "custom": [1919, 1080], "fps": 30, "mode": "fast",
+        "gifFps": 15, "gifLoop": true, "gifSize": "medium", "gifOptimize": false, "captions": false, "runTasks": true
+    } });
+    assert!(k.dispatch_as(Origin::Ui, "studio.export", odd.clone()).is_err());
+    let mut video = odd;
+    video["prefs"]["custom"] = json!([320, 180]);
+    video["prefs"]["runTasks"] = json!(false);
+    k.dispatch_as(Origin::Ui, "studio.export", video.clone()).unwrap();
+    k.settle().unwrap();
+    assert_eq!(status(&k), ExportStatus::Done);
+    // The same choices with the tasks
+    video["prefs"]["runTasks"] = json!(true);
+    k.dispatch_as(Origin::Ui, "studio.export", video).unwrap();
+    k.settle().unwrap();
+    let settings: Vec<Option<Value>> = captured
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|file| file.2.clone())
+        .collect();
+    assert_eq!(
+        settings,
+        [None, Some(json!({ "AfterCaptureJob": "UploadImageToHost" }))]
+    );
+    // The size of the picture stands in the header of the track (`tkhd`), as 16.16 numbers
+    let bytes = std::fs::read(folder.join("take.mp4")).unwrap();
+    let size = [0, 320, 0, 180].map(|half: u16| half.to_be_bytes());
+    let fixed = [size[1], size[0], size[3], size[2]].concat();
+    assert!(bytes.windows(8).any(|part| part == fixed));
+    std::fs::remove_dir_all(folder).unwrap();
+}

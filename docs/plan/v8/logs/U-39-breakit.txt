@@ -1,0 +1,12 @@
+--- broken on purpose: a second save starts while the first one is written (features/domain/studio/src/project.rs)
+--- command: cargo test -p sx-feature-studio --all-features --test project_file
+test a_slow_save_is_never_overtaken ... FAILED
+features/domain/studio/tests/project_file.rs:281:5:
+assertion `left == right` failed
+  left: 3
+ right: 2
+features/domain/studio/tests/project_file.rs:43:31:
+called `Result::unwrap()` on an `Err` value: PoisonError { .. }
+
+
+passed 5, failed 1

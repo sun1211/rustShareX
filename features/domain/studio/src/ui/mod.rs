@@ -2,6 +2,7 @@
 //! `render_*` call (convention §8).
 
 pub mod crop;
+pub mod export_dialog;
 pub mod hud;
 pub mod inspectors;
 pub mod keys;

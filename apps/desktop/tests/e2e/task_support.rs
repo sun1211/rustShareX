@@ -396,3 +396,15 @@ pub fn raise_tip(s: &mut Session, text: &str) -> Result<(), String> {
     )
     .map(|_| ())
 }
+
+/// Answers "save the changes?" with "Discard" when the Studio asks it, because the test before left a changed project open.
+pub fn discard_changes(s: &mut Session) -> Option<()> {
+    let tree = s.client.inspect("dialog").ok()?;
+    let nodes = tree["nodes"].as_array()?;
+    let node = nodes.iter().find(|node| node["id"] == "s-com-05-opt-1")?;
+    // The same list has other questions
+    let label = node["label"].as_str().or_else(|| node["value"].as_str())?;
+    label.contains("Don't Save").then_some(())?;
+    let click = serde_json::json!({ "viewport": "dialog", "id": "s-com-05-opt-1" });
+    s.client.call("ui.clickId", click).ok().map(|_| ())
+}
