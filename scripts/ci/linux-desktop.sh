@@ -12,12 +12,14 @@ failed=0
 sed '/key="A-Print"/,/<\/keybind>/d;/key="Print"/,/<\/keybind>/d' /etc/xdg/openbox/rc.xml >"$out/openbox.xml"
 openbox --config-file "$out/openbox.xml" >/dev/null 2>&1 &
 hsetroot -solid '#205080' >/dev/null
+# The first simulated key makes the server use another keyboard, so it comes before the change of the keys
+xdotool key Shift_L
 for n in 13 14 15 16 17; do xmodmap -e "keycode $((n + 178)) = F$n"; done
 pulseaudio --start --exit-idle-time=-1 --load='module-null-sink sink_name=out' --load=module-native-protocol-unix
 printf 'test' | gnome-keyring-daemon --unlock --components=secrets >/dev/null
 
 # 2. The native backends against the contract suites
-cargo test -p sx-platform --features native-tests -- --nocapture 2>&1 | tee "$out/native-tests.log"
+cargo test -p sx-platform --features native-tests --no-fail-fast -- --nocapture 2>&1 | tee "$out/native-tests.log"
 [ "${PIPESTATUS[0]}" -eq 0 ] || failed=1
 cargo test -p sx-catalog -p sharex-desktop --lib 2>&1 | tee "$out/app-tests.log"
 [ "${PIPESTATUS[0]}" -eq 0 ] || failed=1
