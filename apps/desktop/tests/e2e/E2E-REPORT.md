@@ -1021,7 +1021,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | the image history window opens with its search box | F-HIST-02 | the image history window opens with its search box | pass | not run | not run | 2026-12-24 |
 | the open history job opens the window | F-HIST-01 | the OpenHistory job opens the history window | pass | not run | not run | 2026-12-24 |
 | the open image history job opens the window | F-HIST-02 | the OpenImageHistory job opens the image history window | pass | not run | not run | 2026-12-24 |
-| a history window opens at its saved size and place | F-HIST-10, S-HIST-01, S-HIST-02 | with Remember window state on a history window opens at the saved size and place, a place on no display is dropped and the size stays, and with it off the default 1300 x 700 is used | fail | not run | not run | 2026-12-24 |
+| a history window opens at its saved size and place | F-HIST-10, S-HIST-01, S-HIST-02 | with Remember window state on a history window opens at the saved size and place, a place on no display is dropped and the size stays, and with it off the default 1300 x 700 is used | pass | not run | not run | 2026-12-24 |
 | a resized history window stores its size and opens at it again | F-HIST-10, S-HIST-02 | a resized image history window writes `ImageHistorySettings.WindowState.Size` to ApplicationConfig.json and opens at that size after it was closed | pass | not run | not run | 2026-12-24 |
 | nothing is stored while a history window does not remember | F-HIST-10, S-HIST-01 | with Remember window state off a resize writes no `WindowState` | pass | not run | not run | 2026-12-24 |
 
@@ -1064,7 +1064,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | a window that needs a lazy catalog parses the pending ones | | | pass | not run | not run | 2026-12-24 |
 | a capture finishes while the ui is down | | | pass | not run | not run | 2026-12-24 |
 | a recording keeps the ui up | | | pass | not run | not run | 2026-12-24 |
-| a region capture from down shows the overlay and returns to down | | | pass | not run | not run | 2026-12-24 |
+| a region capture from down shows the overlay and returns to down | | | fail | not run | not run | 2026-12-24 |
 | a window content is built once per up and dropped at down | | | pass | not run | not run | 2026-12-24 |
 | fifty open close cycles grow at most 2 mb | | | fail | not run | not run | 2026-12-24 |
 | open then close ends in down after the linger | | | pass | not run | not run | 2026-12-24 |
@@ -1844,7 +1844,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s cap 01 region capture overlay | D20, S-CAP-01 | The overlay picture's dimmed-only pixels (five points outside the window frame, label, magnifier and toolbar) equal the fixture under the spec's 20 % dim (`BackgroundDimStrength` default 20, ±2 per channel), then both baselines match. Changed 2026-12-13: the 2026-11-29 baselines came from another colour pipeline (red 44 became 0) and failed in 73.76 % of pixels while today's picture is exactly fixture × 0.8; the spec check was added and the baselines regenerated (`UPDATE_BASELINES=all`) with the owner's OK. Red check: with the expected dim at 30 % the spec check failed | fail | not run | not run | 2026-12-24 |
+| s cap 01 region capture overlay | D20, S-CAP-01 | The overlay picture's dimmed-only pixels (five points outside the window frame, label, magnifier and toolbar) equal the fixture under the spec's 20 % dim (`BackgroundDimStrength` default 20, ±2 per channel), then both baselines match. Changed 2026-12-13: the 2026-11-29 baselines came from another colour pipeline (red 44 became 0) and failed in 73.76 % of pixels while today's picture is exactly fixture × 0.8; the spec check was added and the baselines regenerated (`UPDATE_BASELINES=all`) with the owner's OK. Red check: with the expected dim at 30 % the spec check failed | pass | not run | not run | 2026-12-24 |
 
 ## visual-common  (Rust: apps/desktop/tests/e2e/visual_common.rs · card R5-16 · $TS: apps/desktop/e2e/visual-common.test.ts)
 
@@ -1871,18 +1871,18 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| s ed 01 editor with a rectangle s ed 04 exit confirmation | | | fail | not run | not run | 2026-12-24 |
-| s ed 02 start screen and s ed 03 new image | | | fail | not run | not run | 2026-12-24 |
+| s ed 01 editor with a rectangle s ed 04 exit confirmation | | | pass | not run | not run | 2026-12-24 |
+| s ed 02 start screen and s ed 03 new image | | | pass | not run | not run | 2026-12-24 |
 | s ed 05 insert image and s ed 06 emoji picker | | | not run | not run | not run | |
-| s ed 07 effect parameter dialog | | | fail | not run | not run | 2026-12-24 |
-| s ed 08 toolbar customization | | | fail | not run | not run | 2026-12-24 |
+| s ed 07 effect parameter dialog | | | pass | not run | not run | 2026-12-24 |
+| s ed 08 toolbar customization | | | pass | not run | not run | 2026-12-24 |
 | the image viewer on a grey picture | | | not run | not run | not run | |
 | the startup window a pinned picture and its options | | | not run | not run | not run | |
 | the window with one effect the packager and the clear confirmation | | | not run | not run | not run | |
 | s ed 05 insert image s ed 06 emoji picker | | | pass | not run | not run | 2026-12-24 |
-| s fx 01 the window s fx 02 the packager s fx 03 the clear confirmation | | | fail | not run | not run | 2026-12-24 |
+| s fx 01 the window s fx 02 the packager s fx 03 the clear confirmation | | | pass | not run | not run | 2026-12-24 |
 | s pin 01 startup s pin 02 pinned picture s pin 03 options | | | fail | not run | not run | 2026-12-24 |
-| s view 01 the image viewer on a grey picture | | | fail | not run | not run | 2026-12-24 |
+| s view 01 the image viewer on a grey picture | | | pass | not run | not run | 2026-12-24 |
 
 ## visual-history  (Rust: apps/desktop/tests/e2e/visual_history.rs · card R7-17 · $TS: apps/desktop/e2e/visual-history.test.ts)
 
@@ -2609,6 +2609,6 @@ The pass counter of `ui.inspect` (every viewport) stays still while nothing on s
 | the exported file is uploaded | | | pass | not run | not run | 2026-12-24 |
 | a cancelled export leaves nothing | | | pass | not run | not run | 2026-12-24 |
 | captions are exported beside the video | | | pass | not run | not run | 2026-12-24 |
-| only the second button runs the tasks | | | pass | not run | not run | 2026-12-24 |
-| the dialog exports a gif | | | pass | not run | not run | 2026-12-24 |
-| the exported file is uploaded | | | pass | not run | not run | 2026-12-24 |
+| only the second button runs the tasks | | | fail | not run | not run | 2026-12-24 |
+| the dialog exports a gif | | | fail | not run | not run | 2026-12-24 |
+| the exported file is uploaded | | | fail | not run | not run | 2026-12-24 |

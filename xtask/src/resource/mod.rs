@@ -5,6 +5,7 @@
 //! ```text
 //! cargo xtask resource --scenario <name> [--runs N] [--bin PATH] [--window SECS] [--app PATH] [--out DIR]
 //!                       [--quiet-window SECS] [--quiet-wait SECS]
+//! cargo xtask resource --report [--full] [--bin PATH] [--out DIR]     (builds, measures, writes one report)
 //! cargo xtask resource --check [--budget FILE] [--out DIR]
 //! ```
 //!
@@ -86,6 +87,7 @@
 //! measures the state the app has today and says so in its notes. `T3e` is the real hotkey (card P4); `wake-capture` is
 //! the control-channel regression of it.
 
+pub(crate) mod all;
 pub(crate) mod hotkey;
 pub(crate) mod quiet;
 pub(crate) mod report;
@@ -181,6 +183,10 @@ pub(crate) fn quiet_policy(args: &[String]) -> Result<quiet::QuietPolicy, String
 
 /// `cargo xtask resource …`
 pub(crate) fn run(args: &[String]) -> Result<(), String> {
+    // `--report`: build, measure everything and write one report
+    if args.iter().any(|a| a == "--report") {
+        return all::run(args);
+    }
     let out_dir = flag_value(args, "--out")?.map_or_else(|| target_dir().join("resource"), PathBuf::from);
     // `--check`: compare what the runs left in the folder with the budget file
     if args.iter().any(|a| a == "--check") {
@@ -208,7 +214,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         return quiet::status(&MacSampler);
     }
     let name = flag_value(args, "--scenario")?.ok_or(format!(
-        "usage: cargo xtask resource --scenario <{}> [--commit <id>] [--phase both|captures|editor] [--window-open] | --check [--scope ci|local] | --quiet-check",
+        "usage: cargo xtask resource --report [--full] | --scenario <{}> [--commit <id>] [--phase both|captures|editor] [--window-open] | --check [--scope ci|local] | --quiet-check",
         Scenario::ALL.map(Scenario::name).join("|")
     ))?;
     let scenario = Scenario::parse(name).ok_or(format!("unknown scenario `{name}`"))?;

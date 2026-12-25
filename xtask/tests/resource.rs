@@ -2100,3 +2100,75 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
         }
     }
 }
+
+/// `cargo xtask resource --report`.
+mod resource_report {
+    use super::resource::all::plan;
+    use super::resource::report::{check_in_scope, render_report};
+    use serde_json::json;
+
+    /// The report starts with a table a person can read: what was measured, the number, its limit and whether it holds. A gate nobody
+    /// measured says so.
+    #[test]
+    fn the_report_starts_with_a_plain_table() {
+        let budget = r#"
+            [[gate]]
+            id = "T1a"
+            what = "memory in the tray"
+            unit = "MB"
+            hard = 40.0
+            goal = 30.0
+            [[gate]]
+            id = "T3a"
+            what = "start to tray"
+            unit = "ms"
+            hard = 200
+            [[gate]]
+            id = "T4c"
+            what = "app bundle"
+            unit = "MB"
+            hard = 50.0
+        "#;
+        let file = json!({ "scenario": "idle-real", "median": { "T1a": 26.04, "T3a": 247.0 } });
+        let verdict = check_in_scope(budget, &[file.to_string()], None).unwrap();
+        let report = render_report(&[file], Some(&verdict));
+        let table = "| What | Measured | Limit | Goal | Result |\n|---|---|---|---|---|\n\
+            | memory in the tray (T1a) | 26.04 MB | 40 MB | 30 MB | ok |\n\
+            | start to tray (T3a) | 247.00 ms | 200 ms | - | FAIL |\n\
+            | app bundle (T4c) | not measured | 50 MB | - | - |\n";
+        assert!(report.contains(table), "{report}");
+        // Before the details of the scenarios
+        assert!(report.find(table) < report.find("## idle-real"));
+    }
+
+    /// One command measures every state a person asks about, without a scenario that types keys or needs the e2e build.
+    #[test]
+    fn the_full_report_uses_the_runs_of_the_gates() {
+        let names = |full| {
+            plan(full)
+                .iter()
+                .map(|step| step.scenario.name())
+                .collect::<Vec<_>>()
+        };
+        let all = [
+            "size",
+            "start-silent",
+            "start-window",
+            "wake-main",
+            "idle-real",
+            "idle-window",
+        ];
+        assert_eq!((names(false), names(true)), (all.to_vec(), all.to_vec()));
+        // The gates say how often and how long; only the short report takes less
+        assert!(
+            plan(true)
+                .iter()
+                .all(|step| step.runs == step.scenario.default_runs() && step.window.is_none())
+        );
+        assert!(
+            plan(false)
+                .iter()
+                .all(|step| step.runs <= step.scenario.default_runs())
+        );
+    }
+}

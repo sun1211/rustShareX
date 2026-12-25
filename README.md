@@ -9,29 +9,43 @@ License: GPL-3.0-only.
 
 ## Resource use
 
-Release build on macOS (Apple M1, two displays), measured 2026-12-24 on a machine that was busy with other work.
+Release build on macOS (Apple M1, two displays), measured 2026-12-25 with `cargo xtask resource --report` while the machine was busy
+with other work.
 
 | What | Measured |
 |---|---|
-| Hotkey to capture overlay | 90 ms (median of 10) |
-| Reopen the app to its main window | 52 ms |
-| Start to tray ready | 247 ms (221–247 ms across runs) |
-| Start to main window | 282 ms |
-| CPU time in the first 5 s | 0.20 s |
-| Memory in the tray, no window opened | about 26 MB (one reading, earlier build) |
+| Memory in the tray, no window opened | 25 MB |
+| Memory with the main window open | 46 MB |
+| CPU and wake-ups while idle in the tray | 0 % and 0 per second (60 s window) |
+| Threads while idle | 9 |
+| Start to tray ready | 223 ms (above the limit of 200 ms) |
+| Start to main window | 255 ms |
+| Reopen the app to its main window | 57 ms |
+| CPU time in the first 5 s | 0.19 s |
+| App binary | 45.3 MB (gzip 22.9 MB, xz 15.6 MB); above the limit of 38 MB |
+| Hotkey to capture overlay | 90 ms (median of 10, 2026-12-24, earlier build) |
 | Memory in the tray after a window was used | about 41 MB (one reading, earlier build) |
-| App binary | 42.6 MB (gzip 21.6 MB, xz 14.9 MB) |
 
-The window, GPU and UI are built only when a window is wanted and released 60 s after the last one closes
-([ADR 0024](docs/adr/0024-ui-stack-on-demand.md)). Not measured yet: idle CPU, wake-ups, threads, memory with a window open
-or after heavy use, and anything on Windows or Linux. Details and how to measure:
-[`docs/plan/v8/PERF_RESOURCE_METHODS_v8.md`](docs/plan/v8/PERF_RESOURCE_METHODS_v8.md).
+Speed values are medians of 5 starts, idle values one run. The window, GPU and UI are built only when a window is wanted and released 60 s after
+the last one closes ([ADR 0024](docs/adr/0024-ui-stack-on-demand.md)).
+
+**Measure it yourself** (macOS; quit ShareX first):
+
+```sh
+cargo xtask resource --report          # builds the release app, measures about 7 minutes, prints the table
+cargo xtask resource --report --full   # the runs and 5 minute windows of the limits, about 45 minutes
+```
+
+The report is `target/resource-report/report.md` (or below `CARGO_TARGET_DIR`): what was measured, the limit, the goal and the result. FAIL does not stop the
+command. It types no keys, so the hotkey, memory after heavy use and long sessions stay "not measured". Nothing was measured on Windows or Linux.
+More: [`docs/plan/v8/PERF_RESOURCE_METHODS_v8.md`](docs/plan/v8/PERF_RESOURCE_METHODS_v8.md).
 
 ## Requirements
 
 - [rustup](https://rustup.rs). `rust-toolchain.toml` pins Rust `1.100.0` (+ rustfmt, clippy, llvm-tools) and rustup
   installs it on the first `cargo` call.
 - `git` with the history of `main` (`git fetch origin main`): `orig-check` and `trace` read the pinned `$TS` commit.
+- macOS, for captions from speech: `cmake` (`brew install cmake`).
 - For `cargo xtask ci`: `cargo-deny`. For CI parity: `cargo-nextest`, `cargo-llvm-cov`. For fuzzing: `cargo-fuzz` + nightly.
 - Linux, for e2e: `xvfb dbus-x11 libxkbcommon-dev libgtk-3-dev`.
 
@@ -50,6 +64,8 @@ cargo build                           # whole workspace
 | Run without touching your real data | `cargo run -p sharex-desktop -- -sandbox -NoHotkeys` |
 | Run the command-line tool | `cargo run -p sharex-cli -- --help` (`commands`, `inspect`, `config path`; all take `--json`) |
 | Release build | `cargo build --release -p sharex-desktop` |
+| **Resource use**: build, measure, report | `cargo xtask resource --report` (`--full`: longer; `--bin <path>`: skips the build), see [Resource use](#resource-use) |
+| Speech program of the Studio (macOS) | `cargo xtask whisper` after the release build: builds whisper.cpp from its pinned source and puts `whisper-cli` beside the app. Needs `cmake` |
 | **All tests** (unit, feature, contract; fakes) | `cargo test --workspace` (or `cargo nextest run --workspace`) |
 | One crate | `cargo test -p sx-cli-args` |
 | Desktop e2e, every suite | `cargo xtask e2e` |

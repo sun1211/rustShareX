@@ -167,6 +167,30 @@ pub(crate) struct Verdict {
     pub exit_code: u8,
     /// One line per gate: `FAIL` (names the gate), `warn` (goal missed), `ok` or `skip` (not measured).
     pub lines: Vec<String>,
+    /// The same as rows of the table at the start of the report.
+    pub rows: Vec<String>,
+}
+
+/// One row of the table at the start of the report.
+fn table_row(row: &toml::Value, id: &str, value: Option<f64>, line: &str) -> String {
+    let text = |key: &str| row.get(key).and_then(toml::Value::as_str).unwrap_or("");
+    let unit = text("unit");
+    let limit =
+        |key: &str| number(row, key).map_or_else(|| "-".to_owned(), |limit| format!("{limit} {unit}"));
+    let measured = value.map_or_else(|| "not measured".to_owned(), |value| format!("{value:.2} {unit}"));
+    // The first word of the line is the verdict; without a number there is none
+    let result = value.and_then(|_| line.split_whitespace().next()).unwrap_or("-");
+    // A ratchet is the limit of a row that has no other
+    let most = if number(row, "hard").is_some() {
+        "hard"
+    } else {
+        "ratchet"
+    };
+    let (most, goal) = (limit(most), limit("goal"));
+    format!(
+        "| {} ({id}) | {measured} | {most} | {goal} | {result} |",
+        text("what")
+    )
 }
 
 /// What `check` knows of one gate id: the median, the scenario it came from, the minimum and maximum of the runs when the
@@ -236,7 +260,8 @@ pub(crate) fn check_in_scope(
         }
     }
     // 2. One verdict line per budget row
-    let mut lines = Vec::new();
+    let mut lines: Vec<String> = Vec::new();
+    let mut rows: Vec<String> = Vec::new();
     let mut failed = false;
     // One verdict line per budget row
     for row in doc
@@ -254,6 +279,7 @@ pub(crate) fn check_in_scope(
         // A gate nobody measured is reported, never passed silently
         let Some((value, scenario, spread, loaded)) = measured.get(metric) else {
             lines.push(format!("skip  {id}: not measured"));
+            rows.push(table_row(row, id, None, ""));
             continue;
         };
         let (hard, goal, ratchet) = (number(row, "hard"), number(row, "goal"), number(row, "ratchet"));
@@ -301,16 +327,33 @@ pub(crate) fn check_in_scope(
                 "ok    {id}: {value:.2} {unit} (scenario {scenario}{spread})"
             ));
         }
+        rows.push(table_row(
+            row,
+            id,
+            Some(*value),
+            lines.last().map_or("", String::as_str),
+        ));
     }
     Ok(Verdict {
         exit_code: u8::from(failed),
         lines,
+        rows,
     })
 }
 
 /// The Markdown summary of every results file: one table per scenario with min, median, p95 and max of each metric.
 pub(crate) fn render_report(results: &[Value], verdict: Option<&Verdict>) -> String {
     let mut out = String::from("# Resource measurements\n\n");
+    // The answer first, the details of the scenarios after it
+    if let Some(verdict) = verdict {
+        out.push_str("| What | Measured | Limit | Goal | Result |\n|---|---|---|---|---|\n");
+        // One row per gate
+        for row in &verdict.rows {
+            out.push_str(row);
+            out.push('\n');
+        }
+        out.push_str("\nMedians. FAIL is above the limit, warn above the goal.\n\n");
+    }
     // One section per scenario file
     for file in results {
         out.push_str(&format!(

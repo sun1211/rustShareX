@@ -1,0 +1,12 @@
+checkpoint D at ac673b46 (2026-12-25)
+cargo test --workspace: exit 0, 5839 passed, 0 failed, 11 ignored (658 s)
+cargo xtask e2e: exit 1, 1108 passed, 9 failed, 14 ignored (5036 s)
+test a_region_capture_from_down_shows_the_overlay_and_returns_to_down
+test fifty_open_close_cycles_grow_at_most_2_mb
+test main_window_opens_at_the_saved_size_and_position
+test only_the_second_button_runs_the_tasks
+test opens_from_the_main_navigation_at_1120_by_760_with_the_empty_library_and_the_applied_immediately_status
+test s_pin_01_startup_s_pin_02_pinned_picture_s_pin_03_options
+test the_clips_panel_finds_inserts_and_removes
+test the_dialog_exports_a_gif
+test the_exported_file_is_uploaded

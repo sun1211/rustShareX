@@ -1,0 +1,4 @@
+--- xtask/src/resource/report.rs: 'rows.push(table_row(row, id, None, ""));' -> 'let _ = table_row(row, id, None, "");'
+thread 'resource_report::the_report_starts_with_a_plain_table' (40321254) panicked at xtask/tests/resource.rs:2139:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 59 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p xtask --test resource`
