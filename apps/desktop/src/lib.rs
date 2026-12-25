@@ -113,8 +113,8 @@ const RELEASE_AFTER: std::time::Duration = std::time::Duration::from_secs(1);
 /// Returns the memory of the UI stack to the OS once the stack is gone (`state` is the name the loop publishes): what the windows used is
 /// free then, and an app in the tray needs little of it.
 fn release_after_down(state: &str) {
-    // Every other state still uses its memory
-    if state != "down" {
+    // Every other state still uses its memory, and only the C library of Linux keeps what was freed
+    if state != "down" || !cfg!(target_os = "linux") {
         return;
     }
     // Not on the event loop, which must not wait. A thread that cannot start leaves the memory where it is, which harms nothing

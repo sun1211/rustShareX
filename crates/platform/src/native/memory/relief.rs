@@ -1,8 +1,8 @@
 //! Gives freed memory back to the OS (plan v7 card K7-02, Linux part).
 //!
 //! The `malloc` of Linux keeps what was freed inside its heap for the next request and returns only the end of the heap by itself. After the
-//! windows of the app are closed that was 60 MiB with 4 MiB in use. macOS and Windows return such pages themselves (the call of
-//! macOS was measured to free nothing), so there the function does nothing.
+//! windows of the app are closed that was 60 MiB with 4 MiB in use. On macOS the matching call was measured to free nothing;
+//! Windows was not measured. On both the function does nothing.
 
 /// Asks the allocator to return its free pages to the OS. A few milliseconds: call it when the app has just become idle.
 pub fn give_back_free_memory() {
