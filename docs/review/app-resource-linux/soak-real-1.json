@@ -1,0 +1,109 @@
+{
+  "commit": "008c08e9",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "process_api",
+        "cpu_percent": 0.8,
+        "pid": 1
+      },
+      {
+        "command": "ffplay",
+        "cpu_percent": 0.6,
+        "pid": 32640
+      },
+      {
+        "command": "python3",
+        "cpu_percent": 0.6,
+        "pid": 3068
+      },
+      {
+        "command": "python3",
+        "cpu_percent": 0.4,
+        "pid": 3067
+      },
+      {
+        "command": "python3",
+        "cpu_percent": 0.4,
+        "pid": 3066
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": true,
+    "tries": 1,
+    "uptime": "13:10:17 up  8:46,  0 user,  load average: 0.01, 0.37, 0.74"
+  },
+  "machine": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+  "max": {
+    "T1c": 5.0390625,
+    "cycles_done": 0.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 24489984.0,
+    "footprint_s0_bytes": 19206144.0,
+    "growth_mb": 5.0390625,
+    "s0_after_mb": 23.35546875,
+    "s0_mb": 18.31640625
+  },
+  "median": {
+    "T1c": 5.0390625,
+    "cycles_done": 0.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 24489984.0,
+    "footprint_s0_bytes": 19206144.0,
+    "growth_mb": 5.0390625,
+    "s0_after_mb": 23.35546875,
+    "s0_mb": 18.31640625
+  },
+  "min": {
+    "T1c": 5.0390625,
+    "cycles_done": 0.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 24489984.0,
+    "footprint_s0_bytes": 19206144.0,
+    "growth_mb": 5.0390625,
+    "s0_after_mb": 23.35546875,
+    "s0_mb": 18.31640625
+  },
+  "notes": [
+    "run 1: reduced scenario, cycle 1: a window was still on screen after the close; the 35 captures and S0' stand",
+    "release build, real full-screen captures of the displays that are on, save-only seed; 35 captures and 5 wake/close cycles (RR-12). The 4K and 5760x2160 pictures of plan section 1.1 cannot be made on these displays"
+  ],
+  "os": "Ubuntu 24.04.5 LTS",
+  "p50": {
+    "T1c": 5.0390625,
+    "cycles_done": 0.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 24489984.0,
+    "footprint_s0_bytes": 19206144.0,
+    "growth_mb": 5.0390625,
+    "s0_after_mb": 23.35546875,
+    "s0_mb": 18.31640625
+  },
+  "p95": {
+    "T1c": 5.0390625,
+    "cycles_done": 0.0,
+    "files_saved": 35.0,
+    "footprint_s0_after_bytes": 24489984.0,
+    "footprint_s0_bytes": 19206144.0,
+    "growth_mb": 5.0390625,
+    "s0_after_mb": 23.35546875,
+    "s0_mb": 18.31640625
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T1c": 5.0390625,
+        "cycles_done": 0.0,
+        "files_saved": 35.0,
+        "footprint_s0_after_bytes": 24489984.0,
+        "footprint_s0_bytes": 19206144.0,
+        "growth_mb": 5.0390625,
+        "s0_after_mb": 23.35546875,
+        "s0_mb": 18.31640625
+      }
+    }
+  ],
+  "scenario": "soak-real"
+}
