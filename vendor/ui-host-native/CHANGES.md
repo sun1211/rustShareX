@@ -22,3 +22,5 @@
 - v8 K-08: `src/native/wgpu_integration.rs`: the painter allows see-through surfaces for every window (eframe takes the flag of the root
   window), and `clear_color_of` clears a window with `transparent` to nothing and any other to the opaque colour. Without it the frame
   of the recorder was an opaque black panel over the recorded region.
+- v8 C-02: `src/native/run.rs`: `new_events` sets the event loop like the other handlers. A timer that woke the loop painted the invisible root
+  window without it, so the capture overlay could not be created and egui stopped the app ("the user callback was never called").

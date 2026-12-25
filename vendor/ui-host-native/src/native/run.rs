@@ -427,7 +427,10 @@ impl<T: WinitApp> ApplicationHandler<UserEvent> for WinitAppWrapper<T> {
             log::trace!("Woke up to check next_repaint_time");
         }
 
-        self.check_redraw_requests(event_loop);
+        // ShareX v8: an invisible root window is painted from here, and a window its UI opens (the capture overlay) needs the event loop
+        event_loop_context::with_event_loop_context(event_loop, move || {
+            self.check_redraw_requests(event_loop);
+        });
     }
 
     fn window_event(

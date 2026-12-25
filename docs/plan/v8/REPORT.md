@@ -350,18 +350,34 @@ Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo bui
 
 | Check | Result | Evidence |
 |---|---|---|
-| every gate of `cargo xtask ci` before the E2E suites | green | `logs/C-02-gates.txt` |
-| no test channel in a normal build | green | same file |
-| `cargo test --workspace` | 5795 passed, 1 failed, 10 ignored (before v8: 5493, 0, 8) | below |
-| all 147 E2E suites | 1105 passed, 12 failed, 14 ignored (before v8: 1070, 12, 14; v8 adds 35) | `logs/checkpoint-C.txt` |
-| trace of the v8 cards | no gap except U-06, U-45, U-46, U-47 (stuck or blocked) | `cargo xtask trace --card <id>` |
+| every gate of `cargo xtask ci` before the E2E suites | green at `ac673b46` | `logs/C-02-gates.txt` |
+| no test channel in a normal build | none (the same search finds it in the E2E build) | same file |
+| `cargo test --workspace` | 5839 passed, 0 failed, 11 ignored (before v8: 5493, 0, 8) | `logs/checkpoint-D.txt` |
+| all 148 E2E runs | 1108 passed, 9 failed, 14 ignored (before v8: 1070, 12, 14) | same file and below |
+| trace of the v8 cards | no gap except U-47 (blocked) | `cargo xtask trace --card <id>` |
 
+- **The 9 red E2E tests.** Four were red before v8 as well (window sizes, the growth over 50 window cycles, a picture of the pinned window). The growth test now
+  fails for another reason: one thread and one descriptor more after 50 cycles, not memory.
+- **The other five** were time-outs while another project loaded this Mac (up to 60 waiting processes on 8 cores). Four are only slow: the three of
+  `studio_export` passed three times again, `the_clips_panel_finds_inserts_and_removes` failed 4 of 5 times under the load and passed 6 of 6 after it (its click
+  helper waits 5 s for an FFmpeg job the test gives 30 s; not changed).
+- **The fifth was a crash of the app, found here and fixed:** `a_region_capture_from_down_shows_the_overlay_and_returns_to_down`. A region capture from the tray could
+  stop ShareX on a busy Mac, because the frame loop painted the invisible root window from a timer without the event loop, so the overlay could
+  not be created. Older than v8 (v7 frame loop). With 12 busy processes: 4 of 17 runs failed before, 0 of 55 after the fix
+  (`logs/C-02-overlay-crash.txt`).
+- **After the fix** these suites ran again, all green: `app_lifecycle` 55, `capture_overlay` 31, `studio_editor` 16, `studio_recording` 14, `pin_to_screen_cases` 8,
+  `studio_export` 5, `flows_from_down` 1, `smoke` 1. `opens_from_the_main_navigation…` (custom uploader) passes as well now that a wider display is connected.
+  Not green: `s_pin_01` as before v8, `ui_lifecycle` 11 of 12 (the growth test, now 4 threads more) and `idle_frames` 8 of 9.
+  In `idle_frames` the paused network monitor sometimes still draws: 3 of 23 runs with the fix, 2 of 15 without it, so the fix is not the cause. The cause is not
+  known. The other suites were not run again after the fix.
+- The numbers of the first closing run (`05237984`: 5795 passed, 1 failed; E2E 1105 passed, 12 failed) are in `logs/checkpoint-C.txt`. Eight of its 12 red tests
+  are green now; another display was connected and nothing was changed for them.
 - **`cargo xtask ci` as a whole is not green**, and was not before v8.
 - `logs/baseline.txt` says 1119 passed: that sum also has the 49 tests of the `--lib`, `control` and `startup` step in the same log.
-- The 12 red E2E tests are red with the same messages on the code before v8, on the same display (`logs/checkpoint-C-control.txt`).
-- The red workspace test is `select_region_recognizes_again_and_cancel_changes_nothing` (OCR window). It fails now and then: 5 of 30 runs before v8,
+- The 12 red E2E tests of the first run are red with the same messages on the code before v8, on the same display (`logs/checkpoint-C-control.txt`).
+- The workspace test that was red in the first run is `select_region_recognizes_again_and_cancel_changes_nothing` (OCR window). It fails now and then: 5 of 30 runs before v8,
   3 of 30 on v8. v8 does not touch that crate. Not fixed, it is not part of this plan.
-- After the E2E run started (`05237984`) only tests, reference pictures and documents changed.
+- After this run came the speech program of the app (U-37) and `resource --report`; their crates, the gates and a real run were green.
 
 ## After the answers of the owner (2026-12-25)
 

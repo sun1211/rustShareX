@@ -22,3 +22,4 @@ test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 xtask e2e: not a [[test]] target of apps/desktop/Cargo.toml, not run: history_support, task_support
 xtask fixtures: built ./target/fake-ffmpeg/ffmpeg
 stopped by hand at the E2E suites; those ran in one separate run (checkpoint-D.txt)
+sx-control in the release build of 6dbf162d: 0; in the E2E build: 1

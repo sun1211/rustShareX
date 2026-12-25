@@ -163,7 +163,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | a second launch with arguments leaves a hidden main window hidden | F-APP-02 FS-01-04 | `$TS` `planSecondLaunch`: with arguments only an already visible window is brought forward. The main window is hidden to the tray; a second launch with `-StopUploads` (a job that opens no window) must leave it hidden. Was red until fixed: the receiver in `apps/desktop/src/lib.rs` showed the main window on every second launch. Not covered: the tray refresh of `planSecondLaunch` | pass | not run | not run | 2026-12-24 |
 | a second launch without arguments shows a hidden main window | F-APP-02 FS-01-04 | `$TS` `planSecondLaunch`: without arguments the window is always activated. The main window is hidden to the tray; a second launch without arguments exits with 0 and the main window is visible again | pass | not run | not run | 2026-12-24 |
 | the first instance runs the arguments of a second launch | F-APP-02 FS-09-13 | `$TS` `second-instance`: the forwarded arguments run like launch arguments. No question before; a second launch with `-CustomUploader <Opened.sxcu>` exits with 0 and the first instance shows S-COM-01 `Would you like to set "Opened" as the active custom uploader for images/urls?`; Cancel | pass | not run | not run | 2026-12-24 |
-| main window opens at the saved size and position | F-APP-12 FS-01-07 | Both `RememberMainFormSize/Position` on, saved 1000 x 800 at (120, 140): the main viewport is 1000 x 800 (`ui.screenshot`) and the OS window is at (120, 140) (CoreGraphics window list, two points of rounding allowed). macOS only: no control method reports the window position. Fails on a 1080 px wide display (checked 2026-12-16: `system_profiler` says 1080 x 1920): the OS keeps a 1000 px window inside the screen, so x 120 becomes 80 = 1080 - 1000. | fail | not run | not run | 2026-12-24 |
+| main window opens at the saved size and position | F-APP-12 FS-01-07 | Both `RememberMainFormSize/Position` on, saved 1000 x 800 at (120, 140): the main viewport is 1000 x 800 (`ui.screenshot`) and the OS window is at (120, 140) (CoreGraphics window list, two points of rounding allowed). macOS only: no control method reports the window position. Fails on a 1080 px wide display (checked 2026-12-16: `system_profiler` says 1080 x 1920): the OS keeps a 1000 px window inside the screen, so x 120 becomes 80 = 1080 - 1000. | pass | not run | not run | 2026-12-25 |
 | main window ignores saved bounds when both remember settings are off and writes nothing | F-APP-12 FS-01-07 | Both off with saved bounds: 900 x 720 at the default place; a two-step resize leaves `ApplicationConfig.json` byte for byte the seed for 6 s; the same resize with the size setting on is written exactly once (control). | pass | not run | not run | 2026-12-24 |
 | main window with only the position remembered keeps the default size | F-APP-12 FS-01-07 | Position on, size off: 900 x 720 at the saved (120, 140). | pass | not run | not run | 2026-12-24 |
 | main window with only the size remembered does not use the saved position | F-APP-12 FS-01-07 | Size on, position off: 1000 x 800 and not at the saved (120, 140). | pass | not run | not run | 2026-12-24 |
@@ -673,7 +673,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | new duplicate remove search and clear all edit the library saved on disk | S-CU-01 FS-09-10 F-CU-02 F-CU-03 | New, Duplicate, Remove, search ("1 of 2", "No uploaders match this search.") and Clear all (Cancel keeps item-0, Yes empties) with their status lines; the saved file no longer holds first.example.com | pass | not run | not run | 2026-12-24 |
 | opening a sxcu from the os no only adds it cancel imports nothing | FS-09-13 F-CU-09 F-INT-09 | A launch with `-CustomUploader <file>` asks Yes/No/Cancel (S-COM-01): No adds the uploader, Cancel imports nothing. Was red until fixed: the deferred `import-custom-uploader` intent had no handler, so no question opened | pass | not run | not run | 2026-12-24 |
 | opening a sxcu from the os yes adds it and makes it the active uploader for its types switching the default destinations | FS-09-13 F-CU-09 F-INT-09 | A launch with `-CustomUploader <file>` asks "Would you like to set \"Opened\" as the active custom uploader for images/urls?"; Yes adds it and sets ImageDestination CustomImageUploader. Was red until fixed: the deferred `import-custom-uploader` intent had no handler, so no question opened | pass | not run | not run | 2026-12-24 |
-| opens from the main navigation at 1120 by 760 with the empty library and the applied immediately status | S-CU-01 FS-09-10 F-CU-02 F-CU-03 | Window "ShareX - Custom uploader settings" opens at 1120 x 760 with "Create a custom uploader or import an .sxcu file.", "Select an uploader to edit", "0 uploaders", "Changes are applied immediately." and Duplicate, Remove, Clear all disabled. NOT VERIFIED: minimum size 900 x 620 and `resizable` (Stage F F1: no minimum size in the window spec) | fail | not run | not run | 2026-12-24 |
+| opens from the main navigation at 1120 by 760 with the empty library and the applied immediately status | S-CU-01 FS-09-10 F-CU-02 F-CU-03 | Window "ShareX - Custom uploader settings" opens at 1120 x 760 with "Create a custom uploader or import an .sxcu file.", "Select an uploader to edit", "0 uploaders", "Changes are applied immediately." and Duplicate, Remove, Clear all disabled. NOT VERIFIED: minimum size 900 x 620 and `resizable` (Stage F F1: no minimum size in the window spec) | pass | not run | not run | 2026-12-25 |
 | select asks through the parser select window one button per option in a sharex select window the clicked option goes into the request | S-DEST-06 FS-09-02 F-CU-06 F-UI-20 | `{select:alpha\ | pass | gamma}` in the request URL opens a "ShareX - Select" window (`s-dest-06`) with one button per option; clicking beta sends `/upload/beta` and the task completes. RED (known production gap, plan step C4): no select window exists, `{select:...}` becomes empty and the request goes to `/upload/`. NOT VERIFIED: `resizable == false` | fail | 2026-12-24 |
 | test runs each destination type against the mock host and shows the response the text test asks for its text first | S-CU-01 FS-09-10 F-CU-02 F-CU-03 | Image test posts once to the mock host and the result dialog shows "URL: https://mock.example/x.png" with status "Test completed."; text test asks for the text first (Cancel runs nothing), the typed text reaches the host; a 500 host gives "Test failed." | pass | not run | not run | 2026-12-24 |
 | the url syntax overlay opens with the sample response and the result url template evaluates live and close returns | S-CU-01a F-CU-06 FS-09-10 | Overlay defaults (sample response with `link`, expression `{json:data.link}`, result `https://example.com/image.png`); changing the expression to `{json:status}` gives 200, the response to `{"status": 404}` gives 404; Close detaches the overlay and leaves the Result URL template empty | pass | not run | not run | 2026-12-24 |
@@ -1056,6 +1056,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | an idle app returns to its start footprint and draws no frame | PERF-SOAK T1c T2c | Seven captures (3 + 3 + 1 of the three fake displays), 90 s, then 5 s of watching: the frame counter does not move and the footprint is at most 3 MB over its value 30 s after the start (gate T1c). Plan v6 card X3-a (row U-11); quiet-only (`cargo xtask e2e --quiet --suite idle_release`). **Known FAIL on the footprint half (T1c, card U-02/F-03):** 2026-12-21: S0 133.0 MB, after 139.0 MB, **+6.0 MB** against 3; the frame half passes (495 to 495) | not run | not run | not run | 2026-12-21 |
 
 ## ui-lifecycle  (Rust: apps/desktop/tests/e2e/ui_lifecycle.rs · plan v6 design B, card R-02 of revision 6 (contract RC4) · no `$TS` counterpart)
+- 2026-12-25: 11 passed, 1 failed (`fifty_open_close_cycles_grow_at_most_2_mb`: 15 threads after cycle 2, 19 after cycle 50). The region capture from Down crashed the app on a busy machine; fixed, 55 of 55 runs with 12 busy processes.
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
@@ -1064,7 +1065,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | a window that needs a lazy catalog parses the pending ones | | | pass | not run | not run | 2026-12-24 |
 | a capture finishes while the ui is down | | | pass | not run | not run | 2026-12-24 |
 | a recording keeps the ui up | | | pass | not run | not run | 2026-12-24 |
-| a region capture from down shows the overlay and returns to down | | | fail | not run | not run | 2026-12-24 |
+| a region capture from down shows the overlay and returns to down | | | pass | not run | not run | 2026-12-25 |
 | a window content is built once per up and dropped at down | | | pass | not run | not run | 2026-12-24 |
 | fifty open close cycles grow at most 2 mb | | | fail | not run | not run | 2026-12-24 |
 | open then close ends in down after the linger | | | pass | not run | not run | 2026-12-24 |
@@ -2563,6 +2564,7 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | s tool 26 | | | pass | not run | not run | 2026-12-24 |
 | s tool 27 | | | pass | not run | not run | 2026-12-24 |
 ## idle-frames  (Rust: apps/desktop/tests/e2e/idle_frames.rs · plan v6 card C2 (row E-19), gate T2c · no `$TS` counterpart)
+- 2026-12-25: `the_paused_network_monitor_draws_no_frames` fails now and then (3 of 23 runs, and 2 of 15 without the frame loop fix of that day); cause not known.
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
@@ -2603,12 +2605,13 @@ The pass counter of `ui.inspect` (every viewport) stays still while nothing on s
 | a small gif is uploaded | | | pass | not run | not run | 2026-12-24 |
 
 ## studio-export  (Rust: apps/desktop/tests/e2e/studio_export.rs · card K-09 of plan v8 · no `$TS` counterpart, X19)
+- 5 cases pass, macOS, 2026-12-25, after the closing run in which three timed out on a very busy machine: `5 passed; 0 failed; finished in 32.77s`.
 - 2 cases pass, macOS, 2026-12-24: `cargo xtask e2e --suite studio_export` = `2 passed; 0 failed; finished in 2.08s` (real FFmpeg, mock file host). Windows and Linux: not run.
 - The exported MP4 runs the file task and the file host receives exactly its bytes; a cancelled export leaves no file and uploads nothing (F-RL-EX-06).
 | a cancelled export leaves nothing | | | pass | not run | not run | 2026-12-24 |
 | the exported file is uploaded | | | pass | not run | not run | 2026-12-24 |
 | a cancelled export leaves nothing | | | pass | not run | not run | 2026-12-24 |
 | captions are exported beside the video | | | pass | not run | not run | 2026-12-24 |
-| only the second button runs the tasks | | | fail | not run | not run | 2026-12-24 |
-| the dialog exports a gif | | | fail | not run | not run | 2026-12-24 |
-| the exported file is uploaded | | | fail | not run | not run | 2026-12-24 |
+| only the second button runs the tasks | | | pass | not run | not run | 2026-12-25 |
+| the dialog exports a gif | | | pass | not run | not run | 2026-12-25 |
+| the exported file is uploaded | | | pass | not run | not run | 2026-12-25 |

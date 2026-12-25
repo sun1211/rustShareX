@@ -1,0 +1,9 @@
+test a_region_capture_from_down_shows_the_overlay_and_returns_to_down, E2E build, 12 busy processes (`yes`) beside it, 2026-12-25
+
+before, first round:  pass 10, fail 3  "Timed out waiting for the overlay of display 1"
+before, second round: pass 3, fail 1; app.log of the failure:
+  panicked at egui-0.37.0/src/context.rs:4714:17: egui backend is implemented incorrectly - the user callback was never called
+  panicked at egui-0.37.0/src/context.rs:1048:17: Context::root_ui was called while the root Ui was already borrowed. ...
+  thread caused non-unwinding panic. aborting.
+before, without load: pass 45, fail 0
+after `new_events` sets the event loop (vendor/ui-host-native/src/native/run.rs): pass 55, fail 0

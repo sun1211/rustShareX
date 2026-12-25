@@ -20,3 +20,9 @@ Branch `v8/studio`, worktree `~/sharex-v8`, one build folder `~/sharex-v8-target
   that it was skipped.
 - Pictures of the Studio window: `screencapture -l`, with part of the window uncovered. `ui.screenshot` does not work for it, and the app
   does not draw a window that is fully covered.
+
+## Open after the closing run
+- Red before v8 and still red: the growth test of `ui_lifecycle`, a picture of the pinned window (`s_pin_01`). Two window size tests fail when only a display 1080 wide is connected and pass on a wider one.
+- Now and then red: `the_paused_network_monitor_draws_no_frames` (cause not known), `the_clips_panel_finds_inserts_and_removes` on a very busy machine.
+- Resource limits not met (`logs/resource-report.md`): start to tray 223 ms (200), app program 45.3 MB (38; 42.5 before v8).
+- `cargo xtask resource --report` measures all of this again.
