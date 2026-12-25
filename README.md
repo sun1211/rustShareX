@@ -1,6 +1,10 @@
+<p align="center">
+  <img src="docs/images/hero.png" alt="ShareX: Capture it. Mark it. Share it. A selected part of a sample dashboard with a rectangle, an arrow, a step number and a pixelated name drawn on the screen." width="900">
+</p>
+
 <h1 align="center">ShareX (Rust)</h1>
 
-<h3 align="center">Screen capture, file sharing and productivity tool</h3>
+<p align="center"><b>Screen capture, file sharing and productivity tool</b></p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
@@ -10,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/region-capture.jpg" alt="Region capture: a selected area with a rectangle, an arrow and a step number drawn on the screen" width="900">
+  <a href="#features">Features</a> · <a href="#resource-use">Resource use</a> · <a href="#clone-and-build">Build it</a> · <a href="#first-start">First start</a> · <a href="#status">Status</a>
 </p>
 
 ShareX captures any part of your screen, lets you mark it, and saves, copies or uploads it in one go. It waits in the menu bar and starts with a
@@ -21,30 +25,33 @@ hotkey. This is a native version of [ShareX](https://github.com/ShareX/ShareX), 
 > **Version 0.1.0 works on macOS only.** It builds on Windows and Linux, but capture, hotkeys and everything else that needs the system
 > are not implemented there yet.
 
-## Contents
-
-[Features](#features) · [Screenshots](#screenshots) · [Resource use](#resource-use) · [Requirements](#requirements) ·
-[Clone and build](#clone-and-build) · [Test and benchmark](#test-and-benchmark) · [First start](#first-start) · [Status](#status) · [License](#license)
+<p align="center">
+  <img src="docs/images/flow.png" alt="1. Press a hotkey. 2. Drag an area. 3. Draw on it. 4. The rest is automatic: saved to disk, uploaded, link copied." width="900">
+</p>
 
 ## Features
 
 ### Screen capture
 
-| Method | What it captures |
-|---|---|
-| **Region** | Any area you drag, with a magnifier and pixel coordinates |
-| **Window** | The active window, or the one you point at |
-| **Monitor** | The monitor in use, or one you choose |
-| **Full screen** | All monitors |
-| **Last region** | The same area again, without selecting it |
-| **Custom region** | A fixed area from your settings |
-| **Scrolling capture** | A long page or list, scrolled and joined into one picture |
-| **Auto capture** | A region or the screen again and again, at an interval you set |
+| | Method | What it captures |
+|---|---|---|
+| <img src="docs/images/icons/scan.svg" width="20" height="20" alt=""> | **Region** | Any area you drag, with a magnifier and pixel coordinates |
+| <img src="docs/images/icons/app-window.svg" width="20" height="20" alt=""> | **Window** | The active window, or the one you point at |
+| <img src="docs/images/icons/monitor.svg" width="20" height="20" alt=""> | **Monitor** | The monitor in use, or one you choose |
+| <img src="docs/images/icons/maximize.svg" width="20" height="20" alt=""> | **Full screen** | All monitors |
+| <img src="docs/images/icons/history.svg" width="20" height="20" alt=""> | **Last region** | The same area again, without selecting it |
+| <img src="docs/images/icons/crop.svg" width="20" height="20" alt=""> | **Custom region** | A fixed area from your settings |
+| <img src="docs/images/icons/scroll-text.svg" width="20" height="20" alt=""> | **Scrolling capture** | A long page or list, scrolled and joined into one picture |
+| <img src="docs/images/icons/timer.svg" width="20" height="20" alt=""> | **Auto capture** | A region or the screen again and again, at an interval you set |
 
 Draw on the screen **before** you capture: rectangle, ellipse, arrow, line, freehand, text, step numbers, blur, pixelate and highlight. You can
 also set a delay and choose if the cursor is in the picture. Point at a window and it is framed; a click captures it.
 
 ### Image editor
+
+<p align="center">
+  <img src="docs/images/editor.png" alt="The image editor: a picture marked with a rectangle, an arrow and a step number" width="900">
+</p>
 
 Mark what matters and hide what is private: shapes, arrows, text, speech balloons, step numbers, emojis, images, highlight, blur, pixelate, magnify,
 spotlight, smart eraser, crop and cut out, plus image effects and a beautifier with backgrounds and shadows.
@@ -62,53 +69,71 @@ programs, upload.
 
 ### Tools
 
-| Group | Tools |
-|---|---|
-| **Screen** | Color picker, screen color picker, ruler, pin to screen, mouse highlighter |
-| **Images** | Editor, effects, beautifier, background remover, combiner, splitter, comparer, converter, resizer, watermark, thumbnailer, viewer, icon converter |
-| **Video** | Converter, trimmer, thumbnailer, player, animated GIF maker and trimmer |
-| **Data** | Text recognition (OCR), QR code, hash check, metadata, folder index, image analysis |
-| **System** | Clipboard viewer, inspect window, borderless window, monitor test, network monitor |
+<p align="center">
+  <img src="docs/images/toolbox.png" alt="The Tools panel and the color picker" width="900">
+</p>
+
+| | Group | Tools |
+|---|---|---|
+| <img src="docs/images/icons/pipette.svg" width="20" height="20" alt=""> | **Screen** | Color picker, screen color picker, ruler, pin to screen, mouse highlighter |
+| <img src="docs/images/icons/image.svg" width="20" height="20" alt=""> | **Images** | Editor, effects, beautifier, background remover, combiner, splitter, comparer, converter, resizer, watermark, thumbnailer, viewer, icon converter |
+| <img src="docs/images/icons/film.svg" width="20" height="20" alt=""> | **Video** | Converter, trimmer, thumbnailer, player, animated GIF maker and trimmer |
+| <img src="docs/images/icons/scan-text.svg" width="20" height="20" alt=""> | **Data** | Text recognition (OCR), QR code, hash check, metadata, folder index, image analysis |
+| <img src="docs/images/icons/settings-2.svg" width="20" height="20" alt=""> | **System** | Clipboard viewer, inspect window, borderless window, monitor test, network monitor |
 
 ### Workflows and hotkeys
+
+<p align="center">
+  <img src="docs/images/automate.png" alt="The hotkey list and the menu of after capture tasks" width="900">
+</p>
 
 Give every job its own hotkey, and every hotkey its own settings: for example "capture a region, blur it, upload it, copy the link".
 
 ### Screen recording and Studio
+
+<p align="center">
+  <img src="docs/images/studio.png" alt="The Studio: zoom, camera bubble, caption and timeline" width="900">
+</p>
 
 Beside screenshots, ShareX records the screen as **video or GIF**, with system sound and microphone, pause and resume.
 
 The **Studio** is an addition of this version. It turns a recording into a finished video: zooms that follow your clicks, a smooth cursor, camera
 bubble, backgrounds, texts, speed changes and cuts on a timeline. Captions can be made from speech on your own computer. It exports MP4 up to 4K, or GIF.
 
-## Screenshots
+<details>
+<summary><b>More screenshots</b></summary>
+<br>
 
 The real app with made-up sample content. Click a picture to enlarge it.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><b>Region capture: point at a window to capture it</b><br><a href="docs/images/region-window.jpg"><img src="docs/images/region-window.jpg" alt="Region capture: point at a window to capture it"></a></td>
+    <td width="50%" valign="top"><b>Point at a window to capture it</b><br><a href="docs/images/region-window.jpg"><img src="docs/images/region-window.jpg" alt="Point at a window to capture it"></a></td>
+    <td width="50%" valign="top"><b>Region capture</b><br><a href="docs/images/region-capture.jpg"><img src="docs/images/region-capture.jpg" alt="Region capture"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>Main window</b><br><a href="docs/images/main-window.png"><img src="docs/images/main-window.png" alt="Main window"></a></td>
     <td width="50%" valign="top"><b>Capture menu</b><br><a href="docs/images/capture-menu.png"><img src="docs/images/capture-menu.png" alt="Capture menu"></a></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><b>Main window with the latest captures</b><br><a href="docs/images/main-window.png"><img src="docs/images/main-window.png" alt="Main window with the latest captures"></a></td>
-    <td width="50%" valign="top"><b>Image editor</b><br><a href="docs/images/image-editor.png"><img src="docs/images/image-editor.png" alt="Image editor"></a></td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><b>After capture tasks</b><br><a href="docs/images/after-capture.png"><img src="docs/images/after-capture.png" alt="After capture tasks"></a></td>
-    <td width="50%" valign="top"><b>Tools</b><br><a href="docs/images/tools.png"><img src="docs/images/tools.png" alt="Tools"></a></td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><b>Color picker</b><br><a href="docs/images/color-picker.png"><img src="docs/images/color-picker.png" alt="Color picker"></a></td>
-    <td width="50%" valign="top"><b>Hotkeys</b><br><a href="docs/images/hotkeys.png"><img src="docs/images/hotkeys.png" alt="Hotkeys"></a></td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><b>Studio: zoom, camera bubble, caption and timeline</b><br><a href="docs/images/studio-zoom.png"><img src="docs/images/studio-zoom.png" alt="Studio: zoom, camera bubble, caption and timeline"></a></td>
     <td width="50%" valign="top"><b>Studio: export</b><br><a href="docs/images/studio-export.png"><img src="docs/images/studio-export.png" alt="Studio: export"></a></td>
+    <td width="50%" valign="top"><b>After capture tasks</b><br><a href="docs/images/after-capture.png"><img src="docs/images/after-capture.png" alt="After capture tasks"></a></td>
   </tr>
 </table>
 
+</details>
+
+<sub>The top picture and the four steps are drawings of the capture screen; all other pictures show the real app with made-up sample content.</sub>
+
 ## Resource use
+
+<p align="center">
+  <img src="docs/images/stats.png" alt="25 MB of memory in the menu bar, 0 % CPU while idle, 90 ms from hotkey to overlay, 45 MB program size" width="900">
+</p>
+
+<details>
+<summary><b>All measurements</b></summary>
+<br>
 
 Release build on an Apple M1, macOS 27, measured on December 25, 2026:
 
@@ -129,6 +154,8 @@ Release build on an Apple M1, macOS 27, measured on December 25, 2026:
 Starts are medians of 5, idle values are from one run of a minute, and other work ran on the Mac meanwhile; the hotkey value (median of 10) is from the day before.
 Editing, recording and exporting need more, for example up to about 370 MB during a Full HD export. Window and graphics are built only when needed and
 released 60 seconds after the last window closes.
+
+</details>
 
 **Measure it yourself** (quit ShareX first):
 
@@ -180,6 +207,17 @@ You can drag `ShareX.app` into Applications. It is signed for your own Mac only;
 
 ## Test and benchmark
 
+The two you need most:
+
+```sh
+cargo test --workspace    # all unit and integration tests
+cargo xtask e2e           # end-to-end, drives the real app
+```
+
+<details>
+<summary><b>All test, benchmark and check commands</b></summary>
+<br>
+
 **Tests**
 
 | What | Command |
@@ -213,6 +251,8 @@ End-to-end tests open windows on your screen, so leave the Mac alone while they 
 | Format | `cargo fmt --all -- --check` |
 | Lint | `cargo clippy --workspace --all-targets -- -D warnings` |
 | Everything together, with end-to-end tests (slow, needs `cargo-deny`) | `cargo xtask ci` |
+
+</details>
 
 More commands: [`docs/development.md`](docs/development.md).
 
