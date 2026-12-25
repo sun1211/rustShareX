@@ -7,19 +7,17 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use sharex_desktop::gpu_options;
-use sharex_desktop::ui_host::egui_wgpu::{WgpuConfiguration, WgpuSetup};
-use std::future::Future;
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
+use sharex_desktop::ui_host::egui_wgpu::WgpuConfiguration;
 
 /// Runs a future to its end on this thread (the adapter request answers at once).
-fn block_on<T>(future: impl Future<Output = T>) -> T {
-    let mut context = Context::from_waker(Waker::noop());
-    let mut future = pin!(future);
+#[cfg(target_os = "macos")]
+fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    let mut future = std::pin::pin!(future);
     // Poll until the future answers
     loop {
         // The answer, or another turn
-        if let Poll::Ready(value) = future.as_mut().poll(&mut context) {
+        if let std::task::Poll::Ready(value) = future.as_mut().poll(&mut context) {
             return value;
         }
         std::thread::yield_now();
@@ -42,6 +40,7 @@ fn the_native_options_ask_for_one_frame_of_latency() {
 #[cfg(target_os = "macos")]
 #[test]
 fn the_device_asks_for_an_8k_texture_side() {
+    use sharex_desktop::ui_host::egui_wgpu::WgpuSetup;
     // The app lets eframe create the device, so the setup holds the descriptor to look at
     let WgpuSetup::CreateNew(setup) = gpu_options().wgpu_setup else {
         panic!("the app lets eframe create the device");

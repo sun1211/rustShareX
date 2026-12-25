@@ -97,14 +97,13 @@ pub fn run() -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
     /// R9-11, macOS app: every part is where macOS and the app look for it, the version is in it, a file of an older build is gone, and
     /// a changed app does not pass the check of its signature. Covers: [F-RL-LK-13]
-    #[cfg(target_os = "macos")]
     #[test]
     fn the_app_is_complete_and_signed() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
