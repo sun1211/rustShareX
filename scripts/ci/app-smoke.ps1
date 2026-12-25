@@ -38,7 +38,15 @@ function Wait-Capture($before, $what) {
 
 $notepad = Start-Process notepad -PassThru
 $app = Start-Process target\debug\sharex-desktop.exe -PassThru -RedirectStandardError (Join-Path $out "app.err.log") -RedirectStandardOutput (Join-Path $out "app.log")
-Start-Sleep 25
+# Until the main window is there, then a moment for the hotkeys
+$clock = [System.Diagnostics.Stopwatch]::StartNew()
+while ($clock.Elapsed.TotalSeconds -lt 90) {
+    $app.Refresh()
+    if ($app.HasExited -or $app.MainWindowHandle -ne 0) { break }
+    Start-Sleep -Milliseconds 500
+}
+Write-Host "main window after $([int]$clock.Elapsed.TotalSeconds) s: '$($app.MainWindowTitle)'"
+Start-Sleep 10
 Save-Screen "start.png"
 
 $before = (Get-Pictures).Count
@@ -61,4 +69,13 @@ foreach ($file in Get-Pictures) {
 if ($app.HasExited) { Write-Host "FAIL the app has ended with $($app.ExitCode)"; $script:failed = $true }
 Stop-Process -Id $app.Id, $notepad.Id -ErrorAction SilentlyContinue
 Get-Content (Join-Path $out "app.err.log") -Tail 40
+Get-ChildItem $env:SHAREX_PERSONAL_FOLDER -Recurse -Filter *.txt | Get-Content -Tail 40
+# The log is the only part of a run that is readable everywhere, so small copies of the pictures go there
+foreach ($file in @(Get-ChildItem $out -Filter *.png) + @(Get-Pictures)) {
+    $image = [System.Drawing.Image]::FromFile($file.FullName)
+    $small = New-Object System.Drawing.Bitmap $image, 640, ([int](640 * $image.Height / $image.Width))
+    $stream = New-Object System.IO.MemoryStream
+    $small.Save($stream, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+    Write-Host "PICTURE $($file.Name) $([Convert]::ToBase64String($stream.ToArray()))"
+}
 if ($script:failed) { exit 1 }
