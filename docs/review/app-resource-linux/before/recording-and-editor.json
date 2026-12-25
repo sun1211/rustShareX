@@ -1,0 +1,68 @@
+[
+ {
+  "window_open_mib": 68.3,
+  "recording": {
+   "app_peak_mib": 96.7,
+   "helpers_peak_mib": 61.7,
+   "app_cpu_pct_of_one_core": 22.8,
+   "helpers_cpu_pct_of_one_core": 66.8,
+   "helpers": [
+    "ffmpeg",
+    "sharex-desktop"
+   ]
+  },
+  "video": "h264,1920,1080,18.066667,542",
+  "video_bytes": 5337433,
+  "editor": {
+   "app_peak_mib": 149.6,
+   "helpers_peak_mib": 0,
+   "app_cpu_pct_of_one_core": 0.1,
+   "helpers_cpu_pct_of_one_core": 0.0,
+   "helpers": []
+  }
+ },
+ {
+  "window_open_mib": 60.1,
+  "recording": {
+   "app_peak_mib": 91.8,
+   "helpers_peak_mib": 61.7,
+   "app_cpu_pct_of_one_core": 22.3,
+   "helpers_cpu_pct_of_one_core": 64.6,
+   "helpers": [
+    "ffmpeg",
+    "sharex-desktop"
+   ]
+  },
+  "video": "h264,1920,1080,17.900000,537",
+  "video_bytes": 5256367,
+  "editor": {
+   "app_peak_mib": 146.5,
+   "helpers_peak_mib": 0,
+   "app_cpu_pct_of_one_core": 0.1,
+   "helpers_cpu_pct_of_one_core": 0.0,
+   "helpers": []
+  }
+ },
+ {
+  "window_open_mib": 60.2,
+  "recording": {
+   "app_peak_mib": 90.6,
+   "helpers_peak_mib": 61.7,
+   "app_cpu_pct_of_one_core": 21.5,
+   "helpers_cpu_pct_of_one_core": 65.5,
+   "helpers": [
+    "ffmpeg",
+    "sharex-desktop"
+   ]
+  },
+  "video": "h264,1920,1080,18.066667,542",
+  "video_bytes": 5344481,
+  "editor": {
+   "app_peak_mib": 149.2,
+   "helpers_peak_mib": 0,
+   "app_cpu_pct_of_one_core": 0.1,
+   "helpers_cpu_pct_of_one_core": 0.0,
+   "helpers": []
+  }
+ }
+]

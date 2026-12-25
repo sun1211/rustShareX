@@ -1,5 +1,5 @@
 {
-  "commit": "008c08e9",
+  "commit": "108f5309",
   "groups": {},
   "load": {
     "busiest": [
@@ -10,144 +10,144 @@
       },
       {
         "command": "claude",
-        "cpu_percent": 0.2,
+        "cpu_percent": 0.4,
         "pid": 27662
       },
       {
         "command": "python3",
         "cpu_percent": 0.2,
-        "pid": 28336
+        "pid": 18270
       }
     ],
     "busiest_unreadable": null,
     "quiet": true,
     "tries": 1,
-    "uptime": "12:45:40 up  8:22,  0 user,  load average: 0.16, 0.78, 1.29"
+    "uptime": "15:15:31 up 10:52,  0 user,  load average: 0.16, 0.66, 1.29"
   },
   "machine": "Intel(R) Xeon(R) Processor @ 2.80GHz",
   "max": {
-    "T3c": 135.298645,
+    "T3c": 101.286609,
     "second_launch_exit_code": 0.0,
-    "second_launch_ms": 11.635468,
-    "wake_to_first_frame_ms": 135.298645
+    "second_launch_ms": 11.999193,
+    "wake_to_first_frame_ms": 101.286609
   },
   "median": {
-    "T3c": 119.592567,
+    "T3c": 94.058595,
     "second_launch_exit_code": 0.0,
-    "second_launch_ms": 11.018328,
-    "wake_to_first_frame_ms": 119.592567
+    "second_launch_ms": 11.525198,
+    "wake_to_first_frame_ms": 94.058595
   },
   "min": {
-    "T3c": 113.656973,
+    "T3c": 93.774481,
     "second_launch_exit_code": 0.0,
-    "second_launch_ms": 10.093673,
-    "wake_to_first_frame_ms": 113.656973
+    "second_launch_ms": 11.331726,
+    "wake_to_first_frame_ms": 93.774481
   },
   "notes": [
     "state measured: tray only, the main window never opened (the app today has no Down or linger state; the linger variant arrives with design B)"
   ],
   "os": "Ubuntu 24.04.5 LTS",
   "p50": {
-    "T3c": 119.592567,
+    "T3c": 94.058595,
     "second_launch_exit_code": 0.0,
-    "second_launch_ms": 11.018328,
-    "wake_to_first_frame_ms": 119.592567
+    "second_launch_ms": 11.525198,
+    "wake_to_first_frame_ms": 94.058595
   },
   "p95": {
-    "T3c": 135.298645,
+    "T3c": 101.286609,
     "second_launch_exit_code": 0.0,
-    "second_launch_ms": 11.635468,
-    "wake_to_first_frame_ms": 135.298645
+    "second_launch_ms": 11.999193,
+    "wake_to_first_frame_ms": 101.286609
   },
   "runs": [
     {
       "label": "",
       "metrics": {
-        "T3c": 123.000374,
+        "T3c": 101.286609,
         "second_launch_exit_code": 0.0,
-        "second_launch_ms": 11.022209,
-        "wake_to_first_frame_ms": 123.000374
+        "second_launch_ms": 11.999193,
+        "wake_to_first_frame_ms": 101.286609
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3c": 119.859125,
+        "T3c": 97.49019,
         "second_launch_exit_code": 0.0,
-        "second_launch_ms": 10.800932,
-        "wake_to_first_frame_ms": 119.859125
+        "second_launch_ms": 11.482076,
+        "wake_to_first_frame_ms": 97.49019
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3c": 120.828448,
+        "T3c": 94.058595,
         "second_launch_exit_code": 0.0,
-        "second_launch_ms": 11.115389,
-        "wake_to_first_frame_ms": 120.828448
+        "second_launch_ms": 11.541272,
+        "wake_to_first_frame_ms": 94.058595
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3c": 118.526698,
+        "T3c": 98.059072,
         "second_launch_exit_code": 0.0,
-        "second_launch_ms": 11.635468,
-        "wake_to_first_frame_ms": 118.526698
+        "second_launch_ms": 11.990866,
+        "wake_to_first_frame_ms": 98.059072
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3c": 135.298645,
+        "T3c": 93.80024,
         "second_launch_exit_code": 0.0,
-        "second_launch_ms": 11.018328,
-        "wake_to_first_frame_ms": 135.298645
+        "second_launch_ms": 11.331726,
+        "wake_to_first_frame_ms": 93.80024
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3c": 116.865127,
+        "T3c": 94.422293,
         "second_launch_exit_code": 0.0,
-        "second_launch_ms": 10.997521,
-        "wake_to_first_frame_ms": 116.865127
+        "second_launch_ms": 11.539762,
+        "wake_to_first_frame_ms": 94.422293
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3c": 120.619678,
+        "T3c": 93.774481,
         "second_launch_exit_code": 0.0,
-        "second_launch_ms": 11.063237,
-        "wake_to_first_frame_ms": 120.619678
+        "second_launch_ms": 11.629549,
+        "wake_to_first_frame_ms": 93.774481
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3c": 119.592567,
+        "T3c": 93.814606,
         "second_launch_exit_code": 0.0,
-        "second_launch_ms": 10.542572,
-        "wake_to_first_frame_ms": 119.592567
+        "second_launch_ms": 11.400365,
+        "wake_to_first_frame_ms": 93.814606
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3c": 118.277062,
+        "T3c": 95.704735,
         "second_launch_exit_code": 0.0,
-        "second_launch_ms": 11.486272,
-        "wake_to_first_frame_ms": 118.277062
+        "second_launch_ms": 11.463644,
+        "wake_to_first_frame_ms": 95.704735
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3c": 113.656973,
+        "T3c": 93.97153,
         "second_launch_exit_code": 0.0,
-        "second_launch_ms": 10.093673,
-        "wake_to_first_frame_ms": 113.656973
+        "second_launch_ms": 11.525198,
+        "wake_to_first_frame_ms": 93.97153
       }
     }
   ],

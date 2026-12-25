@@ -1,158 +1,153 @@
 {
-  "commit": "008c08e9",
+  "commit": "108f5309",
   "groups": {},
   "load": {
     "busiest": [
       {
         "command": "process_api",
-        "cpu_percent": 1.0,
+        "cpu_percent": 0.8,
         "pid": 1
       },
       {
         "command": "python3",
-        "cpu_percent": 0.4,
-        "pid": 27399
+        "cpu_percent": 0.2,
+        "pid": 17462
       },
       {
         "command": "claude",
-        "cpu_percent": 0.4,
-        "pid": 27662
-      },
-      {
-        "command": "bash",
         "cpu_percent": 0.2,
-        "pid": 27368
+        "pid": 27662
       }
     ],
     "busiest_unreadable": null,
     "quiet": true,
     "tries": 1,
-    "uptime": "12:43:41 up  8:20,  0 user,  load average: 0.73, 1.10, 1.45"
+    "uptime": "15:13:23 up 10:50,  0 user,  load average: 0.66, 0.97, 1.48"
   },
   "machine": "Intel(R) Xeon(R) Processor @ 2.80GHz",
   "max": {
-    "T3a": 294.080647,
-    "T3f": 0.28,
-    "cpu_5s_ms": 280.0,
-    "mark_ms": 294.080647
+    "T3a": 184.349441,
+    "T3f": 0.17,
+    "cpu_5s_ms": 170.0,
+    "mark_ms": 184.349441
   },
   "median": {
-    "T3a": 222.769052,
-    "T3f": 0.22,
-    "cpu_5s_ms": 220.0,
-    "mark_ms": 222.769052
+    "T3a": 168.56647,
+    "T3f": 0.15,
+    "cpu_5s_ms": 150.0,
+    "mark_ms": 168.56647
   },
   "min": {
-    "T3a": 211.636592,
-    "T3f": 0.2,
-    "cpu_5s_ms": 200.0,
-    "mark_ms": 211.636592
+    "T3a": 164.362952,
+    "T3f": 0.15,
+    "cpu_5s_ms": 150.0,
+    "mark_ms": 164.362952
   },
   "notes": [
     "one start before the runs was discarded: the first launch of a new binary is slow"
   ],
   "os": "Ubuntu 24.04.5 LTS",
   "p50": {
-    "T3a": 222.769052,
-    "T3f": 0.22,
-    "cpu_5s_ms": 220.0,
-    "mark_ms": 222.769052
+    "T3a": 168.56647,
+    "T3f": 0.15,
+    "cpu_5s_ms": 150.0,
+    "mark_ms": 168.56647
   },
   "p95": {
-    "T3a": 294.080647,
-    "T3f": 0.28,
-    "cpu_5s_ms": 280.0,
-    "mark_ms": 294.080647
+    "T3a": 184.349441,
+    "T3f": 0.17,
+    "cpu_5s_ms": 170.0,
+    "mark_ms": 184.349441
   },
   "runs": [
     {
       "label": "",
       "metrics": {
-        "T3a": 259.620671,
-        "T3f": 0.24,
-        "cpu_5s_ms": 240.0,
-        "mark_ms": 259.620671
+        "T3a": 166.781486,
+        "T3f": 0.15,
+        "cpu_5s_ms": 150.0,
+        "mark_ms": 166.781486
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3a": 294.080647,
-        "T3f": 0.28,
-        "cpu_5s_ms": 280.0,
-        "mark_ms": 294.080647
+        "T3a": 164.719231,
+        "T3f": 0.15,
+        "cpu_5s_ms": 150.0,
+        "mark_ms": 164.719231
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3a": 222.257379,
-        "T3f": 0.21,
-        "cpu_5s_ms": 210.0,
-        "mark_ms": 222.257379
+        "T3a": 166.907216,
+        "T3f": 0.15,
+        "cpu_5s_ms": 150.0,
+        "mark_ms": 166.907216
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3a": 251.746533,
-        "T3f": 0.24,
-        "cpu_5s_ms": 240.0,
-        "mark_ms": 251.746533
+        "T3a": 171.47193199999998,
+        "T3f": 0.15,
+        "cpu_5s_ms": 150.0,
+        "mark_ms": 171.47193199999998
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3a": 234.098455,
-        "T3f": 0.22,
-        "cpu_5s_ms": 220.0,
-        "mark_ms": 234.098455
+        "T3a": 168.56647,
+        "T3f": 0.15,
+        "cpu_5s_ms": 150.0,
+        "mark_ms": 168.56647
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3a": 221.625529,
-        "T3f": 0.22,
-        "cpu_5s_ms": 220.0,
-        "mark_ms": 221.625529
+        "T3a": 176.617306,
+        "T3f": 0.15,
+        "cpu_5s_ms": 150.0,
+        "mark_ms": 176.617306
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3a": 218.231267,
-        "T3f": 0.22,
-        "cpu_5s_ms": 220.0,
-        "mark_ms": 218.231267
+        "T3a": 168.887568,
+        "T3f": 0.16,
+        "cpu_5s_ms": 160.0,
+        "mark_ms": 168.887568
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3a": 222.769052,
-        "T3f": 0.22,
-        "cpu_5s_ms": 220.0,
-        "mark_ms": 222.769052
+        "T3a": 164.362952,
+        "T3f": 0.15,
+        "cpu_5s_ms": 150.0,
+        "mark_ms": 164.362952
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3a": 233.745626,
-        "T3f": 0.22,
-        "cpu_5s_ms": 220.0,
-        "mark_ms": 233.745626
+        "T3a": 172.776182,
+        "T3f": 0.16,
+        "cpu_5s_ms": 160.0,
+        "mark_ms": 172.776182
       }
     },
     {
       "label": "",
       "metrics": {
-        "T3a": 211.636592,
-        "T3f": 0.2,
-        "cpu_5s_ms": 200.0,
-        "mark_ms": 211.636592
+        "T3a": 184.349441,
+        "T3f": 0.17,
+        "cpu_5s_ms": 170.0,
+        "mark_ms": 184.349441
       }
     }
   ],

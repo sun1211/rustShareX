@@ -1,93 +1,94 @@
 # Resource use of the app on Linux
 
-Release build of commit `008c08e9`, measured on 2026-12-25 with `cargo xtask resource` and the real app: real key presses, real captures, a real
-recording. Raw results: [`app-resource-linux/`](app-resource-linux/).
+Release build of commit `ff54f9ef`, measured on 2026-12-25 with `cargo xtask resource` and the real app: real key presses, real captures, a real
+recording. "Before" is commit `008c08e9`, measured the same day; the changes in between are the ones described under "What was too high". Raw results:
+[`app-resource-linux/`](app-resource-linux/), and [`before/`](app-resource-linux/before/).
 
 ## In short
 
-- **Memory is low:** 18 MB while ShareX waits in the tray, 23 MB after its first use. No leak was found.
-- **It is quick:** the tray icon is there after 0.22 s, the window after 0.29 s, the capture overlay about 0.11 s after the hotkey.
-- **It does not sleep fully:** ShareX wakes 22 times per second while it waits. The limit is 1. This is the one result to fix on Linux.
-- **The program file is too big:** 62 MB, the limit is 38 MB. The macOS one is also above it (45 MB).
+- **ShareX sleeps while it waits:** 0 wake-ups and no measurable processor time in 5 minutes. It was 22 wake-ups per second.
+- **It needs less memory:** 16.5 MB in the tray, 54 MB with the window open, and the first use now costs 2.8 MB instead of 4.9 MB.
+- **It is quicker:** the tray icon is there after 0.17 s, the window after 0.22 s.
+- **The program file is still too big:** 49 MB instead of 62 MB, but the limit is 38 MB. macOS misses it too. What is left needs a decision (see 4).
 
 ## Results
 
 Medians. The limits are the project's own (`xtask/budgets/resource.toml`). The macOS column is the one of the [README](../../README.md#resource-use): another computer
-(Apple M1), so compare memory and wake-ups, not times.
+(Apple M1) and the code before these changes, so compare memory and wake-ups, not times.
 
-| What | Linux | Lowest to highest | Limit | Result | macOS |
-|---|---|---|---|---|---|
-| **Waiting in the tray** | | | | | |
-| Memory | 18.4 MB | 18.3 to 18.4 | 40 MB | ok | 25 MB |
-| Processor use, over 5 minutes | 0.073 % of one core | 0.067 to 0.083 | 0.05 % | **above** | 0 % |
-| Wake-ups per second | 21.9 | 21.9 to 21.9 | 1 | **above** | 0 |
-| Threads | 12 | 12 to 12 | 12 | ok | 9 |
-| **Main window open, nothing happens** | | | | | |
-| Memory, with software drawing (see "Not measured") | 67 MB | 67 to 68 | 55 MB | **not judged** | 46 MB |
-| Processor use, over 5 minutes | 0.077 % of one core | 0.067 to 0.080 | none | | not published |
-| **Speed** | | | | | |
-| Start to tray icon | 223 ms | 212 to 294 | 200 ms | **above** | 223 ms |
-| Start to main window | 287 ms | 264 to 372 | 300 ms | ok | 255 ms |
-| Open the window from the tray | 120 ms | 114 to 135 | 200 ms | ok | 57 ms |
-| Hotkey to capture overlay | 107 ms | 89 to 422 | 150 ms | ok | 90 ms |
-| Processor time in the first 5 s | 0.22 s | 0.20 to 0.28 | 0.30 s | ok | 0.19 s |
-| **Working** | | | | | |
-| Highest memory during a full-screen capture | 65 MB | 64 to 66 | none | | not published |
-| Growth after 35 captures | 4.9 MB | 4.4 to 5.0 | 3 MB | **above** | not published |
-| Editor with a Full HD picture, memory | 149 MB | 147 to 150 | none | | not published |
-| Full HD recording at 30 fps, memory of ShareX | 92 MB | 91 to 97 | none | | not published |
-| ... and of FFmpeg and the other helper | 62 MB | 62 to 62 | none | | not published |
-| ... processor use of ShareX | 22 % of one core | 22 to 23 | none | | not published |
-| ... processor use of FFmpeg and the other helper | 66 % of one core | 65 to 67 | none | | not published |
-| **Size of the program** | | | | | |
-| File | 62.1 MB | | 38 MB | **above** | 45 MB |
-| Compressed, gzip / xz | 28.7 / 20.5 MB | | 17 / 11 MB | **above** | 22.9 / 15.6 MB |
+| What | Before | Now | Lowest to highest | Limit | Result | macOS |
+|---|---|---|---|---|---|---|
+| **Waiting in the tray** | | | | | | |
+| Memory | 18.4 MB | 16.5 MB | 16.5 to 16.6 | 40 MB | ok | 25 MB |
+| Processor use, over 5 minutes | 0.073 % of one core | 0 % | 0 to 0 | 0.05 % | ok | 0 % |
+| Wake-ups per second | 21.9 | 0 | 0 to 0 | 1 | ok | 0 |
+| Threads | 12 | 11 | 11 to 11 | 12 | ok | 9 |
+| **Main window open, nothing happens** | | | | | | |
+| Memory, with software drawing | 67 MB | 54.2 MB | 54.0 to 54.2 | 55 MB | ok | 46 MB |
+| Processor use, over 5 minutes | 0.077 % of one core | 0 % | 0 to 0 | none | | not published |
+| **Speed** | | | | | | |
+| Start to tray icon | 211 ms * | 169 ms | 164 to 184 | 200 ms | ok | 223 ms |
+| Start to main window | 254 ms * | 225 ms | 210 to 239 | 300 ms | ok | 255 ms |
+| Open the window from the tray | 120 ms | 94 ms | 94 to 101 | 200 ms | ok | 57 ms |
+| Hotkey to capture overlay | 107 ms | 83 ms | 79 to 340 | 150 ms | ok | 90 ms |
+| Processor time in the first 5 s | 0.20 s * | 0.15 s | 0.15 to 0.17 | 0.30 s | ok | 0.19 s |
+| **Working** | | | | | | |
+| Highest memory during a full-screen capture | 65 MB | 54 MB | 54 to 54 | none | | not published |
+| Growth after 35 captures | 4.9 MB | 2.8 MB | 2.5 to 3.0 | 3 MB | ok, just | not published |
+| Editor with a Full HD picture, memory | 149 MB | 135 MB | 135 to 152 | none | | not published |
+| Full HD recording at 30 fps, memory of ShareX | 92 MB | 77 MB | 77 to 79 | none | | not published |
+| ... and of FFmpeg and the other helper | 62 MB | 58 MB | 58 to 58 | none | | not published |
+| ... processor use of ShareX | 22 % of one core | 19 % | 19 to 19 | none | | not published |
+| ... processor use of FFmpeg and the other helper | 66 % of one core | 63 % | 56 to 65 | none | | not published |
+| **Size of the program** | | | | | | |
+| File | 62.1 MB | 49.1 MB | | 38 MB | **above** | 45 MB |
+| Compressed, gzip / xz | 28.7 / 20.5 MB | 23.2 / 17.3 MB | | 17 / 11 MB | **above** | 22.9 / 15.6 MB |
 
 Runs: 10 for each speed, 3 for everything else, 1 for the size.
+\* Measured again right before the new program, on the same quiet computer. The first time it was 223 ms, 287 ms and 0.22 s, so the computer itself had become a little quicker;
+the other speed rows and the processor use of the recording were not repeated, and a part of their gain may come from that.
 
-## What is above a limit, and why
+## What was too high, why, and what was changed
 
-### 1. ShareX wakes 22 times per second while it waits
+### 1. Wake-ups (22 per second) and processor use while waiting
 
-**What can go wrong:** on a laptop the processor is kept from its deepest sleep, which costs some battery. The processor use itself is tiny (0.22 s in
-5 minutes).
+Two threads of libraries looked again and again if there was something to do.
 
-**Why:** two threads of libraries look again and again if there is something to do. The kernel's count for each thread, over 30 s:
+| Thread | Wake-ups per second | Cause | Fix |
+|---|---|---|---|
+| Hotkeys (`global-hotkey` 0.10.0) | 20 | It asks the X server for a key press, then sleeps 50 ms: `std::thread::sleep(std::time::Duration::from_millis(50));` (`src/platform_impl/x11/mod.rs`, line 326) | Own key grabs (`crates/platform/src/native/linux/hotkeys.rs`): the thread sleeps until the X server reports a key |
+| Helper of the D-Bus library (`blocking` 1.7.0, used by `zbus`) | 2 | Its last idle thread never ends and waits 500 ms again and again | `blocking` 1.6.2, where an idle thread ends. **A later `cargo update` can bring the fault back**; `docs/dependencies.md` says so |
 
-| Thread | Wake-ups per second | Why |
-|---|---|---|
-| Hotkeys (`global-hotkey` 0.10.0) | 20 | It asks the X server for a key press, then sleeps 50 ms: `std::thread::sleep(std::time::Duration::from_millis(50));` (`src/platform_impl/x11/mod.rs`, line 326) |
-| Helper of the D-Bus library (`blocking` 1.7.0, used by `zbus`) | 2 | It waits 500 ms for work, again and again: `let timeout = Duration::from_millis(500);` (`src/lib.rs`, line 295) |
-| All others | 0 | They sleep until something happens |
+The new test `a_waiting_hotkey_does_not_wake_the_process` failed before the change with "40 wake-ups in two seconds without a key" and passes now.
 
-**What to do:** let the hotkey thread sleep until the X server reports a key, and not look every 50 ms. That removes 20 of the 22 and should bring the processor
-use below its limit. The other 2 stay above the limit of 1 until the D-Bus library changes. Nothing was changed for this report.
+### 2. Memory after the first use (+4.9 MB)
 
-### 2. Memory grows by 4.9 MB after the first use
+One text that was not loaded yet made ShareX read the text files of **all** windows, and keep them: 0.12 MB of text takes 2 MB when it is read. The small pieces also lay between the blocks the
+window had used, so the holes around them could not go back to the system. Now only the file with the missing text is read (`crates/kernel/src/i18n.rs`).
 
-**It is no leak.** One app, more and more captures, memory read after a 75 s rest:
+What is left is close to the limit: one of three runs reached 2.98 MB. It is one-time cost and not a leak (before the change 105 captures ended 0.4 MB above 35).
 
-| Captures | Memory |
-|---|---|
-| 0 | 18.7 MB |
-| 35 | 23.4 MB |
-| 70 | 23.6 MB |
-| 105 | 23.8 MB |
+### 3. Memory with a window open (67 MB)
 
-The first use costs about 5 MB once. After that 70 more captures add 0.4 MB. Opening and closing the window 5 times, without a capture, ends at 22.6 MB, so most of the
-5 MB comes from the first window and not from the captures. **What to do:** nothing for users; the 3 MB limit was set on macOS.
+The graphics library loads the Vulkan **and** the OpenGL drivers and draws with one of them. On Linux ShareX now starts with Vulkan alone. OpenGL is loaded as well when Vulkan cannot open the window, or
+when Vulkan would draw in software on a computer that has a graphics card.
 
-### 3. The program file is 62 MB
+- Checked here: without any Vulkan driver the window opens through OpenGL and looks the same.
+- **Not checked:** the case "OpenGL card, Vulkan in software only" on a real computer. Its rule has a test, the computer for it is missing. There the first window will take longer to open, because both ways are tried.
 
-The limit is an aim that macOS misses too. The Linux file is 17 MB bigger; which part of the program causes that was not examined. It costs disk space and download time, not memory.
+### 4. The program file (62 MB)
 
-### 4. The tray icon comes 23 ms late
+No single part fills it: the biggest, the language's own library, has 3.9 of 45 MB of program code. The cause was the setting: everything was built for speed, which copies code to many places.
+Now everything is built for size **except** the code that works on pictures.
 
-223 ms against 200 ms; nobody notices this. It is the same on macOS.
+- **Speed was checked:** 286 picture benchmarks, none more than 20 % slower (the project's rule), median +0.5 %. The worst is +16 %, on an effect that takes 3 ms. Saving a 4K PNG takes 6 % longer.
+- **Tried and left out:** merging equal functions saves 0.7 MB. Building the picture code for size too saves 1.3 MB, but an earlier measurement found 143 of 256 benchmarks more than 20 % slower.
+- **38 MB is not in reach this way.** The two big savings that remain were both declined earlier: ending the program at an internal error instead of failing one command (7.8 MB on macOS), and
+  dropping the built-in emoji pictures. Either reopen one of them or raise the limit.
 
 ### The first hotkey press is slower
 
-The first press after the start took 422 ms, the nine after it 89 to 121 ms: ShareX builds its drawing system only when it is needed, which keeps the waiting memory low.
+The first press after the start took 340 ms, the nine after it 79 to 87 ms: ShareX builds its drawing system only when it is needed, which keeps the waiting memory low.
 With a real graphics card this time will be different.
 
 ## Two faults found on the way
@@ -106,7 +107,7 @@ They are not about resource use, and were not changed.
 | Computer | Virtual machine, 4 cores of an Intel Xeon 2.80 GHz, 16 GB, Ubuntu 24.04.5 |
 | Screen | Virtual X11 screen, 1920x1080, Openbox; the recording and the editor also with the compositor `picom` |
 | Drawing | By the processor (Mesa llvmpipe / lavapipe); there is no graphics card |
-| Program | `cargo build --release -p sharex-desktop`, 62,140,768 bytes |
+| Program | `cargo build --release -p sharex-desktop`, 49,102,304 bytes |
 
 `cargo xtask resource` asks macOS programs such as `footprint` for its numbers. [`linux-tools.py`](app-resource-linux/linux-tools.py) stands in for them and reads the same facts from the Linux
 kernel. The measuring code of the project was not changed.
@@ -125,7 +126,7 @@ kernel. The measuring code of the project was not changed.
 - `soak-real` notes "a window was still on screen": that was ShareX's small notification after a capture. The main window did close.
 
 **Not measured**
-- **A real graphics card.** Memory with a window open, editor memory, overlay time and recording will differ. Here the drawing memory counts as memory of ShareX, so the 67 MB cannot be judged.
+- **A real graphics card.** Memory with a window open, editor memory, overlay time and recording will differ. Here the drawing memory counts as memory of ShareX.
 - **Wayland,** a real desktop such as GNOME or KDE, and battery use.
 - **Studio export, GIF recording and uploads.**
 

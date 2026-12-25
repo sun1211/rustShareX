@@ -48,6 +48,10 @@ live in `crates/e2e-client` (one module per `$TS` support file).
   `caffeinate -d cargo xtask e2e --suite visual_editor --suite visual_capture --suite capture_overlay`. The 100 failures
   of the 2026-12-04 baseline run were fixed in Stage A4 except these 8 (92 fixed, 0 new); causes and fixes are in
   `docs/plan/v3/06-parity-map-and-next-steps.md`, "Stage A4 result".
+- **Full run on Linux after the resource fixes (2026-12-25, same computer and set-up as the first one below):** 147 suites, 1,028 passed, **2 failed**. Both are
+  settled: `a window that needs a lazy catalog parses the pending ones` asked for what was fixed (now `… parses only its own`; the suite passes, 12 of 12), and
+  `pintoscreenfromscreen pins the dragged region …` fails now and then on Linux (4 of 24 runs) because of the test set-up: the real mouse pointer of the test screen moves between the
+  injected drag and its release. With the pointer at (10, 10) the wrong picture is the one that ends there. Not a fault of the app; the case was not changed.
 - **First full run on Linux (Ubuntu 24.04, X11 with Openbox, 2026-12-25):** 147 suites, 1,030 passed, **0 failed**, 16 ignored. The screen
   was a virtual one (Xvfb, 1920x1200) and the drawing was done by the processor (Mesa); no real monitor, graphics card, camera or
   sound card was used. Three suites ran at a time, each on a screen of its own; `ui_lifecycle` ran alone, because its memory limit of 2 MiB was
@@ -1082,7 +1086,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 |---|---|---|---|---|---|---|
 | a tray only app holds no ui object | R-02 RC4 | After a silent start with the tray and 5 s of rest, the gauge `live_ui_objects` of `app.counters` (the native windows the shell has created and not released, root window included) is 0, the state Down of design B. **Known FAIL by construction, until card U-19:** today's host creates its root window `Main` at start and keeps it (2026-12-21: `1 UI objects are alive in a tray-only app`); `#[ignore]`d with the reason, run with `-- --ignored --exact a_tray_only_app_holds_no_ui_object` | pass | not run | pass | 2026-12-25 |
 | a silent start leaves the lazy catalogs unparsed | | | pass | not run | pass | 2026-12-25 |
-| a window that needs a lazy catalog parses the pending ones | | | pass | not run | pass | 2026-12-25 |
+| a window that needs a lazy catalog parses only its own | K7-03 T1c | The editor's start page draws its texts after its own catalog was parsed; at least 20 catalogs of other windows still wait. Until 2026-12-25 the case asked that nothing waits any more, which was the 2 MB that stayed after the first window | not run | not run | pass | 2026-12-25 |
 | a capture finishes while the ui is down | | | pass | not run | pass | 2026-12-25 |
 | a recording keeps the ui up | | | pass | not run | pass | 2026-12-25 |
 | a region capture from down shows the overlay and returns to down | | | pass | not run | pass | 2026-12-25 |

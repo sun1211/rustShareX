@@ -779,10 +779,10 @@ fn a_silent_start_leaves_the_lazy_catalogs_unparsed() {
 
 static SHOWN: FileSession = OnceLock::new();
 
-/// Covers: [K7-03] the first window that needs a lazy catalog (the editor's start page) parses the pending catalogs on its first
-/// missing key: it draws its real texts and nothing waits any more.
+/// Covers: [K7-03] the first window that needs a lazy catalog (the editor's start page) parses its own on its first missing key; the
+/// catalogs of the other windows keep waiting. Parsed, all of them are 2 MB that stay when the window has closed (T1c).
 #[test]
-fn a_window_that_needs_a_lazy_catalog_parses_the_pending_ones() {
+fn a_window_that_needs_a_lazy_catalog_parses_only_its_own() {
     run_test(&SHOWN, &options(), "ui_lifecycle", "lazy-catalogs-editor", |s| {
         when_idle(&mut s.client)?;
         std::thread::sleep(Duration::from_secs(3));
@@ -794,10 +794,16 @@ fn a_window_that_needs_a_lazy_catalog_parses_the_pending_ones() {
         // The editor's start page asks for its own strings
         sx_e2e_client::editor::open_start(&mut s.client)?;
         let left = pending(s)?;
-        // Its keys were missing from the parsed catalogs: the pending ones were parsed
-        if left != 0 {
+        // Its keys were missing from the parsed catalogs: its own was parsed
+        if left == before {
             return Err(format!(
-                "{left} catalogs are still unparsed although the editor's start page is drawn"
+                "all {left} catalogs are still unparsed although the editor's start page is drawn"
+            ));
+        }
+        // Nobody asked for the texts of the other windows
+        if left < 20 {
+            return Err(format!(
+                "only {left} of {before} catalogs still wait after one window"
             ));
         }
         Ok(())

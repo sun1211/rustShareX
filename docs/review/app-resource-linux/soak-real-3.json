@@ -1,69 +1,69 @@
 {
-  "commit": "008c08e9",
+  "commit": "ff54f9ef",
   "groups": {},
   "load": {
     "busiest": [
+      {
+        "command": "cargo",
+        "cpu_percent": 5.8,
+        "pid": 19902
+      },
       {
         "command": "process_api",
         "cpu_percent": 0.8,
         "pid": 1
       },
       {
-        "command": "ffplay",
+        "command": "python3",
         "cpu_percent": 0.6,
-        "pid": 32640
+        "pid": 20072
+      },
+      {
+        "command": "python3",
+        "cpu_percent": 0.6,
+        "pid": 20070
       },
       {
         "command": "python3",
         "cpu_percent": 0.4,
-        "pid": 3068
-      },
-      {
-        "command": "python3",
-        "cpu_percent": 0.4,
-        "pid": 3067
-      },
-      {
-        "command": "python3",
-        "cpu_percent": 0.4,
-        "pid": 3066
+        "pid": 20058
       }
     ],
     "busiest_unreadable": null,
     "quiet": true,
     "tries": 1,
-    "uptime": "13:10:17 up  8:46,  0 user,  load average: 0.01, 0.37, 0.74"
+    "uptime": "15:20:18 up 10:56,  0 user,  load average: 0.64, 0.42, 1.00"
   },
   "machine": "Intel(R) Xeon(R) Processor @ 2.80GHz",
   "max": {
-    "T1c": 4.421875,
+    "T1c": 2.4921875,
     "cycles_done": 0.0,
     "files_saved": 35.0,
-    "footprint_s0_after_bytes": 23797760.0,
-    "footprint_s0_bytes": 19161088.0,
-    "growth_mb": 4.421875,
-    "s0_after_mb": 22.6953125,
-    "s0_mb": 18.2734375
+    "footprint_s0_after_bytes": 19775488.0,
+    "footprint_s0_bytes": 17162240.0,
+    "growth_mb": 2.4921875,
+    "s0_after_mb": 18.859375,
+    "s0_mb": 16.3671875
   },
   "median": {
-    "T1c": 4.421875,
+    "T1c": 2.4921875,
     "cycles_done": 0.0,
     "files_saved": 35.0,
-    "footprint_s0_after_bytes": 23797760.0,
-    "footprint_s0_bytes": 19161088.0,
-    "growth_mb": 4.421875,
-    "s0_after_mb": 22.6953125,
-    "s0_mb": 18.2734375
+    "footprint_s0_after_bytes": 19775488.0,
+    "footprint_s0_bytes": 17162240.0,
+    "growth_mb": 2.4921875,
+    "s0_after_mb": 18.859375,
+    "s0_mb": 16.3671875
   },
   "min": {
-    "T1c": 4.421875,
+    "T1c": 2.4921875,
     "cycles_done": 0.0,
     "files_saved": 35.0,
-    "footprint_s0_after_bytes": 23797760.0,
-    "footprint_s0_bytes": 19161088.0,
-    "growth_mb": 4.421875,
-    "s0_after_mb": 22.6953125,
-    "s0_mb": 18.2734375
+    "footprint_s0_after_bytes": 19775488.0,
+    "footprint_s0_bytes": 17162240.0,
+    "growth_mb": 2.4921875,
+    "s0_after_mb": 18.859375,
+    "s0_mb": 16.3671875
   },
   "notes": [
     "run 1: reduced scenario, cycle 1: a window was still on screen after the close; the 35 captures and S0' stand",
@@ -71,37 +71,37 @@
   ],
   "os": "Ubuntu 24.04.5 LTS",
   "p50": {
-    "T1c": 4.421875,
+    "T1c": 2.4921875,
     "cycles_done": 0.0,
     "files_saved": 35.0,
-    "footprint_s0_after_bytes": 23797760.0,
-    "footprint_s0_bytes": 19161088.0,
-    "growth_mb": 4.421875,
-    "s0_after_mb": 22.6953125,
-    "s0_mb": 18.2734375
+    "footprint_s0_after_bytes": 19775488.0,
+    "footprint_s0_bytes": 17162240.0,
+    "growth_mb": 2.4921875,
+    "s0_after_mb": 18.859375,
+    "s0_mb": 16.3671875
   },
   "p95": {
-    "T1c": 4.421875,
+    "T1c": 2.4921875,
     "cycles_done": 0.0,
     "files_saved": 35.0,
-    "footprint_s0_after_bytes": 23797760.0,
-    "footprint_s0_bytes": 19161088.0,
-    "growth_mb": 4.421875,
-    "s0_after_mb": 22.6953125,
-    "s0_mb": 18.2734375
+    "footprint_s0_after_bytes": 19775488.0,
+    "footprint_s0_bytes": 17162240.0,
+    "growth_mb": 2.4921875,
+    "s0_after_mb": 18.859375,
+    "s0_mb": 16.3671875
   },
   "runs": [
     {
       "label": "",
       "metrics": {
-        "T1c": 4.421875,
+        "T1c": 2.4921875,
         "cycles_done": 0.0,
         "files_saved": 35.0,
-        "footprint_s0_after_bytes": 23797760.0,
-        "footprint_s0_bytes": 19161088.0,
-        "growth_mb": 4.421875,
-        "s0_after_mb": 22.6953125,
-        "s0_mb": 18.2734375
+        "footprint_s0_after_bytes": 19775488.0,
+        "footprint_s0_bytes": 17162240.0,
+        "growth_mb": 2.4921875,
+        "s0_after_mb": 18.859375,
+        "s0_mb": 16.3671875
       }
     }
   ],
