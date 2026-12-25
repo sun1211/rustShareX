@@ -64,3 +64,31 @@ path = "features/domain/upload/src/transport.rs"
 pattern = "match rx.recv_timeout(POLL) {"
 reason = "a 20 ms slice that lives only while one upload runs, to forward its progress and re-check the cancel token"
 card = "none"
+
+[[allow]]
+check = "idle-audit"
+path = "crates/platform/src/native/linux/ocr.rs"
+pattern = "std::thread::sleep(POLL);"
+reason = "a slice that lives only while one text recognition runs, to see its end or the user's cancel"
+card = "none"
+
+[[allow]]
+check = "idle-audit"
+path = "crates/platform/src/native/shell/single_instance.rs"
+pattern = "std::thread::sleep(TAKE_OVER_PAUSE);"
+reason = "a start-up wait on Windows with a fixed number of tries: only while an earlier instance is closing its pipe"
+card = "none"
+
+[[allow]]
+check = "idle-audit"
+path = "crates/platform/src/native/windows/hooks.rs"
+pattern = "std::thread::sleep(Duration::from_millis(2));"
+reason = "shutdown wait: repeats until the hook thread has left its message loop, only while the hook is being stopped"
+card = "none"
+
+[[allow]]
+check = "idle-audit"
+path = "crates/platform/src/native/windows/system_audio.rs"
+pattern = "std::thread::sleep(POLL);"
+reason = "the thread that reads the system sound lives only while a recording uses it"
+card = "none"
