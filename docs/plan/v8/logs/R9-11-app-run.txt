@@ -1,0 +1,32 @@
+cargo xtask package, real run of the result, 2026-12-25
+1593 ./Contents/Info.plist
+3363 ./Contents/_CodeSignature/CodeResources
+7804160 ./Contents/MacOS/whisper-cli
+335984 ./Contents/MacOS/sharex-native-host
+45055968 ./Contents/MacOS/sharex-desktop
+386141 ./Contents/Resources/icon.icns
+35146 ./Contents/Resources/licenses/LICENSE
+1730 ./Contents/Resources/licenses/NOTICE
+52384 KB on disk
+--prepared:~/sharex-v8-target/package/ShareX.app/Contents/MacOS/sharex-native-host
+--validated:~/sharex-v8-target/package/ShareX.app/Contents/MacOS/sharex-native-host
+--prepared:~/sharex-v8-target/package/ShareX.app/Contents/MacOS/whisper-cli
+--validated:~/sharex-v8-target/package/ShareX.app/Contents/MacOS/whisper-cli
+~/sharex-v8-target/package/ShareX.app: valid on disk
+~/sharex-v8-target/package/ShareX.app: satisfies its Designated Requirement
+Identifier=org.sharex.desktop
+CodeDirectory v=20500 size=88179 flags=0x10002(adhoc,runtime) hashes=2745+7 location=embedded
+Signature=adhoc
+TeamIdentifier=not set
+usage: ~/sharex-v8-target/package/ShareX.app/Contents/MacOS/whisper-cli [options] file0 file1 ...
+~/sharex-v8-target/package/ShareX.app/Contents/Info.plist: OK
+started by macOS (open): ~/sharex-v8-target/package/ShareX.app/Contents/MacOS/sharex-desktop
+ShareX 0 Height=592 Width=640 X=960 Y=218 1
+ShareX 0 Height=752 Width=1000 X=780 Y=178 1
+ShareX 0 Height=752 Width=900 X=830 Y=360 1
+"ShareX" ASN:0x0-0xca43a37: (in front) 
+    bundleID="org.sharex.desktop"
+    bundle path=[ NULL ] 
+    executable path=[ NULL ] 
+ !cgsConnection !signalled type=[ NULL ]  flavor=[ NULL ]  Version=[ NULL ]  Arch=!!none 
+

@@ -36,7 +36,7 @@ fn settings() -> Vec<String> {
 }
 
 /// Runs a program and gives what it printed.
-fn call(program: &str, args: &[&str]) -> Result<String, String> {
+pub fn call(program: &str, args: &[&str]) -> Result<String, String> {
     let output = Command::new(program).args(args).output();
     // Most likely it is not installed
     let output = output.map_err(|error| format!("{program} is needed and could not be started: {error}"))?;
@@ -75,7 +75,7 @@ fn fetch(folder: &str) -> Result<(), String> {
 }
 
 /// Builds the program and puts it into `target/<profile>`.
-fn build(target: &Path, profile: &str) -> Result<PathBuf, String> {
+pub fn build(target: &Path, profile: &str) -> Result<PathBuf, String> {
     // Said before the download and not after it
     call("cmake", &["--version"])?;
     let source = target.join("whisper/source").to_string_lossy().into_owned();

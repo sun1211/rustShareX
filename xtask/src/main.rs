@@ -15,6 +15,7 @@ mod gen_theme;
 mod i18n;
 mod i18n_import;
 mod orig_check;
+mod package;
 mod parity;
 mod parity_image;
 mod parity_report;
@@ -106,6 +107,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "settings-readers" => settings_readers::run(rest),
         "resource-rules" => resource_rules::run(rest),
         "whisper" => whisper::run(rest),
+        "package" => package::run(),
         // Every other known name is a stub until its card lands (plan README §8).
         other => match STUBS.iter().find(|(name, _)| *name == other) {
             Some((name, card)) => {
@@ -143,6 +145,7 @@ fn command_list() -> String {
         "resource-rules",
         "studio-sync",
         "whisper",
+        "package",
     ]);
     names.sort_unstable();
     format!("commands: {}", names.join(", "))

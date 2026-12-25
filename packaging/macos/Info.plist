@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleDisplayName</key><string>ShareX</string>
+  <key>CFBundleExecutable</key><string>sharex-desktop</string>
+  <key>CFBundleIconFile</key><string>icon</string>
+  <key>CFBundleIdentifier</key><string>org.sharex.desktop</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleName</key><string>ShareX</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <!-- `cargo xtask package` puts the version of the workspace here -->
+  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+  <key>CFBundleVersion</key><string>@VERSION@</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSHumanReadableCopyright</key><string>Copyright © 2007–2026 ShareX Team</string>
+  <key>NSScreenCaptureUsageDescription</key><string>ShareX captures the screen to take screenshots and record videos.</string>
+  <key>NSCameraUsageDescription</key><string>ShareX can show your camera in screen recordings.</string>
+  <key>NSMicrophoneUsageDescription</key><string>ShareX can record your microphone with screen recordings.</string>
+  <key>NSAppleEventsUsageDescription</key><string>ShareX controls other applications to scroll them for scrolling capture.</string>
+</dict>
+</plist>
