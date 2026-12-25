@@ -25,7 +25,7 @@ hotkey. This is a native version of [ShareX](https://github.com/ShareX/ShareX), 
 
 [Screen capture](#screen-capture) · [Image editor](#image-editor) · [After capture and upload](#after-capture-and-upload) · [Tools](#tools) ·
 [Workflows and hotkeys](#workflows-and-hotkeys) · [Screen recording and Studio](#screen-recording-and-studio) · [Resource use](#resource-use) ·
-[Requirements](#requirements) · [Clone and build](#clone-and-build) · [First start](#first-start) · [Status](#status) ·
+[Requirements](#requirements) · [Clone and build](#clone-and-build) · [Test and benchmark](#test-and-benchmark) · [First start](#first-start) · [Status](#status) ·
 [License](#license)
 
 ## Screen capture
@@ -176,7 +176,44 @@ You can drag `ShareX.app` into Applications. It is signed for your own Mac only;
 | Try it without touching your ShareX data | `cargo run -p sharex-desktop -- -sandbox -NoHotkeys` |
 | Command-line tool | `cargo run -p sharex-cli -- --help` |
 | Add speech captions to a plain Cargo build | `cargo xtask whisper` after the release build |
-| Run the tests | `cargo test --workspace` |
+
+## Test and benchmark
+
+**Tests**
+
+| What | Command |
+|---|---|
+| All unit and integration tests | `cargo test --workspace` |
+| Integration tests only | `cargo test --workspace --test '*'` |
+| Unit tests only | `cargo test --workspace --lib --bins` |
+| One crate, for example capture | `cargo test -p sx-feature-capture` |
+| End-to-end: all suites, drives the real app | `cargo xtask e2e` |
+| End-to-end: one suite | `cargo xtask e2e --suite capture_overlay` |
+| Visual: compares windows with saved pictures (macOS) | `cargo xtask e2e --visual` |
+| The real macOS services instead of fakes | `cargo test -p sx-platform --features native-tests -- --ignored` |
+| Fuzzing (needs nightly Rust and `cargo-fuzz`) | `cd fuzz && cargo +nightly fuzz run sharex_json` |
+
+End-to-end tests open windows on your screen, so leave the Mac alone while they run. They also update the results in
+[`E2E-REPORT.md`](apps/desktop/tests/e2e/E2E-REPORT.md).
+
+**Benchmarks**
+
+| What | Command |
+|---|---|
+| Resource use: memory, CPU, start times, size | `cargo xtask resource --report` |
+| The same with more runs | `cargo xtask resource --report --full` |
+| One measurement of the release build, for example idle in the menu bar | `cargo xtask resource --scenario idle-tray` |
+| Speed of effects, drawing and image encoding, against the limits | `cargo xtask budget` |
+
+**Code checks**
+
+| What | Command |
+|---|---|
+| Format | `cargo fmt --all -- --check` |
+| Lint | `cargo clippy --workspace --all-targets -- -D warnings` |
+| Everything together, with end-to-end tests (slow, needs `cargo-deny`) | `cargo xtask ci` |
+
+More commands: [`docs/development.md`](docs/development.md).
 
 ## First start
 
