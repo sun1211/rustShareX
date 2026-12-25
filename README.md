@@ -23,12 +23,12 @@ hotkey. This is a native version of [ShareX](https://github.com/ShareX/ShareX), 
 
 ## Contents
 
-[Screen capture](#screen-capture) · [Image editor](#image-editor) · [After capture and upload](#after-capture-and-upload) · [Tools](#tools) ·
-[Workflows and hotkeys](#workflows-and-hotkeys) · [Screen recording and Studio](#screen-recording-and-studio) · [Resource use](#resource-use) ·
-[Requirements](#requirements) · [Clone and build](#clone-and-build) · [Test and benchmark](#test-and-benchmark) · [First start](#first-start) · [Status](#status) ·
-[License](#license)
+[Features](#features) · [Screenshots](#screenshots) · [Resource use](#resource-use) · [Requirements](#requirements) ·
+[Clone and build](#clone-and-build) · [Test and benchmark](#test-and-benchmark) · [First start](#first-start) · [Status](#status) · [License](#license)
 
-## Screen capture
+## Features
+
+### Screen capture
 
 | Method | What it captures |
 |---|---|
@@ -42,29 +42,17 @@ hotkey. This is a native version of [ShareX](https://github.com/ShareX/ShareX), 
 | **Auto capture** | A region or the screen again and again, at an interval you set |
 
 Draw on the screen **before** you capture: rectangle, ellipse, arrow, line, freehand, text, step numbers, blur, pixelate and highlight. You can
-also set a delay and choose if the cursor is in the picture.
+also set a delay and choose if the cursor is in the picture. Point at a window and it is framed; a click captures it.
 
-**Point at a window** and it is framed; a click captures it.
-
-![A window framed by region capture, with the magnifier](docs/images/region-window.jpg)
-
-**All methods in one menu**, and your latest captures beside it:
-
-![Capture menu in the main window](docs/images/capture-menu.png)
-
-## Image editor
+### Image editor
 
 Mark what matters and hide what is private: shapes, arrows, text, speech balloons, step numbers, emojis, images, highlight, blur, pixelate, magnify,
 spotlight, smart eraser, crop and cut out, plus image effects and a beautifier with backgrounds and shadows.
 
-![Image editor with a rectangle, an arrow and a step number](docs/images/image-editor.png)
-
-## After capture and upload
+### After capture and upload
 
 Choose once what happens after each capture. ShareX then does it by itself: copy, save, edit, add effects, pin to the screen, print, recognize text, scan QR codes, run your own
 programs, upload.
-
-![Menu of the after capture tasks](docs/images/after-capture.png)
 
 - **Upload** images, text, files, folders, the clipboard or a URL to Imgur, Amazon S3, Google Drive, Google Cloud Storage, Azure, Backblaze B2, Dropbox,
   OneDrive, Box, FTP, Pastebin, Gist, YouTube and many more, or to your own service with ShareX custom uploaders.
@@ -72,9 +60,7 @@ programs, upload.
 - **History** of all captures and uploads, with search, tags, favorites and statistics.
 - **Safe:** each capture is on disk before it is edited or uploaded. Passwords and tokens are kept in the macOS keychain.
 
-![Main window with the latest captures](docs/images/main-window.png)
-
-## Tools
+### Tools
 
 | Group | Tools |
 |---|---|
@@ -84,28 +70,43 @@ programs, upload.
 | **Data** | Text recognition (OCR), QR code, hash check, metadata, folder index, image analysis |
 | **System** | Clipboard viewer, inspect window, borderless window, monitor test, network monitor |
 
-![Tools menu](docs/images/tools.png)
-
-![Color picker](docs/images/color-picker.png)
-
-## Workflows and hotkeys
+### Workflows and hotkeys
 
 Give every job its own hotkey, and every hotkey its own settings: for example "capture a region, blur it, upload it, copy the link".
 
-![Hotkey settings](docs/images/hotkeys.png)
-
-## Screen recording and Studio
+### Screen recording and Studio
 
 Beside screenshots, ShareX records the screen as **video or GIF**, with system sound and microphone, pause and resume.
 
 The **Studio** is an addition of this version. It turns a recording into a finished video: zooms that follow your clicks, a smooth cursor, camera
 bubble, backgrounds, texts, speed changes and cuts on a timeline. Captions can be made from speech on your own computer. It exports MP4 up to 4K, or GIF.
 
-![The Studio with a zoom, the camera bubble, a caption and the timeline](docs/images/studio-zoom.png)
+## Screenshots
 
-![Export dialog of the Studio](docs/images/studio-export.png)
+The real app with made-up sample content. Click a picture to enlarge it.
 
-*All pictures show the real app with made-up sample content.*
+<table>
+  <tr>
+    <td width="50%" valign="top"><b>Region capture: point at a window to capture it</b><br><a href="docs/images/region-window.jpg"><img src="docs/images/region-window.jpg" alt="Region capture: point at a window to capture it"></a></td>
+    <td width="50%" valign="top"><b>Capture menu</b><br><a href="docs/images/capture-menu.png"><img src="docs/images/capture-menu.png" alt="Capture menu"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>Main window with the latest captures</b><br><a href="docs/images/main-window.png"><img src="docs/images/main-window.png" alt="Main window with the latest captures"></a></td>
+    <td width="50%" valign="top"><b>Image editor</b><br><a href="docs/images/image-editor.png"><img src="docs/images/image-editor.png" alt="Image editor"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>After capture tasks</b><br><a href="docs/images/after-capture.png"><img src="docs/images/after-capture.png" alt="After capture tasks"></a></td>
+    <td width="50%" valign="top"><b>Tools</b><br><a href="docs/images/tools.png"><img src="docs/images/tools.png" alt="Tools"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>Color picker</b><br><a href="docs/images/color-picker.png"><img src="docs/images/color-picker.png" alt="Color picker"></a></td>
+    <td width="50%" valign="top"><b>Hotkeys</b><br><a href="docs/images/hotkeys.png"><img src="docs/images/hotkeys.png" alt="Hotkeys"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>Studio: zoom, camera bubble, caption and timeline</b><br><a href="docs/images/studio-zoom.png"><img src="docs/images/studio-zoom.png" alt="Studio: zoom, camera bubble, caption and timeline"></a></td>
+    <td width="50%" valign="top"><b>Studio: export</b><br><a href="docs/images/studio-export.png"><img src="docs/images/studio-export.png" alt="Studio: export"></a></td>
+  </tr>
+</table>
 
 ## Resource use
 
