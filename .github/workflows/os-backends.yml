@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         tests:
-          - "-p sx-platform --features native-tests -- --nocapture"
+          - "-p sx-platform --features native-tests --no-fail-fast -- --nocapture"
           - "-p sx-catalog -p sharex-desktop --lib"
     steps:
       - uses: actions/checkout@v4

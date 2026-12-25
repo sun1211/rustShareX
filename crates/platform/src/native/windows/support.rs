@@ -6,6 +6,7 @@
 use crate::displays::DisplayInfo;
 use crate::error::{PlatformError, PlatformResult};
 use crate::native::frame;
+use std::sync::OnceLock;
 use sx_contracts::image::RgbaImage;
 use sx_geometry::{Physical, Rect};
 use windows::Win32::Foundation::{E_ACCESSDENIED, LPARAM, RECT};
@@ -14,7 +15,7 @@ use windows::Win32::Graphics::Gdi::{
     DISPLAY_DEVICEW, DeleteDC, DeleteObject, EnumDisplayDevicesW, EnumDisplayMonitors, GdiFlush, GetDC,
     GetMonitorInfoW, HBITMAP, HDC, HGDIOBJ, HMONITOR, MONITORINFO, MONITORINFOEXW, ReleaseDC, SelectObject,
 };
-use windows::Win32::System::Com::{COINIT, CoInitializeEx, CoUninitialize};
+use windows::Win32::System::Com::{COINIT, CoIncrementMTAUsage, CoInitializeEx, CoUninitialize};
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForMonitor, MDT_EFFECTIVE_DPI,
     SetThreadDpiAwarenessContext,
@@ -94,6 +95,21 @@ impl Drop for Apartment {
     }
 }
 
+/// Keeps COM loaded until the process ends.
+///
+/// The `windows` crate stores the factories of the Windows Runtime classes for the whole process. Without this, COM would unload
+/// their libraries when the last worker leaves, and the next call would use freed memory.
+fn keep_com_loaded() -> PlatformResult<()> {
+    static KEPT: OnceLock<windows::core::Result<()>> = OnceLock::new();
+    KEPT.get_or_init(|| {
+        // SAFETY: the call has no arguments; its cookie is only for giving the usage back, which never happens
+        unsafe { CoIncrementMTAUsage() }.map(|_| ())
+    })
+    .as_ref()
+    .map_err(|e| os_error("COM", e))
+    .copied()
+}
+
 /// Runs `work` on a thread of its own inside a COM apartment of `kind` and waits for it. The caller's thread may already be in
 /// the other kind of apartment (the UI thread is single-threaded), which cannot be changed.
 pub(super) fn in_apartment<T: Send>(
@@ -102,6 +118,7 @@ pub(super) fn in_apartment<T: Send>(
 ) -> PlatformResult<T> {
     std::thread::scope(|scope| {
         let worker = scope.spawn(|| {
+            keep_com_loaded()?;
             let _apartment = Apartment::enter(kind)?;
             work()
         });
