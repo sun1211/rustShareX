@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 use sx_e2e_client::harness::{screenshot_files, wait_for, when_idle};
+use sx_e2e_client::hotkeys::DEFAULTS;
 use sx_e2e_client::pipeline::{accelerators_of, press_accelerator};
 use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
 
@@ -41,12 +42,7 @@ fn the_fullscreen_hotkey_saves_a_file_and_lands_in_the_history() {
         // 2. Nothing is saved before the press
         assert!(screenshot_files(&s.personal_folder).is_empty());
         // 3. Pressing the default key of the fullscreen job (flow 03, section 5) runs it; the OS fake reports it matched
-        let fullscreen = if cfg!(target_os = "macos") {
-            "Control+Alt+2"
-        } else {
-            "PrintScreen"
-        };
-        assert!(press_accelerator(&mut s.client, fullscreen)?);
+        assert!(press_accelerator(&mut s.client, DEFAULTS[1])?);
         when_idle(&mut s.client)?;
         // 4. The capture is saved as a file (the wait itself is the check)
         let personal = s.personal_folder.clone();

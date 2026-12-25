@@ -24,7 +24,55 @@ pub fn wait_for<T>(timeout: Duration, label: &str, mut read: impl FnMut() -> Opt
     }
 }
 
+/// The folder of the program that lists the recording devices, for the PATH of an app: on Linux a `pactl` that prints one microphone and
+/// one loopback, elsewhere the fake FFmpeg.
+#[cfg(target_os = "linux")]
+pub fn device_lister(_ffmpeg: &std::path::Path) -> Result<String, String> {
+    use std::os::unix::fs::PermissionsExt as _;
+    let folder = std::env::temp_dir().join(format!("sx-fake-pactl-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).map_err(|e| format!("the folder of the fake pactl: {e}"))?;
+    let program = folder.join("pactl");
+    // The table of `pactl list short sources`: number, name, driver, format, state
+    let row = |number: u32, name: &str| format!("{number}\\t{name}\\tmodule\\ts16le 2ch 48000Hz\\tIDLE\\n");
+    let table = row(1, "Test Microphone") + &row(2, "speakers.monitor");
+    std::fs::write(&program, format!("#!/bin/sh\nprintf '{table}'\n"))
+        .map_err(|e| format!("the fake pactl: {e}"))?;
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
+        .map_err(|e| format!("the fake pactl: {e}"))?;
+    Ok(folder.to_string_lossy().into_owned())
+}
+
+/// The folder of the program that lists the recording devices, for the PATH of an app: the fake FFmpeg.
+#[cfg(not(target_os = "linux"))]
+pub fn device_lister(ffmpeg: &std::path::Path) -> Result<String, String> {
+    ffmpeg
+        .parent()
+        .map(|p| p.to_string_lossy().into_owned())
+        .ok_or("the fake FFmpeg has no folder".to_owned())
+}
+
+/// The memory of the process that belongs to no file, in MiB: in use, shared between processes by its part, and in the swap, from the
+/// kernel's own sums. That is what the footprint of macOS counts; Linux has no such program. (`Private_Dirty` is not it: the pages of a
+/// program file that was just built count there until they reach the disk.)
+#[cfg(target_os = "linux")]
+pub fn footprint_mib(pid: u32) -> Result<f64, String> {
+    let path = format!("/proc/{pid}/smaps_rollup");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    let mut kib = 0.0;
+    // `Pss_Anon:     51234 kB`
+    for name in ["Pss_Anon:", "Pss_Shmem:", "SwapPss:"] {
+        kib += text
+            .lines()
+            .find_map(|line| line.strip_prefix(name))
+            .and_then(|rest| rest.split_whitespace().next())
+            .and_then(|number| number.parse::<f64>().ok())
+            .ok_or(format!("no {name} in {path}"))?;
+    }
+    Ok(kib / 1024.0)
+}
+
 /// The physical footprint of the process in MiB: the `Footprint: 50 MB` of `footprint -p <pid>`.
+#[cfg(not(target_os = "linux"))]
 pub fn footprint_mib(pid: u32) -> Result<f64, String> {
     let out = std::process::Command::new("footprint")
         .args(["-p", &pid.to_string()])
@@ -73,6 +121,10 @@ pub fn footprint_categories(pid: u32) -> String {
 /// start-up `permissions.refresh` from the same `CGPreflightListenEventAccess` call the mouse hook makes): true when it is
 /// granted, false when it is missing or cannot be verified.
 pub fn input_monitoring_granted(client: &mut Client) -> Result<bool, String> {
+    // Only macOS has this permission; elsewhere the mouse hook needs none and the permission list has no such row
+    if !cfg!(target_os = "macos") {
+        return Ok(true);
+    }
     // The start-up refresh answers off the command thread, so wait until the row exists
     wait_for(Duration::from_secs(20), "the Input Monitoring row", || {
         let state = client.call("state.inspect", json!({})).ok()?;

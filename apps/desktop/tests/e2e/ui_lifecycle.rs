@@ -339,7 +339,20 @@ fn one_cycle(s: &mut sx_e2e_client::session::Session) -> Result<(), String> {
     wait_state(s, "down", Duration::from_secs(10))
 }
 
+/// The number of threads and of open file descriptors of process `pid`: the kernel has a folder with one entry each.
+#[cfg(target_os = "linux")]
+fn threads_and_descriptors(pid: u32) -> Result<(usize, usize), String> {
+    let count = |what: &str| {
+        let path = format!("/proc/{pid}/{what}");
+        std::fs::read_dir(&path)
+            .map(Iterator::count)
+            .map_err(|e| format!("cannot read {path}: {e}"))
+    };
+    Ok((count("task")?, count("fd")?))
+}
+
 /// The number of threads and of open file descriptors of process `pid`, read with `ps -M` (one line per thread) and `lsof`.
+#[cfg(not(target_os = "linux"))]
 fn threads_and_descriptors(pid: u32) -> Result<(usize, usize), String> {
     let count = |program: &str, args: &[&str]| -> Result<usize, String> {
         let out = std::process::Command::new(program)

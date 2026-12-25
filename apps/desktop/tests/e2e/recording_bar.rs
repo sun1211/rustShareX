@@ -274,14 +274,21 @@ fn controls_argv_pause_resume_and_a_joined_file() {
         ] {
             assert!(bar_has(s, id), "the bar draws no {id}");
         }
-        // 2. The argv records the region: macOS grabs the whole screen and crops it
+        // 2. The argv records the region: macOS grabs the whole screen and crops it, X11 grabs only the region
         let first = ffmpeg_runs(&personal)
             .into_iter()
             .skip(before)
             .find(|a| a.iter().any(|x| x == "-i"))
             .unwrap_or_default()
             .join(" ");
-        assert!(first.contains("crop=200:120:0:0"), "argv: {first}");
+        // One form per screen device
+        if cfg!(target_os = "linux") {
+            assert!(first.contains("-f x11grab"), "argv: {first}");
+            assert!(first.contains("-video_size 200x120"), "argv: {first}");
+            assert!(first.contains("+0,0 "), "argv: {first}");
+        } else {
+            assert!(first.contains("crop=200:120:0:0"), "argv: {first}");
+        }
         // 3. Pause shows Paused and the button offers Resume
         click_bar(s, "rec-pause")?;
         wait_bar_state(s, "Paused")?;

@@ -924,8 +924,10 @@ fn the_dim_strength_darkens_the_frame() {
         std::thread::sleep(Duration::from_millis(400));
         let shot = decode_bytes(&s.client.screenshot(&window("2"))?);
         let scale = shot.0 as f64 / 400.0;
-        let at = (((20.0 * scale) as u32 * shot.0 + (20.0 * scale) as u32) * 4) as usize;
-        let [r, g, _] = fixture_pixel(20, 20);
+        // A point right of x 300: X11 has no place left of 0, so a window manager moves the 300 wide overlay of display 1 onto this one
+        let (x, y) = (380, 20);
+        let at = (((f64::from(y) * scale) as u32 * shot.0 + (f64::from(x) * scale) as u32) * 4) as usize;
+        let [r, g, _] = fixture_pixel(x, y);
         // The dimmed pixel is half the fixture (screen colour management allows a few levels)
         assert!(
             (i32::from(shot.2[at]) - i32::from(r) / 2).abs() <= 6,
