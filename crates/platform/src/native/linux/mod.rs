@@ -8,6 +8,7 @@
 
 mod capture;
 mod cursor;
+#[cfg(feature = "native-desktop")]
 mod desktop_keys;
 mod displays;
 #[cfg(all(test, feature = "native-tests"))]
@@ -29,6 +30,7 @@ mod wayland_tests;
 mod windows;
 mod x11;
 
+#[cfg(feature = "native-desktop")]
 pub use desktop_keys::is_held as is_desktop_key;
 pub use wayland::is_session as is_wayland;
 
