@@ -4,7 +4,7 @@
 //! Pure code with no OS call, so it is tested on every OS even though only some capturers use it.
 
 use std::sync::Arc;
-use sx_contracts::image::RgbaImage;
+use sx_contracts::image::{ImageFormat, RgbaImage};
 
 /// Wraps owned RGBA bytes; `None` when the byte count is not `width * height * 4`.
 pub fn rgba_image(width: u32, height: u32, data: Vec<u8>) -> Option<RgbaImage> {
@@ -203,6 +203,22 @@ pub fn blend_over(frame: &RgbaImage, overlay: &RgbaImage, left: i64, top: i64) -
         width: frame.width,
         height: frame.height,
         data: Arc::from(data),
+    }
+}
+
+/// The format of `bytes` by magic number, `None` for anything the app does not encode.
+pub fn sniff(bytes: &[u8]) -> Option<ImageFormat> {
+    // Each format starts with a fixed signature
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        Some(ImageFormat::Png)
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some(ImageFormat::Jpeg)
+    } else if bytes.starts_with(b"GIF8") {
+        Some(ImageFormat::Gif)
+    } else if bytes.starts_with(b"BM") {
+        Some(ImageFormat::Bmp)
+    } else {
+        None
     }
 }
 

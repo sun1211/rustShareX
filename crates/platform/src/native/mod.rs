@@ -5,6 +5,8 @@ pub mod common;
 #[cfg(feature = "native-desktop")]
 pub mod desktop;
 pub mod frame;
+#[cfg(target_os = "linux")]
+pub mod linux;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub mod macos;
@@ -21,3 +23,6 @@ pub mod system_audio;
 #[allow(unsafe_code)]
 pub mod time_zone;
 pub mod unsupported;
+#[cfg(target_os = "windows")]
+#[allow(unsafe_code)]
+pub mod windows;

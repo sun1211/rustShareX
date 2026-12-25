@@ -23,6 +23,7 @@ use crate::native::shell::history_db::NativeHistoryDb;
 use crate::native::shell::launcher::NativeLauncher;
 use crate::native::shell::paths::NativePaths;
 use crate::native::shell::policy::NativePolicySource;
+#[cfg(not(target_os = "windows"))]
 use crate::native::shell::print::LpPrinter;
 use crate::native::shell::process::NativeProcessRunner;
 use crate::native::shell::single_instance::NativeSingleInstance;
@@ -33,10 +34,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 // The OS backends of R5-02 and R5-03: one unit type per OS that implements every trait
+#[cfg(target_os = "linux")]
+use crate::native::linux::LinuxPlatform as OsPlatform;
 #[cfg(target_os = "macos")]
 use crate::native::macos::MacPlatform as OsPlatform;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 use crate::native::unsupported::Unsupported as OsPlatform;
+#[cfg(target_os = "windows")]
+use crate::native::windows::WindowsPlatform as OsPlatform;
 
 /// What the native bundle needs that is not discoverable from the OS.
 #[derive(Clone, Debug)]
@@ -69,9 +74,17 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
     bundle.input = os.clone();
     // The global mouse hook only listens (D5)
     bundle.hooks = os.clone();
+    // The clipboard is `NSPasteboard` on macOS and `arboard` elsewhere
+    #[cfg(target_os = "macos")]
+    {
+        bundle.clipboard = os.clone();
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        bundle.clipboard = Arc::new(crate::native::desktop::clipboard::NativeClipboard::default());
+    }
     // Microphones, loopback devices and cameras (D5)
     bundle.media = os.clone();
-    bundle.clipboard = os.clone();
     // The OCR engine of this OS (D5, ADR 0014)
     bundle.ocr = os.clone();
     // The ONNX runtime (`ort`, loaded dynamically) and system audio (D5, ADR 0020)
@@ -88,8 +101,15 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
         None => Arc::new(NativeProcessRunner),
     };
     bundle.process = process.clone();
-    // Printing goes through CUPS `lp`, staged in the temp folder
-    bundle.printer = Arc::new(LpPrinter::new(process, bundle.paths.temp()));
+    // Printing goes through CUPS `lp`, staged in the temp folder, and through GDI on Windows
+    #[cfg(not(target_os = "windows"))]
+    {
+        bundle.printer = Arc::new(LpPrinter::new(process, bundle.paths.temp()));
+    }
+    #[cfg(target_os = "windows")]
+    {
+        bundle.printer = Arc::new(crate::native::windows::GdiPrinter);
+    }
     bundle.dialogs = Arc::new(NativeDialogs);
     bundle.sound = Arc::new(NativeSoundPlayer::new(paths_cache(&bundle), fs));
     bundle.policy = Arc::new(NativePolicySource::new(&config.user_name));

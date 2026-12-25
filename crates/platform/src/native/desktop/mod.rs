@@ -2,6 +2,9 @@
 //! Secret Service). Original: `HotkeyManager`, `NotifyIcon`, DPAPI fields.
 
 pub mod app_menus;
+// macOS has its own over NSPasteboard
+#[cfg(not(target_os = "macos"))]
+pub mod clipboard;
 pub mod hotkeys;
 pub mod secure_store;
 pub mod tray;

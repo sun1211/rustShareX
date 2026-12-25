@@ -1,6 +1,6 @@
 # 0008 · Capture backend per OS
 
-- **Status:** Accepted for macOS; Windows and Linux still Proposed (no evidence)
+- **Status:** Accepted for macOS; Windows and Linux are built and Proposed (contract tests only, latency not measured on a real desktop)
 - **Date:** 2026-11-27
 - **Card:** R0-10
 - **Deciders:** owner (+ copilot-cli)
@@ -22,6 +22,16 @@ measured the macOS options on a real two-display Mac (`docs/reseach/spikes-rust/
 
 macOS: A as the primary back-end behind the platform trait, B kept as the fallback if A is removed. Windows
 (DXGI/GDI) and Linux (X11 XShm, Wayland portal) are not measured and stay proposed until RS1 is run there.
+
+What is built (December 2026):
+
+- **Windows:** GDI (`BitBlt` of the virtual screen, `PrintWindow` for a window). DXGI is not built: GDI passes the contract, and a
+  second path would need evidence that the first is too slow.
+- **Linux X11:** `GetImage` of the root window; a window is the part of the screen inside its frame. XShm is not built, for the same reason.
+- **Linux Wayland:** the `Screenshot` portal through `ashpd`; it gives one picture of all outputs, which is cut per display. The outputs
+  come from the compositor (`wl_output`, `xdg_output`) through `wayland-client`. The virtual screen is the logical layout times the
+  largest scale, because that is the size of the picture. The portal shows neither the pointer nor single windows, and it may
+  ask the user. The file it writes is deleted after it is read.
 
 ## Consequences
 

@@ -7,8 +7,13 @@
 
 use crate::error::{PlatformError, PlatformResult};
 use crate::input::{GlobalHotkeys, HotkeySink, HotkeyStatus};
+#[cfg(not(target_os = "windows"))]
+use global_hotkey::GlobalHotKeyManager;
 use global_hotkey::hotkey::HotKey;
-use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
+use global_hotkey::{GlobalHotKeyEvent, HotKeyState};
+// On Windows the manager works only on the thread that created it
+#[cfg(target_os = "windows")]
+use crate::native::windows::HotKeyThread as GlobalHotKeyManager;
 use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -72,6 +77,13 @@ impl NativeHotkeys {
 
 impl GlobalHotkeys for NativeHotkeys {
     fn register(&self, id: &str, accelerator: &str) -> PlatformResult<()> {
+        // The X11 grab would "succeed" and never see a key of a Wayland window
+        #[cfg(target_os = "linux")]
+        // No key would ever arrive, so the row must say so
+        if crate::native::linux::is_wayland() {
+            // The UI shows the row as failed
+            return Err(PlatformError::Unsupported("hotkeys on Wayland"));
+        }
         // An empty combination is a mistake of the caller
         if accelerator.trim().is_empty() {
             return Err(PlatformError::Invalid("empty hotkey".to_owned()));

@@ -10,6 +10,7 @@ use super::launcher::NativeLauncher;
 use super::os::{self, Argv, Os};
 use super::paths::NativePaths;
 use super::policy::{NativePolicySource, merge_layers, parse_policy_json, parse_reg_query};
+#[cfg(unix)]
 use super::process::NativeProcessRunner;
 use super::single_instance::NativeSingleInstance;
 use super::sound::NativeSoundPlayer;
@@ -20,8 +21,11 @@ use crate::fs::{FileSystem, FileWatcher, Paths, ReadingFileMapper};
 use crate::history_db::{HistoryDb, HistoryFilter, HistoryItem, HistoryRecord};
 use crate::launcher::Launcher;
 use crate::native::memory::map::NativeFileMapper;
-use crate::process::{OutputLine, OutputStream, ProcessRunner, SpawnRequest};
+#[cfg(unix)]
+use crate::process::{OutputLine, OutputStream};
+use crate::process::{ProcessRunner, SpawnRequest};
 use crate::single_instance::{InstanceRole, SingleInstance};
+#[cfg(unix)]
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -248,6 +252,7 @@ fn argv_builders_per_os() {
     assert_eq!(os::play_file(Os::MacOs, Path::new("/x.wav")).program, "afplay");
 }
 
+#[cfg(unix)]
 fn sleeper(seconds: &str) -> SpawnRequest {
     SpawnRequest {
         program: "sleep".into(),

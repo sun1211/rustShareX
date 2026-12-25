@@ -33,7 +33,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `fancy-regex`, `regex` | .NET-compatible and plain regex (`regex` in use: contracts redaction, tools-data ping parsing; `fancy-regex` in use: `libs/sxcu` `{regex:}` with a backtrack limit) | MIT/Apache-2.0 | libs | pure | ADR 0016 | in use |
 | `rusqlite` (bundled) | History database | MIT | features/domain/history, platform | **C** (SQLite) | ADR 0011 | in use (platform `native/shell`, R5-01) |
 | `global-hotkey`, `tray-icon`, `muda` | Hotkeys, tray, menus | MIT/Apache-2.0 | platform (`native`) | pure (Linux: GTK) | SD5 / RS3 | in use (platform `native/desktop`, R5-04) |
-| `arboard` | Clipboard | MIT/Apache-2.0 | platform (`native`) | pure | SD5 | planned |
+| `arboard` | Clipboard | MIT/Apache-2.0 | platform (`native`) | pure | SD5 | in use (platform `native/desktop/clipboard.rs`, Linux and Windows; macOS uses `NSPasteboard`) |
 | `keyring` | `SecureStore` | MIT/Apache-2.0 | platform (`native`) | pure (Linux: secret service) | SD5 / ADR 0010 | in use (R5-04) |
 | `rfd` | Native file dialogs | MIT | platform, shell | pure (Linux: GTK/portal) | SD5 | in use (platform, R5-01) |
 | `notify` | Watch folders (its dependency `xxhash-rust` is BSL-1.0, allowed in `deny.toml`: OSI-approved, GPL-3.0 compatible) | CC0-1.0 | platform (`native`) | pure | SD5 | in use (R5-01) |
@@ -41,16 +41,18 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `memmap2` | Read-only memory map of the system font, so its 7.9 MB are file-backed pages and not heap (`NativeFileMapper`, one `unsafe` block with its `// SAFETY:` comment) | MIT/Apache-2.0 | platform (`native/memory`, feature `file-map`) | pure | plan v6 card L6 (`FileMapper`) | in use |
 | `libc` | `mmap` and `munmap` for the large-block allocator (`LargeAllocator`, macOS), `localtime_r` for the local time zone offset (`native/time_zone`, unix), the process's thread list (`native/memory/threads`, macOS); each `unsafe` block has its `// SAFETY:` comment | MIT/Apache-2.0 | platform (`native/memory`, `native/time_zone`) | pure | plan v6 cards L4, S1, C4 | in use |
 | `rodio` | Sound playback: not used; built-in WAVs are embedded and played by a detached OS player | MIT/Apache-2.0 | platform (`native`) | pure (ALSA on Linux) | R5-01 | dropped |
-| `windows` | Win32/WinRT bindings | MIT/Apache-2.0 | platform (`native/windows`) | pure | SD6 | planned |
+| `windows`, `windows-core` | Win32/WinRT bindings (`windows-core` is named by the code `implement` generates) | MIT/Apache-2.0 | platform (`native/windows`) | pure | SD6 | in use (R5-02, R5-03, R8-02) |
 | `objc2`, `objc2-*` | macOS bindings (`objc2`, `objc2-app-kit`, `objc2-foundation`, `objc2-core-foundation`, `objc2-core-graphics`) | MIT | platform (`native/macos`) | pure | SD6 | in use (R5-02, R5-03) |
 | `objc2-vision` | macOS OCR: Apple Vision `VNRecognizeTextRequest` at the `accurate` level, no language packs (only the request, handler and observation features are enabled) | Zlib OR Apache-2.0 OR MIT | platform (`native/macos/ocr.rs`) | pure | ADR 0014 / D5 | in use (D5) |
-| `x11rb`, `ashpd` | X11 and XDG portals | MIT/Apache-2.0, MIT | platform (`native/linux`) | pure | SD4 | planned |
+| `x11rb` | X11: monitors, screen pixels, cursor, windows, input | MIT/Apache-2.0 | platform (`native/linux`) | pure | SD4 / ADR 0008 | in use (R5-02, R5-03) |
+| `ashpd` | XDG desktop portal: screenshots on Wayland (only the `screenshot` part) | MIT | platform (`native/linux/wayland.rs`) | pure | SD4 / ADR 0008 | in use (R5-02) |
+| `wayland-client`, `wayland-protocols` | The outputs of a Wayland compositor and their changes (both were in `Cargo.lock` through `winit`) | MIT | platform (`native/linux/wayland.rs`) | pure | ADR 0008 | in use (R5-02) |
 | `ureq` (3, rustls + platform-verifier) | HTTP client | MIT/Apache-2.0 | platform (`native/common/net`) | pure (TLS: rustls, ring) | RS7 / ADR 0007 / R7-01 | in use |
 | `webpki-roots` (via `ureq`), `rcgen`, `rustls` | Bundled roots (CDLA-Permissive-2.0, allowed in `deny.toml`); test-only self-signed TLS server | CDLA-Permissive-2.0; MIT/Apache-2.0 | platform (dev-dependencies for `rcgen`, `rustls`) | pure | R7-01 | in use |
 | `suppaftp`, `russh` (or `ssh2`), `lettre` | FTP(S), SFTP, email | MIT/Apache-2.0 | platform (`Network`) | pure (`ssh2`: **C**) | RS7 | planned |
 | `tiny_http` | OAuth loopback redirect, mock servers | MIT/Apache-2.0 | platform (dev-dependency for the R7-01 test server); OAuth receiver planned | pure | ADR 0015 / R7-01 | in use (tests) |
 | `rxing` | QR/barcode (ZXing port) | Apache-2.0 | libs/tools-data | pure | R2-17 | in use |
-| `ort` | ONNX runtime for the background remover (`load-dynamic`: the library is loaded from `ORT_DYLIB_PATH`, nothing is downloaded or linked; CoreML is the GPU provider) | MIT/Apache-2.0 | platform (`native/macos/ml.rs`) | **C++ / prebuilt** (supplied by the owner of the machine) | ADR 0014, ADR 0020 | in use (D5) |
+| `ort` | ONNX runtime for the background remover (`load-dynamic`: the library is loaded from `ORT_DYLIB_PATH`, nothing is downloaded or linked; the GPU provider is CoreML, DirectML or CUDA) | MIT/Apache-2.0 | platform (`native/common/ml.rs`) | **C++ / prebuilt** (supplied by the owner of the machine) | ADR 0014, ADR 0020 | in use (D5) |
 | `objc2-screen-capture-kit`, `objc2-core-media`, `objc2-core-audio-types`, `block2` | macOS system audio: ScreenCaptureKit stream, audio sample buffers and completion-handler blocks (only the features the capture touches are enabled) | Zlib OR Apache-2.0 OR MIT; MIT (`block2`) | platform (`native/macos/system_audio.rs`) | pure | ADR 0020 | in use (D5) |
 | `syn`, `proc-macro2`, `walkdir` | xtask checkers | MIT/Apache-2.0 | xtask | pure | R0-03..R0-06 | planned |
 | `proptest` | Property tests | Apache-2.0/MIT | dev-dependencies | pure | convention §2 | in use |

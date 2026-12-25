@@ -33,7 +33,10 @@ before it asks ScreenCaptureKit (asking is what opens the system prompt).
 ## Consequences
 
 - The release build must ship or locate `libonnxruntime.dylib` and set `ORT_DYLIB_PATH` (card REL, phase 7).
-- Windows and Linux need their own backends (`DirectML`, `CUDA`) in the same `MlRuntime` trait; not decided here.
+- Windows and Linux use the same runtime code (`native/common/ml.rs`) with `DirectML` and `CUDA` as the GPU provider; only the library
+  name differs (`onnxruntime.dll`, `libonnxruntime.so`).
+- System audio on Windows is WASAPI loopback (`windows` crate). On Linux it is `parec` recording the monitor of the default output, so
+  PulseAudio and PipeWire both work without a new crate.
 - `cargo deny` must accept the licences of the new crates (MIT or Apache-2.0, Zlib OR Apache-2.0 OR MIT).
 - Check: `cargo test -p sx-platform --features native-tests --test native_macos_ml` (needs `ORT_DYLIB_PATH`) and
   `--test native_macos_system_audio` (needs the Screen Recording permission of the terminal).
