@@ -40,8 +40,13 @@ fn the_fullscreen_hotkey_saves_a_file_and_lands_in_the_history() {
         })?;
         // 2. Nothing is saved before the press
         assert!(screenshot_files(&s.personal_folder).is_empty());
-        // 3. Pressing the first accelerator runs its job; the OS fake reports it matched
-        assert!(press_accelerator(&mut s.client, "Control+Alt+2")?);
+        // 3. Pressing the default key of the fullscreen job (flow 03, section 5) runs it; the OS fake reports it matched
+        let fullscreen = if cfg!(target_os = "macos") {
+            "Control+Alt+2"
+        } else {
+            "PrintScreen"
+        };
+        assert!(press_accelerator(&mut s.client, fullscreen)?);
         when_idle(&mut s.client)?;
         // 4. The capture is saved as a file (the wait itself is the check)
         let personal = s.personal_folder.clone();

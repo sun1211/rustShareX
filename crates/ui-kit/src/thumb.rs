@@ -15,9 +15,17 @@ pub const BUDGET: usize = 24 * 1024 * 1024;
 
 /// The URI egui loads the file at `path` from. The one place a `file://` URI is built: every picture the UI shows is one of
 /// the small files the pipeline made for it (see the module's text).
+///
+/// On Windows egui takes what follows `file://` for a server, unless a third slash comes first.
 #[must_use]
 pub fn file_uri(path: &str) -> String {
-    format!("file://{path}")
+    // `\\server\share` brings its own server
+    if let Some(share) = path.strip_prefix(r"\\") {
+        return format!("file://{share}");
+    }
+    // `C:\...` is no Unix path: those start with a slash
+    let has_drive = path.as_bytes().get(1) == Some(&b':');
+    format!("file://{}{path}", if has_drive { "/" } else { "" })
 }
 
 /// What egui keeps of a decoded picture: four bytes a pixel.

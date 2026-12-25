@@ -6,7 +6,7 @@
 //! Run: `cargo test -p sx-ui-kit --test thumb`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use sx_ui_kit::thumb::{ThumbCache, decoded_cost};
+use sx_ui_kit::thumb::{ThumbCache, decoded_cost, file_uri};
 
 /// What egui's bytes loaders hold, in bytes.
 fn held(ctx: &egui::Context) -> usize {
@@ -105,4 +105,14 @@ fn the_cache_of_a_context_is_one_shared_cache() {
     // Another context has its own
     let other = egui::Context::default();
     assert_eq!(sx_ui_kit::thumb::of(&other).lock().unwrap().len(), 0);
+}
+
+/// The address of a picture on every OS. egui reads what follows `file://` as a host name on Windows, so a drive needs a third
+/// slash and a network path gives its own server; without that the toast shows a warning sign in place of the picture.
+#[test]
+fn a_windows_path_is_not_read_as_a_server() {
+    assert_eq!(file_uri("/home/a b/x.png"), "file:///home/a b/x.png");
+    assert_eq!(file_uri(r"D:\pics\x.png"), r"file:///D:\pics\x.png");
+    assert_eq!(file_uri("c:/pics/x.png"), "file:///c:/pics/x.png");
+    assert_eq!(file_uri(r"\\nas\pics\x.png"), r"file://nas\pics\x.png");
 }
