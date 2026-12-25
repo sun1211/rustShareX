@@ -26,7 +26,7 @@ hotkey. This is a native version of [ShareX](https://github.com/ShareX/ShareX), 
 [Screen capture](#screen-capture) · [Image editor](#image-editor) · [After capture and upload](#after-capture-and-upload) · [Tools](#tools) ·
 [Workflows and hotkeys](#workflows-and-hotkeys) · [Screen recording and Studio](#screen-recording-and-studio) · [Resource use](#resource-use) ·
 [Requirements](#requirements) · [Clone and build](#clone-and-build) · [First start](#first-start) · [Status](#status) ·
-[Contributing](#contributing) · [License](#license)
+[License](#license)
 
 ## Screen capture
 
@@ -199,20 +199,6 @@ ask for the permissions again, because the signature changed.
   instead of titles; the image history shows placeholders instead of thumbnails.
 - **Languages:** 28 translations; the Studio is in English only.
 - **Not there yet:** Windows and Linux, a download signed for other Macs, automatic updates.
-
-## Contributing
-
-Start with [`docs/development.md`](docs/development.md): commands, tests and layout of the code. The rules are in
-[`docs/convention.md`](docs/convention.md), the design in [`docs/architect.md`](docs/architect.md), and [`docs/README.md`](docs/README.md)
-lists all documents. Run `cargo xtask ci` before you send a change.
-
-## Credits
-
-- [ShareX](https://github.com/ShareX/ShareX) by the ShareX Team: the original for Windows, whose behaviour this app reproduces. This is an
-  independent project, not an official ShareX release.
-- [Recordly](https://github.com/webadderallorg/Recordly): the model for the Studio. No code was copied.
-- [whisper.cpp](https://github.com/ggml-org/whisper.cpp), [egui](https://github.com/emilk/egui), [Skia](https://skia.org) and
-  [FFmpeg](https://ffmpeg.org).
 
 ## License
 
