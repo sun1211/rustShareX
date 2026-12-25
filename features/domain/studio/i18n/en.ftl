@@ -38,6 +38,7 @@ studio-block-text = Text
 studio-block-image = Image
 studio-block-arrow = Arrow
 studio-block-blur = Blur
+studio-import-no-sound = The sound of the Recordly project could not be read. The project opened without it.
 studio-insert-failed = The recording could not be inserted.
 studio-separate-failed = This clip has no sound that could be separated.
 studio-preset-no-name = Give the style preset a name.

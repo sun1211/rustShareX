@@ -5,7 +5,8 @@
 
 use crate::commands::{NoParams, StudioEnv, StudioState, StudioStatus, chosen_ffmpeg};
 use crate::decode::{DecodeError, FrameSource};
-use crate::open::{display_name, read_project, read_telemetry};
+use crate::open::{RECORDLY, display_name, read_project, read_telemetry};
+use crate::recordly_sound::join_sounds;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -53,13 +54,8 @@ pub struct Combined {
     pub footage: Footage,
 }
 
-/// The first free name `<name>-N.<end>` for a file made for the recording `video`.
-pub(crate) fn free_name(
-    fs: &dyn FileSystem,
-    video: &str,
-    name: &str,
-    end: &str,
-) -> Result<PathBuf, PlatformError> {
+/// The folder for the new files of the recording `video`; it is made when it is missing.
+pub(crate) fn media_folder(fs: &dyn FileSystem, video: &str) -> Result<PathBuf, PlatformError> {
     let video = Path::new(video);
     let inside = |folder: &Path| folder.to_string_lossy().ends_with(MEDIA);
     // A file that was combined before is in the folder already
@@ -68,6 +64,17 @@ pub(crate) fn free_name(
         None => video.with_file_name(display_name(&video.to_string_lossy()) + MEDIA),
     };
     fs.create_dir_all(&folder)?;
+    Ok(folder)
+}
+
+/// The first free name `<name>-N.<end>` for a file made for the recording `video`.
+pub(crate) fn free_name(
+    fs: &dyn FileSystem,
+    video: &str,
+    name: &str,
+    end: &str,
+) -> Result<PathBuf, PlatformError> {
+    let folder = media_folder(fs, video)?;
     let mut number = 1;
     // Every file stays, because undo and older projects may need it
     loop {
@@ -97,6 +104,12 @@ pub fn combine(
     path: &str,
 ) -> Result<Combined, InsertError> {
     let mut other = read_project(fs, path).ok_or(InsertError::Unreadable)?;
+    // A Recordly project keeps its sound beside the video
+    if path.ends_with(RECORDLY)
+        && let Some(joined) = join_sounds(runner, fs, ffmpeg, &other.video_path)?
+    {
+        other.video_path = joined;
+    }
     let first = FrameSource::open(Arc::clone(runner), ffmpeg, Path::new(video))?;
     let second = FrameSource::open(Arc::clone(runner), ffmpeg, Path::new(&other.video_path))?;
     let (fps, size) = (first.fps(), first.size());

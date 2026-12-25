@@ -265,6 +265,111 @@ fn a_recordly_project_opens_and_stays_as_it_is() {
     assert_eq!(std::fs::read(&path).unwrap(), before);
 }
 
+/// The FFmpeg of the tests.
+fn ffmpeg(args: &[&str]) -> std::process::Output {
+    let program = [
+        "/opt/homebrew/bin/ffmpeg",
+        "/usr/local/bin/ffmpeg",
+        "/usr/bin/ffmpeg",
+    ]
+    .into_iter()
+    .find(|path| Path::new(path).is_file());
+    let done = std::process::Command::new(program.unwrap()).args(args).output();
+    done.unwrap()
+}
+
+/// How loud the sound number `track` of `file` is at most between `from` and one second later, in dB.
+fn loudest(file: &str, track: usize, from: f64) -> f64 {
+    // Silence before the first sound counts, as it does when the file is played
+    let filter = format!(
+        "[0:a:{track}]aresample=async=1:first_pts=0,atrim={from}:{},volumedetect",
+        from + 1.0
+    );
+    let done = ffmpeg(&[
+        "-hide_banner",
+        "-i",
+        file,
+        "-filter_complex",
+        &filter,
+        "-f",
+        "null",
+        "-",
+    ]);
+    let said = String::from_utf8_lossy(&done.stderr).into_owned();
+    let found = said
+        .lines()
+        .find_map(|line| line.split("max_volume: ").nth(1)?.strip_suffix(" dB"));
+    found.expect("FFmpeg says how loud it is").parse().unwrap()
+}
+
+/// U-45: the sound of a Recordly recording lies in files beside its video. The project opens with both sounds, each as late as Recordly
+/// noted; the pointer comes along, the files of Recordly stay as they are, and a second look does not join them again.
+/// Covers: [F-RL-AP-10]
+#[test]
+fn a_recordly_project_brings_its_sound() {
+    // Nothing to test without FFmpeg
+    let Some(mut r) = rig("recordly-sound") else {
+        return;
+    };
+    let folder = r.folder.clone();
+    let at = |name: &str| folder.join(name).to_string_lossy().into_owned();
+    // A silent video as the recorder of macOS writes it, with a tone for each sound
+    ffmpeg(&["-y", "-i", &at("take.mkv"), "-an", "-c", "copy", &at("trip.mp4")]);
+    let tone = |hertz: u32, name: &str| {
+        let source = format!("sine=frequency={hertz}:duration=5");
+        ffmpeg(&["-y", "-f", "lavfi", "-i", &source, &at(name)]);
+    };
+    tone(440, "trip.system.m4a");
+    tone(880, "trip.mic.wav");
+    std::fs::write(at("trip.mic.wav.json"), "\u{feff}{\"startDelayMs\": 2000}").unwrap();
+    std::fs::write(
+        at("trip.mp4.cursor.json"),
+        r#"[{"timeMs": 5, "cx": 0.5, "cy": 0.5}]"#,
+    )
+    .unwrap();
+    let text = std::fs::read_to_string(fixture("project-v2.recordly")).unwrap();
+    std::fs::write(
+        at("trip.recordly"),
+        text.replace("screen-720p30-10s.mkv", "trip.mp4"),
+    )
+    .unwrap();
+    let before = std::fs::read(at("trip.mp4")).unwrap();
+    r.open("trip.recordly");
+    let state = r.state();
+    assert_eq!((state.status, state.notice), (StudioStatus::Ready, None));
+    let video = state.project.unwrap().video_path.clone();
+    assert_eq!(r.hub.footage().unwrap().1, ["system", "mic"]);
+    // Both are heard in the third second, the microphone not before
+    assert!(loudest(&video, 0, 0.0) > -30.0);
+    assert!(loudest(&video, 1, 0.5) < -60.0);
+    assert!(loudest(&video, 1, 2.5) > -30.0);
+    assert_eq!(r.hub.recording().unwrap().1.len(), 1);
+    assert_eq!(std::fs::read(at("trip.mp4")).unwrap(), before);
+    let joined = std::fs::metadata(&video).unwrap().modified().unwrap();
+    r.open("trip.recordly");
+    assert_eq!(std::fs::metadata(&video).unwrap().modified().unwrap(), joined);
+}
+
+/// U-45: a sound file that is broken does not keep the project closed, but the user is told. Covers: [F-RL-AP-10]
+#[test]
+fn a_broken_recordly_sound_is_told() {
+    // Nothing to test without FFmpeg
+    let Some(mut r) = rig("recordly-broken") else {
+        return;
+    };
+    let text = std::fs::read_to_string(fixture("project-v2.recordly")).unwrap();
+    let project = r.folder.join("trip.recordly");
+    std::fs::write(project, text.replace("screen-720p30-10s.mkv", "take.mkv")).unwrap();
+    std::fs::write(r.folder.join("take.mic.wav"), "no sound").unwrap();
+    r.open("trip.recordly");
+    let state = r.state();
+    assert_eq!(
+        (state.status, state.notice),
+        (StudioStatus::Ready, Some("studio-import-no-sound"))
+    );
+    assert!(state.project.unwrap().video_path.ends_with("take.mkv"));
+}
+
 /// A project gets its name once and is then saved by itself, 300 ms after a change; opened again it is as it was, also with its steps.
 /// The recording beside it is named without its folder. Covers: [F-RL-AP-02]
 #[test]

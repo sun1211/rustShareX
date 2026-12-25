@@ -25,6 +25,7 @@ pub mod open;
 mod playback_sound;
 pub mod presets;
 pub mod project;
+mod recordly_sound;
 pub mod scene;
 pub mod selection;
 pub mod separate;

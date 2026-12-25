@@ -46,6 +46,8 @@ Recordly on macOS and Windows keeps the sound of the recording in files beside t
 sound. Recommended: at import, join video and sounds without a new encoding into one file `<name>.mkv` beside the project (the Studio's own
 format), so that clips cut the sound too. Not built, because the card does not ask for it.
 
+**Answer of the owner (2026-12-25): yes, built.**
+
 ## Q-WHISPER-MAC (2026-12-25, U-37)
 
 The answer to D7 was: download the whisper.cpp program and a model. For Windows and Linux whisper.cpp publishes programs with checksums; the app

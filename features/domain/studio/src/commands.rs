@@ -7,9 +7,10 @@ use crate::insert::Combined;
 use crate::jobs::{ExportShared, ExportStatus};
 use crate::kept::Kept;
 use crate::library::{LibraryEnv, LibraryState, remember, scan};
-use crate::open::{display_name, is_fresh, is_project, read_project};
+use crate::open::{RECORDLY, display_name, is_fresh, is_project, read_project};
 use crate::presets::PresetStore;
 use crate::project::{FileState, Leave, leave};
+use crate::recordly_sound::join_sounds;
 use crate::speech::SpeechTools;
 use crate::speech_job::{self, SpeechState};
 use crate::timeline_model::{Block, blocks};
@@ -209,8 +210,8 @@ pub struct Desktop {
 /// The `opens` an insertion belongs to, its place and the new file.
 type Insertion = (u64, i64, Combined);
 
-/// The result of reading a path.
-type Opened = Result<(Project, u64), StudioStatus>;
+/// The result of reading a path: the project, its length and what the user should know about it.
+type Opened = Result<(Project, u64, Option<&'static str>), StudioStatus>;
 
 /// The answer to one `studio.open`.
 struct Found {
@@ -281,6 +282,15 @@ impl StudioEnv {
             &mut project.editor.annotations,
         );
         let ffmpeg = (self.hub.ffmpeg)(chosen).ok_or(StudioStatus::Failed("studio-failed-ffmpeg"))?;
+        let mut notice = None;
+        // The sound of a Recordly recording lies beside its video
+        if path.ends_with(RECORDLY) {
+            let hub = &self.hub;
+            let joined = join_sounds(&hub.process, &*hub.fs, &ffmpeg, &project.video_path);
+            // The edits are worth opening without the sound, but not in silence; a video that does not open says so itself
+            notice = joined.is_err().then_some("studio-import-no-sound");
+            project.video_path = joined.ok().flatten().unwrap_or(project.video_path);
+        }
         let opened = self.hub.open(&ffmpeg, &mut project);
         let duration = opened.map_err(|_| self.why_not(path, &project.video_path))?;
         // Once, when the recording is new; from then on the zooms are the user's
@@ -292,7 +302,7 @@ impl StudioEnv {
             editor.add_suggested_zooms(&zooms);
             self.hub.update(editor);
         }
-        Ok((project, duration))
+        Ok((project, duration, notice))
     }
 }
 
@@ -534,7 +544,7 @@ impl Command for Done {
         let result = found.map_or(Err(StudioStatus::Failed("studio-failed-read")), |found| {
             found.result
         });
-        let steps = result.as_ref().ok().map(|(project, _)| {
+        let steps = result.as_ref().ok().map(|(project, ..)| {
             let stored = project.history.as_ref();
             // The steps of the file, or a history that begins with what was opened
             stored
@@ -550,7 +560,8 @@ impl Command for Done {
         let choices = env.choices.get();
         // The recording, or the reason why there is none
         ctx.write::<StudioState, _>(|s| match result {
-            Ok((project, duration)) => {
+            Ok((project, duration, notice)) => {
+                notice.into_iter().for_each(|key| s.say(key));
                 s.style_presets = presets;
                 s.shortcuts = shortcuts;
                 s.export_prefs = choices;

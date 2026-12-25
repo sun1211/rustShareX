@@ -6,7 +6,7 @@ use sx_contracts::os::Os;
 use sx_ffmpeg::recording::{AvfoundationSource, DdagrabSource, PlatformSources, RecordingArgsInput};
 use sx_ffmpeg::studio::{
     FirstFrame, ScreenInput, StudioArgsInput, StudioTrack, studio_args, studio_concat_args,
-    studio_system_args,
+    studio_sounds_args, studio_system_args,
 };
 use sx_ffmpeg::{CaptureRect, FfmpegOptions};
 
@@ -185,4 +185,25 @@ fn the_screen_can_come_from_this_app() {
         size: (640, 480),
     });
     assert!(argv(&own).contains("-c:v h264_videotoolbox -b:v 8000000 "));
+}
+
+/// U-45: the sounds of a Recordly recording lie behind its picture, each as late as it began, and nothing is encoded.
+/// Covers: [F-RL-AP-10]
+#[test]
+fn sounds_beside_a_video_join_it() {
+    let sounds = [
+        ("system", "a.m4a".to_owned(), 0),
+        ("mic", "b.wav".to_owned(), 250),
+    ];
+    assert_eq!(
+        studio_sounds_args("v.mp4", false, &sounds, "out").join(" "),
+        "-hide_banner -nostdin -i v.mp4 -i a.m4a -itsoffset 250ms -i b.wav -map 0:v:0 -map 1:a:0 -metadata:s:a:0 title=system \
+         -map 2:a:0 -metadata:s:a:1 title=mic -c copy -f matroska -y out"
+    );
+    // The sound of the video comes first
+    let args = studio_sounds_args("v.mp4", true, &sounds[1..], "out").join(" ");
+    assert!(
+        args.contains("-map 0:v:0 -map 0:a:0 -map 1:a:0 -metadata:s:a:1 title=mic"),
+        "{args}"
+    );
 }

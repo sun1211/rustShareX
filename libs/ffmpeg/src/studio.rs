@@ -207,6 +207,33 @@ pub fn studio_system_args(segment: &str, pcm: &str, offset_s: f64, kbps: f64, ou
     b.build()
 }
 
+/// Puts sounds that are files of their own behind the picture of `video`, without encoding; each is its name, its file and how many
+/// milliseconds after the picture it began. `own_sound`: the sound of the video stays, before the others.
+pub fn studio_sounds_args(
+    video: &str,
+    own_sound: bool,
+    sounds: &[(&str, String, u32)],
+    output: &str,
+) -> Vec<String> {
+    let mut b = ArgumentBuilder::new();
+    b.add(["-hide_banner", "-nostdin", "-i", video]);
+    // Each input has its own start
+    for (_, path, delay_ms) in sounds {
+        b.add_if(*delay_ms > 0, ["-itsoffset", &format!("{delay_ms}ms")]);
+        b.add(["-i", path]);
+    }
+    b.add(["-map", "0:v:0"]);
+    b.add_if(own_sound, ["-map", "0:a:0"]);
+    let first = usize::from(own_sound);
+    // The name tells the editor which sound it is
+    for (at, (name, _, _)) in sounds.iter().enumerate() {
+        b.add_pair("-map", format!("{}:a:0", at + 1));
+        b.add_pair(&format!("-metadata:s:a:{}", at + first), format!("title={name}"));
+    }
+    b.add(["-c", "copy", "-f", "matroska", "-y", output]);
+    b.build()
+}
+
 /// What FFmpeg said until its first progress line.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FirstFrame {
