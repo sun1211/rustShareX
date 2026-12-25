@@ -54,8 +54,9 @@ live in `crates/e2e-client` (one module per `$TS` support file).
   missed once (2.2) beside other suites (alone: 1.5 to 1.7 in 6 of 6 runs).
   - **Set-up:** FFmpeg, a password store that is unlocked (GNOME Keyring), a D-Bus session, `openssh-server` with the folder `/run/sshd` (SFTP cases),
     the variable `USER`, and `TMPDIR=/tmp` for `visual_editor` (one picture shows the name of that folder).
-  - **The 21 pictures in `visual/linux/` need the owner's review:** they are the first ones, taken by this run's app. Beside the macOS ones only the default
-    hotkeys, the square window corners and the size of `s-view-01` differ.
+  - **The 21 pictures in `visual/linux/` were accepted by the owner on 2026-12-25.** They were taken by this run's app. Beside the macOS ones only the default
+    hotkeys, the square window corners, the folder in `s-fx-02` and the size of `s-view-01` differ. Odd on both systems and part of the pictures: the
+    narrow settings of `s-pin-03`, the margin label "R" of `s-fx-01` apart from its field, two scroll bars in `s-ed-06`.
   - **Not run on Linux:** the suites `checklist_page`, `cov_c_onboarding`, `integration_page`, `onboarding`, `permission_toast`, `w3_mac_jobs` and
     `w3_mac_permissions` (macOS only); `studio_recording` "without the permission record asks about the clicks" (a macOS permission);
     `recording_setup` "the device list uses the custom ffmpeg path of the settings" (Linux does not list devices with FFmpeg);
