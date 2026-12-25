@@ -12,7 +12,7 @@ pub mod macos;
 // tracer (card P3)
 #[allow(unsafe_code)]
 pub mod memory;
-#[cfg(all(target_os = "macos", feature = "native-shell", feature = "native-desktop"))]
+#[cfg(all(feature = "native-shell", feature = "native-desktop"))]
 pub mod platform;
 #[cfg(feature = "native-shell")]
 pub mod shell;

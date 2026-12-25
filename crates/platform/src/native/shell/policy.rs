@@ -60,6 +60,7 @@ pub fn parse_policy_json(text: &str, numeric_booleans: bool) -> PolicyMap {
 }
 
 /// The names a policy file can set: the three flags and the personal path.
+#[cfg(target_os = "macos")]
 fn policy_names() -> impl Iterator<Item = &'static str> {
     FLAG_POLICIES.into_iter().chain(["PersonalPath"])
 }

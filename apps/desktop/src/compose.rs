@@ -121,31 +121,19 @@ pub fn menu_capabilities(table: &CapabilityTable) -> Capabilities {
     Capabilities::from_pairs(&pairs)
 }
 
-/// The native platform; other systems get native files and paths with `Unsupported` services until lane D.
+/// The native platform of this OS; a service the OS has no backend for answers `Unsupported`.
 pub fn native_platform(user: &str, history_db: Option<PathBuf>) -> Result<Platform, String> {
-    // The macOS bundle carries every native backend that exists
-    #[cfg(target_os = "macos")]
-    {
-        // The secure store service and the single-instance id are fixed names
-        let config = sx_platform::native::platform::NativeConfig {
-            user_name: user.to_owned(),
-            secure_service: "ShareX".to_owned(),
-            instance_id: "sharex-desktop".to_owned(),
-            history_db,
-            guard: std::env::current_exe()
-                .ok()
-                .map(|path| path.to_string_lossy().into_owned()),
-        };
-        sx_platform::native::platform::platform(&config).map_err(|e| e.to_string())
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (user, history_db);
-        Ok(Platform::unsupported(
-            Arc::new(sx_platform::native::shell::files::NativeFileSystem),
-            Arc::new(sx_platform::native::shell::paths::NativePaths::detect()),
-        ))
-    }
+    // The secure store service and the single-instance id are fixed names
+    let config = sx_platform::native::platform::NativeConfig {
+        user_name: user.to_owned(),
+        secure_service: "ShareX".to_owned(),
+        instance_id: "sharex-desktop".to_owned(),
+        history_db,
+        guard: std::env::current_exe()
+            .ok()
+            .map(|path| path.to_string_lossy().into_owned()),
+    };
+    sx_platform::native::platform::platform(&config).map_err(|e| e.to_string())
 }
 
 /// The OS integrations of this machine (plan E5); only macOS has a backend so far, so other systems leave
