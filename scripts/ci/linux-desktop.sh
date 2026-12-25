@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the native contract tests and then the real app on the X server and session bus this script is started in:
-#   xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- scripts/ci/linux-desktop.sh
+#   xvfb-run -a -s "-screen 0 1280x800x24 -noreset" dbus-run-session -- scripts/ci/linux-desktop.sh
+# Without `-noreset` the server forgets the F13 key below when the window manager has not connected yet.
 # Pictures and logs go to `target/smoke/`. Exit code 1 when a test or a capture failed.
 set -u
 cd "$(dirname "$0")/../.."
@@ -12,8 +13,6 @@ failed=0
 sed '/key="A-Print"/,/<\/keybind>/d;/key="Print"/,/<\/keybind>/d' /etc/xdg/openbox/rc.xml >"$out/openbox.xml"
 openbox --config-file "$out/openbox.xml" >/dev/null 2>&1 &
 hsetroot -solid '#205080' >/dev/null
-# The first simulated key makes the server use another keyboard, so it comes before the change of the keys
-xdotool key Shift_L
 for n in 13 14 15 16 17; do xmodmap -e "keycode $((n + 178)) = F$n"; done
 pulseaudio --start --exit-idle-time=-1 --load='module-null-sink sink_name=out' --load=module-native-protocol-unix
 printf 'test' | gnome-keyring-daemon --unlock --components=secrets >/dev/null

@@ -68,7 +68,7 @@ jobs:
           pkg-config libdbus-1-dev libwayland-dev libxkbcommon-dev libfreetype-dev libfontconfig1-dev
       # A desktop without a screen: X server, window manager, session bus, unlocked keyring, sound server
       - name: Native contract tests and the real app
-        run: xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- ./scripts/ci/linux-desktop.sh
+        run: xvfb-run -a -s "-screen 0 1280x800x24 -noreset" dbus-run-session -- ./scripts/ci/linux-desktop.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
