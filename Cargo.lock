@@ -6439,7 +6439,7 @@ dependencies = [
 
 [[package]]
 name = "sharex-cli"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde_json",
  "sx-beautify",
@@ -6472,7 +6472,7 @@ dependencies = [
 
 [[package]]
 name = "sharex-desktop"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -6548,7 +6548,7 @@ dependencies = [
 
 [[package]]
 name = "sharex-native-host"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "sx-native-message",
 ]
@@ -6919,7 +6919,7 @@ dependencies = [
 
 [[package]]
 name = "sx-annotations"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "criterion",
  "serde",
@@ -6932,7 +6932,7 @@ dependencies = [
 
 [[package]]
 name = "sx-beautify"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde_json",
  "sx-color",
@@ -6943,7 +6943,7 @@ dependencies = [
 
 [[package]]
 name = "sx-capture-math"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "sx-geometry",
  "sx-sharex-json",
@@ -6951,7 +6951,7 @@ dependencies = [
 
 [[package]]
 name = "sx-catalog"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde_json",
  "sx-config",
@@ -7000,7 +7000,7 @@ dependencies = [
 
 [[package]]
 name = "sx-cli-args"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
  "sx-contracts",
@@ -7008,7 +7008,7 @@ dependencies = [
 
 [[package]]
 name = "sx-codecs"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "criterion",
  "image",
@@ -7022,7 +7022,7 @@ dependencies = [
 
 [[package]]
 name = "sx-color"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
  "sx-sharex-json",
@@ -7030,7 +7030,7 @@ dependencies = [
 
 [[package]]
 name = "sx-config"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "scrypt",
@@ -7043,7 +7043,7 @@ dependencies = [
 
 [[package]]
 name = "sx-contracts"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "bitflags 2.13.2",
  "serde",
@@ -7052,7 +7052,7 @@ dependencies = [
 
 [[package]]
 name = "sx-control"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "png 0.17.16",
@@ -7063,7 +7063,7 @@ dependencies = [
 
 [[package]]
 name = "sx-cursor-telemetry"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -7073,7 +7073,7 @@ dependencies = [
 
 [[package]]
 name = "sx-e2e-client"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "png 0.17.16",
  "serde_json",
@@ -7083,7 +7083,7 @@ dependencies = [
 
 [[package]]
 name = "sx-editor-core"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
  "sx-annotations",
@@ -7095,7 +7095,7 @@ dependencies = [
 
 [[package]]
 name = "sx-effects"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "criterion",
  "proptest",
@@ -7113,7 +7113,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-actions"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -7125,7 +7125,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-actions-toolbar"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7141,7 +7141,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-appearance"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -7151,7 +7151,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-auto-capture"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7168,7 +7168,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-capture"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7191,7 +7191,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-editor"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7219,7 +7219,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-effects"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7241,7 +7241,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-history"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7261,7 +7261,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-hotkeys"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -7273,7 +7273,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-integration"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -7285,7 +7285,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-jobs"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -7299,7 +7299,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-logs"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7315,7 +7315,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-main-window"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7331,7 +7331,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-notifications"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7348,7 +7348,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-permissions"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7364,7 +7364,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-pin"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7385,7 +7385,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-print"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7402,7 +7402,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-recent"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -7413,7 +7413,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-recording"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7438,7 +7438,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-recovery"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -7451,7 +7451,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-remote-storage"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7468,7 +7468,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-scrolling"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7485,7 +7485,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-settings"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7507,7 +7507,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-studio"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7539,7 +7539,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-tasks"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7564,7 +7564,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-tools-data"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7585,7 +7585,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-tools-image"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7608,7 +7608,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-tools-screen"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7631,7 +7631,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-tools-video"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7649,7 +7649,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-tray"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "sx-contracts",
  "sx-menu-model",
@@ -7658,7 +7658,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-update"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7674,7 +7674,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-upload"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7697,7 +7697,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-viewer"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7716,7 +7716,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-watch-folders"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -7728,7 +7728,7 @@ dependencies = [
 
 [[package]]
 name = "sx-feature-workflows"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7750,7 +7750,7 @@ dependencies = [
 
 [[package]]
 name = "sx-ffmpeg"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "regex",
  "serde",
@@ -7760,14 +7760,14 @@ dependencies = [
 
 [[package]]
 name = "sx-geometry"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
 ]
 
 [[package]]
 name = "sx-history-format"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
  "quick-xml",
@@ -7777,7 +7777,7 @@ dependencies = [
 
 [[package]]
 name = "sx-hotkeys-model"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
  "serde",
@@ -7786,7 +7786,7 @@ dependencies = [
 
 [[package]]
 name = "sx-http-codec"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "hmac 0.12.1",
  "md-5 0.10.6",
@@ -7799,7 +7799,7 @@ dependencies = [
 
 [[package]]
 name = "sx-kernel"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "fluent-bundle",
  "regex",
@@ -7815,11 +7815,11 @@ dependencies = [
 
 [[package]]
 name = "sx-l10n"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "sx-menu-model"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "resvg",
  "serde_json",
@@ -7828,7 +7828,7 @@ dependencies = [
 
 [[package]]
 name = "sx-metadata"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "miniz_oxide 0.8.9",
  "proptest",
@@ -7838,7 +7838,7 @@ dependencies = [
 
 [[package]]
 name = "sx-name-pattern"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
  "serde_json",
@@ -7849,7 +7849,7 @@ dependencies = [
 
 [[package]]
 name = "sx-native-message"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
  "serde_json",
@@ -7857,7 +7857,7 @@ dependencies = [
 
 [[package]]
 name = "sx-pipeline-plan"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "fancy-regex",
  "proptest",
@@ -7867,7 +7867,7 @@ dependencies = [
 
 [[package]]
 name = "sx-platform"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "async-trait",
  "block2 0.6.2",
@@ -7918,7 +7918,7 @@ dependencies = [
 
 [[package]]
 name = "sx-raster"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "skia-safe",
  "sx-color",
@@ -7929,7 +7929,7 @@ dependencies = [
 
 [[package]]
 name = "sx-recording-model"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "sx-config",
  "sx-contracts",
@@ -7939,7 +7939,7 @@ dependencies = [
 
 [[package]]
 name = "sx-settings-model"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde_json",
  "sx-sharex-json",
@@ -7947,7 +7947,7 @@ dependencies = [
 
 [[package]]
 name = "sx-sharex-json"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
  "serde",
@@ -7957,7 +7957,7 @@ dependencies = [
 
 [[package]]
 name = "sx-shell"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -7973,7 +7973,7 @@ dependencies = [
 
 [[package]]
 name = "sx-shell-core"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -7984,7 +7984,7 @@ dependencies = [
 
 [[package]]
 name = "sx-stitching"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
  "sx-raster",
@@ -7992,7 +7992,7 @@ dependencies = [
 
 [[package]]
 name = "sx-studio-model"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -8003,7 +8003,7 @@ dependencies = [
 
 [[package]]
 name = "sx-studio-motion"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "sx-cursor-telemetry",
  "sx-studio-model",
@@ -8011,7 +8011,7 @@ dependencies = [
 
 [[package]]
 name = "sx-studio-scene"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "serde_json",
  "sx-annotations",
@@ -8027,7 +8027,7 @@ dependencies = [
 
 [[package]]
 name = "sx-sxcu"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "fancy-regex",
  "proptest",
@@ -8042,7 +8042,7 @@ dependencies = [
 
 [[package]]
 name = "sx-test-support"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "png 0.17.16",
  "serde_json",
@@ -8052,14 +8052,14 @@ dependencies = [
 
 [[package]]
 name = "sx-tokens"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
 ]
 
 [[package]]
 name = "sx-tools-data"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "md-5 0.10.6",
  "proptest",
@@ -8075,7 +8075,7 @@ dependencies = [
 
 [[package]]
 name = "sx-tools-image"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "image",
  "proptest",
@@ -8089,7 +8089,7 @@ dependencies = [
 
 [[package]]
 name = "sx-ui-host"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "sx-ui-host-native",
@@ -8131,7 +8131,7 @@ dependencies = [
 
 [[package]]
 name = "sx-ui-kit"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "egui",
  "egui_extras",
@@ -8142,7 +8142,7 @@ dependencies = [
 
 [[package]]
 name = "sx-uploaders"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "num-bigint 0.4.8",
  "serde_json",
@@ -8155,7 +8155,7 @@ dependencies = [
 
 [[package]]
 name = "sx-zip-safe"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
  "thiserror 2.0.21",
@@ -9926,7 +9926,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "miniz_oxide 0.8.9",
  "proc-macro2",

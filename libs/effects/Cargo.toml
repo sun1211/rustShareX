@@ -9,12 +9,12 @@ publish.workspace = true
 bench = false
 
 [dependencies]
-sx-codecs = { path = "../codecs", version = "0.0.0" }
-sx-color = { path = "../color", version = "0.0.0" }
-sx-geometry = { path = "../geometry", version = "0.0.0" }
-sx-raster = { path = "../raster", version = "0.0.0" }
-sx-sharex-json = { path = "../sharex-json", version = "0.0.0" }
-sx-zip-safe = { path = "../zip-safe", version = "0.0.0" }
+sx-codecs = { path = "../codecs", version = "0.1.0" }
+sx-color = { path = "../color", version = "0.1.0" }
+sx-geometry = { path = "../geometry", version = "0.1.0" }
+sx-raster = { path = "../raster", version = "0.1.0" }
+sx-sharex-json = { path = "../sharex-json", version = "0.1.0" }
+sx-zip-safe = { path = "../zip-safe", version = "0.1.0" }
 thiserror.workspace = true
 
 [dev-dependencies]
@@ -22,7 +22,7 @@ criterion.workspace = true
 proptest.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
-sx-test-support = { path = "../../crates/test-support", version = "0.0.0" }
+sx-test-support = { path = "../../crates/test-support", version = "0.1.0" }
 
 [[bench]]
 name = "catalog"

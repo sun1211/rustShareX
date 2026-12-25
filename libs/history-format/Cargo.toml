@@ -7,7 +7,7 @@ publish.workspace = true
 
 [dependencies]
 quick-xml.workspace = true
-sx-sharex-json = { path = "../sharex-json", version = "0.0.0" }
+sx-sharex-json = { path = "../sharex-json", version = "0.1.0" }
 thiserror.workspace = true
 
 [dev-dependencies]

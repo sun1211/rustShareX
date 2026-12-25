@@ -7,7 +7,7 @@ publish.workspace = true
 
 [dependencies]
 fancy-regex.workspace = true
-sx-contracts = { path = "../../crates/contracts", version = "0.0.0" }
+sx-contracts = { path = "../../crates/contracts", version = "0.1.0" }
 
 [dev-dependencies]
 proptest.workspace = true

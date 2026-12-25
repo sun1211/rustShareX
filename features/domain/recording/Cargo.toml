@@ -15,27 +15,27 @@ ui = ["dep:egui", "dep:sx-ui-kit", "dep:sx-shell"]
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
-sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
-sx-cursor-telemetry = { path = "../../../libs/cursor-telemetry", version = "0.0.0" }
-sx-geometry = { path = "../../../libs/geometry", version = "0.0.0" }
-sx-ffmpeg = { path = "../../../libs/ffmpeg", version = "0.0.0" }
-sx-http-codec = { path = "../../../libs/http-codec", version = "0.0.0" }
-sx-kernel = { path = "../../../crates/kernel", version = "0.0.0" }
-sx-platform = { path = "../../../crates/platform", version = "0.0.0" }
-sx-recording-model = { path = "../../../libs/recording-model", version = "0.0.0" }
-sx-studio-model = { path = "../../../libs/studio-model", version = "0.0.0" }
-sx-zip-safe = { path = "../../../libs/zip-safe", version = "0.0.0" }
+sx-contracts = { path = "../../../crates/contracts", version = "0.1.0" }
+sx-cursor-telemetry = { path = "../../../libs/cursor-telemetry", version = "0.1.0" }
+sx-geometry = { path = "../../../libs/geometry", version = "0.1.0" }
+sx-ffmpeg = { path = "../../../libs/ffmpeg", version = "0.1.0" }
+sx-http-codec = { path = "../../../libs/http-codec", version = "0.1.0" }
+sx-kernel = { path = "../../../crates/kernel", version = "0.1.0" }
+sx-platform = { path = "../../../crates/platform", version = "0.1.0" }
+sx-recording-model = { path = "../../../libs/recording-model", version = "0.1.0" }
+sx-studio-model = { path = "../../../libs/studio-model", version = "0.1.0" }
+sx-zip-safe = { path = "../../../libs/zip-safe", version = "0.1.0" }
 egui = { version = "0.37", default-features = false, features = ["default_fonts"], optional = true }
-sx-ui-kit = { path = "../../../crates/ui-kit", version = "0.0.0", optional = true }
-sx-shell = { path = "../../../crates/shell", version = "0.0.0", optional = true }
+sx-ui-kit = { path = "../../../crates/ui-kit", version = "0.1.0", optional = true }
+sx-shell = { path = "../../../crates/shell", version = "0.1.0", optional = true }
 
 [dev-dependencies]
 egui_kittest = { version = "0.37", default-features = false }
 tracing-subscriber.workspace = true
 # Turns the `ui` feature on for this crate's own tests.
-sx-feature-recording = { path = ".", version = "0.0.0", features = ["ui"] }
-sx-kernel = { path = "../../../crates/kernel", version = "0.0.0", features = ["testing"] }
-sx-platform = { path = "../../../crates/platform", version = "0.0.0", features = ["fake", "native-shell"] }
+sx-feature-recording = { path = ".", version = "0.1.0", features = ["ui"] }
+sx-kernel = { path = "../../../crates/kernel", version = "0.1.0", features = ["testing"] }
+sx-platform = { path = "../../../crates/platform", version = "0.1.0", features = ["fake", "native-shell"] }
 
 [lints]
 workspace = true

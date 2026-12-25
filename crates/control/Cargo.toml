@@ -10,8 +10,8 @@ description = "Control channel of the e2e build: drives the running app over loo
 egui.workspace = true
 png.workspace = true
 serde_json.workspace = true
-sx-contracts = { path = "../contracts", version = "0.0.0" }
-sx-kernel = { path = "../kernel", version = "0.0.0" }
+sx-contracts = { path = "../contracts", version = "0.1.0" }
+sx-kernel = { path = "../kernel", version = "0.1.0" }
 
 [lints]
 workspace = true

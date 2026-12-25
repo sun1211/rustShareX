@@ -11,9 +11,9 @@ miniz_oxide.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 syn.workspace = true
-sx-l10n = { path = "../libs/l10n", version = "0.0.0" }
+sx-l10n = { path = "../libs/l10n", version = "0.1.0" }
 # `cargo xtask parity` reads the PNGs the capture suite writes with the same codec the E2E suites use.
-sx-e2e-client = { path = "../crates/e2e-client", version = "0.0.0" }
+sx-e2e-client = { path = "../crates/e2e-client", version = "0.1.0" }
 
 [lints]
 workspace = true

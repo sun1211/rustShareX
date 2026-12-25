@@ -6,9 +6,9 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
-sx-menu-model = { path = "../../../libs/menu-model", version = "0.0.0" }
-sx-platform = { path = "../../../crates/platform", version = "0.0.0" }
+sx-contracts = { path = "../../../crates/contracts", version = "0.1.0" }
+sx-menu-model = { path = "../../../libs/menu-model", version = "0.1.0" }
+sx-platform = { path = "../../../crates/platform", version = "0.1.0" }
 
 [lints]
 workspace = true

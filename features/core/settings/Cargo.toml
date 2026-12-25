@@ -13,26 +13,26 @@ ui = ["dep:egui", "dep:sx-shell", "dep:sx-ui-kit"]
 
 [dependencies]
 egui = { version = "0.37", default-features = false, features = ["default_fonts"], optional = true }
-sx-shell = { path = "../../../crates/shell", version = "0.0.0", optional = true }
-sx-ui-kit = { path = "../../../crates/ui-kit", version = "0.0.0", optional = true }
+sx-shell = { path = "../../../crates/shell", version = "0.1.0", optional = true }
+sx-ui-kit = { path = "../../../crates/ui-kit", version = "0.1.0", optional = true }
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
-sx-config = { path = "../../../libs/config", version = "0.0.0" }
-sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
-sx-kernel = { path = "../../../crates/kernel", version = "0.0.0" }
-sx-menu-model = { path = "../../../libs/menu-model", version = "0.0.0" }
-sx-platform = { path = "../../../crates/platform", version = "0.0.0" }
-sx-settings-model = { path = "../../../libs/settings-model", version = "0.0.0" }
-sx-sharex-json = { path = "../../../libs/sharex-json", version = "0.0.0" }
-sx-zip-safe = { path = "../../../libs/zip-safe", version = "0.0.0" }
+sx-config = { path = "../../../libs/config", version = "0.1.0" }
+sx-contracts = { path = "../../../crates/contracts", version = "0.1.0" }
+sx-kernel = { path = "../../../crates/kernel", version = "0.1.0" }
+sx-menu-model = { path = "../../../libs/menu-model", version = "0.1.0" }
+sx-platform = { path = "../../../crates/platform", version = "0.1.0" }
+sx-settings-model = { path = "../../../libs/settings-model", version = "0.1.0" }
+sx-sharex-json = { path = "../../../libs/sharex-json", version = "0.1.0" }
+sx-zip-safe = { path = "../../../libs/zip-safe", version = "0.1.0" }
 
 [dev-dependencies]
 egui_kittest = { version = "0.37", default-features = false }
 # Turns the `ui` feature on for this crate's own tests.
-sx-feature-settings = { path = ".", version = "0.0.0", features = ["ui"] }
-sx-kernel = { path = "../../../crates/kernel", version = "0.0.0", features = ["testing"] }
-sx-platform = { path = "../../../crates/platform", version = "0.0.0", features = ["fake"] }
+sx-feature-settings = { path = ".", version = "0.1.0", features = ["ui"] }
+sx-kernel = { path = "../../../crates/kernel", version = "0.1.0", features = ["testing"] }
+sx-platform = { path = "../../../crates/platform", version = "0.1.0", features = ["fake"] }
 
 [lints]
 workspace = true

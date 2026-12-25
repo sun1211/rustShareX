@@ -10,7 +10,7 @@ name = "sharex-native-host"
 path = "src/main.rs"
 
 [dependencies]
-sx-native-message = { path = "../../libs/native-message", version = "0.0.0" }
+sx-native-message = { path = "../../libs/native-message", version = "0.1.0" }
 
 [lints]
 workspace = true

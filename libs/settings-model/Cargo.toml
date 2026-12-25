@@ -6,7 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-sx-sharex-json = { path = "../sharex-json", version = "0.0.0" }
+sx-sharex-json = { path = "../sharex-json", version = "0.1.0" }
 
 [dev-dependencies]
 serde_json.workspace = true

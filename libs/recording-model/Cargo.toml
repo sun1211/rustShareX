@@ -6,12 +6,12 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-sx-contracts = { path = "../../crates/contracts", version = "0.0.0" }
-sx-ffmpeg = { path = "../ffmpeg", version = "0.0.0" }
-sx-geometry = { path = "../geometry", version = "0.0.0" }
+sx-contracts = { path = "../../crates/contracts", version = "0.1.0" }
+sx-ffmpeg = { path = "../ffmpeg", version = "0.1.0" }
+sx-geometry = { path = "../geometry", version = "0.1.0" }
 
 [dev-dependencies]
-sx-config = { path = "../config", version = "0.0.0" }
+sx-config = { path = "../config", version = "0.1.0" }
 
 [lints]
 workspace = true

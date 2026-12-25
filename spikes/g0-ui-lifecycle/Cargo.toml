@@ -1,6 +1,6 @@
 [package]
 name = "g0-ui-lifecycle"
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 publish = false
 description = "Spike G0 (plan v6 card B0): can the UI stack leave the process? Five variants of one tray app."

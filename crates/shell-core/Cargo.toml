@@ -7,10 +7,10 @@ publish.workspace = true
 
 [dependencies]
 serde_json.workspace = true
-sx-contracts = { path = "../contracts", version = "0.0.0" }
-sx-kernel = { path = "../kernel", version = "0.0.0" }
+sx-contracts = { path = "../contracts", version = "0.1.0" }
+sx-kernel = { path = "../kernel", version = "0.1.0" }
 # The tray click and close-button state machines the app core runs (pure, no UI)
-sx-menu-model = { path = "../../libs/menu-model", version = "0.0.0" }
+sx-menu-model = { path = "../../libs/menu-model", version = "0.1.0" }
 
 [dev-dependencies]
 serde.workspace = true

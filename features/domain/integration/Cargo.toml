@@ -12,14 +12,14 @@ testing = ["sx-kernel/testing"]
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
-sx-contracts = { path = "../../../crates/contracts", version = "0.0.0" }
-sx-kernel = { path = "../../../crates/kernel", version = "0.0.0" }
-sx-native-message = { path = "../../../libs/native-message", version = "0.0.0" }
-sx-platform = { path = "../../../crates/platform", version = "0.0.0" }
+sx-contracts = { path = "../../../crates/contracts", version = "0.1.0" }
+sx-kernel = { path = "../../../crates/kernel", version = "0.1.0" }
+sx-native-message = { path = "../../../libs/native-message", version = "0.1.0" }
+sx-platform = { path = "../../../crates/platform", version = "0.1.0" }
 
 [dev-dependencies]
-sx-kernel = { path = "../../../crates/kernel", version = "0.0.0", features = ["testing"] }
-sx-platform = { path = "../../../crates/platform", version = "0.0.0", features = ["fake", "native-shell"] }
+sx-kernel = { path = "../../../crates/kernel", version = "0.1.0", features = ["testing"] }
+sx-platform = { path = "../../../crates/platform", version = "0.1.0", features = ["fake", "native-shell"] }
 
 [lints]
 workspace = true

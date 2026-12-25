@@ -11,12 +11,12 @@ egui = { version = "0.37", default-features = false, features = ["default_fonts"
 egui_extras = { version = "0.37", default-features = false, features = ["svg", "file", "image"] }
 image.workspace = true
 # The file mapper trait of `fonts` (layer L1, the trait only; the app passes the native mapper)
-sx-platform = { path = "../platform", version = "0.0.0" }
+sx-platform = { path = "../platform", version = "0.1.0" }
 
 [dev-dependencies]
 egui_kittest = { version = "0.37", default-features = false }
 # The test of the system font maps the real file with the native mapper
-sx-platform = { path = "../platform", version = "0.0.0", features = ["file-map"] }
+sx-platform = { path = "../platform", version = "0.1.0", features = ["file-map"] }
 
 [lints]
 workspace = true

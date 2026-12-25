@@ -18,11 +18,11 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 fluent-bundle.workspace = true
 unic-langid.workspace = true
-sx-contracts = { path = "../contracts", version = "0.0.0" }
-sx-platform = { path = "../platform", version = "0.0.0" }
+sx-contracts = { path = "../contracts", version = "0.1.0" }
+sx-platform = { path = "../platform", version = "0.1.0" }
 
 [dev-dependencies]
-sx-platform = { path = "../platform", version = "0.0.0", features = ["fake"] }
+sx-platform = { path = "../platform", version = "0.1.0", features = ["fake"] }
 
 [lints]
 workspace = true

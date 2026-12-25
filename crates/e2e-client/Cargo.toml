@@ -8,10 +8,10 @@ publish.workspace = true
 [dependencies]
 png.workspace = true
 serde_json.workspace = true
-sx-test-support = { path = "../test-support", version = "0.0.0" }
+sx-test-support = { path = "../test-support", version = "0.1.0" }
 
 [dev-dependencies]
-sx-control = { path = "../control", version = "0.0.0" }
+sx-control = { path = "../control", version = "0.1.0" }
 
 [lints]
 workspace = true

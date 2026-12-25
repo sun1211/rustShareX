@@ -1,102 +1,139 @@
 <h1 align="center">ShareX (Rust)</h1>
 
-<p align="center">
-  <b>Capture, record, edit and share your screen, in one small native app.</b><br>
-  A Rust rewrite of <a href="https://github.com/ShareX/ShareX">ShareX</a> with a Studio that turns recordings into polished videos
-</p>
+<h3 align="center">Screen capture, file sharing and productivity tool</h3>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
+  <img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-brightgreen">
   <img alt="Rust 1.100" src="https://img.shields.io/badge/rust-1.100-b7410e">
   <img alt="Platform: macOS 12+" src="https://img.shields.io/badge/platform-macOS%2012%2B-lightgrey">
-  <img alt="Tray memory: 25 MB" src="https://img.shields.io/badge/tray%20memory-25%20MB-brightgreen">
 </p>
 
 <p align="center">
-  <img src="docs/images/studio-zoom.png" alt="The Studio: a screen recording with zoom, camera bubble, caption and timeline" width="860">
+  <img src="docs/images/region-capture.jpg" alt="Region capture: a selected area with a rectangle, an arrow and a step number drawn on the screen" width="900">
 </p>
 
-ShareX lives in the menu bar. A hotkey captures a region, a window or the whole screen, or records it as video or GIF; the result can be
-edited, saved, copied and uploaded in one go. This version is written from scratch in Rust: one process, no browser engine inside, and
-close to nothing used while it waits.
+ShareX captures any part of your screen, lets you mark it, and saves, copies or uploads it in one go. It waits in the menu bar and starts with a
+hotkey. This is a native version of [ShareX](https://github.com/ShareX/ShareX), written from scratch in Rust: one small process that uses
+25 MB of memory and no CPU while it waits. It is free, open source, has no advertisements and needs no account.
 
 > [!IMPORTANT]
-> **It works on macOS only for now.** It builds on Windows and Linux, but capture, hotkeys and everything else that needs the system are
-> not implemented there yet. There is no download yet either: you build it yourself, which takes two commands.
+> **Version 0.1.0 works on macOS only.** It builds on Windows and Linux, but capture, hotkeys and everything else that needs the system
+> are not implemented there yet.
 
 ## Contents
 
-[Features](#features) · [Screenshots](#screenshots) · [Resource use](#resource-use) · [Requirements](#requirements) ·
-[Clone and build](#clone-and-build) · [First start](#first-start) · [Status](#status) · [Contributing](#contributing) · [License](#license)
+[Screen capture](#screen-capture) · [Image editor](#image-editor) · [After capture and upload](#after-capture-and-upload) · [Tools](#tools) ·
+[Workflows and hotkeys](#workflows-and-hotkeys) · [Screen recording and Studio](#screen-recording-and-studio) · [Resource use](#resource-use) ·
+[Requirements](#requirements) · [Clone and build](#clone-and-build) · [First start](#first-start) · [Status](#status) ·
+[Contributing](#contributing) · [License](#license)
 
-## Features
+## Screen capture
 
-- **Capture:** region, window, monitor, full screen, last region, scrolling capture and automatic capture at an interval.
-- **Record:** screen as video or GIF, with system sound and microphone; pause and resume.
-- **Studio:** record, then make it look good. Zooms that follow your clicks, a smooth enlarged cursor, camera bubble, backgrounds, motion
-  blur, clips and speed on a timeline, texts, arrows and blur. Exports MP4 up to 4K, or GIF. Opens Recordly projects.
-- **Captions from speech:** made on your computer with whisper.cpp; the sound is not sent anywhere. Exports `.srt` and `.vtt`.
-- **Image editor:** shapes, arrows, steps, text, speech balloons, blur, pixelate, magnify, spotlight, smart eraser, crop, cut out,
-  image effects and beautify.
-- **Upload:** Imgur, Amazon S3, Google Drive, Dropbox, OneDrive, FTP, Pastebin, Gist, YouTube and many more, link shorteners, and your own
-  service through ShareX custom uploaders.
-- **Workflows:** choose what happens after a capture and after an upload, with own hotkeys and settings for each.
-- **Tools:** OCR, QR codes, color picker, ruler, pin to screen, background remover, image combiner, splitter and converter, video
-  converter and trimmer, GIF trimmer, hash check, metadata, folder index and more.
-- **History** with search, tags and favorites, and a **command-line tool** (`sharex-cli`).
-- **Your captures are safe:** each one is written to disk before it is edited or uploaded. Passwords and tokens go into the system
-  keychain, not into settings files.
-- Dark and light theme. The interface has 28 translations; the Studio is in English only so far.
+| Method | What it captures |
+|---|---|
+| **Region** | Any area you drag, with a magnifier and pixel coordinates |
+| **Window** | The active window, or the one you point at |
+| **Monitor** | The monitor in use, or one you choose |
+| **Full screen** | All monitors |
+| **Last region** | The same area again, without selecting it |
+| **Custom region** | A fixed area from your settings |
+| **Scrolling capture** | A long page or list, scrolled and joined into one picture |
+| **Auto capture** | A region or the screen again and again, at an interval you set |
 
-## Screenshots
+Draw on the screen **before** you capture: rectangle, ellipse, arrow, line, freehand, text, step numbers, blur, pixelate and highlight. You can
+also set a delay and choose if the cursor is in the picture.
 
-Pictures of the real app with made-up sample content.
+**Point at a window** and it is framed; a click captures it.
 
-**Image editor:** mark what matters, hide what is private.
+![A window framed by region capture, with the magnifier](docs/images/region-window.jpg)
 
-![Image editor with a rectangle, an arrow and a numbered step](docs/images/image-editor.png)
+**All methods in one menu**, and your latest captures beside it:
 
-**Studio export:** MP4 or GIF, up to 4K; "Save and run tasks" also uploads it.
+![Capture menu in the main window](docs/images/capture-menu.png)
+
+## Image editor
+
+Mark what matters and hide what is private: shapes, arrows, text, speech balloons, step numbers, emojis, images, highlight, blur, pixelate, magnify,
+spotlight, smart eraser, crop and cut out, plus image effects and a beautifier with backgrounds and shadows.
+
+![Image editor with a rectangle, an arrow and a step number](docs/images/image-editor.png)
+
+## After capture and upload
+
+Choose once what happens after each capture. ShareX then does it by itself: copy, save, edit, add effects, pin to the screen, print, recognize text, scan QR codes, run your own
+programs, upload.
+
+![Menu of the after capture tasks](docs/images/after-capture.png)
+
+- **Upload** images, text, files, folders, the clipboard or a URL to Imgur, Amazon S3, Google Drive, Google Cloud Storage, Azure, Backblaze B2, Dropbox,
+  OneDrive, Box, FTP, Pastebin, Gist, YouTube and many more, or to your own service with ShareX custom uploaders.
+- **After the upload:** copy or open the link, shorten it, or show it as a QR code.
+- **History** of all captures and uploads, with search, tags, favorites and statistics.
+- **Safe:** each capture is on disk before it is edited or uploaded. Passwords and tokens are kept in the macOS keychain.
+
+![Main window with the latest captures](docs/images/main-window.png)
+
+## Tools
+
+| Group | Tools |
+|---|---|
+| **Screen** | Color picker, screen color picker, ruler, pin to screen, mouse highlighter |
+| **Images** | Editor, effects, beautifier, background remover, combiner, splitter, comparer, converter, resizer, watermark, thumbnailer, viewer, icon converter |
+| **Video** | Converter, trimmer, thumbnailer, player, animated GIF maker and trimmer |
+| **Data** | Text recognition (OCR), QR code, hash check, metadata, folder index, image analysis |
+| **System** | Clipboard viewer, inspect window, borderless window, monitor test, network monitor |
+
+![Tools menu](docs/images/tools.png)
+
+![Color picker](docs/images/color-picker.png)
+
+## Workflows and hotkeys
+
+Give every job its own hotkey, and every hotkey its own settings: for example "capture a region, blur it, upload it, copy the link".
+
+![Hotkey settings](docs/images/hotkeys.png)
+
+## Screen recording and Studio
+
+Beside screenshots, ShareX records the screen as **video or GIF**, with system sound and microphone, pause and resume.
+
+The **Studio** is an addition of this version. It turns a recording into a finished video: zooms that follow your clicks, a smooth cursor, camera
+bubble, backgrounds, texts, speed changes and cuts on a timeline. Captions can be made from speech on your own computer. It exports MP4 up to 4K, or GIF.
+
+![The Studio with a zoom, the camera bubble, a caption and the timeline](docs/images/studio-zoom.png)
 
 ![Export dialog of the Studio](docs/images/studio-export.png)
 
-**Main window:** every job one click away; captures appear as thumbnails.
-
-![Main window with the menu and the hotkeys](docs/images/main-window.png)
+*All pictures show the real app with made-up sample content.*
 
 ## Resource use
 
-An app that waits in the menu bar all day should cost almost nothing. Compared with the first complete Rust version (December 19, 2026):
+Release build on an Apple M1, macOS 27, measured on December 25, 2026:
 
-| Release build, Apple M1 | Before | Now | Change |
-|---|---|---|---|
-| Memory in the menu bar | 74 MB | **25 MB** | −66 % |
-| Memory with the main window open | 72 MB | **46 MB** | −36 % |
-| CPU while idle | 0.11 % | **0 %** | |
-| Wake-ups per second while idle | 1.6 | **0** | |
-| Threads while idle | 20 | **9** | −55 % |
-| Hotkey to capture overlay | 247 ms | **90 ms** | −64 % |
-| Open the window again | 145 ms | **57 ms** | −61 % |
-| Start to main window | 310 ms | **255 ms** | −18 % |
-| Start to menu bar icon | 266 ms | **223 ms** | −16 % |
-| Size of the program | 54.5 MB | **45.3 MB** | −17 % |
+| What | Measured |
+|---|---|
+| Memory in the menu bar | **25 MB** |
+| Memory with the main window open | **46 MB** |
+| CPU while idle | **0 %** |
+| Wake-ups per second while idle | **0** |
+| Threads while idle | 9 |
+| Hotkey to capture overlay | 90 ms |
+| Open the window again | 57 ms |
+| Start to main window | 255 ms |
+| Start to menu bar icon | 223 ms |
+| CPU time in the first 5 seconds | 0.19 s |
+| Size of the program | 45 MB |
 
-**How:** window, graphics and interface are built only when a window is needed and released 60 seconds after the last one closes; nothing
-polls while idle ([design](docs/adr/0024-ui-stack-on-demand.md)). For comparison, the older Electron version was noted at about 240 MB
-in the menu bar (an earlier figure, not measured again).
-
-**How it was measured:** the values before are medians of 3 to 20 runs on a quiet Mac with one display. The values now are from December 25
-with two displays while other work ran: idle values from one run, starts as medians of 5; the hotkey value is from the day before. Start to menu bar and program
-size still miss our own limits of 200 ms and 38 MB. Recording, exporting and editing need more, for example up to about 370 MB during a Full HD export.
+Starts are medians of 5, idle values are from one run of a minute, and other work ran on the Mac meanwhile; the hotkey value (median of 10) is from the day before.
+Editing, recording and exporting need more, for example up to about 370 MB during a Full HD export. Window and graphics are built only when needed and
+released 60 seconds after the last window closes.
 
 **Measure it yourself** (quit ShareX first):
 
 ```sh
-cargo xtask resource --report          # builds the release app, measures about 7 minutes, prints a table
-cargo xtask resource --report --full   # more runs and longer windows, about 45 minutes
+cargo xtask resource --report    # builds the release app, measures about 7 minutes, prints the table
 ```
-
-The report is written to `target/resource-report/report.md`.
 
 ## Requirements
 
@@ -106,7 +143,7 @@ The report is written to `target/resource-report/report.md`.
 | Building | Xcode command line tools | `xcode-select --install` |
 | Building | Rust through rustup; the right version (1.100) is installed by itself | [rustup.rs](https://rustup.rs) |
 | Building the `.app`, speech captions | CMake | `brew install cmake` |
-| Recording, Studio, video tools | FFmpeg | `brew install ffmpeg`, or let ShareX download it when it is needed |
+| Screen recording, Studio, video tools | FFmpeg | `brew install ffmpeg`, or let ShareX download it when it is needed |
 
 The build downloads its libraries, so it needs an internet connection the first time and several gigabytes of free disk space.
 
@@ -153,15 +190,15 @@ ask for the permissions again, because the signature changed.
 
 ## Status
 
-Development version, used and tested on one Apple silicon Mac.
+**0.1.0 is the first release of the Rust version**, used and tested on one Apple silicon Mac.
 
-- **macOS:** all features above are built. Not yet tried by hand: a Studio recording with a real camera, and the permission dialog of
-  the Studio. Intel Macs are untested. The upload services are tested with recorded answers, not with an account at each service.
-- **Known problem:** a few menu icons can be missing while a second ShareX window is open.
-- **Windows and Linux:** not usable yet, see the note at the top.
-- **Not there yet:** a signed download and automatic updates.
-
-Test results: [`E2E-REPORT.md`](apps/desktop/tests/e2e/E2E-REPORT.md). Studio in detail: [`REPORT.md`](docs/plan/v8/REPORT.md).
+- **Tested:** more than 5,800 automatic tests pass, and more than 1,100 more drive the real app
+  ([results](apps/desktop/tests/e2e/E2E-REPORT.md), with the few that fail).
+- **Not tested yet:** Intel Macs, a Studio recording with a real camera, and each upload service with a real account (they are tested with recorded answers).
+- **Known problems:** a menu icon can be missing while a second ShareX window is open; the Destinations menu shows internal names
+  instead of titles; the image history shows placeholders instead of thumbnails.
+- **Languages:** 28 translations; the Studio is in English only.
+- **Not there yet:** Windows and Linux, a download signed for other Macs, automatic updates.
 
 ## Contributing
 
