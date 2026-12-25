@@ -29,6 +29,15 @@ const ACK_TIMEOUT: Duration = Duration::from_secs(5);
 /// A healthy primary never reaches it: the accept sleeps in the kernel until a peer connects.
 const ACCEPT_ERROR_BACKOFF: Duration = Duration::from_millis(250);
 
+/// How long a connection may wait for a primary that is busy. On Windows the name of a primary that has just ended can outlive it for
+/// a moment, and nobody accepts there any more.
+#[cfg(windows)]
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(1);
+/// How often a name without an owner is tried again: Windows frees it with its last handle.
+const TAKE_OVER_TRIES: u32 = 5;
+/// The pause between two of these tries.
+const TAKE_OVER_PAUSE: Duration = Duration::from_millis(50);
+
 type SharedSink = Arc<Mutex<Option<Arc<dyn Fn(Vec<String>) + Send + Sync>>>>;
 
 /// What the primary keeps while it runs.
@@ -174,6 +183,30 @@ impl NativeSingleInstance {
         }
     }
 
+    /// Connects to the primary. A Unix socket without a listener refuses at once.
+    #[cfg(not(windows))]
+    pub(super) fn connect(&self) -> io::Result<Stream> {
+        Stream::connect(self.name()?)
+    }
+
+    /// Connects to the primary. The plain connect of the library waits for a pipe without any limit.
+    #[cfg(windows)]
+    pub(super) fn connect(&self) -> io::Result<Stream> {
+        use interprocess::ConnectWaitMode;
+        use interprocess::os::windows::named_pipe::{DuplexPipeStream, pipe_mode::Bytes};
+        // The same name as in `name`, as a full path
+        let path = format!(r"\\.\pipe\sx-{}", self.id);
+        DuplexPipeStream::<Bytes>::connect_by_path_with_wait_mode(
+            path.as_str(),
+            ConnectWaitMode::Timeout(CONNECT_TIMEOUT),
+        )
+        .map(|pipe| {
+            Stream::from(interprocess::os::windows::named_pipe::local_socket::Stream::from(
+                pipe,
+            ))
+        })
+    }
+
     /// Makes the socket folder private to this user (Unix) before the socket appears in it.
     fn prepare_dir(&self) -> PlatformResult<()> {
         // Only a Unix socket lives in a folder
@@ -193,7 +226,7 @@ impl NativeSingleInstance {
     /// True when a primary answers on the socket.
     fn primary_answers(&self) -> bool {
         // A connection means a live primary
-        match self.name().and_then(Stream::connect) {
+        match self.connect() {
             // The probe connection sends nothing; the primary's handler sees an empty line and ignores it
             Ok(stream) => {
                 drop(stream);
@@ -220,13 +253,28 @@ impl NativeSingleInstance {
                 if self.primary_answers() {
                     return Ok(None);
                 }
-                // Nobody answers: the file is a leftover of a killed primary, remove and retry once
+                // Nobody answers: on Unix the file is a leftover of a killed primary; on Windows the pipe is about to go
                 let _ = std::fs::remove_file(&self.socket);
-                // The second attempt decides
-                match create() {
+                // The last answer counts
+                let mut last = create();
+                // Once is enough on Unix
+                for _ in 0..if cfg!(windows) { TAKE_OVER_TRIES } else { 0 } {
+                    // Free, or another failure
+                    if !last.as_ref().is_err_and(is_taken) {
+                        break;
+                    }
+                    // Another starting instance was faster
+                    if self.primary_answers() {
+                        return Ok(None);
+                    }
+                    std::thread::sleep(TAKE_OVER_PAUSE);
+                    last = create();
+                }
+                // The name is ours, or somebody else has it
+                match last {
                     Ok(listener) => Ok(Some(listener)),
                     // Lost a race against another starting instance
-                    Err(e) if is_taken(&e) => Ok(None),
+                    Err(e) if e.kind() == io::ErrorKind::AddrInUse => Ok(None),
                     Err(e) => Err(io_error(&e, "single instance socket")),
                 }
             }
@@ -345,8 +393,7 @@ impl SingleInstance for NativeSingleInstance {
             return Err(PlatformError::Invalid("this instance is the primary".to_owned()));
         }
         let stream = self
-            .name()
-            .and_then(Stream::connect)
+            .connect()
             .map_err(|_| PlatformError::NotFound("primary instance".to_owned()))?;
         let mut line = serde_json::to_string(&args).map_err(|e| PlatformError::Invalid(e.to_string()))?;
         line.push('\n');
@@ -399,15 +446,10 @@ impl SingleInstance for NativeSingleInstance {
         };
         primary.stop.store(true, Ordering::SeqCst);
         // The accept is blocked in the kernel: one connection of our own wakes it, and the loop sees the flag and ends
-        let woke = match self.name().and_then(Stream::connect) {
-            Ok(stream) => {
-                drop(stream);
-                true
-            }
-            Err(_) => false,
-        };
+        // The connection stays open until the loop has seen it: Windows does not hand out one that is already closed
+        let wake = self.connect();
         // Joining makes the socket file gone when this returns; a thread that could not be woken is left to end with the process
-        if let Some(thread) = primary.thread.take().filter(|_| woke) {
+        if let Some(thread) = primary.thread.take().filter(|_| wake.is_ok()) {
             let _ = thread.join();
         }
         *lock(&self.sink) = None;

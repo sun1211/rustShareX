@@ -712,6 +712,31 @@ fn single_instance_serves_a_peer_that_writes_after_connecting() {
     primary.release().unwrap();
 }
 
+/// A connection that outlives the primary for a moment does not stop the next start (quit and open again): on Windows it keeps the
+/// name of the pipe alive.
+#[test]
+fn single_instance_starts_again_while_an_old_connection_ends() {
+    let dir = Scratch::new();
+    let first = NativeSingleInstance::new(dir.path(), "again");
+    let second = NativeSingleInstance::new(dir.path(), "again");
+    assert_eq!(first.acquire().unwrap(), InstanceRole::Primary);
+    let old = second.connect().unwrap();
+    first.release().unwrap();
+    // The old peer goes while the new instance is already starting
+    let peer = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        drop(old);
+    });
+    let (send, answer) = std::sync::mpsc::channel();
+    // On its own thread, so an endless wait is a failure and not a test that never ends
+    std::thread::spawn(move || send.send(second.acquire()));
+    let role = answer
+        .recv_timeout(std::time::Duration::from_secs(30))
+        .expect("an answer in time");
+    assert_eq!(role.unwrap(), InstanceRole::Primary);
+    peer.join().unwrap();
+}
+
 /// Arguments forwarded before the receiver is set are delivered once it is.
 #[test]
 fn single_instance_queues_until_the_receiver_exists() {
