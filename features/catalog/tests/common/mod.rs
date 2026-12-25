@@ -35,6 +35,7 @@ pub fn config(p: &Platform) -> CatalogConfig {
         arch: Arch::Arm64,
         version: "17.0.0".to_owned(),
         path_env: String::new(),
+        app_folder: None,
         search_path: vec![PathBuf::from("/usr/bin")],
         recovery_folder: PathBuf::from(format!("{PERSONAL}/Recovery")),
         languages: vec!["en".to_owned()],

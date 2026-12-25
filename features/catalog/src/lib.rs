@@ -91,6 +91,8 @@ pub struct CatalogConfig {
     pub version: String,
     /// The `PATH` value used to find FFmpeg.
     pub path_env: String,
+    /// The folder the app was started from; programs that come with it lie there.
+    pub app_folder: Option<PathBuf>,
     /// Folders searched for external programs (actions).
     pub search_path: Vec<PathBuf>,
     /// The recovery folder inside the personal folder.
@@ -242,12 +244,15 @@ pub fn all_with(
                     .unwrap_or_else(|| studio_hub(platform, cfg.os, cfg.arch, &cfg.path_env)),
             )
             .with_personal_folder(&personal)
-            .with_speech(SpeechTools::new(
-                Arc::clone(&platform.http),
-                (cfg.os, studio::arch_name(cfg.arch)),
-                personal.join("Tools").join("Whisper"),
-                &cfg.path_env,
-            ))
+            .with_speech(
+                SpeechTools::new(
+                    Arc::clone(&platform.http),
+                    (cfg.os, studio::arch_name(cfg.arch)),
+                    personal.join("Tools").join("Whisper"),
+                    &cfg.path_env,
+                )
+                .with_bundled(cfg.app_folder.as_deref()),
+            )
             // Where the recorder writes to, as the recovery reads it
             .with_recordings(platform.paths.documents().join("ShareX").join("Screenshots"))
             .with_desktop(Desktop {

@@ -249,6 +249,9 @@ pub fn compose_in(
         arch,
         version: VERSION.to_owned(),
         path_env: env("PATH").unwrap_or_default(),
+        app_folder: std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(Path::to_path_buf)),
         search_path: Vec::new(),
         recovery_folder: personal.join("Recovery"),
         languages: vec!["en".to_owned()],

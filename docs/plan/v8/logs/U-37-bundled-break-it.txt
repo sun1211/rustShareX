@@ -1,0 +1,4 @@
+--- features/domain/studio/src/speech.rs: 'app_folder.map(|folder| folder.join(self.name))' -> 'app_folder.filter(|_| false).map(|folder| folder.join(self.name))'
+thread 'the_program_of_the_app_goes_first' (39707916) panicked at features/domain/studio/tests/speech.rs:198:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p sx-feature-studio --test speech`

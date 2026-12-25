@@ -407,7 +407,7 @@ Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo bui
   opened again while a recording runs.
 - **I-01 sync is complete.** Two runs, 24 clicks, with a pause and with a countdown: worst 14.6 and 12.4 ms of 33.3 (`logs/I-01-run/`).
 
-- **U-37 captions from speech (macOS: PARTIAL, see Q-WHISPER-MAC).** Run (`logs/U-37-run`): a 10 s recording with a spoken microphone track.
+- **U-37 captions from speech.** Run (`logs/U-37-run`): a 10 s recording with a spoken microphone track.
   The app asked, downloaded the real 148 MB model from huggingface.co (its SHA-256 is the published one), and Cancel at 11 % left no file. Then two
   captions with times for all 15 words; download and captions together took 8.3 and 17.1 s in two runs, making them again 0.7 s. Highest memory of the
   app 153 MB (the file comes in pieces of 8 MB). With the engine in a test, no word end is further than 262 ms from the spoken one (limit 300).
@@ -424,6 +424,12 @@ Build once: `cd ~/sharex-v8 && CARGO_TARGET_DIR=$HOME/sharex-v8-target cargo bui
   export went from 62.3 to 19.9 s (`logs/I-02-run/run.txt`). Two causes: the recording's picture was converted 13 times for a blurred frame, and one
   thread drew everything. Price: the app holds 373 MB instead of 68 MB while it exports; for larger pictures fewer threads draw, by calculation at most
   800 MB (4K not measured). While breaking the code I found that no test noticed a recording that cannot be read to its end; it has one now.
+- **U-37 the program comes with the macOS app (owner, 2026-12-25).** `cargo xtask whisper` builds whisper.cpp 1.9.6 from its pinned commit and puts
+  `whisper-cli` beside the app, where the app looks first: 7.8 MB, compressed 2.0 MB, needs nothing but macOS, from version 12 on. Run with no
+  `whisper-cli` installed: that program made 2 captions with 15 timed words (`logs/U-37-run/run.txt`). Red first (`logs/U-37-bundled-red.txt`),
+  break-it red. The first start of a new program takes macOS some seconds longer; the live test then once ran into the 10 s limit of its own helper (2
+  of 9 runs). The app has no such limit. **Open:** the repository has no step that makes an `.app` (card R9-11, not started); that step has to copy
+  and sign `whisper-cli` as well. Apple Silicon only was built; Intel NOT VERIFIED.
 
 ## Owner sign-off (C-03)
 

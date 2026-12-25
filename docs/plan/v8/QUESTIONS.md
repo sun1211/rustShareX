@@ -52,3 +52,10 @@ The answer to D7 was: download the whisper.cpp program and a model. For Windows 
 downloads them. For macOS it publishes only a library, no program. So on macOS the app uses an installed `whisper-cli` (`brew install whisper-cpp`) and
 says so when it is missing. Choices: a) build the program from the pinned source and put it into the app bundle, as Recordly does (about 8 MB, MIT
 licence; every release build then needs `cmake`) · b) leave it as it is. Recommended: a, because a user without Homebrew gets no captions.
+
+**Answer of the owner (2026-12-25): a, built.** `cargo xtask whisper`.
+
+## Q-WAYLAND (2026-12-25, U-47)
+
+ The yes to D11 was recorded as macOS first. The Wayland portal needs new dependencies (`ashpd`, `pipewire`) and a Linux machine
+with a Wayland desktop; there is none here, so nothing I write could be run. a) wait for such a machine (recommended); b) build it untested.

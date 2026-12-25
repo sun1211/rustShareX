@@ -185,6 +185,8 @@ pub struct SpeechTools {
     pub folder: PathBuf,
     /// Where an installed engine can be.
     pub places: Vec<PathBuf>,
+    /// The file name of the engine on this system.
+    name: &'static str,
 }
 
 impl SpeechTools {
@@ -224,7 +226,16 @@ impl SpeechTools {
             ],
             folder,
             places,
+            name,
         }
+    }
+
+    /// Looks first for the program the app brings along in the folder it was started from (`cargo xtask whisper`).
+    #[must_use]
+    pub fn with_bundled(mut self, app_folder: Option<&Path>) -> Self {
+        self.places
+            .splice(..0, app_folder.map(|folder| folder.join(self.name)));
+        self
     }
 
     /// The file of a model.

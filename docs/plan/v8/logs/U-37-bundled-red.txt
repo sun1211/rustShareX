@@ -1,0 +1,8 @@
+U-37 the program of the app, before the code:
+error[E0599]: no method named `with_bundled` found for struct `SpeechTools` in the current scope
+   --> features/domain/studio/tests/speech.rs:193:51
+    |
+193 |     let tools = tools(&server, &folder, b"model").with_bundled(Some(&app));
+    |                                                   ^^^^^^^^^^^^ method not found in `SpeechTools`
+--
+error: could not compile `sx-feature-studio` (test "speech") due to 1 previous error

@@ -27,6 +27,7 @@ mod structure;
 mod studio_sync;
 mod trace;
 mod ui_rule;
+mod whisper;
 
 use std::process::{Command, ExitCode};
 
@@ -104,6 +105,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
         "resource" => resource::run(rest),
         "settings-readers" => settings_readers::run(rest),
         "resource-rules" => resource_rules::run(rest),
+        "whisper" => whisper::run(rest),
         // Every other known name is a stub until its card lands (plan README §8).
         other => match STUBS.iter().find(|(name, _)| *name == other) {
             Some((name, card)) => {
@@ -140,6 +142,7 @@ fn command_list() -> String {
         "settings-readers",
         "resource-rules",
         "studio-sync",
+        "whisper",
     ]);
     names.sort_unstable();
     format!("commands: {}", names.join(", "))

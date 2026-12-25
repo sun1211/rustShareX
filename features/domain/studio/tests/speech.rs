@@ -182,6 +182,24 @@ fn the_program_is_unpacked_and_found() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// U-37: the program the app brings along is used before one that somebody installed, and without it that one still is.
+/// Covers: [F-RL-LK-13]
+#[test]
+fn the_program_of_the_app_goes_first() {
+    let folder = folder("bundled");
+    let app = folder.join("app");
+    std::fs::create_dir_all(&app).unwrap();
+    let server = Arc::new(Server::default());
+    let tools = tools(&server, &folder, b"model").with_bundled(Some(&app));
+    // Nothing came with the app: the installed one
+    let installed = folder.join("whisper-cli");
+    assert_eq!(tools.find_program(&NativeFileSystem), Some(installed));
+    let own = app.join("whisper-cli");
+    std::fs::write(&own, "").unwrap();
+    assert_eq!(tools.find_program(&NativeFileSystem), Some(own));
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// The builds that are published; macOS has none. Covers: [F-RL-LK-13]
 #[test]
 fn every_published_build_has_a_checksum() {

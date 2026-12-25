@@ -55,7 +55,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | U-34 | inspectors, Add/Help menus, crop editor | RL-AP-07, RL-LK-01..04/10/12 | K-08, U-21..U-30, U-32 | studio ui | DONE | 1 | — | — | logs/U-34-* | — |
 | U-35 | selection, delete, copy/paste, Tab | RL-TL-12/13 | U-32, U-34 | studio | DONE | 1 | — | — | logs/U-35-* | — |
 | U-36 | configurable shortcuts | RL-AP-06 | U-33, U-35 | hotkeys-model, studio | DONE | 1 | — | — | logs/U-36-* | — |
-| U-37 | caption generation | RL-LK-13 | D7, U-18, K-05 | per D7 | PARTIAL | 1 | - | macOS has no program to download (Q-WHISPER-MAC) | logs/U-37-* | owner answer |
+| U-37 | caption generation | RL-LK-13 | D7, U-18, K-05 | per D7 | DONE | 1 | - | the program comes with the macOS app | logs/U-37-* | R9-11 copies and signs whisper-cli |
 | U-38 | caption styles + sidecars | RL-LK-13, RL-EX-05, RL-TL-08 | U-18, K-07, K-09 | studio-scene, studio-model, studio | DONE | 1 | — | — | logs/U-38-* | — |
 | U-39 | project lifecycle | RL-AP-01/02/08 | K-03, K-08, U-19 | studio, apps/desktop | DONE | 1 | — | — | logs/U-39-* | — |
 | U-40 | recent projects + thumbnails | RL-AP-03 | U-39 | recent / studio | DONE | 1 | — | — | logs/U-40-* | — |
@@ -65,7 +65,7 @@ Never delete or renumber rows. Every state change has a reason and evidence.
 | U-44 | clips library | RL-AP-05 | U-20, U-43 | studio | DONE | 1 | — | — | logs/U-44-* | — |
 | U-45 | import .recordly | RL-AP-10 | D12, K-03 | studio-model | DONE | 1 | — | import + save + export in the running app; the .recordly file is unchanged; both break-its red | logs/U-45-red.txt, U-45-breakit.txt, U-45-run | — |
 | U-46 | native capture backends | RL-REC-16 | D11, K-04 | platform, recording | DONE | 1 | — | macOS only; Windows (WGC) not built, no machine | logs/U-46-{red,break-it}.txt, logs/U-46-run/ | U-06 |
-| U-47 | Wayland portal capture | RL-REC-17 | D11, K-04 | platform | BLOCKED-BY D11 | 0 | — | owner decision | — | ask D11 |
+| U-47 | Wayland portal capture | RL-REC-17 | D11, K-04 | platform | BLOCKED | 0 | - | needs new dependencies (ashpd, pipewire) and a Linux machine with Wayland to test on; the yes to D11 was for macOS first | - | owner: Q-WAYLAND |
 | I-01 | telemetry ↔ video sync (real) | RL-REC-02/03/04 | U-01, U-05, U-07, K-04 | xtask, E2E-REPORT | DONE | 2 | — | two runs, 24 clicks, worst 14.6 ms of 33.3 | logs/I-01-run/, logs/U-46-red.txt | — |
 | I-02 | record → edit → export → tasks | RL-REC-01, RL-TL-04, RL-EX-01/06 | I-01, U-14, U-33, U-34, U-41 | e2e studio_export | DONE | 1 | — | — | logs/I-02-* | — |
 | I-03 | preview equals export | RL-EX-01 | K-09, U-16, U-21..U-28, U-38 | studio tests | DONE | 1 | — | — | logs/I-03-* | — |

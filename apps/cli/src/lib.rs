@@ -15,7 +15,7 @@ use commands::{
     action, effects, hash, history, image, index, metadata, name, ocr, qr, share, shorten, sxcu, upload,
 };
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use sx_catalog::{CatalogConfig, all};
 use sx_contracts::os::Os;
@@ -153,6 +153,9 @@ fn dispatcher(env: Env, platform: &Platform) -> Result<Dispatcher, String> {
         },
         version: VERSION.to_owned(),
         path_env: env("PATH").unwrap_or_default(),
+        app_folder: std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(Path::to_path_buf)),
         search_path: Vec::new(),
         recovery_folder: personal.join("Recovery"),
         languages: vec!["en".to_owned()],
