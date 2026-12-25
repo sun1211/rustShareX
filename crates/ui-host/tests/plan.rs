@@ -7,7 +7,7 @@
 //! Covers: [CC-1] [RQ-08] the frame loop sleeps when nothing is due.
 
 use std::time::{Duration, Instant};
-use sx_ui_host::plan::{Plan, Wake};
+use sx_ui_host::plan::{Plan, Wake, repeat_position_when_shown};
 
 /// A viewport id of the tests (the host uses egui's `ViewportId`; the plan is generic over the key).
 type Win = u32;
@@ -67,4 +67,40 @@ fn a_window_keeps_its_earliest_request() {
     // A window that is gone leaves the table
     plan.forget(1);
     assert_eq!(plan.wake(now), Wake::Wait);
+}
+
+/// Covers: [FS-16] a window that is placed and then shown gets its place again after it is shown (X11 forgets the first), once; a
+/// window that is on the screen is left alone.
+#[test]
+fn a_position_set_while_hidden_follows_the_show_command() {
+    use egui::ViewportCommand::{OuterPosition, Visible};
+    let (a, b) = (egui::pos2(870.0, 722.0), egui::pos2(5.0, 6.0));
+    let mut held = None;
+    // The same batch, as a notification does; the last of two places counts
+    let sent = vec![OuterPosition(b), OuterPosition(a), Visible(true)];
+    assert_eq!(
+        repeat_position_when_shown(&mut held, true, sent),
+        [
+            OuterPosition(b),
+            OuterPosition(a),
+            Visible(true),
+            OuterPosition(a)
+        ]
+    );
+    // Hidden and shown again without a new place: it stays where it is
+    let sent = vec![Visible(false), Visible(true)];
+    assert_eq!(repeat_position_when_shown(&mut held, false, sent.clone()), sent);
+    // Placed in one batch, shown in a later one
+    assert_eq!(
+        repeat_position_when_shown(&mut held, true, vec![OuterPosition(b)]),
+        [OuterPosition(b)]
+    );
+    assert_eq!(
+        repeat_position_when_shown(&mut held, true, vec![Visible(true)]),
+        [Visible(true), OuterPosition(b)]
+    );
+    // A visible window moves as asked
+    let sent = vec![OuterPosition(a)];
+    assert_eq!(repeat_position_when_shown(&mut held, false, sent.clone()), sent);
+    assert_eq!(held, None);
 }

@@ -85,3 +85,31 @@ impl<K: Copy + Eq + Hash> Plan<K> {
         }
     }
 }
+
+/// ShareX: X11 window managers choose the place of a window when it appears and forget where a hidden window was moved to. The
+/// last position sent while the window was hidden (`held`) is therefore sent once more right behind the command that shows it.
+pub fn repeat_position_when_shown(
+    held: &mut Option<egui::Pos2>,
+    mut hidden: bool,
+    commands: Vec<egui::ViewportCommand>,
+) -> Vec<egui::ViewportCommand> {
+    let mut out = Vec::with_capacity(commands.len() + 1);
+    // In the order they were sent
+    for command in commands {
+        let shows = matches!(command, egui::ViewportCommand::Visible(true));
+        // Only a move of a hidden window is lost
+        if let (true, egui::ViewportCommand::OuterPosition(at)) = (hidden, &command) {
+            *held = Some(*at);
+        }
+        // Later moves in the same batch meet the new state
+        if let egui::ViewportCommand::Visible(visible) = command {
+            hidden = !visible;
+        }
+        out.push(command);
+        // Taken, so showing the window again later leaves it where the user moved it
+        if shows && let Some(at) = held.take() {
+            out.push(egui::ViewportCommand::OuterPosition(at));
+        }
+    }
+    out
+}

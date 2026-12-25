@@ -136,6 +136,10 @@ pub struct Viewport {
     class: ViewportClass,
     builder: ViewportBuilder,
     deferred_commands: Vec<egui::viewport::ViewportCommand>,
+
+    /// ShareX: a position set while the window was hidden (`plan::repeat_position_when_shown`).
+    #[cfg(target_os = "linux")]
+    held_position: Option<egui::Pos2>,
     info: ViewportInfo,
     actions_requested: Vec<ActionRequested>,
 
@@ -395,6 +399,8 @@ impl<'app> WgpuWinitApp<'app> {
                     class: ViewportClass::Root,
                     builder,
                     deferred_commands: vec![],
+                    #[cfg(target_os = "linux")]
+                    held_position: None,
                     info: viewport_info,
                     actions_requested: Default::default(),
                     viewport_ui_cb: None,
@@ -558,6 +564,8 @@ impl<'app> WgpuWinitApp<'app> {
                     class: ViewportClass::Root,
                     builder,
                     deferred_commands: vec![],
+                    #[cfg(target_os = "linux")]
+                    held_position: None,
                     info: ViewportInfo::default(),
                     actions_requested: Default::default(),
                     viewport_ui_cb: None,
@@ -1501,10 +1509,18 @@ impl Viewport {
         self.deferred_commands.append(&mut commands);
 
         if let Some(window) = self.window.as_ref() {
+            let commands = core::mem::take(&mut self.deferred_commands);
+            // ShareX: X11 forgets the place of a hidden window (Wayland has no positions at all)
+            #[cfg(target_os = "linux")]
+            let commands = crate::plan::repeat_position_when_shown(
+                &mut self.held_position,
+                window.is_visible() == Some(false),
+                commands,
+            );
             egui_winit::process_viewport_commands(
                 egui_ctx,
                 &mut self.info,
-                core::mem::take(&mut self.deferred_commands),
+                commands,
                 window,
                 &mut self.actions_requested,
             );
@@ -1812,6 +1828,8 @@ fn initialize_or_update_viewport<'a>(
                 class,
                 builder,
                 deferred_commands: vec![],
+                #[cfg(target_os = "linux")]
+                held_position: None,
                 info: Default::default(),
                 actions_requested: Vec::new(),
                 viewport_ui_cb,
