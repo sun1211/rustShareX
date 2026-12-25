@@ -296,7 +296,7 @@ on Wayland yet; it needs an X11 session.
 
 **0.1.0 is the first release of the Rust version**, used every day on one Apple silicon Mac; Windows and Linux are new.
 
-- **Tested:** more than 5,800 automatic tests pass, and on macOS more than 1,100 more drive the real app
+- **Tested:** more than 5,800 automatic tests pass, and more than 1,000 more drive the real app on macOS and on Linux
   ([results](apps/desktop/tests/e2e/E2E-REPORT.md), with the few that fail).
 - **Not tested yet:** Intel Macs, a Studio recording with a real camera, and each upload service with a real account (they are tested with recorded answers).
 - **Known problems:** a menu icon can be missing while a second ShareX window is open; the Destinations menu shows internal names
