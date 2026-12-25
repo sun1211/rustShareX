@@ -13,9 +13,7 @@ use sx_geometry::{Physical, Point};
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
 use x11rb::protocol::xinput::{ConnectionExt as _, Device, EventMask as DeviceMask, XIEventMask};
-use x11rb::protocol::xproto::{
-    ClientMessageEvent, ConnectionExt as _, CreateWindowAux, EventMask, Window, WindowClass,
-};
+use x11rb::protocol::xproto::{ConnectionExt as _, Window};
 
 /// Where events go. The thread calls the sink while holding this lock, so nothing is delivered to a replaced or stopped sink
 /// once `start` or `stop` has returned.
@@ -103,28 +101,7 @@ fn spawn() -> PlatformResult<Running> {
         .map_err(lost)?
         .check()
         .map_err(refused)?;
-    let mailbox = x
-        .conn
-        .generate_id()
-        .map_err(|e| PlatformError::Io(format!("X11 id: {e}")))?;
-    // Never shown: it only has an address
-    x.conn
-        .create_window(
-            0,
-            mailbox,
-            x.root,
-            0,
-            0,
-            1,
-            1,
-            0,
-            WindowClass::INPUT_ONLY,
-            0,
-            &CreateWindowAux::new(),
-        )
-        .map_err(lost)?
-        .check()
-        .map_err(refused)?;
+    let mailbox = x.mailbox()?;
     let thread = std::thread::Builder::new()
         .name("sx-mouse-hook".to_owned())
         .spawn(move || listen(&x, mailbox))
@@ -153,13 +130,7 @@ impl InputHooks for LinuxPlatform {
         };
         // A thread that already ended needs no message
         if !hook.thread.is_finished() {
-            let x = X11::shared()?;
-            let message = ClientMessageEvent::new(32, hook.mailbox, x.atoms.UTF8_STRING, [0u32; 5]);
-            // Without a mask the event goes to the client that created the window: the thread
-            x.conn
-                .send_event(false, hook.mailbox, EventMask::NO_EVENT, message)
-                .map_err(lost)?;
-            x.sync()?;
+            X11::shared()?.wake(hook.mailbox)?;
         }
         // A thread that panicked has nothing more to tear down
         let _ = hook.thread.join();

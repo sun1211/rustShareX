@@ -659,3 +659,67 @@ fn a_key_of_the_desktop_is_a_conflict() {
     assert_eq!(hotkeys.status("capture"), HotkeyStatus::Registered);
     hotkeys.unregister("capture").unwrap();
 }
+
+/// How often the other threads of this process went to sleep so far (each time is one wake-up before it).
+fn sleeps_of_other_threads() -> u64 {
+    let own = std::fs::canonicalize("/proc/thread-self").unwrap();
+    std::fs::read_dir("/proc/self/task")
+        .unwrap()
+        .flatten()
+        // This thread sleeps on purpose
+        .filter(|task| own.file_name() != Some(task.file_name().as_os_str()))
+        // A thread that ended meanwhile has no file any more
+        .filter_map(|task| std::fs::read_to_string(task.path().join("status")).ok())
+        .map(|status| {
+            let line = status
+                .lines()
+                .find_map(|l| l.strip_prefix("voluntary_ctxt_switches:"));
+            line.unwrap().trim().parse::<u64>().unwrap()
+        })
+        .sum()
+}
+
+/// Covers: [F-HOTKEYS-CONTRACT] a registered hotkey costs nothing while nobody presses it (T2b: at most 1 wake-up per second for the
+/// whole app), and a press still arrives, once however long the key is held.
+#[test]
+fn a_waiting_hotkey_does_not_wake_the_process() {
+    use crate::input::GlobalHotkeys as _;
+    const CHILD: &str = "SX_HOTKEY_IDLE_CHILD";
+    // 1. The threads of the other tests would count too, so the measurement runs in a process of its own
+    if std::env::var_os(CHILD).is_none() {
+        let _serial = crate::native::desktop::HOTKEY_TESTS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "native::linux::tests::a_waiting_hotkey_does_not_wake_the_process",
+            ])
+            .args(["--nocapture", "--test-threads=1"])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&child.stdout) + String::from_utf8_lossy(&child.stderr);
+        assert!(child.status.success(), "{text}");
+        // The child did the rest of this test
+        return;
+    }
+    let hotkeys = crate::native::desktop::hotkeys::NativeHotkeys::new().unwrap();
+    let (tx, presses) = std::sync::mpsc::channel();
+    hotkeys
+        .set_sink(Box::new(move |id| tx.send(id.to_owned()).unwrap()))
+        .unwrap();
+    hotkeys.register("capture", "Ctrl+Alt+Shift+F16").unwrap();
+    // 2. Two quiet seconds after the registration has settled
+    std::thread::sleep(Duration::from_millis(300));
+    let before = sleeps_of_other_threads();
+    std::thread::sleep(Duration::from_secs(2));
+    let wakes = sleeps_of_other_threads() - before;
+    assert!(wakes <= 2, "{wakes} wake-ups in two seconds without a key");
+    // 3. Two presses are two events, not more
+    for _ in 0..2 {
+        LinuxPlatform.key("Ctrl+Alt+Shift+F16").unwrap();
+        assert_eq!(presses.recv_timeout(Duration::from_secs(3)).unwrap(), "capture");
+    }
+    assert!(presses.recv_timeout(Duration::from_millis(300)).is_err());
+}

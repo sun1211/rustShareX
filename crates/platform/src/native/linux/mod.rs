@@ -14,6 +14,8 @@ mod displays;
 #[cfg(all(test, feature = "native-tests"))]
 mod engine_tests;
 mod hooks;
+#[cfg(feature = "native-desktop")]
+mod hotkeys;
 mod input;
 mod media;
 mod ml;
@@ -32,6 +34,8 @@ mod x11;
 
 #[cfg(feature = "native-desktop")]
 pub use desktop_keys::is_held as is_desktop_key;
+#[cfg(feature = "native-desktop")]
+pub use hotkeys::HotKeyThread;
 pub use wayland::is_session as is_wayland;
 
 /// The real Linux implementation of every trait of R5-02 and R5-03.

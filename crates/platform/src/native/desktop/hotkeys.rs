@@ -1,5 +1,5 @@
 //! `GlobalHotkeys` on the `global-hotkey` crate (Carbon `RegisterEventHotKey` on macOS, `RegisterHotKey` on Windows,
-//! X11 grabs on Linux). Original: `HotkeyManager` (RegisterHotKey) with its "already in use" report.
+//! own X11 grabs on Linux). Original: `HotkeyManager` (RegisterHotKey) with its "already in use" report.
 //!
 //! The OS refusing a combination because another application owns it is `Conflict` (and `AlreadyExists`); the same
 //! combination under a second own id is refused here before the OS is asked. Presses arrive on the crate's global
@@ -7,13 +7,16 @@
 
 use crate::error::{PlatformError, PlatformResult};
 use crate::input::{GlobalHotkeys, HotkeySink, HotkeyStatus};
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 use global_hotkey::GlobalHotKeyManager;
 use global_hotkey::hotkey::HotKey;
 use global_hotkey::{GlobalHotKeyEvent, HotKeyState};
 // On Windows the manager works only on the thread that created it
 #[cfg(target_os = "windows")]
 use crate::native::windows::HotKeyThread as GlobalHotKeyManager;
+// On Linux the manager of the crate wakes the processor 20 times a second
+#[cfg(target_os = "linux")]
+use crate::native::linux::HotKeyThread as GlobalHotKeyManager;
 use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -47,11 +50,9 @@ fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
 impl NativeHotkeys {
     /// Creates the manager and installs the process-wide press handler.
     pub fn new() -> PlatformResult<Self> {
-        let manager =
-            GlobalHotKeyManager::new().map_err(|e| PlatformError::Io(format!("hotkey manager: {e}")))?;
         let shared = Arc::new(Mutex::new(Shared::default()));
         let handler_state = shared.clone();
-        GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
+        let handler = move |event: GlobalHotKeyEvent| {
             // Releases are not presses
             if event.state() != HotKeyState::Pressed {
                 return;
@@ -70,7 +71,17 @@ impl NativeHotkeys {
             if let (Some(id), Some(sink)) = (target, sink) {
                 sink(&id);
             }
-        }));
+        };
+        // The own manager of Linux calls the handler itself
+        #[cfg(target_os = "linux")]
+        let manager = GlobalHotKeyManager::new(handler)?;
+        #[cfg(not(target_os = "linux"))]
+        let manager = {
+            let manager =
+                GlobalHotKeyManager::new().map_err(|e| PlatformError::Io(format!("hotkey manager: {e}")))?;
+            GlobalHotKeyEvent::set_event_handler(Some(handler));
+            manager
+        };
         Ok(Self { manager, shared })
     }
 }

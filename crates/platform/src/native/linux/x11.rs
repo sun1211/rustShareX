@@ -7,7 +7,9 @@ use crate::error::{PlatformError, PlatformResult};
 use std::sync::{Arc, Mutex, PoisonError};
 use x11rb::connection::Connection;
 use x11rb::errors::{ConnectionError, ReplyError};
-use x11rb::protocol::xproto::{Atom, AtomEnum, ConnectionExt, Window};
+use x11rb::protocol::xproto::{
+    Atom, AtomEnum, ClientMessageEvent, ConnectionExt, CreateWindowAux, EventMask, Window, WindowClass,
+};
 use x11rb::rust_connection::RustConnection;
 
 x11rb::atom_manager! {
@@ -123,6 +125,43 @@ impl X11 {
             .reply()
             .map_err(refused)?;
         Ok(())
+    }
+
+    /// An invisible window of this connection. A thread that blocks on the connection ends when [`X11::wake`] writes to it.
+    pub fn mailbox(&self) -> PlatformResult<Window> {
+        let mailbox = self
+            .conn
+            .generate_id()
+            .map_err(|e| PlatformError::Io(format!("X11 id: {e}")))?;
+        // Never shown: it only has an address
+        self.conn
+            .create_window(
+                0,
+                mailbox,
+                self.root,
+                0,
+                0,
+                1,
+                1,
+                0,
+                WindowClass::INPUT_ONLY,
+                0,
+                &CreateWindowAux::new(),
+            )
+            .map_err(lost)?
+            .check()
+            .map_err(refused)?;
+        Ok(mailbox)
+    }
+
+    /// Sends the thread that owns `mailbox` a message, on whichever connection.
+    pub fn wake(&self, mailbox: Window) -> PlatformResult<()> {
+        let message = ClientMessageEvent::new(32, mailbox, self.atoms.UTF8_STRING, [0u32; 5]);
+        // Without a mask the event goes to the client that created the window: the thread
+        self.conn
+            .send_event(false, mailbox, EventMask::NO_EVENT, message)
+            .map_err(lost)?;
+        self.sync()
     }
 }
 

@@ -131,7 +131,7 @@ ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "l
 # The OCR pre-scale decodes and encodes pictures.
 png.workspace = true
 # The X11 backends (`native/linux`, ADR 0008): monitors, screen pixels, cursor, windows, input. Pure Rust, no libX11.
-x11rb = { version = "0.13", default-features = false, features = ["randr", "xfixes", "xtest", "xinput", "resource_manager"] }
+x11rb = { version = "0.13", default-features = false, features = ["randr", "xfixes", "xtest", "xinput", "xkb", "resource_manager"] }
 # The Wayland backends (ADR 0008): screenshots through the desktop portal, the outputs of the compositor.
 ashpd = { version = "0.13", default-features = false, features = ["async-io", "screenshot"] }
 wayland-client = "0.31"
