@@ -1084,6 +1084,8 @@ impl WgpuWinitRunning<'_> {
                 window,
                 egui_winit,
                 info,
+                #[cfg(target_os = "linux")]
+                held,
                 ..
             } = viewport;
 
@@ -1093,6 +1095,11 @@ impl WgpuWinitRunning<'_> {
                 return Ok(EventResult::Wait);
             };
             egui_winit::update_viewport_info(info, &integration.egui_ctx, window, false);
+            // ShareX: the system tells no title
+            #[cfg(target_os = "linux")]
+            {
+                info.title = held.title(info.title.take());
+            }
 
             // A hidden window is not painted, since nothing would be shown — unless someone
             // wants the pixels anyway, e.g. to screenshot an app that is in the background:
@@ -1566,6 +1573,12 @@ impl Viewport {
                 self.egui_winit = Some(egui_winit);
 
                 egui_winit::update_viewport_info(&mut self.info, egui_ctx, &window, true);
+                // ShareX: a new window has the title of its builder
+                #[cfg(target_os = "linux")]
+                {
+                    self.held.set_title(self.builder.title.clone());
+                    self.info.title = self.held.title(self.info.title.take());
+                }
                 self.window = Some(window);
             }
             Err(err) => {
@@ -1657,6 +1670,11 @@ fn render_immediate_viewport(
             return;
         };
         egui_winit::update_viewport_info(&mut viewport.info, egui_ctx, window, false);
+        // ShareX: the system tells no title
+        #[cfg(target_os = "linux")]
+        {
+            viewport.info.title = viewport.held.title(viewport.info.title.take());
+        }
 
         let mut input = egui_winit.take_egui_input(window);
         input.viewports = viewports

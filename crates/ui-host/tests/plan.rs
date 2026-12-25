@@ -124,3 +124,23 @@ fn a_window_above_the_others_is_above_them_after_each_show() {
     assert_eq!(held.repeat_when_shown(true, show()), show());
     assert_eq!(HeldState::default().repeat_when_shown(true, show()), show());
 }
+
+/// Covers: [C2] Linux tells an empty title for every window; the app compares it with the title it wants, so without the one that was
+/// set last it would set the title again on every frame and never stop drawing
+#[test]
+fn the_title_that_was_set_last_is_told_when_the_system_tells_none() {
+    let title = |text: &str| vec![egui::ViewportCommand::Title(text.into())];
+    let mut held = HeldState::default();
+    // Nothing was set: the answer of the system stays
+    assert_eq!(held.title(Some(String::new())), Some(String::new()));
+    held.set_title(Some("History".into()));
+    assert_eq!(held.title(Some(String::new())), Some("History".into()));
+    // A later title is passed on to the window and remembered
+    assert_eq!(
+        held.repeat_when_shown(false, title("History (3)")),
+        title("History (3)")
+    );
+    assert_eq!(held.title(Some(String::new())), Some("History (3)".into()));
+    // A title the system does tell wins
+    assert_eq!(held.title(Some("Real".into())), Some("Real".into()));
+}

@@ -28,3 +28,6 @@
   is hidden and the "stay above the others" level are sent again right after the window is shown. X11 window managers place a window when
   it appears and ignore the level of a hidden one; without this every notification appeared in the top-left corner, and notifications,
   pinned pictures and the recording bar went behind the next window that was clicked.
+- Linux: `src/plan.rs` `HeldState::title`, used by the same file: a window's title set last is what the app reads back, because winit
+  always tells an empty one on Linux. The windows compare it with the title they want; without this each open one set its title on
+  every frame and the app never stopped drawing.

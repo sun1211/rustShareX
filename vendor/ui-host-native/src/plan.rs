@@ -87,22 +87,35 @@ impl<K: Copy + Eq + Hash> Plan<K> {
 }
 
 /// ShareX: what an X11 window manager forgets about a window while it is hidden: where it was moved to and that it stays above the
-/// others. Both are told once more right behind the command that shows the window.
+/// others. Both are told once more right behind the command that shows the window. It also keeps the title, which cannot be read back.
 #[derive(Default)]
 pub struct HeldState {
     /// The last place set while the window was hidden.
     position: Option<egui::Pos2>,
     /// The level the window was made with, or the one set last.
     level: egui::WindowLevel,
+    /// The title the window was made with, or the one set last.
+    title: Option<String>,
 }
 
 impl HeldState {
     /// The state of a window made with this level.
     pub fn with_level(level: Option<egui::WindowLevel>) -> Self {
         Self {
-            position: None,
             level: level.unwrap_or_default(),
+            ..Self::default()
         }
+    }
+
+    /// The title a window was made with.
+    pub fn set_title(&mut self, title: Option<String>) {
+        self.title = title;
+    }
+
+    /// The title of the window: what the system `told`, or the one set last when it told an empty one (winit always does on Linux).
+    pub fn title(&self, told: Option<String>) -> Option<String> {
+        told.filter(|t| !t.is_empty())
+            .or_else(|| self.title.clone().or_else(|| Some(String::new())))
     }
 
     /// The commands to send to a window that is `hidden` (or not) for the ones the app asked for.
@@ -122,6 +135,10 @@ impl HeldState {
             // The level counts whenever it was set
             if let egui::ViewportCommand::WindowLevel(level) = command {
                 self.level = level;
+            }
+            // The system does not tell it again
+            if let egui::ViewportCommand::Title(title) = &command {
+                self.title = Some(title.clone());
             }
             // Later moves in the same batch meet the new state
             if let egui::ViewportCommand::Visible(visible) = command {
