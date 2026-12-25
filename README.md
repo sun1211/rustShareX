@@ -1,146 +1,182 @@
-# ShareX (Rust)
+<h1 align="center">ShareX (Rust)</h1>
 
-Native Rust rewrite of ShareX: screen capture, recording, image editor, tools and uploads, with an `egui` UI
-(`egui` + `wgpu`, own frame loop). Branch `rust_migrate`. macOS arm64 is the platform verified end to end; Windows and Linux are in
-the CI matrix but not yet verified.
+<p align="center">
+  <b>Capture, record, edit and share your screen, in one small native app.</b><br>
+  A Rust rewrite of <a href="https://github.com/ShareX/ShareX">ShareX</a> with a Studio that turns recordings into polished videos
+</p>
 
-It replaces the TypeScript/Electron port on `main` (`$TS`, pinned at `6f1119d1`), which is read-only reference.
-License: GPL-3.0-only.
+<p align="center">
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
+  <img alt="Rust 1.100" src="https://img.shields.io/badge/rust-1.100-b7410e">
+  <img alt="Platform: macOS 12+" src="https://img.shields.io/badge/platform-macOS%2012%2B-lightgrey">
+  <img alt="Tray memory: 25 MB" src="https://img.shields.io/badge/tray%20memory-25%20MB-brightgreen">
+</p>
+
+<p align="center">
+  <img src="docs/images/studio-zoom.png" alt="The Studio: a screen recording with zoom, camera bubble, caption and timeline" width="860">
+</p>
+
+ShareX lives in the menu bar. A hotkey captures a region, a window or the whole screen, or records it as video or GIF; the result can be
+edited, saved, copied and uploaded in one go. This version is written from scratch in Rust: one process, no browser engine inside, and
+close to nothing used while it waits.
+
+> [!IMPORTANT]
+> **It works on macOS only for now.** It builds on Windows and Linux, but capture, hotkeys and everything else that needs the system are
+> not implemented there yet. There is no download yet either: you build it yourself, which takes two commands.
+
+## Contents
+
+[Features](#features) · [Screenshots](#screenshots) · [Resource use](#resource-use) · [Requirements](#requirements) ·
+[Clone and build](#clone-and-build) · [First start](#first-start) · [Status](#status) · [Contributing](#contributing) · [License](#license)
+
+## Features
+
+- **Capture:** region, window, monitor, full screen, last region, scrolling capture and automatic capture at an interval.
+- **Record:** screen as video or GIF, with system sound and microphone; pause and resume.
+- **Studio:** record, then make it look good. Zooms that follow your clicks, a smooth enlarged cursor, camera bubble, backgrounds, motion
+  blur, clips and speed on a timeline, texts, arrows and blur. Exports MP4 up to 4K, or GIF. Opens Recordly projects.
+- **Captions from speech:** made on your computer with whisper.cpp; the sound is not sent anywhere. Exports `.srt` and `.vtt`.
+- **Image editor:** shapes, arrows, steps, text, speech balloons, blur, pixelate, magnify, spotlight, smart eraser, crop, cut out,
+  image effects and beautify.
+- **Upload:** Imgur, Amazon S3, Google Drive, Dropbox, OneDrive, FTP, Pastebin, Gist, YouTube and many more, link shorteners, and your own
+  service through ShareX custom uploaders.
+- **Workflows:** choose what happens after a capture and after an upload, with own hotkeys and settings for each.
+- **Tools:** OCR, QR codes, color picker, ruler, pin to screen, background remover, image combiner, splitter and converter, video
+  converter and trimmer, GIF trimmer, hash check, metadata, folder index and more.
+- **History** with search, tags and favorites, and a **command-line tool** (`sharex-cli`).
+- **Your captures are safe:** each one is written to disk before it is edited or uploaded. Passwords and tokens go into the system
+  keychain, not into settings files.
+- Dark and light theme. The interface has 28 translations; the Studio is in English only so far.
+
+## Screenshots
+
+Pictures of the real app with made-up sample content.
+
+**Image editor:** mark what matters, hide what is private.
+
+![Image editor with a rectangle, an arrow and a numbered step](docs/images/image-editor.png)
+
+**Studio export:** MP4 or GIF, up to 4K; "Save and run tasks" also uploads it.
+
+![Export dialog of the Studio](docs/images/studio-export.png)
+
+**Main window:** every job one click away; captures appear as thumbnails.
+
+![Main window with the menu and the hotkeys](docs/images/main-window.png)
 
 ## Resource use
 
-Release build on macOS (Apple M1, two displays), measured 2026-12-25 with `cargo xtask resource --report` while the machine was busy
-with other work.
+An app that waits in the menu bar all day should cost almost nothing. Compared with the first complete Rust version (December 19, 2026):
 
-| What | Measured |
-|---|---|
-| Memory in the tray, no window opened | 25 MB |
-| Memory with the main window open | 46 MB |
-| CPU and wake-ups while idle in the tray | 0 % and 0 per second (60 s window) |
-| Threads while idle | 9 |
-| Start to tray ready | 223 ms (above the limit of 200 ms) |
-| Start to main window | 255 ms |
-| Reopen the app to its main window | 57 ms |
-| CPU time in the first 5 s | 0.19 s |
-| App binary | 45.3 MB (gzip 22.9 MB, xz 15.6 MB); above the limit of 38 MB |
-| Hotkey to capture overlay | 90 ms (median of 10, 2026-12-24, earlier build) |
-| Memory in the tray after a window was used | about 41 MB (one reading, earlier build) |
+| Release build, Apple M1 | Before | Now | Change |
+|---|---|---|---|
+| Memory in the menu bar | 74 MB | **25 MB** | −66 % |
+| Memory with the main window open | 72 MB | **46 MB** | −36 % |
+| CPU while idle | 0.11 % | **0 %** | |
+| Wake-ups per second while idle | 1.6 | **0** | |
+| Threads while idle | 20 | **9** | −55 % |
+| Hotkey to capture overlay | 247 ms | **90 ms** | −64 % |
+| Open the window again | 145 ms | **57 ms** | −61 % |
+| Start to main window | 310 ms | **255 ms** | −18 % |
+| Start to menu bar icon | 266 ms | **223 ms** | −16 % |
+| Size of the program | 54.5 MB | **45.3 MB** | −17 % |
 
-Speed values are medians of 5 starts, idle values one run. The window, GPU and UI are built only when a window is wanted and released 60 s after
-the last one closes ([ADR 0024](docs/adr/0024-ui-stack-on-demand.md)).
+**How:** window, graphics and interface are built only when a window is needed and released 60 seconds after the last one closes; nothing
+polls while idle ([design](docs/adr/0024-ui-stack-on-demand.md)). For comparison, the older Electron version was noted at about 240 MB
+in the menu bar (an earlier figure, not measured again).
 
-**Measure it yourself** (macOS; quit ShareX first):
+**How it was measured:** the values before are medians of 3 to 20 runs on a quiet Mac with one display. The values now are from December 25
+with two displays while other work ran: idle values from one run, starts as medians of 5; the hotkey value is from the day before. Start to menu bar and program
+size still miss our own limits of 200 ms and 38 MB. Recording, exporting and editing need more, for example up to about 370 MB during a Full HD export.
+
+**Measure it yourself** (quit ShareX first):
 
 ```sh
-cargo xtask resource --report          # builds the release app, measures about 7 minutes, prints the table
-cargo xtask resource --report --full   # the runs and 5 minute windows of the limits, about 45 minutes
+cargo xtask resource --report          # builds the release app, measures about 7 minutes, prints a table
+cargo xtask resource --report --full   # more runs and longer windows, about 45 minutes
 ```
 
-The report is `target/resource-report/report.md` (or below `CARGO_TARGET_DIR`): what was measured, the limit, the goal and the result. FAIL does not stop the
-command. It types no keys, so the hotkey, memory after heavy use and long sessions stay "not measured". Nothing was measured on Windows or Linux.
-More: [`docs/plan/v8/PERF_RESOURCE_METHODS_v8.md`](docs/plan/v8/PERF_RESOURCE_METHODS_v8.md).
+The report is written to `target/resource-report/report.md`.
 
 ## Requirements
 
-- [rustup](https://rustup.rs). `rust-toolchain.toml` pins Rust `1.100.0` (+ rustfmt, clippy, llvm-tools) and rustup
-  installs it on the first `cargo` call.
-- `git` with the history of `main` (`git fetch origin main`): `orig-check` and `trace` read the pinned `$TS` commit.
-- macOS, for captions from speech: `cmake` (`brew install cmake`).
-- For `cargo xtask ci`: `cargo-deny`. For CI parity: `cargo-nextest`, `cargo-llvm-cov`. For fuzzing: `cargo-fuzz` + nightly.
-- Linux, for e2e: `xvfb dbus-x11 libxkbcommon-dev libgtk-3-dev`.
+| Needed for | What | How to get it |
+|---|---|---|
+| Running | macOS 12 or newer (tested on macOS 27, Apple silicon) | |
+| Building | Xcode command line tools | `xcode-select --install` |
+| Building | Rust through rustup; the right version (1.100) is installed by itself | [rustup.rs](https://rustup.rs) |
+| Building the `.app`, speech captions | CMake | `brew install cmake` |
+| Recording, Studio, video tools | FFmpeg | `brew install ffmpeg`, or let ShareX download it when it is needed |
+
+The build downloads its libraries, so it needs an internet connection the first time and several gigabytes of free disk space.
+
+## Clone and build
 
 ```sh
-git config core.hooksPath .githooks   # once per clone: pre-commit runs `cargo xtask comments --staged`
-cargo build                           # whole workspace
+git clone -b rust_migrate https://github.com/sun1211/shareX_new.git
+cd shareX_new
 ```
 
-## Commands
+**Build and run** with plain Cargo:
 
-`cargo xtask <command>` is the repo's task runner (alias in `.cargo/config.toml`), like `npm run <script>`.
+```sh
+cargo build --release -p sharex-desktop
+./target/release/sharex-desktop
+```
 
-| Goal | Command |
+**Or make a macOS app** with icon, browser helper and speech program inside:
+
+```sh
+cargo xtask package
+open target/package/ShareX.app
+```
+
+You can drag `ShareX.app` into Applications. It is signed for your own Mac only; other Macs refuse it until there is a signed release.
+
+| Other common builds | Command |
 |---|---|
-| **Run the desktop app** | `cargo run -p sharex-desktop` |
-| Run without touching your real data | `cargo run -p sharex-desktop -- -sandbox -NoHotkeys` |
-| Run the command-line tool | `cargo run -p sharex-cli -- --help` (`commands`, `inspect`, `config path`; all take `--json`) |
-| Release build | `cargo build --release -p sharex-desktop` |
-| **Resource use**: build, measure, report | `cargo xtask resource --report` (`--full`: longer; `--bin <path>`: skips the build), see [Resource use](#resource-use) |
-| Speech program of the Studio (macOS) | `cargo xtask whisper` after the release build: builds whisper.cpp from its pinned source and puts `whisper-cli` beside the app. Needs `cmake` |
-| **All tests** (unit, feature, contract; fakes) | `cargo test --workspace` (or `cargo nextest run --workspace`) |
-| One crate | `cargo test -p sx-cli-args` |
-| Desktop e2e, every suite | `cargo xtask e2e` |
-| One e2e suite / visual only | `cargo xtask e2e --suite smoke` / `cargo xtask e2e --visual` |
-| **Everything CI runs** | `cargo xtask ci` (slow: includes e2e) |
-| Format / lint | `cargo fmt --all` / `cargo clippy --workspace --all-targets -- -D warnings` |
-| Step-comment check (convention §7.1) | `cargo xtask comments` |
-| Layering, boundaries, UI rule, i18n | `cargo xtask layers`, `boundaries`, `ui-rule`, `i18n` |
-| Traceability of tests to ids | `cargo xtask trace` · `--card <id>` · `--enforce` · `--check-ports` |
-| Card status board up to date | `cargo xtask status --check` |
-| Generated code up to date | `cargo xtask gen-config --check`, `cargo xtask gen-theme --check` |
-| Fixtures | `cargo xtask fixtures --check` (also `--check-oracle`, `gen-display-layouts`, `build-fake-ffmpeg`) |
-| Performance budgets | `cargo xtask budget` (runs the benches; `--update` rewrites the baseline; `--no-run` re-judges the last run and needs `target/criterion`) |
-| Fuzz (nightly) | `cd fuzz && cargo fuzz list`, then `cargo fuzz run <target>` |
-| Remove generated files (build output, e2e output, `.DS_Store`, …) of the checkout **and of each agent worktree**, plus the test leftovers in the system temp folder (`sharex-*`, `sx-*`, `xtask-*`, `sxcu-*`, `parity-*`; yours, unchanged for an hour); always keeps `target/parity` and the worktrees' own work | `cargo xtask clean --dry-run` to list, then `cargo xtask clean` (asks first; `--yes` skips, `--keep-assets` keeps slow downloads) |
-| Remove only `target/` | `cargo clean` (built in; an alias cannot replace it) |
+| Debug build and run | `cargo run -p sharex-desktop` |
+| Try it without touching your ShareX data | `cargo run -p sharex-desktop -- -sandbox -NoHotkeys` |
+| Command-line tool | `cargo run -p sharex-cli -- --help` |
+| Add speech captions to a plain Cargo build | `cargo xtask whisper` after the release build |
+| Run the tests | `cargo test --workspace` |
 
-Package names: `sharex-desktop`, `sharex-cli`, `sharex-native-host`, `xtask`; every library, crate and feature is
-`sx-<dir>` or `sx-feature-<dir>` (`libs/cli-args` → `sx-cli-args`, `features/domain/capture` → `sx-feature-capture`).
+## First start
 
-## Run options
+1. ShareX opens its main window and stays in the menu bar when you close it.
+2. macOS asks for permissions when a feature needs them. **Screen Recording** is needed for every capture; **Accessibility** for clicks in
+   Studio recordings and for detecting windows; **Camera** and **Microphone** only if you record them. Restart ShareX if macOS says so.
+3. The hotkeys are listed in the main window; change them under **Hotkey settings**.
 
-Startup flags (desktop): `-silent`, `-multi`, `-portable`, `-sandbox`, `-NoHotkeys`, `-AutoClose`.
+Settings, history and captures are in `~/Documents/ShareX`; set `SHAREX_PERSONAL_FOLDER` to use another folder. After a new build macOS may
+ask for the permissions again, because the signature changed.
 
-| Variable | Effect |
-|---|---|
-| `SHAREX_PERSONAL_FOLDER` | Personal folder (default `~/Documents/ShareX`; `-portable` uses `<exe dir>/ShareX`) |
-| `SHAREX_PERF=1` | Print performance marks |
-| `UPDATE_BASELINES=1` / `all` | Visual e2e: write missing baselines / re-record all (owner review required) |
+## Status
 
-The `SHAREX_E2E_*` and `SHAREX_CONTROL_*` variables exist only in a `--features e2e` build; a normal build never links
-the control channel. They are listed in [`docs/testing.md`](docs/testing.md) §4.
+Development version, used and tested on one Apple silicon Mac.
 
-## Testing
+- **macOS:** all features above are built. Not yet tried by hand: a Studio recording with a real camera, and the permission dialog of
+  the Studio. Intel Macs are untested. The upload services are tested with recorded answers, not with an account at each service.
+- **Known problem:** a few menu icons can be missing while a second ShareX window is open.
+- **Windows and Linux:** not usable yet, see the note at the top.
+- **Not there yet:** a signed download and automatic updates.
 
-| Level | Where | Runs with |
-|---|---|---|
-| Unit and feature | `src/` and `tests/` of each crate | `cargo test --workspace` |
-| Contract (fakes vs. real OS) | `crates/platform` | fakes by default; real OS: `cargo test -p sx-platform --features native-tests -- --ignored` |
-| Desktop e2e and visual | `apps/desktop/tests/e2e/` (the real app, driven over the control channel) | `cargo xtask e2e` |
-| Fuzz and benchmarks | `fuzz/`, `xtask/budgets/` | `cargo fuzz run`, `cargo xtask budget` |
+Test results: [`E2E-REPORT.md`](apps/desktop/tests/e2e/E2E-REPORT.md). Studio in detail: [`REPORT.md`](docs/plan/v8/REPORT.md).
 
-- `cargo xtask e2e` rewrites the result columns of `apps/desktop/tests/e2e/E2E-REPORT.md`; commit that file when you
-  add, change or re-run a case. To run a suite without touching it:
-  `cargo test --profile e2e -p sharex-desktop --features e2e --test <suite> -- --test-threads=1`.
-- On Linux wrap e2e in a virtual display: `xvfb-run -a cargo xtask e2e`.
-- Visual baselines exist for macOS only (`apps/desktop/tests/e2e/visual/mac/`).
+## Contributing
 
-## Verify before you commit
+Start with [`docs/development.md`](docs/development.md): commands, tests and layout of the code. The rules are in
+[`docs/convention.md`](docs/convention.md), the design in [`docs/architect.md`](docs/architect.md), and [`docs/README.md`](docs/README.md)
+lists all documents. Run `cargo xtask ci` before you send a change.
 
-1. `cargo fmt --all` and `cargo xtask comments` (the pre-commit hook runs the second one on staged files).
-2. `cargo test -p <crate you changed>`, then `cargo test --workspace`.
-3. If you touched a screen or flow: `cargo xtask e2e --suite <name>`.
-4. If you finished a card: `cargo xtask trace --card <id>` must be green.
-5. `cargo xtask ci` must pass before a card is handed off.
+## Credits
 
-Commits: Conventional Commits with a `Refs: <card>` line, no `Co-Authored-By:` or AI trailer (convention §17.1).
+- [ShareX](https://github.com/ShareX/ShareX) by the ShareX Team: the original for Windows, whose behaviour this app reproduces. This is an
+  independent project, not an official ShareX release.
+- [Recordly](https://github.com/webadderallorg/Recordly): the model for the Studio. No code was copied.
+- [whisper.cpp](https://github.com/ggml-org/whisper.cpp), [egui](https://github.com/emilk/egui), [Skia](https://skia.org) and
+  [FFmpeg](https://ffmpeg.org).
 
-## Layout
+## License
 
-| Path | Contents |
-|---|---|
-| `apps/` | `desktop` (the app), `cli`, `native-host` (browser extension host) |
-| `features/` | `core/*` and `domain/*` features (settings, capture, editor, upload, …) and the `catalog` |
-| `crates/` | `contracts`, `kernel`, `platform` (the only door to the OS), `shell`, `ui-kit`, `control`, `e2e-client`, `test-support` |
-| `libs/` | Pure libraries: imaging, codecs, uploaders, config, geometry, … |
-| `xtask/` | The task runner and its checks |
-| `fixtures/`, `fuzz/`, `spikes/` | Test data, fuzz targets, throwaway research |
-| `docs/` | Design, conventions, plan |
-
-## Read next
-
-- [`CLAUDE.md`](CLAUDE.md): the core rules and traps (also for humans).
-- [`docs/convention.md`](docs/convention.md) (rules), [`docs/architect.md`](docs/architect.md) (design),
-  [`docs/testing.md`](docs/testing.md) (test levels and harness).
-- [`docs/plan/completion/PLAN.md`](docs/plan/completion/PLAN.md): work queue.
-  [`docs/plan/migrations_rust/STATUS.md`](docs/plan/migrations_rust/STATUS.md): card status board.
-- [`docs/README.md`](docs/README.md): index of all documents.
+[GPL-3.0-only](LICENSE), like the original. Notices of included software: [`NOTICE`](NOTICE).

@@ -11,6 +11,7 @@ ShareX rebuilt as a native Rust desktop application (branch `rust_migrate`). The
 | [`plan/00-migration-report.md`](plan/00-migration-report.md) | **The review report**: analysis, strategy, risks, effort, owner decisions |
 | [`architect.md`](architect.md) | System design: kernel, features, platform, UI, flows, invariants |
 | [`convention.md`](convention.md) | Code rules (boundaries, OS access, Rust style, UI rule, comments, errors, logging, tests, commits) |
+| [`development.md`](development.md) | Setup, commands, run options, tests and layout for people who change the code |
 | [`testing.md`](testing.md) | Test levels, fakes, fixtures, control channel, coverage contract |
 | [`plan/README.md`](plan/README.md) | Decisions, phases R0–R9, gates, lanes, card format |
 | [`plan/migrations_rust/STATUS.md`](plan/migrations_rust/STATUS.md) | Status board of the 152 cards |
