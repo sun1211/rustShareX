@@ -36,6 +36,10 @@ function Wait-Capture($before, $what) {
     $script:failed = $true
 }
 
+# Windows 11 gives Print Screen to its Snipping Tool; this is what the original installer offers to change (flow 03, section 5)
+Set-ItemProperty "HKCU:\Control Panel\Keyboard" PrintScreenKeyForSnippingEnabled 0 -Type DWord
+Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+Start-Sleep 5
 $notepad = Start-Process notepad -PassThru
 $app = Start-Process target\debug\sharex-desktop.exe -PassThru -RedirectStandardError (Join-Path $out "app.err.log") -RedirectStandardOutput (Join-Path $out "app.log")
 # Until the main window is there, then a moment for the hotkeys

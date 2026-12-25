@@ -22,17 +22,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests:
-          - "-p sx-platform --features native-tests --no-fail-fast -- --nocapture"
-          - "-p sx-catalog -p sharex-desktop --lib"
+        include:
+          - build: "-p sx-platform --features native-tests"
+            run: "--no-fail-fast -- --nocapture"
+          - build: "-p sx-catalog -p sharex-desktop --lib"
+            run: ""
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ strategy.job-index }}
+      - name: Build the tests
+        run: cargo test --no-run ${{ matrix.build }}
       - name: cargo test
-        run: cargo test ${{ matrix.tests }}
+        timeout-minutes: 10
+        run: cargo test ${{ matrix.build }} ${{ matrix.run }}
 
   windows-app:
     runs-on: windows-latest
