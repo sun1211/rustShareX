@@ -275,7 +275,8 @@ More commands: [`docs/development.md`](docs/development.md).
 Settings, history and captures are in `~/Documents/ShareX`; set `SHAREX_PERSONAL_FOLDER` to use another folder. After a new build macOS may
 ask for the permissions again, because the signature changed.
 
-On Wayland a program cannot catch hotkeys itself. Give a key in your desktop's keyboard settings the command `sharex-desktop -PrintScreen`.
+On Wayland a program cannot catch hotkeys itself. Give a key in your desktop's keyboard settings the command `sharex-desktop -PrintScreen`. Screen recording does not work
+on Wayland yet; it needs an X11 session.
 
 ## Status
 
