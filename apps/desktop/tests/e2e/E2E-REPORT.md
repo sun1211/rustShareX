@@ -1035,12 +1035,12 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a second press inside the repeat limit is ignored | | | pass | not run | not run | 2026-12-24 |
+| a second press inside the repeat limit is ignored | | | pass | not run | fail | 2026-12-25 |
 | only failed hotkeys are listed in the one warning | | | not run | not run | not run | |
 | task before the bare file applies to it | | | not run | not run | not run | |
-| task uploads a bare file with the settings of the named workflow | | | pass | not run | not run | 2026-12-24 |
+| task uploads a bare file with the settings of the named workflow | | | pass | not run | pass | 2026-12-25 |
 | workflow runs the saved workflow with its own settings | | | not run | not run | not run | |
-| task before the bare file applies to it and a different case does not match | | | pass | not run | not run | 2026-12-24 |
+| task before the bare file applies to it and a different case does not match | | | pass | not run | pass | 2026-12-25 |
 
 ## idle-release  (Rust: apps/desktop/tests/e2e/idle_release.rs · card R5-16 · $TS: apps/desktop/e2e/idle-release.test.ts)
 
