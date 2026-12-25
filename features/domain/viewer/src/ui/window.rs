@@ -264,6 +264,8 @@ impl ViewerWindow {
         for input in viewer_inputs(&events) {
             self.apply(id, input, ctx, frame.stage, cx);
         }
+        // The state, not the event: "got the focus" can come in a frame of the new window that this content does not draw
+        self.focused_once |= ctx.input(|i| i.focused);
         self.close_on_focus_loss(id, &events, cx);
     }
 
