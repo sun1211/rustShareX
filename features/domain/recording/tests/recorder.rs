@@ -158,6 +158,7 @@ struct Host {
     review: Mutex<Option<Option<String>>>,
     displays: Mutex<Vec<sx_recording_model::mac_screen::RecordingDisplay>>,
     screens: Mutex<Vec<sx_recording_model::devices::CatalogDevice>>,
+    x11_display: Mutex<Option<String>>,
 }
 
 impl Host {
@@ -198,6 +199,9 @@ impl RecorderHost for Host {
     }
     fn run_file_job(&self, path: &str) {
         self.log(format!("file {path}"));
+    }
+    fn x11_display(&self) -> Option<String> {
+        self.x11_display.lock().unwrap().clone()
     }
     fn displays(&self) -> Vec<sx_recording_model::mac_screen::RecordingDisplay> {
         self.displays.lock().unwrap().clone()
@@ -812,6 +816,23 @@ fn recording_macos_records_the_screen_holding_the_region() {
     assert_eq!(argv[at + 1], "2:none", "{argv:?}");
     let vf = argv.iter().position(|a| a == "-vf").unwrap();
     assert_eq!(argv[vf + 1], "crop=200:100:100:50", "{argv:?}");
+}
+
+/// Covers: [FS-11-01] Linux records the X11 screen this session runs on, which is often not `:0`.
+#[test]
+fn recording_linux_records_the_screen_of_this_session() {
+    let r = rig();
+    *r.host.x11_display.lock().unwrap() = Some(":99".to_owned());
+    *r.host.region.lock().unwrap() = Some(Rect::new(300.0, 200.0, 360.0, 270.0));
+    let mut cfg = config();
+    cfg.options.video_source = "x11grab".to_owned();
+    let done = start(&r, StartMethod::Region, cfg);
+    let argv = argvs(&r)[0].clone();
+    r.recorder.stop();
+    done.join().unwrap();
+    // The value FFmpeg opens
+    let at = argv.iter().position(|a| a == "-i").unwrap();
+    assert_eq!(argv[at + 1], ":99+300,200", "{argv:?}");
 }
 
 /// Covers: [F-REC-02][F-REC-11][FS-11-03] GIF records a lossless MP4, encodes it with the GIF frame rate, deletes the intermediate and delivers the GIF.
