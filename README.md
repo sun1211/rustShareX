@@ -10,20 +10,20 @@
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
   <img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-brightgreen">
   <img alt="Rust 1.100" src="https://img.shields.io/badge/rust-1.100-b7410e">
-  <img alt="Platform: macOS 12+" src="https://img.shields.io/badge/platform-macOS%2012%2B-lightgrey">
+  <img alt="Platforms: macOS, Windows, Linux" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey">
 </p>
 
 <p align="center">
   <a href="#features">Features</a> · <a href="#resource-use">Resource use</a> · <a href="#clone-and-build">Build it</a> · <a href="#first-start">First start</a> · <a href="#status">Status</a>
 </p>
 
-ShareX captures any part of your screen, lets you mark it, and saves, copies or uploads it in one go. It waits in the menu bar and starts with a
+ShareX captures any part of your screen, lets you mark it, and saves, copies or uploads it in one go. It waits in the menu bar or tray and starts with a
 hotkey. This is a native version of [ShareX](https://github.com/ShareX/ShareX), written from scratch in Rust: one small process that uses
 25 MB of memory and no CPU while it waits. It is free, open source, has no advertisements and needs no account.
 
 > [!IMPORTANT]
-> **Version 0.1.0 works on macOS only.** It builds on Windows and Linux, but capture, hotkeys and everything else that needs the system
-> are not implemented there yet.
+> **ShareX runs on macOS, Windows and Linux** and offers what your system allows. macOS is used daily. Linux is new and
+> tested on a test machine only; Windows is new and its tests do not pass yet. There is no download yet: [build it yourself](#clone-and-build).
 
 <p align="center">
   <img src="docs/images/flow.png" alt="1. Press a hotkey. 2. Drag an area. 3. Draw on it. 4. The rest is automatic: saved to disk, uploaded, link copied." width="900">
@@ -65,7 +65,7 @@ programs, upload.
   OneDrive, Box, FTP, Pastebin, Gist, YouTube and many more, or to your own service with ShareX custom uploaders.
 - **After the upload:** copy or open the link, shorten it, or show it as a QR code.
 - **History** of all captures and uploads, with search, tags, favorites and statistics.
-- **Safe:** each capture is on disk before it is edited or uploaded. Passwords and tokens are kept in the macOS keychain.
+- **Safe:** each capture is on disk before it is edited or uploaded. Passwords and tokens are kept in the credential store of your system.
 
 ### Tools
 
@@ -167,11 +167,18 @@ cargo xtask resource --report    # builds the release app, measures about 7 minu
 
 | Needed for | What | How to get it |
 |---|---|---|
-| Running | macOS 12 or newer (tested on macOS 27, Apple silicon) | |
-| Building | Xcode command line tools | `xcode-select --install` |
+| Running on macOS | macOS 12 or newer (tested on macOS 27, Apple silicon) | |
+| Running on Windows | Windows 10 or newer (not tested yet) | |
+| Running on Linux | X11 or Wayland; a password store such as GNOME Keyring or KWallet | |
+| Building on macOS | Xcode command line tools | `xcode-select --install` |
+| Building on Windows | Visual Studio Build Tools with "Desktop development with C++" | [visualstudio.microsoft.com](https://visualstudio.microsoft.com/downloads/) |
+| Building on Linux (Debian, Ubuntu) | C compiler and libraries | `sudo apt install build-essential pkg-config libdbus-1-dev libwayland-dev libxkbcommon-dev` |
 | Building | Rust through rustup; the right version (1.100) is installed by itself | [rustup.rs](https://rustup.rs) |
 | Building the `.app`, speech captions | CMake | `brew install cmake` |
-| Screen recording, Studio, video tools | FFmpeg | `brew install ffmpeg`, or let ShareX download it when it is needed |
+| Screen recording, Studio, video tools | FFmpeg | Your package manager (`brew`, `winget`, `apt`), or let ShareX download it when it is needed |
+| Text recognition on Linux | Tesseract | `sudo apt install tesseract-ocr` |
+| System sound and microphone list on Linux | `pactl` and `parec` | `sudo apt install pulseaudio-utils` (also works with PipeWire) |
+| Background remover | ONNX Runtime library | Set `ORT_DYLIB_PATH` to its file |
 
 The build downloads its libraries, so it needs an internet connection the first time and several gigabytes of free disk space.
 
@@ -189,7 +196,9 @@ cargo build --release -p sharex-desktop
 ./target/release/sharex-desktop
 ```
 
-**Or make a macOS app** with icon, browser helper and speech program inside:
+On Windows the program is `target\release\sharex-desktop.exe`.
+
+**Or make a macOS app** (macOS only) with icon, browser helper and speech program inside:
 
 ```sh
 cargo xtask package
@@ -229,10 +238,10 @@ cargo xtask e2e           # end-to-end, drives the real app
 | End-to-end: all suites, drives the real app | `cargo xtask e2e` |
 | End-to-end: one suite | `cargo xtask e2e --suite capture_overlay` |
 | Visual: compares windows with saved pictures (macOS) | `cargo xtask e2e --visual` |
-| The real macOS services instead of fakes | `cargo test -p sx-platform --features native-tests -- --ignored` |
+| The real services of your system instead of fakes | `cargo test -p sx-platform --features native-tests` |
 | Fuzzing (needs nightly Rust and `cargo-fuzz`) | `cd fuzz && cargo +nightly fuzz run sharex_json` |
 
-End-to-end tests open windows on your screen, so leave the Mac alone while they run. They also update the results in
+End-to-end tests open windows on your screen, so leave the computer alone while they run. They also update the results in
 [`E2E-REPORT.md`](apps/desktop/tests/e2e/E2E-REPORT.md).
 
 **Benchmarks**
@@ -258,17 +267,19 @@ More commands: [`docs/development.md`](docs/development.md).
 
 ## First start
 
-1. ShareX opens its main window and stays in the menu bar when you close it.
-2. macOS asks for permissions when a feature needs them. **Screen Recording** is needed for every capture; **Accessibility** for clicks in
+1. ShareX opens its main window and stays in the menu bar or tray when you close it. GNOME shows tray icons only with the AppIndicator extension.
+2. On a Mac, macOS asks for permissions when a feature needs them. **Screen Recording** is needed for every capture; **Accessibility** for clicks in
    Studio recordings and for detecting windows; **Camera** and **Microphone** only if you record them. Restart ShareX if macOS says so.
 3. The hotkeys are listed in the main window; change them under **Hotkey settings**.
 
 Settings, history and captures are in `~/Documents/ShareX`; set `SHAREX_PERSONAL_FOLDER` to use another folder. After a new build macOS may
 ask for the permissions again, because the signature changed.
 
+On Wayland a program cannot catch hotkeys itself. Give a key in your desktop's keyboard settings the command `sharex-desktop -PrintScreen`.
+
 ## Status
 
-**0.1.0 is the first release of the Rust version**, used and tested on one Apple silicon Mac.
+**0.1.0 is the first release of the Rust version**, used every day on one Apple silicon Mac; Windows and Linux are new.
 
 - **Tested:** more than 5,800 automatic tests pass, and more than 1,100 more drive the real app
   ([results](apps/desktop/tests/e2e/E2E-REPORT.md), with the few that fail).
@@ -276,7 +287,7 @@ ask for the permissions again, because the signature changed.
 - **Known problems:** a menu icon can be missing while a second ShareX window is open; the Destinations menu shows internal names
   instead of titles; the image history shows placeholders instead of thumbnails.
 - **Languages:** 28 translations; the Studio is in English only.
-- **Not there yet:** Windows and Linux, a download signed for other Macs, automatic updates.
+- **Not there yet:** a download, automatic updates, start with the system and the browser extension on Windows and Linux.
 
 ## License
 
