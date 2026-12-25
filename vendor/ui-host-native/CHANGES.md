@@ -31,3 +31,6 @@
 - Linux: `src/plan.rs` `HeldState::title`, used by the same file: a window's title set last is what the app reads back, because winit
   always tells an empty one on Linux. The windows compare it with the title they want; without this each open one set its title on
   every frame and the app never stopped drawing.
+- Linux: `src/drivers.rs` (pure, tests in `crates/ui-host/tests/drivers.rs`) and `src/native/painter.rs` are new: the stack starts with the
+  Vulkan drivers alone and is built again with OpenGL when the first window cannot be drawn on, or is drawn in software on a computer with
+  a graphics card. eframe loads both kinds, and the unused one kept 12 MB while a window was open.

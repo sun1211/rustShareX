@@ -30,6 +30,7 @@ use crate::{
     App, AppCreator, CreationContext, NativeOptions, Result, Storage, lifecycle,
     native::{
         epi_integration::EpiIntegration,
+        painter::Painter,
         winit_integration::{EventResult, PassMode, sleep_if_invisible_or_minimized},
     },
 };
@@ -120,7 +121,7 @@ impl Drop for WgpuWinitRunning<'_> {
 pub struct SharedState {
     egui_ctx: egui::Context,
     viewports: Viewports,
-    painter: egui_wgpu::winit::Painter,
+    painter: Painter,
     viewport_from_window: HashMap<WindowId, ViewportId>,
     focused_viewport: Option<ViewportId>,
     resized_viewport: Option<ViewportId>,
@@ -310,7 +311,7 @@ impl<'app> WgpuWinitApp<'app> {
         {
             create_new.display_handle = Some(Box::new(event_loop.owned_display_handle()));
         }
-        let mut painter = pollster::block_on(egui_wgpu::winit::Painter::new(
+        let mut painter = pollster::block_on(Painter::new(
             egui_ctx.clone(),
             wgpu_options,
             // One switch for all windows, but only some are see-through: `clear_color_of` keeps the others opaque
@@ -1538,7 +1539,7 @@ impl Viewport {
         event_loop: &ActiveEventLoop,
         egui_ctx: &egui::Context,
         windows_id: &mut HashMap<WindowId, ViewportId>,
-        painter: &mut egui_wgpu::winit::Painter,
+        painter: &mut Painter,
         clipboard_shortcuts: bool,
     ) {
         if self.window.is_some() {
@@ -1756,7 +1757,7 @@ fn render_immediate_viewport(
 
 pub(crate) fn remove_viewports_not_in(
     viewports: &mut Viewports,
-    painter: &mut egui_wgpu::winit::Painter,
+    painter: &mut Painter,
     viewport_from_window: &mut HashMap<WindowId, ViewportId>,
     viewport_output: &OrderedViewportIdMap<ViewportOutput>,
 ) {
@@ -1773,7 +1774,7 @@ fn handle_viewport_output(
     egui_ctx: &egui::Context,
     viewport_output: &OrderedViewportIdMap<ViewportOutput>,
     viewports: &mut Viewports,
-    painter: &mut egui_wgpu::winit::Painter,
+    painter: &mut Painter,
     viewport_from_window: &mut HashMap<WindowId, ViewportId>,
 ) {
     for (
@@ -1822,7 +1823,7 @@ fn initialize_or_update_viewport<'a>(
     class: ViewportClass,
     mut builder: ViewportBuilder,
     viewport_ui_cb: Option<Arc<dyn Fn(&mut egui::Ui) + Send + Sync>>,
-    painter: &mut egui_wgpu::winit::Painter,
+    painter: &mut Painter,
 ) -> &'a mut Viewport {
     use std::collections::btree_map::Entry;
 

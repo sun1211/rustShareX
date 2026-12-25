@@ -196,6 +196,9 @@ pub mod plan;
 /// The lifecycle of the UI stack: Down, Warming, Up, Linger (ShareX plan v7 card K7-09), pure, with its table in `crates/ui-host`.
 pub mod lifecycle;
 
+/// Which graphics drivers the windows need on Linux, pure, with its table in `crates/ui-host`.
+pub mod drivers;
+
 #[cfg(target_os = "macos")]
 pub use native::macos::WindowChromeMetrics;
 
