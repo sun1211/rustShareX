@@ -172,7 +172,7 @@ cargo xtask resource --report    # builds the release app, measures about 7 minu
 | Running on Linux | X11 or Wayland; a password store such as GNOME Keyring or KWallet | |
 | Building on macOS | Xcode command line tools | `xcode-select --install` |
 | Building on Windows | Visual Studio Build Tools with "Desktop development with C++" | [visualstudio.microsoft.com](https://visualstudio.microsoft.com/downloads/) |
-| Building on Linux (Debian, Ubuntu) | C compiler and libraries | `sudo apt install build-essential pkg-config libdbus-1-dev libwayland-dev libxkbcommon-dev` |
+| Building on Linux (Debian, Ubuntu) | C compiler and libraries | `sudo apt install build-essential pkg-config libdbus-1-dev libwayland-dev libxkbcommon-dev libfreetype-dev libfontconfig1-dev` |
 | Building | Rust through rustup; the right version (1.100) is installed by itself | [rustup.rs](https://rustup.rs) |
 | Building the `.app`, speech captions | CMake | `brew install cmake` |
 | Screen recording, Studio, video tools | FFmpeg | Your package manager (`brew`, `winget`, `apt`), or let ShareX download it when it is needed |

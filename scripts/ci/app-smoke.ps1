@@ -48,7 +48,8 @@ $before = (Get-Pictures).Count
 Send-Keys 0x12, 0x2C
 Wait-Capture $before "Alt+PrintScreen captures the active window"
 $before = (Get-Pictures).Count
-Start-Process target\debug\sharex-desktop.exe -ArgumentList "-PrintScreen" -Wait
+$second = Start-Process target\debug\sharex-desktop.exe -ArgumentList "-PrintScreen" -PassThru
+if (-not $second.WaitForExit(20000)) { Write-Host "FAIL the second launch does not end"; $script:failed = $true; $second.Kill() }
 Wait-Capture $before "a second launch hands its command to the running app"
 Save-Screen "end.png"
 
