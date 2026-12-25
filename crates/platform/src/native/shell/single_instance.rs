@@ -145,6 +145,12 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// Whether the listener failed because the name has an owner. Windows says "access denied" when the first instance of a pipe exists.
+fn is_taken(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::AddrInUse
+        || (cfg!(windows) && error.kind() == io::ErrorKind::PermissionDenied)
+}
+
 impl NativeSingleInstance {
     /// `dir` is a folder only this user can write (the socket file lives there on Unix; Windows uses a pipe name
     /// derived from `id`). `id` names the app (`sharex`).
@@ -209,7 +215,7 @@ impl NativeSingleInstance {
         // Free name: this instance is primary; taken name: see below
         match create() {
             Ok(listener) => Ok(Some(listener)),
-            Err(e) if e.kind() == io::ErrorKind::AddrInUse => {
+            Err(e) if is_taken(&e) => {
                 // A live primary owns the name: this instance is secondary
                 if self.primary_answers() {
                     return Ok(None);
@@ -220,7 +226,7 @@ impl NativeSingleInstance {
                 match create() {
                     Ok(listener) => Ok(Some(listener)),
                     // Lost a race against another starting instance
-                    Err(e) if e.kind() == io::ErrorKind::AddrInUse => Ok(None),
+                    Err(e) if is_taken(&e) => Ok(None),
                     Err(e) => Err(io_error(&e, "single instance socket")),
                 }
             }
