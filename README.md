@@ -22,8 +22,8 @@ hotkey. This is a native version of [ShareX](https://github.com/ShareX/ShareX), 
 25 MB of memory and no CPU while it waits. It is free, open source, has no advertisements and needs no account.
 
 > [!IMPORTANT]
-> **ShareX runs on macOS, Windows and Linux** and offers what your system allows. macOS is used daily. Linux is new and
-> tested on a test machine only; Windows is new and its tests do not pass yet. There is no download yet: [build it yourself](#clone-and-build).
+> **ShareX runs on macOS, Windows and Linux** and offers what your system allows. macOS is used daily. Linux and
+> Windows are new and tested on test machines only. There is no download yet: [build it yourself](#clone-and-build).
 
 <p align="center">
   <img src="docs/images/flow.png" alt="1. Press a hotkey. 2. Drag an area. 3. Draw on it. 4. The rest is automatic: saved to disk, uploaded, link copied." width="900">
@@ -168,7 +168,7 @@ cargo xtask resource --report    # builds the release app, measures about 7 minu
 | Needed for | What | How to get it |
 |---|---|---|
 | Running on macOS | macOS 12 or newer (tested on macOS 27, Apple silicon) | |
-| Running on Windows | Windows 10 or newer (not tested yet) | |
+| Running on Windows | Windows 10 or newer (tested on Windows Server 2025; recording system sound is not tested) | |
 | Running on Linux | X11 or Wayland; a password store such as GNOME Keyring or KWallet | |
 | Building on macOS | Xcode command line tools | `xcode-select --install` |
 | Building on Windows | Visual Studio Build Tools with "Desktop development with C++" | [visualstudio.microsoft.com](https://visualstudio.microsoft.com/downloads/) |
@@ -275,6 +275,9 @@ More commands: [`docs/development.md`](docs/development.md).
 Settings, history and captures are in `~/Documents/ShareX`; set `SHAREX_PERSONAL_FOLDER` to use another folder. After a new build macOS may
 ask for the permissions again, because the signature changed.
 
+On Windows 11 the Print Screen key opens the Snipping Tool. To give the key to ShareX, turn off "Use the Print screen key to open screen capture"
+in the Windows keyboard settings and start ShareX again.
+
 On Wayland a program cannot catch hotkeys itself. Give a key in your desktop's keyboard settings the command `sharex-desktop -PrintScreen`. Screen recording does not work
 on Wayland yet; it needs an X11 session.
 
@@ -282,7 +285,7 @@ on Wayland yet; it needs an X11 session.
 
 **0.1.0 is the first release of the Rust version**, used every day on one Apple silicon Mac; Windows and Linux are new.
 
-- **Tested:** more than 5,800 automatic tests pass, and more than 1,100 more drive the real app
+- **Tested:** more than 5,800 automatic tests pass, and on macOS more than 1,100 more drive the real app
   ([results](apps/desktop/tests/e2e/E2E-REPORT.md), with the few that fail).
 - **Not tested yet:** Intel Macs, a Studio recording with a real camera, and each upload service with a real account (they are tested with recorded answers).
 - **Known problems:** a menu icon can be missing while a second ShareX window is open; the Destinations menu shows internal names
