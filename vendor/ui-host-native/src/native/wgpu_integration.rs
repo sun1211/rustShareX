@@ -137,9 +137,9 @@ pub struct Viewport {
     builder: ViewportBuilder,
     deferred_commands: Vec<egui::viewport::ViewportCommand>,
 
-    /// ShareX: a position set while the window was hidden (`plan::repeat_position_when_shown`).
+    /// ShareX: what X11 forgets while the window is hidden.
     #[cfg(target_os = "linux")]
-    held_position: Option<egui::Pos2>,
+    held: crate::plan::HeldState,
     info: ViewportInfo,
     actions_requested: Vec<ActionRequested>,
 
@@ -397,10 +397,10 @@ impl<'app> WgpuWinitApp<'app> {
                 Viewport {
                     ids: ViewportIdPair::ROOT,
                     class: ViewportClass::Root,
+                    #[cfg(target_os = "linux")]
+                    held: crate::plan::HeldState::with_level(builder.window_level),
                     builder,
                     deferred_commands: vec![],
-                    #[cfg(target_os = "linux")]
-                    held_position: None,
                     info: viewport_info,
                     actions_requested: Default::default(),
                     viewport_ui_cb: None,
@@ -562,10 +562,10 @@ impl<'app> WgpuWinitApp<'app> {
                 Viewport {
                     ids: ViewportIdPair::ROOT,
                     class: ViewportClass::Root,
+                    #[cfg(target_os = "linux")]
+                    held: crate::plan::HeldState::with_level(builder.window_level),
                     builder,
                     deferred_commands: vec![],
-                    #[cfg(target_os = "linux")]
-                    held_position: None,
                     info: ViewportInfo::default(),
                     actions_requested: Default::default(),
                     viewport_ui_cb: None,
@@ -1510,13 +1510,11 @@ impl Viewport {
 
         if let Some(window) = self.window.as_ref() {
             let commands = core::mem::take(&mut self.deferred_commands);
-            // ShareX: X11 forgets the place of a hidden window (Wayland has no positions at all)
+            // ShareX: X11 forgets the place and the level of a hidden window (Wayland has neither)
             #[cfg(target_os = "linux")]
-            let commands = crate::plan::repeat_position_when_shown(
-                &mut self.held_position,
-                window.is_visible() == Some(false),
-                commands,
-            );
+            let commands = self
+                .held
+                .repeat_when_shown(window.is_visible() == Some(false), commands);
             egui_winit::process_viewport_commands(
                 egui_ctx,
                 &mut self.info,
@@ -1826,10 +1824,10 @@ fn initialize_or_update_viewport<'a>(
             entry.insert(Viewport {
                 ids,
                 class,
+                #[cfg(target_os = "linux")]
+                held: crate::plan::HeldState::with_level(builder.window_level),
                 builder,
                 deferred_commands: vec![],
-                #[cfg(target_os = "linux")]
-                held_position: None,
                 info: Default::default(),
                 actions_requested: Vec::new(),
                 viewport_ui_cb,

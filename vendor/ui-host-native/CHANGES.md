@@ -24,6 +24,7 @@
   of the recorder was an opaque black panel over the recorded region.
 - v8 C-02: `src/native/run.rs`: `new_events` sets the event loop like the other handlers. A timer that woke the loop painted the invisible root
   window without it, so the capture overlay could not be created and egui stopped the app ("the user callback was never called").
-- Linux: `src/plan.rs` `repeat_position_when_shown`, called by `Viewport::process_commands` in `src/native/wgpu_integration.rs`: a
-  position set while a window is hidden is sent again right after the window is shown. X11 window managers place a window when it
-  appears; without this every notification appeared in the top-left corner.
+- Linux: `src/plan.rs` `HeldState`, used by `Viewport::process_commands` in `src/native/wgpu_integration.rs`: a position set while a window
+  is hidden and the "stay above the others" level are sent again right after the window is shown. X11 window managers place a window when
+  it appears and ignore the level of a hidden one; without this every notification appeared in the top-left corner, and notifications,
+  pinned pictures and the recording bar went behind the next window that was clicked.

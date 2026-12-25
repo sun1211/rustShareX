@@ -7,7 +7,7 @@
 //! Covers: [CC-1] [RQ-08] the frame loop sleeps when nothing is due.
 
 use std::time::{Duration, Instant};
-use sx_ui_host::plan::{Plan, Wake, repeat_position_when_shown};
+use sx_ui_host::plan::{HeldState, Plan, Wake};
 
 /// A viewport id of the tests (the host uses egui's `ViewportId`; the plan is generic over the key).
 type Win = u32;
@@ -75,11 +75,11 @@ fn a_window_keeps_its_earliest_request() {
 fn a_position_set_while_hidden_follows_the_show_command() {
     use egui::ViewportCommand::{OuterPosition, Visible};
     let (a, b) = (egui::pos2(870.0, 722.0), egui::pos2(5.0, 6.0));
-    let mut held = None;
+    let mut held = HeldState::default();
     // The same batch, as a notification does; the last of two places counts
     let sent = vec![OuterPosition(b), OuterPosition(a), Visible(true)];
     assert_eq!(
-        repeat_position_when_shown(&mut held, true, sent),
+        held.repeat_when_shown(true, sent),
         [
             OuterPosition(b),
             OuterPosition(a),
@@ -89,18 +89,38 @@ fn a_position_set_while_hidden_follows_the_show_command() {
     );
     // Hidden and shown again without a new place: it stays where it is
     let sent = vec![Visible(false), Visible(true)];
-    assert_eq!(repeat_position_when_shown(&mut held, false, sent.clone()), sent);
+    assert_eq!(held.repeat_when_shown(false, sent.clone()), sent);
     // Placed in one batch, shown in a later one
     assert_eq!(
-        repeat_position_when_shown(&mut held, true, vec![OuterPosition(b)]),
+        held.repeat_when_shown(true, vec![OuterPosition(b)]),
         [OuterPosition(b)]
     );
     assert_eq!(
-        repeat_position_when_shown(&mut held, true, vec![Visible(true)]),
+        held.repeat_when_shown(true, vec![Visible(true)]),
         [Visible(true), OuterPosition(b)]
     );
     // A visible window moves as asked
     let sent = vec![OuterPosition(a)];
-    assert_eq!(repeat_position_when_shown(&mut held, false, sent.clone()), sent);
-    assert_eq!(held, None);
+    assert_eq!(held.repeat_when_shown(false, sent.clone()), sent);
+}
+
+/// Covers: [FS-16] a window made to stay above the others is told so again every time it is shown (X11 forgets that too); a level
+/// chosen later replaces the first, and an ordinary window gets no extra command.
+#[test]
+fn a_window_above_the_others_is_above_them_after_each_show() {
+    use egui::ViewportCommand::{Visible, WindowLevel};
+    use egui::WindowLevel::{AlwaysOnTop, Normal};
+    let show = || vec![Visible(true)];
+    let mut held = HeldState::with_level(Some(AlwaysOnTop));
+    // The first show and one after the window was hidden
+    for _ in 0..2 {
+        assert_eq!(
+            held.repeat_when_shown(true, show()),
+            [Visible(true), WindowLevel(AlwaysOnTop)]
+        );
+    }
+    // The user takes the pin off
+    held.repeat_when_shown(false, vec![WindowLevel(Normal)]);
+    assert_eq!(held.repeat_when_shown(true, show()), show());
+    assert_eq!(HeldState::default().repeat_when_shown(true, show()), show());
 }

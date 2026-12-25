@@ -86,30 +86,57 @@ impl<K: Copy + Eq + Hash> Plan<K> {
     }
 }
 
-/// ShareX: X11 window managers choose the place of a window when it appears and forget where a hidden window was moved to. The
-/// last position sent while the window was hidden (`held`) is therefore sent once more right behind the command that shows it.
-pub fn repeat_position_when_shown(
-    held: &mut Option<egui::Pos2>,
-    mut hidden: bool,
-    commands: Vec<egui::ViewportCommand>,
-) -> Vec<egui::ViewportCommand> {
-    let mut out = Vec::with_capacity(commands.len() + 1);
-    // In the order they were sent
-    for command in commands {
-        let shows = matches!(command, egui::ViewportCommand::Visible(true));
-        // Only a move of a hidden window is lost
-        if let (true, egui::ViewportCommand::OuterPosition(at)) = (hidden, &command) {
-            *held = Some(*at);
-        }
-        // Later moves in the same batch meet the new state
-        if let egui::ViewportCommand::Visible(visible) = command {
-            hidden = !visible;
-        }
-        out.push(command);
-        // Taken, so showing the window again later leaves it where the user moved it
-        if shows && let Some(at) = held.take() {
-            out.push(egui::ViewportCommand::OuterPosition(at));
+/// ShareX: what an X11 window manager forgets about a window while it is hidden: where it was moved to and that it stays above the
+/// others. Both are told once more right behind the command that shows the window.
+#[derive(Default)]
+pub struct HeldState {
+    /// The last place set while the window was hidden.
+    position: Option<egui::Pos2>,
+    /// The level the window was made with, or the one set last.
+    level: egui::WindowLevel,
+}
+
+impl HeldState {
+    /// The state of a window made with this level.
+    pub fn with_level(level: Option<egui::WindowLevel>) -> Self {
+        Self {
+            position: None,
+            level: level.unwrap_or_default(),
         }
     }
-    out
+
+    /// The commands to send to a window that is `hidden` (or not) for the ones the app asked for.
+    pub fn repeat_when_shown(
+        &mut self,
+        mut hidden: bool,
+        commands: Vec<egui::ViewportCommand>,
+    ) -> Vec<egui::ViewportCommand> {
+        let mut out = Vec::with_capacity(commands.len() + 2);
+        // In the order they were sent
+        for command in commands {
+            let shows = matches!(command, egui::ViewportCommand::Visible(true));
+            // Only a move of a hidden window is lost
+            if let (true, egui::ViewportCommand::OuterPosition(at)) = (hidden, &command) {
+                self.position = Some(*at);
+            }
+            // The level counts whenever it was set
+            if let egui::ViewportCommand::WindowLevel(level) = command {
+                self.level = level;
+            }
+            // Later moves in the same batch meet the new state
+            if let egui::ViewportCommand::Visible(visible) = command {
+                hidden = !visible;
+            }
+            out.push(command);
+            // An ordinary window has no level to lose
+            if shows && self.level != egui::WindowLevel::Normal {
+                out.push(egui::ViewportCommand::WindowLevel(self.level));
+            }
+            // Taken, so showing the window again later leaves it where the user moved it
+            if shows && let Some(at) = self.position.take() {
+                out.push(egui::ViewportCommand::OuterPosition(at));
+            }
+        }
+        out
+    }
 }
