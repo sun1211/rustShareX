@@ -32,7 +32,7 @@ Seeded from architect §19.3 (SD1–SD6) and report §6. Status `planned` = chos
 | `sxd-xpath`, `sxd-document` | XPath 1.0 for custom uploaders (`sxd-document` parses the XML the expression runs on) | MIT/Apache-2.0 | libs/sxcu, libs/uploaders | pure | ADR 0016 | in use (`libs/sxcu`, `libs/uploaders` destinations that answer XML) |
 | `fancy-regex`, `regex` | .NET-compatible and plain regex (`regex` in use: contracts redaction, tools-data ping parsing; `fancy-regex` in use: `libs/sxcu` `{regex:}` with a backtrack limit) | MIT/Apache-2.0 | libs | pure | ADR 0016 | in use |
 | `rusqlite` (bundled) | History database | MIT | features/domain/history, platform | **C** (SQLite) | ADR 0011 | in use (platform `native/shell`, R5-01) |
-| `global-hotkey`, `tray-icon`, `muda` | Hotkeys, tray, menus | MIT/Apache-2.0 | platform (`native`) | pure (Linux: GTK) | SD5 / RS3 | in use (platform `native/desktop`, R5-04) |
+| `global-hotkey`, `tray-icon`, `muda` | Hotkeys, tray, menus | MIT/Apache-2.0; on Linux `tray-icon` brings `ksni` (Unlicense) | platform (`native`) | pure (Linux: GTK) | SD5 / RS3 | in use (platform `native/desktop`, R5-04) |
 | `arboard` | Clipboard | MIT/Apache-2.0 | platform (`native`) | pure | SD5 | in use (platform `native/desktop/clipboard.rs`, Linux and Windows; macOS uses `NSPasteboard`) |
 | `keyring` | `SecureStore` | MIT/Apache-2.0 | platform (`native`) | pure (Linux: secret service) | SD5 / ADR 0010 | in use (R5-04) |
 | `rfd` | Native file dialogs | MIT | platform, shell | pure (Linux: GTK/portal) | SD5 | in use (platform, R5-01) |
