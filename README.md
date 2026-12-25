@@ -278,6 +278,17 @@ ask for the permissions again, because the signature changed.
 On Windows 11 the Print Screen key opens the Snipping Tool. To give the key to ShareX, turn off "Use the Print screen key to open screen capture"
 in the Windows keyboard settings and start ShareX again.
 
+A Linux desktop on X11 keeps some of the Print keys for its own screenshot tool. ShareX marks such a hotkey with a red cross. Remove the key in
+the desktop's keyboard settings and start ShareX again, or choose another one in **Hotkey settings**.
+
+| Desktop | Print | Alt+Print | Shift+Print | Ctrl+Print | Ctrl+Shift+Print |
+|---|---|---|---|---|---|
+| GNOME 46 (Ubuntu) | GNOME | ShareX | GNOME | ShareX | ShareX |
+| XFCE 4.18 | XFCE | XFCE | XFCE | ShareX | ShareX |
+| MATE 1.26 | MATE | MATE | ShareX | ShareX | ShareX |
+| KDE Plasma 5 (from its settings, not tried) | KDE | ShareX | KDE | ShareX | ShareX |
+| Cinnamon 6 (from its settings, not tried) | Cinnamon | Cinnamon | Cinnamon | Cinnamon | Cinnamon |
+
 On Wayland a program cannot catch hotkeys itself. Give a key in your desktop's keyboard settings the command `sharex-desktop -PrintScreen`. Screen recording does not work
 on Wayland yet; it needs an X11 session.
 

@@ -258,7 +258,9 @@ impl NativeSingleInstance {
                 // The last answer counts
                 let mut last = create();
                 // Once is enough on Unix
-                for _ in 0..if cfg!(windows) { TAKE_OVER_TRIES } else { 0 } {
+                let more_tries = if cfg!(windows) { TAKE_OVER_TRIES } else { 0 };
+                // Until the name is free or the tries are used up
+                for _ in 0..more_tries {
                     // Free, or another failure
                     if !last.as_ref().is_err_and(is_taken) {
                         break;

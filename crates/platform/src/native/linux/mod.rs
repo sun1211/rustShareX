@@ -8,6 +8,7 @@
 
 mod capture;
 mod cursor;
+mod desktop_keys;
 mod displays;
 #[cfg(all(test, feature = "native-tests"))]
 mod engine_tests;
@@ -28,6 +29,7 @@ mod wayland_tests;
 mod windows;
 mod x11;
 
+pub use desktop_keys::is_held as is_desktop_key;
 pub use wayland::is_session as is_wayland;
 
 /// The real Linux implementation of every trait of R5-02 and R5-03.

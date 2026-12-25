@@ -603,3 +603,59 @@ fn a_layout_change_calls_the_sink() {
         .recv_timeout(Duration::from_secs(3))
         .expect("the sink is called");
 }
+
+/// Covers: [FS-03-10] a desktop such as GNOME holds its keys through the X input extension, which the plain grab of a hotkey does
+/// not collide with: the key is reported as taken, and is free again when the desktop lets go.
+#[test]
+fn a_key_of_the_desktop_is_a_conflict() {
+    use crate::input::{GlobalHotkeys as _, HotkeyStatus};
+    use x11rb::protocol::xinput::{ConnectionExt as _, GrabMode22, GrabOwner, GrabType};
+    use x11rb::protocol::xproto::GrabMode;
+    let _serial = crate::native::desktop::HOTKEY_TESTS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let desktop = X11::connect().unwrap();
+    desktop
+        .conn
+        .xinput_xi_query_version(2, 2)
+        .unwrap()
+        .reply()
+        .unwrap();
+    // F14 with Shift; the keyboard of the test server has it on key 192, and GNOME grabs on the core keyboard (3)
+    let grabbed = desktop
+        .conn
+        .xinput_xi_passive_grab_device(
+            x11rb::CURRENT_TIME,
+            desktop.root,
+            x11rb::NONE,
+            192,
+            3u16,
+            GrabType::KEYCODE,
+            GrabMode22::ASYNC,
+            GrabMode::ASYNC,
+            GrabOwner::NO_OWNER,
+            &[4],
+            &[1],
+        )
+        .unwrap()
+        .reply()
+        .unwrap();
+    assert!(grabbed.modifiers.is_empty(), "the test holds the key");
+    let hotkeys = crate::native::desktop::hotkeys::NativeHotkeys::new().unwrap();
+    let result = hotkeys.register("capture", "Shift+F14");
+    assert!(
+        matches!(result, Err(PlatformError::AlreadyExists(_))),
+        "{result:?}"
+    );
+    assert_eq!(hotkeys.status("capture"), HotkeyStatus::Conflict);
+    // The same key with another modifier is nobody's
+    hotkeys.register("other", "Ctrl+F14").unwrap();
+    hotkeys.unregister("other").unwrap();
+    // The desktop goes
+    drop(desktop);
+    eventually("the key is free", || {
+        hotkeys.register("capture", "Shift+F14").is_ok()
+    });
+    assert_eq!(hotkeys.status("capture"), HotkeyStatus::Registered);
+    hotkeys.unregister("capture").unwrap();
+}

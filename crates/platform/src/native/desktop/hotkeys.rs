@@ -104,8 +104,19 @@ impl GlobalHotkeys for NativeHotkeys {
         if let Some(old) = state.entries.remove(id) {
             let _ = self.manager.unregister(old.hotkey);
         }
+        // The plain grab does not notice a key the Linux desktop holds
+        #[cfg(target_os = "linux")]
+        let is_desktop_key = crate::native::linux::is_desktop_key(&hotkey);
+        #[cfg(not(target_os = "linux"))]
+        let is_desktop_key = false;
+        // Known to be taken: the OS is not asked
+        let answer = if is_desktop_key {
+            Err(global_hotkey::Error::AlreadyRegistered(hotkey))
+        } else {
+            self.manager.register(hotkey)
+        };
         // The OS decides: free, owned by another application, or refused
-        match self.manager.register(hotkey) {
+        match answer {
             Ok(()) => {
                 state.entries.insert(
                     id.to_owned(),

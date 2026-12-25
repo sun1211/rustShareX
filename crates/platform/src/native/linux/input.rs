@@ -28,7 +28,7 @@ struct Combo {
 }
 
 /// The key symbol of a key name (`keysymdef.h`), `None` when the name is unknown.
-fn key_symbol(name: &str) -> Option<u32> {
+pub(super) fn key_symbol(name: &str) -> Option<u32> {
     let upper = name.to_ascii_uppercase();
     // Letters and digits are their own ASCII code; letters use the lower-case one, which is the key without Shift
     if let [c @ (b'A'..=b'Z' | b'0'..=b'9')] = upper.as_bytes() {
@@ -84,7 +84,7 @@ fn parse(accelerator: &str) -> PlatformResult<Combo> {
 }
 
 /// The number of the key that carries `symbol` on the keyboard layout in use.
-fn key_code(x: &X11, symbol: u32) -> PlatformResult<u8> {
+pub(super) fn key_code(x: &X11, symbol: u32) -> PlatformResult<u8> {
     let (first, last) = (x.conn.setup().min_keycode, x.conn.setup().max_keycode);
     let map = x
         .conn
