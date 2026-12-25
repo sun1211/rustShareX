@@ -613,6 +613,10 @@ fn show(
             let mut shell = Shell::with_file_mapper(ctx, dispatcher, clock, &NativeFileMapper)?;
             // Everything off the UI thread that must nudge the UI holds a clone of this waker, never the context
             let waker = shell.waker();
+            // A Wayland compositor shows every window that exists
+            shell.set_hides_windows(!compose::is_wayland(compose::current_os(), &|key| {
+                std::env::var(key).ok()
+            }));
             // A toast window's first drawn content is the toast's first frame
             shell.on_first_frame(Box::new(|kind| {
                 // Only the toast kinds are marked; the other windows have no mark

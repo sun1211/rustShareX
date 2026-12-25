@@ -117,6 +117,8 @@ impl<'a> EngineLanguages<'a> {
 /// The recognition engine of the platform behind the library's engine trait.
 struct EngineAdapter<'a> {
     engine: &'a dyn PlatformEngine,
+    /// Where the downloaded packs are.
+    folder: &'a str,
     languages: &'a EngineLanguages<'a>,
 }
 
@@ -137,6 +139,7 @@ impl OcrEngine for EngineAdapter<'_> {
             language,
             scale_factor: Some(options.scale_factor),
             single_line: options.single_line,
+            data_folder: Some(self.folder.into()),
         };
         // The platform's failure is the window's message
         self.engine
@@ -397,6 +400,7 @@ impl PlatformOcrIo {
         };
         let engine = EngineAdapter {
             engine: self.engine.as_ref(),
+            folder: &self.tessdata,
             languages: &languages,
         };
         let clipboard = ClipAdapter(self.clipboard.as_ref());

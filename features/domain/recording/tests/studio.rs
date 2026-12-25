@@ -12,7 +12,7 @@ use sx_cursor_telemetry::{Interaction, Sample, from_json, to_lines};
 use sx_feature_recording::recorder::{
     Note, Outcome, PickedSource, Recorder, RecorderConfig, RecorderHost, StartMethod, Timing,
 };
-use sx_feature_recording::studio::StudioSetup;
+use sx_feature_recording::studio::{StudioServices, StudioSetup};
 use sx_feature_recording::telemetry::TelemetryDeps;
 use sx_ffmpeg::FfmpegOptions;
 use sx_ffmpeg::studio::StudioTrack;
@@ -905,4 +905,47 @@ fn a_pill_that_stays_in_the_video_is_told_once() {
     assert_eq!(heard_about_the_pill(&next), 0);
     // Nobody asked for it to be left out
     assert_eq!(heard_about_the_pill(&rig(None)), 0);
+}
+
+/// Flow 11 §4: every OS has a system-audio source of its own, so the default "system audio on" needs no device; a chosen device is
+/// recorded by FFmpeg instead. Covers: [F-REC-18]
+#[test]
+fn every_os_records_its_own_sound_unless_a_device_is_chosen() {
+    // The choice is made before any service is asked, so none has to work
+    let services = StudioServices::new(&sx_platform::bundle::Platform::unsupported(
+        Arc::new(MemoryFileSystem::new()),
+        Arc::new(sx_platform::fake::FakePaths::new("/p")),
+    ));
+    let listings = sx_recording_model::devices::DeviceListings {
+        dshow: Some("[dshow @ 0x1]  \"Stereo Mix\" (audio)".into()),
+        avfoundation: Some("[AVFoundation indev @ 0x1] AVFoundation audio devices:\n[AVFoundation indev @ 0x1] [0] BlackHole 2ch".into()),
+        pulse: Some("0\tout.monitor\tm\tf\ts\n".into()),
+        ..Default::default()
+    };
+    // The same rule on each OS
+    for (os, device) in [
+        (Os::Windows, "Stereo Mix"),
+        (Os::Macos, "BlackHole 2ch"),
+        (Os::Linux, "out.monitor"),
+    ] {
+        let devices = sx_recording_model::devices::build_device_catalog(os, &listings);
+        let setup = |id: &str| {
+            let settings = sx_recording_model::setup_bar::SetupCapture {
+                system_audio: true,
+                system_audio_device_id: id.to_owned(),
+                ..Default::default()
+            };
+            services.setup(&settings, Some(&devices), os, false)
+        };
+        let own = setup("");
+        assert!(own.system_audio.is_some(), "{os:?}");
+        assert_eq!(
+            (own.tracks.len(), own.left_out),
+            (0, LeftOut::default()),
+            "{os:?}"
+        );
+        let chosen = setup(device);
+        assert!(chosen.system_audio.is_none(), "{os:?}");
+        assert_eq!(chosen.tracks.len(), 1, "{os:?}");
+    }
 }

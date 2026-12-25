@@ -19,7 +19,7 @@ pub const MACOS_SYSTEM_AUDIO_MIN: u32 = 13;
 pub struct DesktopCapabilityInput {
     /// The running OS.
     pub os: Os,
-    /// The native helper (macOS only so far) is present: window detection, cursor warp, borderless, topmost.
+    /// The native window backends work in this session: window detection, cursor warp, borderless, topmost.
     pub helper_available: bool,
     /// A Wayland session: no global hotkeys, no region overlay.
     pub wayland: bool,
@@ -100,8 +100,8 @@ pub fn desktop_capabilities(input: DesktopCapabilityInput) -> CapabilityTable {
         (F::CaptureAuto, Full),
         // Linux knows only the gsettings desktops.
         (F::WallpaperRead, if linux { Partial } else { Full }),
-        // Scrolling capture needs the input synthesizer, which exists on macOS only.
-        (F::CaptureScrolling, full_if(mac)),
+        // Scrolling capture needs the window list and the input synthesizer, which come with the native backends.
+        (F::CaptureScrolling, full_if(input.helper_available)),
         (F::ClipboardFiles, full_if(input.clipboard_files)),
     ];
     table.extend(rows);
@@ -110,6 +110,10 @@ pub fn desktop_capabilities(input: DesktopCapabilityInput) -> CapabilityTable {
         && input.helper_available
         && input.macos_major.unwrap_or(MACOS_SYSTEM_AUDIO_MIN) >= MACOS_SYSTEM_AUDIO_MIN
     {
+        table.insert(F::RecordSystemAudio, Full);
+    }
+    // WASAPI loopback comes with the native backends.
+    if input.os == Os::Windows && input.helper_available {
         table.insert(F::RecordSystemAudio, Full);
     }
     // PulseAudio monitors give a partial answer.

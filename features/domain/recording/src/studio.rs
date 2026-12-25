@@ -93,8 +93,8 @@ impl StudioServices {
         os: Os,
         hides_pill: bool,
     ) -> StudioSetup {
-        // Only macOS records its own sound without a device
-        let native = os == Os::Macos && settings.system_audio && settings.system_audio_device_id.is_empty();
+        // Every OS records its own sound (flow 11 §4); a chosen device is recorded by FFmpeg instead
+        let native = settings.system_audio && settings.system_audio_device_id.is_empty();
         let mut wanted = ExtrasSettings::from(settings);
         wanted.system_audio &= !native;
         let missing = left_out(&wanted, devices);

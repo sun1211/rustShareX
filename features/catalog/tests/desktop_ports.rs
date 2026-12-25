@@ -366,6 +366,23 @@ fn system_audio_macos_needs_the_helper_linux_is_partial_windows_waits_for_wasapi
     );
 }
 
+/// Flow 11 §4: with its native backends Windows records system audio (WASAPI loopback) and scrolls windows.
+/// Covers: [FS-04-01]
+#[test]
+fn windows_with_native_backends_records_system_audio_and_captures_scrolling() {
+    let table = desktop_capabilities(DesktopCapabilityInput {
+        helper_available: true,
+        ..WINDOWS
+    });
+    // Both need the backends
+    for feature in [
+        PlatformFeature::RecordSystemAudio,
+        PlatformFeature::CaptureScrolling,
+    ] {
+        assert_eq!(table[&feature], SupportLevel::Full, "{feature:?}");
+    }
+}
+
 /// Covers: [MAC-16]
 /// Ports: R4-13 desktop-capabilities#7
 #[test]
