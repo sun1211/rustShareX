@@ -55,6 +55,21 @@ fn a_key_of_a_lazy_catalog_reads_like_an_eager_one() {
     );
 }
 
+/// Covers: [K7-03] a missing key parses the catalog that defines it and no other one: parsed, the catalogs of all windows are 2 MB
+/// that stay after the first window has closed (T1e).
+#[test]
+fn a_missing_key_parses_only_the_catalog_that_defines_it() {
+    let mut i = with_kernel();
+    i.add_lazy_resource("en", "tool", "tool-open = Open the tool\n");
+    i.add_lazy_resource("en", "studio", "studio-open = Open the studio\n");
+    assert_eq!(i.tr("tool.open"), "Open the tool");
+    // The other window was not opened
+    assert_eq!(i.pending(), 1);
+    // Its text is there when it is
+    assert_eq!(i.tr("studio.open"), "Open the studio");
+    assert_eq!(i.pending(), 0);
+}
+
 /// Covers: [K7-03] a key that no catalog has still shows its fallback and is reported as missing, and it does not parse the
 /// pending catalogs: none of them defines it (tray mode asks for such keys at start and must stay cheap).
 #[test]
