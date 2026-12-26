@@ -586,9 +586,9 @@ fn the_paused_network_monitor_draws_no_frames() {
                 .find(|n| n["id"].as_str() == Some("nm-start"))
                 .map(|_| ())
         })?;
-        // A check that was in flight lands within its timeout; its last passes are over when nothing draws for three seconds
-        // in a row
-        wait_until_quiet(&mut s, Duration::from_secs(3), Duration::from_secs(20))?;
+        // A check that was in flight still lands. Without an answer it pings twice, up to 3.5 s each and 1 s apart, so its last
+        // passes are over when nothing draws for nine seconds in a row
+        wait_until_quiet(&mut s, Duration::from_secs(9), Duration::from_secs(30))?;
         let drawn = passes_during(&mut s, Duration::from_secs(4))?;
         // Nothing is checked and nothing moves, so nothing may be drawn
         if drawn != 0 {

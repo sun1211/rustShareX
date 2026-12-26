@@ -2589,6 +2589,7 @@ pictures against the Electron baselines; the result per state is in `target/pari
 | s tool 27 | | | pass | not run | pass | 2026-12-25 |
 ## idle-frames  (Rust: apps/desktop/tests/e2e/idle_frames.rs · plan v6 card C2 (row E-19), gate T2c · no `$TS` counterpart)
 - 2026-12-25: `the_paused_network_monitor_draws_no_frames` fails now and then (3 of 23 runs, and 2 of 15 without the frame loop fix of that day); cause not known.
+- 2026-12-26: cause found. A check without an answer goes on for up to 8 s after Pause, the case waited for 3 s; now 9 s. With a `ping` that takes 3.3 s to fail it passed 5 of 5 times on Linux.
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
