@@ -21,10 +21,6 @@ ShareX captures any part of your screen, lets you mark it, and saves, copies or 
 hotkey. This is a native version of [ShareX](https://github.com/ShareX/ShareX), written from scratch in Rust: one small process that uses
 25 MB of memory and no CPU while it waits. It is free, open source, has no advertisements and needs no account.
 
-> [!IMPORTANT]
-> **ShareX runs on macOS, Windows and Linux** and offers what your system allows. macOS is used daily. Linux and
-> Windows are new and tested on test machines only. There is no download yet: [build it yourself](#clone-and-build).
-
 <p align="center">
   <img src="docs/images/flow.png" alt="1. Press a hotkey. 2. Drag an area. 3. Draw on it. 4. The rest is automatic: saved to disk, uploaded, link copied." width="900">
 </p>
@@ -260,6 +256,93 @@ End-to-end tests open windows on your screen, so leave the computer alone while 
 | Format | `cargo fmt --all -- --check` |
 | Lint | `cargo clippy --workspace --all-targets -- -D warnings` |
 | Everything together, with end-to-end tests (slow, needs `cargo-deny`) | `cargo xtask ci` |
+
+</details>
+
+<details>
+<summary><b>All cargo commands</b></summary>
+<br>
+
+**Build and run**
+
+| What | Command |
+|---|---|
+| Check that everything compiles | `cargo check --workspace --all-targets` |
+| Build everything (debug) | `cargo build --workspace` |
+| Build the app (release) | `cargo build --release -p sharex-desktop` |
+| Build and run the app | `cargo run -p sharex-desktop` |
+| Run it without touching your ShareX data | `cargo run -p sharex-desktop -- -sandbox -NoHotkeys` |
+| Run the command-line tool | `cargo run -p sharex-cli -- --help` |
+| Build the helper for the browser extension | `cargo build --release -p sharex-native-host` |
+| Make `ShareX.app` (macOS, needs CMake) | `cargo xtask package` |
+| Build the speech program (macOS, needs CMake) | `cargo xtask whisper` |
+| Code documentation | `cargo doc --workspace --no-deps --open` |
+
+**Tests**
+
+| What | Command |
+|---|---|
+| All unit and integration tests | `cargo test --workspace` |
+| The same with `cargo-nextest` | `cargo nextest run --workspace` |
+| One crate | `cargo test -p sx-feature-capture` |
+| The real services of your system | `cargo test -p sx-platform --features native-tests` |
+| End-to-end: all suites | `cargo xtask e2e` |
+| End-to-end: one suite (repeat `--suite` for more) | `cargo xtask e2e --suite capture_overlay` |
+| End-to-end: visual suites (macOS) | `cargo xtask e2e --visual` |
+| End-to-end: save new reference pictures | `cargo xtask e2e --visual --update-baselines` |
+| End-to-end: only the cases that need a quiet computer | `cargo xtask e2e --quiet` |
+| End-to-end: with the real start and release of the window system | `cargo xtask e2e --lifecycle` |
+| List the fuzz targets, run one (nightly Rust, `cargo-fuzz`) | `cd fuzz && cargo +nightly fuzz list`, `cargo +nightly fuzz run sxcu` |
+
+**Benchmarks and measurements**
+
+| What | Command |
+|---|---|
+| Resource use, full report | `cargo xtask resource --report` (`--full` for more runs) |
+| One measurement | `cargo xtask resource --scenario idle-tray` |
+| Compare the last measurements with the limits | `cargo xtask resource --check` |
+| Show how busy the computer is | `cargo xtask resource --quiet-check` |
+| Speed against the limits | `cargo xtask budget` (`--no-run` judges the last run, `--update` saves new values) |
+| Compare the screens with the old app | `cargo xtask parity` after `cargo xtask e2e --suite layout_parity` |
+| Check click times in a Studio recording | `cargo xtask studio-sync <video.mkv>` |
+
+**Code checks**
+
+| What | Command |
+|---|---|
+| Format the code, or only check it | `cargo fmt --all`, `cargo fmt --all -- --check` |
+| Lint | `cargo clippy --workspace --all-targets -- -D warnings` |
+| Everything together | `cargo xtask ci` (`--no-e2e` leaves out the end-to-end suites) |
+| Crates depend only on lower layers | `cargo xtask layers` |
+| UI and system libraries only in the crates meant for them | `cargo xtask boundaries` |
+| The contracts crate holds only types and traits | `cargo xtask contracts` |
+| No feature id is registered twice | `cargo xtask duplicates` |
+| Licenses and sources of dependencies (needs `cargo-deny`) | `cargo xtask deny` |
+| Step comments in the code | `cargo xtask comments` |
+| No decisions in drawing code | `cargo xtask ui-rule` |
+| Every setting shown is used | `cargo xtask settings-readers` |
+| Rules that keep resource use low | `cargo xtask resource-rules` |
+| Translations | `cargo xtask i18n` |
+| Which features the tests cover | `cargo xtask trace` (`--verbose` lists the gaps) |
+| Test data | `cargo xtask fixtures --check` |
+| The original source is unchanged * | `cargo xtask orig-check` |
+| Ported tests of one task * | `cargo xtask port-count --card <id>` |
+
+**Generated files and clean-up**
+
+| What | Command |
+|---|---|
+| Settings code | `cargo xtask gen-config` (`--check` only compares) |
+| Theme and icon code | `cargo xtask gen-theme` (`--check` only compares) |
+| Task status board | `cargo xtask status` (`--check` only compares) |
+| Translations from the original ShareX * | `cargo xtask i18n-import` (`--check` only compares) |
+| Display layouts for tests | `cargo xtask fixtures gen-display-layouts` |
+| Download public custom uploaders for tests | `cargo xtask fixtures fetch-sxcu-corpus` |
+| Build the fake FFmpeg for tests | `cargo xtask fixtures build-fake-ffmpeg` |
+| List, then remove all generated files | `cargo xtask clean --dry-run`, `cargo xtask clean` |
+| Remove only `target/` | `cargo clean` |
+
+\* Needs commit `6f1119d1` of the old app, which is not on GitHub.
 
 </details>
 
