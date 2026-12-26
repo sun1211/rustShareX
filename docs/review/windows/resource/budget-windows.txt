@@ -1,0 +1,510 @@
+editor render 4k cpu/50 annotations
+editor render 4k cpu/50 annotations region 512x512
+encode/png 4k (level 1) time:   [429.09 ms 431.26 ms 433.11 ms]
+encode/jpeg 4k (quality 90)
+encode/gif 100 frames 320x180 (adaptive)
+encode > png 4k (level 1)                        rust     432.14 ms | $TS    1512.85 ms | accepted     352.75 ms
+encode > jpeg 4k (quality 90)                    rust     108.47 ms | $TS     530.85 ms | accepted     110.52 ms
+encode > gif 100 frames 320x180 (adaptive)       rust    1978.11 ms | $TS    9676.75 ms | accepted    2103.62 ms
+effects 1080p cpu > alpha                        rust      27.65 ms | $TS     245.94 ms | accepted      21.02 ms
+effects 1080p cpu > brightness                   rust      26.39 ms | $TS     153.90 ms | accepted      21.03 ms
+effects 1080p cpu > contrast                     rust      26.56 ms | $TS     191.09 ms | accepted      21.23 ms
+effects 1080p cpu > color_matrix                 rust      26.32 ms | $TS     199.39 ms | accepted      21.25 ms
+effects 1080p cpu > colorize                     rust     103.19 ms | $TS     597.36 ms | accepted      90.65 ms
+effects 1080p cpu > cross_process                rust      60.84 ms | $TS     244.61 ms | accepted      67.00 ms
+effects 1080p cpu > gamma                        rust       2.70 ms | $TS     113.82 ms | accepted       2.03 ms
+effects 1080p cpu > grayscale                    rust      28.91 ms | $TS     228.90 ms | accepted      24.50 ms
+effects 1080p cpu > hue                          rust      26.18 ms | $TS     216.65 ms | accepted      21.04 ms
+effects 1080p cpu > invert                       rust      41.13 ms | $TS     255.16 ms | accepted      43.14 ms
+effects 1080p cpu > lomo                         rust     122.40 ms | $TS     586.04 ms | accepted     140.71 ms
+effects 1080p cpu > polaroid                     rust      54.00 ms | $TS     232.05 ms | accepted      61.16 ms
+effects 1080p cpu > saturation                   rust      26.32 ms | $TS     206.23 ms | accepted      21.22 ms
+effects 1080p cpu > sepia                        rust      61.80 ms | $TS     238.54 ms | accepted      69.10 ms
+effects 1080p cpu > auto_contrast                rust      35.35 ms | $TS     176.77 ms | accepted      30.55 ms
+effects 1080p cpu > black_and_white              rust       3.92 ms | $TS      80.34 ms | accepted       1.93 ms
+effects 1080p cpu > channel_swap                 rust       3.59 ms | $TS      84.75 ms | accepted       2.92 ms
+effects 1080p cpu > clarity                      rust       1.31 ms | $TS     560.32 ms | accepted       0.25 ms
+effects 1080p cpu > color_balance                rust       1.34 ms | $TS     345.41 ms | accepted       0.27 ms
+effects 1080p cpu > dehaze                       rust     111.96 ms | $TS     344.74 ms | accepted     100.37 ms
+effects 1080p cpu > duotone_gradient_map         rust      80.23 ms | $TS     568.23 ms | accepted     133.59 ms
+effects 1080p cpu > exposure                     rust       1.34 ms | $TS     145.41 ms | accepted       0.27 ms
+effects 1080p cpu > film_emulation               rust      73.95 ms | $TS     542.51 ms | accepted      94.50 ms
+effects 1080p cpu > levels                       rust       1.27 ms | $TS     297.82 ms | accepted       0.25 ms
+effects 1080p cpu > posterize                    rust      44.73 ms | $TS     275.32 ms | accepted      32.38 ms
+effects 1080p cpu > replace_color                rust       4.25 ms | $TS      91.89 ms | accepted       3.41 ms
+effects 1080p cpu > shadows_highlights           rust       1.30 ms | $TS     212.92 ms | accepted       0.25 ms
+effects 1080p cpu > solarize                     rust       7.39 ms | $TS      87.90 ms | accepted       3.65 ms
+effects 1080p cpu > split_toning                 rust      92.90 ms | $TS     404.09 ms | accepted     108.65 ms
+effects 1080p cpu > temperature_tint             rust       1.41 ms | $TS     199.54 ms | accepted       0.28 ms
+effects 1080p cpu > threshold                    rust       4.54 ms | $TS      83.74 ms | accepted       2.42 ms
+effects 1080p cpu > vibrance                     rust       1.27 ms | $TS     225.51 ms | accepted       0.27 ms
+effects 1080p cpu > auto_crop_image              rust       4.14 ms | $TS     152.04 ms | accepted       3.75 ms
+effects 1080p cpu > crop_image                   rust       0.00 ms | $TS       0.05 ms | accepted       0.00 ms
+effects 1080p cpu > flip                         rust       1.30 ms | $TS      61.41 ms | accepted       0.27 ms
+effects 1080p cpu > flip_horizontal              rust       2.63 ms | $TS      60.82 ms | accepted       1.46 ms
+effects 1080p cpu > flip_vertical                rust       2.68 ms | $TS      59.82 ms | accepted       1.56 ms
+effects 1080p cpu > rotate_180                   rust       2.19 ms | $TS      59.95 ms | accepted       1.18 ms
+effects 1080p cpu > rotate_90_counter_clockwise  rust      21.94 ms | $TS      44.66 ms | accepted       7.97 ms
+effects 1080p cpu > rotate_90_clockwise          rust      22.93 ms | $TS      29.28 ms | accepted       7.47 ms
+effects 1080p cpu > rotate_custom_angle          rust      20.66 ms | $TS      27.19 ms | accepted       6.80 ms
+effects 1080p cpu > resize_canvas                rust      20.48 ms | $TS     186.36 ms | accepted       6.83 ms
+effects 1080p cpu > resize_image                 rust     117.58 ms | $TS    2099.86 ms | accepted      71.89 ms
+effects 1080p cpu > scale                        rust     117.39 ms | $TS    5019.39 ms | accepted      72.02 ms
+effects 1080p cpu > skew                         rust       1.30 ms | $TS     557.98 ms | accepted       0.25 ms
+effects 1080p cpu > rounded_corners              rust       3.60 ms | $TS      78.71 ms | accepted       2.38 ms
+effects 1080p cpu > symmetry                     rust       7.37 ms | $TS      18.31 ms | accepted       3.16 ms
+effects 1080p cpu > tile_repeat                  rust      14.82 ms | $TS      21.34 ms | accepted       6.59 ms
+effects 1080p cpu > tile_shuffle                 rust      14.61 ms | $TS      69.91 ms | accepted       6.76 ms
+effects 1080p cpu > twirl                        rust      41.66 ms | $TS     332.14 ms | accepted      49.02 ms
+effects 1080p cpu > wave_distortion              rust       8.32 ms | $TS      92.94 ms | accepted       2.23 ms
+effects 1080p cpu > cylinder_wrap                rust     152.03 ms | $TS     473.06 ms | accepted     187.18 ms
+effects 1080p cpu > displacement_map             rust      63.52 ms | $TS    1566.59 ms | accepted      73.72 ms
+effects 1080p cpu > fisheye_lens                 rust     156.17 ms | $TS     309.61 ms | accepted     158.52 ms
+effects 1080p cpu > fold_crease_warp             rust     165.82 ms | $TS     496.67 ms | accepted     208.46 ms
+effects 1080p cpu > glass_sphere                 rust      10.04 ms | $TS     127.23 ms | accepted       7.47 ms
+effects 1080p cpu > kaleidoscope                 rust     135.24 ms | $TS     310.15 ms | accepted     124.24 ms
+effects 1080p cpu > liquify_push_smudge          rust      40.34 ms | $TS     215.43 ms | accepted      36.27 ms
+effects 1080p cpu > mirror_tiles                 rust      86.87 ms | $TS     265.45 ms | accepted      90.89 ms
+effects 1080p cpu > page_curl                    rust       7.36 ms | $TS      93.63 ms | accepted       6.50 ms
+effects 1080p cpu > perspective_warp             rust       1.24 ms | $TS     144.65 ms | accepted       0.26 ms
+effects 1080p cpu > pinch_bulge                  rust      18.55 ms | $TS     288.11 ms | accepted      13.68 ms
+effects 1080p cpu > polar_warp                   rust     113.30 ms | $TS     300.83 ms | accepted     123.86 ms
+effects 1080p cpu > ripple_refraction            rust     142.05 ms | $TS     352.70 ms | accepted     146.83 ms
+effects 1080p cpu > add_noise                    rust      20.55 ms | $TS     155.26 ms | accepted      17.04 ms
+effects 1080p cpu > anaglyph_3d                  rust     138.83 ms | $TS     752.48 ms | accepted      77.47 ms
+effects 1080p cpu > anamorphic_lens_flare        rust     949.23 ms | $TS    4606.73 ms | accepted     610.89 ms
+effects 1080p cpu > anime_speed_lines            rust     169.79 ms | $TS     640.24 ms | accepted     197.34 ms
+effects 1080p cpu > bevel                        rust      23.72 ms | $TS     399.13 ms | accepted      18.96 ms
+effects 1080p cpu > block_glitch                 rust       2.60 ms | $TS      29.42 ms | accepted       1.53 ms
+effects 1080p cpu > blood_splash                 rust     481.55 ms | $TS    2121.57 ms | accepted     394.82 ms
+effects 1080p cpu > bloom                        rust     106.97 ms | $TS     843.54 ms | accepted      90.47 ms
+effects 1080p cpu > blueprint_drawing            rust      88.17 ms | $TS     703.83 ms | accepted      57.94 ms
+effects 1080p cpu > blur                         rust      34.27 ms | $TS     294.18 ms | accepted      55.78 ms
+effects 1080p cpu > art_deco_border              rust      15.65 ms | $TS     159.11 ms | accepted       7.25 ms
+effects 1080p cpu > border                       rust      11.48 ms | $TS     130.58 ms | accepted       3.95 ms
+effects 1080p cpu > brick_wall_border            rust      32.60 ms | $TS     321.26 ms | accepted      17.25 ms
+effects 1080p cpu > celtic_knot_border           rust      21.02 ms | $TS     149.34 ms | accepted      11.30 ms
+effects 1080p cpu > crt                          rust      57.52 ms | $TS     365.73 ms | accepted      22.77 ms
+effects 1080p cpu > candy_cane_border            rust       5.69 ms | $TS      57.29 ms | accepted       3.45 ms
+effects 1080p cpu > cartoon_sticker_cutout       rust     139.84 ms | $TS     595.31 ms | accepted     151.14 ms
+effects 1080p cpu > chalk_drawing                rust      41.31 ms | $TS     295.67 ms | accepted      33.48 ms
+effects 1080p cpu > chromatic_aberration         rust     173.43 ms | $TS     937.09 ms | accepted     130.45 ms
+effects 1080p cpu > claymation_texture           rust     155.49 ms | $TS     860.22 ms | accepted     127.18 ms
+effects 1080p cpu > clouds                       rust     730.29 ms | $TS    6005.53 ms | accepted     626.16 ms
+effects 1080p cpu > color_depth                  rust      16.75 ms | $TS     188.89 ms | accepted       7.64 ms
+effects 1080p cpu > color_splash                 rust      23.84 ms | $TS      84.21 ms | accepted      17.63 ms
+effects 1080p cpu > convolution_matrix           rust      51.38 ms | $TS     210.63 ms | accepted      31.21 ms
+effects 1080p cpu > crosshatch                   rust      46.48 ms | $TS     279.09 ms | accepted      69.88 ms
+effects 1080p cpu > chrome_metallic_border       rust      28.61 ms | $TS     299.00 ms | accepted      12.03 ms
+effects 1080p cpu > chain_link_border            rust      21.04 ms | $TS     197.79 ms | accepted       9.77 ms
+effects 1080p cpu > circuit_board_border         rust      54.49 ms | $TS     678.19 ms | accepted     136.12 ms
+effects 1080p cpu > color_halftone               rust     140.43 ms | $TS     512.99 ms | accepted     110.49 ms
+effects 1080p cpu > crimson_border               rust      12.31 ms | $TS     141.21 ms | accepted       4.35 ms
+effects 1080p cpu > ascii_art                    rust       1.36 ms | $TS     265.55 ms | accepted       0.27 ms
+effects 1080p cpu > crystal_prism                rust     267.04 ms | $TS    1148.00 ms | accepted     192.77 ms
+effects 1080p cpu > crystalize_shards            rust     185.50 ms | $TS    1031.71 ms | accepted     150.31 ms
+effects 1080p cpu > cyanotype                    rust     280.63 ms | $TS    1353.65 ms | accepted     203.82 ms
+effects 1080p cpu > datamosh_smear               rust     148.54 ms | $TS     639.15 ms | accepted      81.48 ms
+effects 1080p cpu > disposable_camera            rust     156.59 ms | $TS    1060.64 ms | accepted     156.27 ms
+effects 1080p cpu > dithering                    rust      58.90 ms | $TS     545.74 ms | accepted      49.05 ms
+effects 1080p cpu > double_exposure              rust     146.32 ms | $TS    1082.08 ms | accepted     132.76 ms
+effects 1080p cpu > dream_glow                   rust      64.74 ms | $TS     408.33 ms | accepted      72.27 ms
+effects 1080p cpu > edge_detect                  rust      39.39 ms | $TS     206.46 ms | accepted      29.56 ms
+effects 1080p cpu > edge_feather                 rust      54.40 ms | $TS     278.41 ms | accepted      63.63 ms
+effects 1080p cpu > emboss                       rust      41.36 ms | $TS     199.62 ms | accepted      29.51 ms
+effects 1080p cpu > etched_glass                 rust     142.31 ms | $TS    1163.50 ms | accepted      97.57 ms
+effects 1080p cpu > film_grain                   rust      29.31 ms | $TS      97.23 ms | accepted      18.41 ms
+effects 1080p cpu > frosted_glass_ice_edges      rust     302.69 ms | $TS    1699.23 ms | accepted     187.29 ms
+effects 1080p cpu > frosted_glass                rust      16.28 ms | $TS     172.68 ms | accepted       8.44 ms
+effects 1080p cpu > gaussian_blur                rust      45.05 ms | $TS     299.06 ms | accepted      57.99 ms
+effects 1080p cpu > ghost_trail                  rust      77.12 ms | $TS     236.96 ms | accepted      43.60 ms
+effects 1080p cpu > glitch_shift                 rust       4.35 ms | $TS      24.12 ms | accepted       1.99 ms
+effects 1080p cpu > halation                     rust     135.08 ms | $TS     706.38 ms | accepted     113.43 ms
+effects 1080p cpu > halftone                     rust     150.48 ms | $TS    1074.89 ms | accepted     134.12 ms
+effects 1080p cpu > diamond_pixelate             rust      16.06 ms | $TS     125.13 ms | accepted       9.75 ms
+effects 1080p cpu > dot_matrix                   rust      34.98 ms | $TS     243.82 ms | accepted      25.25 ms
+effects 1080p cpu > embroidery                   rust      78.31 ms | $TS     582.05 ms | accepted      56.30 ms
+effects 1080p cpu > engraving                    rust     124.44 ms | $TS     589.97 ms | accepted      91.61 ms
+effects 1080p cpu > fake_hair                    rust      11.36 ms | $TS     124.22 ms | accepted       3.99 ms
+effects 1080p cpu > film_strip_frame             rust      13.39 ms | $TS     135.03 ms | accepted       4.43 ms
+effects 1080p cpu > frost_ice_border             rust      59.16 ms | $TS     431.64 ms | accepted      42.47 ms
+effects 1080p cpu > glare                        rust      22.44 ms | $TS     292.09 ms | accepted      12.75 ms
+effects 1080p cpu > glow                         rust      35.39 ms | $TS     457.21 ms | accepted      57.80 ms
+effects 1080p cpu > golden_border                rust      13.91 ms | $TS     137.48 ms | accepted       4.46 ms
+effects 1080p cpu > gradient_fade_border         rust      44.22 ms | $TS     504.24 ms | accepted      61.80 ms
+effects 1080p cpu > heat_haze_refraction         rust     148.66 ms | $TS     819.58 ms | accepted     148.96 ms
+effects 1080p cpu > heat_map                     rust      14.24 ms | $TS      95.94 ms | accepted      12.15 ms
+effects 1080p cpu > hologram_scan                rust     218.41 ms | $TS     881.89 ms | accepted     136.96 ms
+effects 1080p cpu > holographic_foil_shimmer     rust     195.98 ms | $TS     591.58 ms | accepted     163.93 ms
+effects 1080p cpu > infrared_false_color         rust     156.71 ms | $TS    1143.05 ms | accepted     168.92 ms
+effects 1080p cpu > ink_splatter_drips           rust     176.08 ms | $TS    1013.27 ms | accepted     163.26 ms
+effects 1080p cpu > inner_shadow                 rust      51.53 ms | $TS     480.30 ms | accepted      65.15 ms
+effects 1080p cpu > jpeg_artifact                rust      72.60 ms | $TS     759.19 ms | accepted      46.89 ms
+effects 1080p cpu > lens_blur                    rust    1020.11 ms | $TS    3615.70 ms | accepted     869.58 ms
+effects 1080p cpu > liquid_glass                 rust     527.22 ms | $TS    2246.69 ms | accepted     336.33 ms
+effects 1080p cpu > liquid_mercury               rust     230.61 ms | $TS     871.76 ms | accepted     251.41 ms
+effects 1080p cpu > luminance_contour_lines      rust      33.82 ms | $TS     348.11 ms | accepted      25.58 ms
+effects 1080p cpu > mean_removal                 rust      58.93 ms | $TS     265.88 ms | accepted      43.41 ms
+effects 1080p cpu > median_filter                rust     985.45 ms | $TS     808.51 ms | accepted     756.01 ms
+effects 1080p cpu > miniature                    rust     117.67 ms | $TS     573.30 ms | accepted     118.02 ms
+effects 1080p cpu > motion_blur                  rust     147.02 ms | $TS     644.06 ms | accepted      60.48 ms
+effects 1080p cpu > nebula_starfield             rust     141.66 ms | $TS     559.82 ms | accepted     114.17 ms
+effects 1080p cpu > neon_edge_glow               rust     107.88 ms | $TS     719.55 ms | accepted     111.64 ms
+effects 1080p cpu > night_vision                 rust      70.59 ms | $TS     501.69 ms | accepted      60.03 ms
+effects 1080p cpu > oil_paint                    rust     650.25 ms | $TS    1491.09 ms | accepted     483.15 ms
+effects 1080p cpu > oil_slick_interference       rust      99.16 ms | $TS     622.32 ms | accepted     102.82 ms
+effects 1080p cpu > hexagonal_pixelate           rust       9.78 ms | $TS      59.24 ms | accepted       4.61 ms
+effects 1080p cpu > lava_molten_border           rust      64.93 ms | $TS     605.75 ms | accepted      76.67 ms
+effects 1080p cpu > light_leak                   rust      19.00 ms | $TS     288.71 ms | accepted       8.19 ms
+effects 1080p cpu > macos_window                 rust      30.80 ms | $TS     379.85 ms | accepted      59.91 ms
+effects 1080p cpu > marble_border                rust      63.39 ms | $TS     394.42 ms | accepted      45.61 ms
+effects 1080p cpu > matrix_digital_rain          rust       1.26 ms | $TS    1011.13 ms | accepted       0.26 ms
+effects 1080p cpu > minecraft_grass              rust      11.97 ms | $TS     136.12 ms | accepted       4.33 ms
+effects 1080p cpu > mosaic_polygon               rust      23.93 ms | $TS     307.73 ms | accepted      14.37 ms
+effects 1080p cpu > mosaic_tile_border           rust      33.28 ms | $TS     333.20 ms | accepted      19.37 ms
+effects 1080p cpu > neon_glow_border             rust      46.20 ms | $TS     582.42 ms | accepted     110.18 ms
+effects 1080p cpu > old_camera_flash_burn        rust      93.16 ms | $TS     432.92 ms | accepted      66.45 ms
+effects 1080p cpu > outline                      rust      51.88 ms | $TS     290.60 ms | accepted      43.09 ms
+effects 1080p cpu > palette_map                  rust      30.72 ms | $TS     215.38 ms | accepted      12.27 ms
+effects 1080p cpu > paper_stencil_mask           rust      26.02 ms | $TS     359.51 ms | accepted      20.85 ms
+effects 1080p cpu > pencil_sketch                rust      83.42 ms | $TS     431.50 ms | accepted      48.83 ms
+effects 1080p cpu > perlin_noise                 rust     289.02 ms | $TS    1273.69 ms | accepted     207.80 ms
+effects 1080p cpu > pixel_sorting                rust      74.09 ms | $TS     331.45 ms | accepted      52.76 ms
+effects 1080p cpu > pixelate                     rust      17.08 ms | $TS      79.70 ms | accepted       9.43 ms
+effects 1080p cpu > plasma_energy_arcs           rust     131.21 ms | $TS     729.83 ms | accepted     132.70 ms
+effects 1080p cpu > rgb_split                    rust      18.83 ms | $TS     269.20 ms | accepted      10.19 ms
+effects 1080p cpu > radial_rainbow               rust     123.35 ms | $TS     401.66 ms | accepted      92.43 ms
+effects 1080p cpu > rainy_window                 rust     411.86 ms | $TS    2187.71 ms | accepted     264.94 ms
+effects 1080p cpu > remove_background            rust     158.11 ms | $TS     642.82 ms | accepted     122.19 ms
+effects 1080p cpu > riso_print                   rust      66.93 ms | $TS     514.99 ms | accepted      61.66 ms
+effects 1080p cpu > rope_border                  rust      41.31 ms | $TS     210.09 ms | accepted      29.31 ms
+effects 1080p cpu > rust_corrosion               rust     482.79 ms | $TS    2626.62 ms | accepted     400.13 ms
+effects 1080p cpu > sharpen                      rust      68.76 ms | $TS     579.28 ms | accepted      45.89 ms
+effects 1080p cpu > slice                        rust       1.71 ms | $TS       0.73 ms | accepted       0.27 ms
+effects 1080p cpu > smoke_overlay                rust     410.14 ms | $TS    1539.34 ms | accepted     325.44 ms
+effects 1080p cpu > smooth                       rust      48.11 ms | $TS     304.29 ms | accepted      29.37 ms
+effects 1080p cpu > snowfall_depth_fog           rust     232.13 ms | $TS    1225.96 ms | accepted     261.49 ms
+effects 1080p cpu > sobel_edge                   rust      38.94 ms | $TS     195.95 ms | accepted      39.86 ms
+effects 1080p cpu > ornate_scroll_border         rust      31.99 ms | $TS     496.97 ms | accepted      59.07 ms
+effects 1080p cpu > pointillism                  rust      43.40 ms | $TS     405.78 ms | accepted      31.32 ms
+effects 1080p cpu > polaroid_frame               rust      29.82 ms | $TS     368.29 ms | accepted      60.74 ms
+effects 1080p cpu > pop_art_grid                 rust      42.76 ms | $TS     443.35 ms | accepted      22.10 ms
+effects 1080p cpu > rainbow_border               rust      25.95 ms | $TS     287.28 ms | accepted      12.41 ms
+effects 1080p cpu > reflection                   rust      19.73 ms | $TS     226.82 ms | accepted       7.25 ms
+effects 1080p cpu > retro_sunset                 rust      23.19 ms | $TS     277.06 ms | accepted      12.34 ms
+effects 1080p cpu > scanline                     rust      11.65 ms | $TS     151.18 ms | accepted       4.58 ms
+effects 1080p cpu > shadow                       rust      35.47 ms | $TS     458.02 ms | accepted      55.64 ms
+effects 1080p cpu > soft_diffusion               rust     142.16 ms | $TS    1072.76 ms | accepted     148.70 ms
+effects 1080p cpu > spin_blur                    rust    1259.11 ms | $TS    4679.92 ms | accepted     740.16 ms
+effects 1080p cpu > stained_glass                rust      59.22 ms | $TS     232.98 ms | accepted      50.94 ms
+effects 1080p cpu > star_filter                  rust    4172.65 ms | $TS   13778.79 ms | accepted    2561.81 ms
+effects 1080p cpu > surface_blur                 rust     307.31 ms | $TS     820.06 ms | accepted     255.24 ms
+effects 1080p cpu > tv_static                    rust      17.70 ms | $TS      30.13 ms | accepted      13.93 ms
+effects 1080p cpu > thermal_vision               rust      68.35 ms | $TS     458.17 ms | accepted      58.86 ms
+effects 1080p cpu > tilt_shift                   rust      52.20 ms | $TS     480.13 ms | accepted      64.81 ms
+effects 1080p cpu > unsharp_mask                 rust     181.25 ms | $TS     662.80 ms | accepted     111.87 ms
+effects 1080p cpu > vhs_tape_damage              rust     154.28 ms | $TS    1152.02 ms | accepted      83.13 ms
+effects 1080p cpu > vignette                     rust      26.14 ms | $TS     208.62 ms | accepted      15.94 ms
+effects 1080p cpu > vintage_print_damage         rust      50.07 ms | $TS     612.55 ms | accepted      34.53 ms
+effects 1080p cpu > voronoi_mosaic               rust     209.10 ms | $TS     477.69 ms | accepted     173.69 ms
+effects 1080p cpu > watercolor_border            rust      55.44 ms | $TS     432.53 ms | accepted      34.08 ms
+effects 1080p cpu > watercolor_kuwahara          rust     146.12 ms | $TS    1428.83 ms | accepted     120.76 ms
+effects 1080p cpu > wet_plate_collodion          rust     335.86 ms | $TS    1612.09 ms | accepted     237.21 ms
+effects 1080p cpu > wind_streaks                 rust      38.04 ms | $TS      64.64 ms | accepted      20.23 ms
+effects 1080p cpu > woodcut_print                rust      53.62 ms | $TS     433.29 ms | accepted      38.80 ms
+effects 1080p cpu > wooden_frame                 rust      53.61 ms | $TS     266.73 ms | accepted      39.86 ms
+effects 1080p cpu > x_ray_scan                   rust      89.60 ms | $TS     609.17 ms | accepted      64.75 ms
+effects 1080p cpu > zoom_blur                    rust    1188.03 ms | $TS    4618.32 ms | accepted     633.48 ms
+effects 1080p cpu > stained_glass_border         rust      24.26 ms | $TS     318.62 ms | accepted      38.14 ms
+effects 1080p cpu > starfield_border             rust      57.80 ms | $TS     420.24 ms | accepted      32.53 ms
+effects 1080p cpu > stripe_overlay               rust      14.16 ms | $TS     251.09 ms | accepted       7.52 ms
+effects 1080p cpu > torn_edge                    rust      13.72 ms | $TS     145.41 ms | accepted       5.76 ms
+effects 1080p cpu > triangle_pixelate            rust      10.28 ms | $TS      65.73 ms | accepted       5.09 ms
+effects 1080p cpu > wave_edge                    rust      14.12 ms | $TS     147.93 ms | accepted       6.29 ms
+effects 1080p cpu > windows11_window             rust      28.60 ms | $TS     387.62 ms | accepted      56.69 ms
+effects 1080p cpu > zigzag_border                rust      24.51 ms | $TS     167.48 ms | accepted      10.17 ms
+effects 1080p cpu > confetti                     rust      11.58 ms | $TS     136.72 ms | accepted       4.16 ms
+effects 1080p cpu > draw_background              rust      19.74 ms | $TS     116.18 ms | accepted       8.82 ms
+effects 1080p cpu > draw_checkerboard            rust      19.38 ms | $TS     166.47 ms | accepted       9.32 ms
+effects 1080p cpu > draw_line                    rust      11.41 ms | $TS     131.78 ms | accepted       3.95 ms
+effects 1080p cpu > draw_shape                   rust      11.43 ms | $TS     134.90 ms | accepted       3.95 ms
+effects 1080p cpu > fake_cursor                  rust      11.29 ms | $TS     124.12 ms | accepted       3.93 ms
+effects 1080p cpu > gradient_overlay             rust      18.21 ms | $TS     284.19 ms | accepted       8.04 ms
+effects 1080p cpu > snowflakes                   rust      16.47 ms | $TS     157.81 ms | accepted       9.06 ms
+effects 1080p cpu > draw_background_image        rust       1.29 ms | $TS       0.04 ms | accepted       0.28 ms
+effects 1080p cpu > draw_image                   rust       1.30 ms | $TS       0.10 ms | accepted       0.26 ms
+effects 1080p cpu > draw_particles               rust       1.33 ms | $TS       0.08 ms | accepted       0.25 ms
+effects 1080p cpu > draw_text                    rust       1.34 ms | $TS     138.08 ms | accepted       0.27 ms
+effects 1080p cpu > text_watermark               rust       1.31 ms | $TS     150.64 ms | accepted       0.27 ms
+effects 1080p cpu > legacy.Alpha                 rust        n/a ms | $TS     216.30 ms | accepted      21.14 ms
+effects 1080p cpu > legacy.BlackWhite            rust        n/a ms | $TS     197.44 ms | accepted      27.21 ms
+effects 1080p cpu > legacy.Brightness            rust        n/a ms | $TS     221.79 ms | accepted      21.16 ms
+effects 1080p cpu > legacy.Colorize              rust        n/a ms | $TS     210.70 ms | accepted      21.08 ms
+effects 1080p cpu > legacy.Contrast              rust        n/a ms | $TS     207.81 ms | accepted      21.30 ms
+effects 1080p cpu > legacy.Gamma                 rust        n/a ms | $TS       8.00 ms | accepted       2.04 ms
+effects 1080p cpu > legacy.Grayscale             rust        n/a ms | $TS     217.86 ms | accepted      24.31 ms
+effects 1080p cpu > legacy.Hue                   rust        n/a ms | $TS     210.92 ms | accepted      21.00 ms
+effects 1080p cpu > legacy.Inverse               rust        n/a ms | $TS     242.16 ms | accepted      43.36 ms
+effects 1080p cpu > legacy.MatrixColor           rust        n/a ms | $TS     234.97 ms | accepted      21.03 ms
+effects 1080p cpu > legacy.Polaroid              rust        n/a ms | $TS     231.14 ms | accepted      55.02 ms
+effects 1080p cpu > legacy.ReplaceColor          rust        n/a ms | $TS      89.79 ms | accepted       2.19 ms
+effects 1080p cpu > legacy.Saturation            rust        n/a ms | $TS     208.47 ms | accepted      21.13 ms
+effects 1080p cpu > legacy.SelectiveColor        rust        n/a ms | $TS     250.66 ms | accepted      31.61 ms
+effects 1080p cpu > legacy.Sepia                 rust        n/a ms | $TS     249.26 ms | accepted      68.97 ms
+effects 1080p cpu > legacy.DrawBackground        rust        n/a ms | $TS     123.92 ms | accepted      14.17 ms
+effects 1080p cpu > legacy.DrawBackgroundImage   rust        n/a ms | $TS       0.08 ms | accepted       0.25 ms
+effects 1080p cpu > legacy.DrawBorder            rust        n/a ms | $TS     123.36 ms | accepted       9.86 ms
+effects 1080p cpu > legacy.DrawCheckerboard      rust        n/a ms | $TS     282.04 ms | accepted       9.36 ms
+effects 1080p cpu > legacy.DrawImage             rust        n/a ms | $TS       0.06 ms | accepted       0.25 ms
+effects 1080p cpu > legacy.DrawParticles         rust        n/a ms | $TS       0.04 ms | accepted       0.25 ms
+effects 1080p cpu > legacy.DrawText              rust        n/a ms | $TS     126.05 ms | accepted       0.28 ms
+effects 1080p cpu > legacy.DrawTextEx            rust        n/a ms | $TS     124.63 ms | accepted       0.26 ms
+effects 1080p cpu > legacy.Blur                  rust        n/a ms | $TS     438.55 ms | accepted      36.54 ms
+effects 1080p cpu > legacy.ColorDepth            rust        n/a ms | $TS     173.56 ms | accepted      40.32 ms
+effects 1080p cpu > legacy.EdgeDetect            rust        n/a ms | $TS      95.92 ms | accepted      46.12 ms
+effects 1080p cpu > legacy.Emboss                rust        n/a ms | $TS      95.58 ms | accepted      46.00 ms
+effects 1080p cpu > legacy.GaussianBlur          rust        n/a ms | $TS     773.48 ms | accepted     306.33 ms
+effects 1080p cpu > legacy.Glow                  rust        n/a ms | $TS    1037.85 ms | accepted      91.06 ms
+effects 1080p cpu > legacy.MatrixConvolution     rust        n/a ms | $TS      97.79 ms | accepted      46.78 ms
+effects 1080p cpu > legacy.MeanRemoval           rust        n/a ms | $TS     113.13 ms | accepted      52.35 ms
+effects 1080p cpu > legacy.Outline               rust        n/a ms | $TS     384.27 ms | accepted      67.42 ms
+effects 1080p cpu > legacy.Pixelate              rust        n/a ms | $TS      84.66 ms | accepted       5.14 ms
+effects 1080p cpu > legacy.RGBSplit              rust        n/a ms | $TS      20.76 ms | accepted       8.31 ms
+effects 1080p cpu > legacy.Reflection            rust        n/a ms | $TS     196.06 ms | accepted       7.84 ms
+effects 1080p cpu > legacy.Shadow                rust        n/a ms | $TS    1000.67 ms | accepted      61.34 ms
+effects 1080p cpu > legacy.Sharpen               rust        n/a ms | $TS     103.15 ms | accepted      30.77 ms
+effects 1080p cpu > legacy.Slice                 rust        n/a ms | $TS     147.03 ms | accepted       5.72 ms
+effects 1080p cpu > legacy.Smooth                rust        n/a ms | $TS      95.65 ms | accepted      30.67 ms
+effects 1080p cpu > legacy.TornEdge              rust        n/a ms | $TS     162.58 ms | accepted       9.79 ms
+effects 1080p cpu > legacy.WaveEdge              rust        n/a ms | $TS     163.88 ms | accepted       9.78 ms
+effects 1080p cpu > legacy.AutoCrop              rust        n/a ms | $TS       0.21 ms | accepted       0.54 ms
+effects 1080p cpu > legacy.Canvas                rust        n/a ms | $TS       0.20 ms | accepted       0.26 ms
+effects 1080p cpu > legacy.Crop                  rust        n/a ms | $TS       0.04 ms | accepted       0.25 ms
+effects 1080p cpu > legacy.Flip                  rust        n/a ms | $TS       0.05 ms | accepted       0.25 ms
+effects 1080p cpu > legacy.ForceProportions      rust        n/a ms | $TS     136.26 ms | accepted       5.64 ms
+effects 1080p cpu > legacy.Resize                rust        n/a ms | $TS      11.46 ms | accepted       2.20 ms
+effects 1080p cpu > legacy.Rotate                rust        n/a ms | $TS       0.11 ms | accepted       0.26 ms
+effects 1080p cpu > legacy.RoundedCorners        rust        n/a ms | $TS     181.07 ms | accepted       9.34 ms
+effects 1080p cpu > legacy.Scale                 rust        n/a ms | $TS       0.12 ms | accepted       0.31 ms
+effects 1080p cpu > legacy.Skew                  rust        n/a ms | $TS       0.06 ms | accepted       0.25 ms
+editor render 4k cpu > 50 annotations            rust      56.16 ms | $TS     565.08 ms | accepted      20.88 ms
+editor render 4k cpu > 50 annotations region 512x512 rust       2.12 ms | $TS     565.08 ms | accepted       0.78 ms
+xtask budget: encode > png 4k (level 1): 432.14 ms is more than 20% over the accepted 352.75 ms
+effects 1080p cpu > alpha: 27.65 ms is more than 20% over the accepted 21.02 ms
+effects 1080p cpu > brightness: 26.39 ms is more than 20% over the accepted 21.03 ms
+effects 1080p cpu > contrast: 26.56 ms is more than 20% over the accepted 21.23 ms
+effects 1080p cpu > color_matrix: 26.32 ms is more than 20% over the accepted 21.25 ms
+effects 1080p cpu > gamma: 2.70 ms is more than 20% over the accepted 2.03 ms
+effects 1080p cpu > hue: 26.18 ms is more than 20% over the accepted 21.04 ms
+effects 1080p cpu > saturation: 26.32 ms is more than 20% over the accepted 21.22 ms
+effects 1080p cpu > black_and_white: 3.92 ms is more than 20% over the accepted 1.93 ms
+effects 1080p cpu > channel_swap: 3.59 ms is more than 20% over the accepted 2.92 ms
+effects 1080p cpu > clarity: 1.31 ms is more than 20% over the accepted 0.25 ms
+effects 1080p cpu > color_balance: 1.34 ms is more than 20% over the accepted 0.27 ms
+effects 1080p cpu > exposure: 1.34 ms is more than 20% over the accepted 0.27 ms
+effects 1080p cpu > levels: 1.27 ms is more than 20% over the accepted 0.25 ms
+effects 1080p cpu > posterize: 44.73 ms is more than 20% over the accepted 32.38 ms
+effects 1080p cpu > replace_color: 4.25 ms is more than 20% over the accepted 3.41 ms
+effects 1080p cpu > shadows_highlights: 1.30 ms is more than 20% over the accepted 0.25 ms
+effects 1080p cpu > solarize: 7.39 ms is more than 20% over the accepted 3.65 ms
+effects 1080p cpu > temperature_tint: 1.41 ms is more than 20% over the accepted 0.28 ms
+effects 1080p cpu > threshold: 4.54 ms is more than 20% over the accepted 2.42 ms
+effects 1080p cpu > vibrance: 1.27 ms is more than 20% over the accepted 0.27 ms
+effects 1080p cpu > flip: 1.30 ms is more than 20% over the accepted 0.27 ms
+effects 1080p cpu > flip_horizontal: 2.63 ms is more than 20% over the accepted 1.46 ms
+effects 1080p cpu > flip_vertical: 2.68 ms is more than 20% over the accepted 1.56 ms
+effects 1080p cpu > rotate_180: 2.19 ms is more than 20% over the accepted 1.18 ms
+effects 1080p cpu > rotate_90_counter_clockwise: 21.94 ms is more than 20% over the accepted 7.97 ms
+effects 1080p cpu > rotate_90_clockwise: 22.93 ms is more than 20% over the accepted 7.47 ms
+effects 1080p cpu > rotate_custom_angle: 20.66 ms is more than 20% over the accepted 6.80 ms
+effects 1080p cpu > resize_canvas: 20.48 ms is more than 20% over the accepted 6.83 ms
+effects 1080p cpu > resize_image: 117.58 ms is more than 20% over the accepted 71.89 ms
+effects 1080p cpu > scale: 117.39 ms is more than 20% over the accepted 72.02 ms
+effects 1080p cpu > skew: 1.30 ms is more than 20% over the accepted 0.25 ms
+effects 1080p cpu > rounded_corners: 3.60 ms is more than 20% over the accepted 2.38 ms
+effects 1080p cpu > symmetry: 7.37 ms is more than 20% over the accepted 3.16 ms
+effects 1080p cpu > tile_repeat: 14.82 ms is more than 20% over the accepted 6.59 ms
+effects 1080p cpu > tile_shuffle: 14.61 ms is more than 20% over the accepted 6.76 ms
+effects 1080p cpu > wave_distortion: 8.32 ms is more than 20% over the accepted 2.23 ms
+effects 1080p cpu > glass_sphere: 10.04 ms is more than 20% over the accepted 7.47 ms
+effects 1080p cpu > perspective_warp: 1.24 ms is more than 20% over the accepted 0.26 ms
+effects 1080p cpu > pinch_bulge: 18.55 ms is more than 20% over the accepted 13.68 ms
+effects 1080p cpu > add_noise: 20.55 ms is more than 20% over the accepted 17.04 ms
+effects 1080p cpu > anaglyph_3d: 138.83 ms is more than 20% over the accepted 77.47 ms
+effects 1080p cpu > anamorphic_lens_flare: 949.23 ms is more than 20% over the accepted 610.89 ms
+effects 1080p cpu > bevel: 23.72 ms is more than 20% over the accepted 18.96 ms
+effects 1080p cpu > block_glitch: 2.60 ms is more than 20% over the accepted 1.53 ms
+effects 1080p cpu > blood_splash: 481.55 ms is more than 20% over the accepted 394.82 ms
+effects 1080p cpu > blueprint_drawing: 88.17 ms is more than 20% over the accepted 57.94 ms
+effects 1080p cpu > art_deco_border: 15.65 ms is more than 20% over the accepted 7.25 ms
+effects 1080p cpu > border: 11.48 ms is more than 20% over the accepted 3.95 ms
+effects 1080p cpu > brick_wall_border: 32.60 ms is more than 20% over the accepted 17.25 ms
+effects 1080p cpu > celtic_knot_border: 21.02 ms is more than 20% over the accepted 11.30 ms
+effects 1080p cpu > crt: 57.52 ms is more than 20% over the accepted 22.77 ms
+effects 1080p cpu > candy_cane_border: 5.69 ms is more than 20% over the accepted 3.45 ms
+effects 1080p cpu > chalk_drawing: 41.31 ms is more than 20% over the accepted 33.48 ms
+effects 1080p cpu > chromatic_aberration: 173.43 ms is more than 20% over the accepted 130.45 ms
+effects 1080p cpu > claymation_texture: 155.49 ms is more than 20% over the accepted 127.18 ms
+effects 1080p cpu > color_depth: 16.75 ms is more than 20% over the accepted 7.64 ms
+effects 1080p cpu > color_splash: 23.84 ms is more than 20% over the accepted 17.63 ms
+effects 1080p cpu > convolution_matrix: 51.38 ms is more than 20% over the accepted 31.21 ms
+effects 1080p cpu > chrome_metallic_border: 28.61 ms is more than 20% over the accepted 12.03 ms
+effects 1080p cpu > chain_link_border: 21.04 ms is more than 20% over the accepted 9.77 ms
+effects 1080p cpu > color_halftone: 140.43 ms is more than 20% over the accepted 110.49 ms
+effects 1080p cpu > crimson_border: 12.31 ms is more than 20% over the accepted 4.35 ms
+effects 1080p cpu > ascii_art: 1.36 ms is more than 20% over the accepted 0.27 ms
+effects 1080p cpu > crystal_prism: 267.04 ms is more than 20% over the accepted 192.77 ms
+effects 1080p cpu > crystalize_shards: 185.50 ms is more than 20% over the accepted 150.31 ms
+effects 1080p cpu > cyanotype: 280.63 ms is more than 20% over the accepted 203.82 ms
+effects 1080p cpu > datamosh_smear: 148.54 ms is more than 20% over the accepted 81.48 ms
+effects 1080p cpu > dithering: 58.90 ms is more than 20% over the accepted 49.05 ms
+effects 1080p cpu > edge_detect: 39.39 ms is more than 20% over the accepted 29.56 ms
+effects 1080p cpu > emboss: 41.36 ms is more than 20% over the accepted 29.51 ms
+effects 1080p cpu > etched_glass: 142.31 ms is more than 20% over the accepted 97.57 ms
+effects 1080p cpu > film_grain: 29.31 ms is more than 20% over the accepted 18.41 ms
+effects 1080p cpu > frosted_glass_ice_edges: 302.69 ms is more than 20% over the accepted 187.29 ms
+effects 1080p cpu > frosted_glass: 16.28 ms is more than 20% over the accepted 8.44 ms
+effects 1080p cpu > ghost_trail: 77.12 ms is more than 20% over the accepted 43.60 ms
+effects 1080p cpu > glitch_shift: 4.35 ms is more than 20% over the accepted 1.99 ms
+effects 1080p cpu > diamond_pixelate: 16.06 ms is more than 20% over the accepted 9.75 ms
+effects 1080p cpu > dot_matrix: 34.98 ms is more than 20% over the accepted 25.25 ms
+effects 1080p cpu > embroidery: 78.31 ms is more than 20% over the accepted 56.30 ms
+effects 1080p cpu > engraving: 124.44 ms is more than 20% over the accepted 91.61 ms
+effects 1080p cpu > fake_hair: 11.36 ms is more than 20% over the accepted 3.99 ms
+effects 1080p cpu > film_strip_frame: 13.39 ms is more than 20% over the accepted 4.43 ms
+effects 1080p cpu > frost_ice_border: 59.16 ms is more than 20% over the accepted 42.47 ms
+effects 1080p cpu > glare: 22.44 ms is more than 20% over the accepted 12.75 ms
+effects 1080p cpu > golden_border: 13.91 ms is more than 20% over the accepted 4.46 ms
+effects 1080p cpu > hologram_scan: 218.41 ms is more than 20% over the accepted 136.96 ms
+effects 1080p cpu > jpeg_artifact: 72.60 ms is more than 20% over the accepted 46.89 ms
+effects 1080p cpu > liquid_glass: 527.22 ms is more than 20% over the accepted 336.33 ms
+effects 1080p cpu > luminance_contour_lines: 33.82 ms is more than 20% over the accepted 25.58 ms
+effects 1080p cpu > mean_removal: 58.93 ms is more than 20% over the accepted 43.41 ms
+effects 1080p cpu > median_filter: 985.45 ms is more than 20% over the accepted 756.01 ms
+effects 1080p cpu > motion_blur: 147.02 ms is more than 20% over the accepted 60.48 ms
+effects 1080p cpu > nebula_starfield: 141.66 ms is more than 20% over the accepted 114.17 ms
+effects 1080p cpu > oil_paint: 650.25 ms is more than 20% over the accepted 483.15 ms
+effects 1080p cpu > hexagonal_pixelate: 9.78 ms is more than 20% over the accepted 4.61 ms
+effects 1080p cpu > light_leak: 19.00 ms is more than 20% over the accepted 8.19 ms
+effects 1080p cpu > marble_border: 63.39 ms is more than 20% over the accepted 45.61 ms
+effects 1080p cpu > matrix_digital_rain: 1.26 ms is more than 20% over the accepted 0.26 ms
+effects 1080p cpu > minecraft_grass: 11.97 ms is more than 20% over the accepted 4.33 ms
+effects 1080p cpu > mosaic_polygon: 23.93 ms is more than 20% over the accepted 14.37 ms
+effects 1080p cpu > mosaic_tile_border: 33.28 ms is more than 20% over the accepted 19.37 ms
+effects 1080p cpu > old_camera_flash_burn: 93.16 ms is more than 20% over the accepted 66.45 ms
+effects 1080p cpu > outline: 51.88 ms is more than 20% over the accepted 43.09 ms
+effects 1080p cpu > palette_map: 30.72 ms is more than 20% over the accepted 12.27 ms
+effects 1080p cpu > paper_stencil_mask: 26.02 ms is more than 20% over the accepted 20.85 ms
+effects 1080p cpu > pencil_sketch: 83.42 ms is more than 20% over the accepted 48.83 ms
+effects 1080p cpu > perlin_noise: 289.02 ms is more than 20% over the accepted 207.80 ms
+effects 1080p cpu > pixel_sorting: 74.09 ms is more than 20% over the accepted 52.76 ms
+effects 1080p cpu > pixelate: 17.08 ms is more than 20% over the accepted 9.43 ms
+effects 1080p cpu > rgb_split: 18.83 ms is more than 20% over the accepted 10.19 ms
+effects 1080p cpu > radial_rainbow: 123.35 ms is more than 20% over the accepted 92.43 ms
+effects 1080p cpu > rainy_window: 411.86 ms is more than 20% over the accepted 264.94 ms
+effects 1080p cpu > remove_background: 158.11 ms is more than 20% over the accepted 122.19 ms
+effects 1080p cpu > rope_border: 41.31 ms is more than 20% over the accepted 29.31 ms
+effects 1080p cpu > rust_corrosion: 482.79 ms is more than 20% over the accepted 400.13 ms
+effects 1080p cpu > sharpen: 68.76 ms is more than 20% over the accepted 45.89 ms
+effects 1080p cpu > slice: 1.71 ms is more than 2x the `$TS` 0.73 ms
+effects 1080p cpu > slice: 1.71 ms is more than 20% over the accepted 0.27 ms
+effects 1080p cpu > smoke_overlay: 410.14 ms is more than 20% over the accepted 325.44 ms
+effects 1080p cpu > smooth: 48.11 ms is more than 20% over the accepted 29.37 ms
+effects 1080p cpu > pointillism: 43.40 ms is more than 20% over the accepted 31.32 ms
+effects 1080p cpu > pop_art_grid: 42.76 ms is more than 20% over the accepted 22.10 ms
+effects 1080p cpu > rainbow_border: 25.95 ms is more than 20% over the accepted 12.41 ms
+effects 1080p cpu > reflection: 19.73 ms is more than 20% over the accepted 7.25 ms
+effects 1080p cpu > retro_sunset: 23.19 ms is more than 20% over the accepted 12.34 ms
+effects 1080p cpu > scanline: 11.65 ms is more than 20% over the accepted 4.58 ms
+effects 1080p cpu > spin_blur: 1259.11 ms is more than 20% over the accepted 740.16 ms
+effects 1080p cpu > star_filter: 4172.65 ms is more than 20% over the accepted 2561.81 ms
+effects 1080p cpu > surface_blur: 307.31 ms is more than 20% over the accepted 255.24 ms
+effects 1080p cpu > tv_static: 17.70 ms is more than 20% over the accepted 13.93 ms
+effects 1080p cpu > unsharp_mask: 181.25 ms is more than 20% over the accepted 111.87 ms
+effects 1080p cpu > vhs_tape_damage: 154.28 ms is more than 20% over the accepted 83.13 ms
+effects 1080p cpu > vignette: 26.14 ms is more than 20% over the accepted 15.94 ms
+effects 1080p cpu > vintage_print_damage: 50.07 ms is more than 20% over the accepted 34.53 ms
+effects 1080p cpu > voronoi_mosaic: 209.10 ms is more than 20% over the accepted 173.69 ms
+effects 1080p cpu > watercolor_border: 55.44 ms is more than 20% over the accepted 34.08 ms
+effects 1080p cpu > watercolor_kuwahara: 146.12 ms is more than 20% over the accepted 120.76 ms
+effects 1080p cpu > wet_plate_collodion: 335.86 ms is more than 20% over the accepted 237.21 ms
+effects 1080p cpu > wind_streaks: 38.04 ms is more than 20% over the accepted 20.23 ms
+effects 1080p cpu > woodcut_print: 53.62 ms is more than 20% over the accepted 38.80 ms
+effects 1080p cpu > wooden_frame: 53.61 ms is more than 20% over the accepted 39.86 ms
+effects 1080p cpu > x_ray_scan: 89.60 ms is more than 20% over the accepted 64.75 ms
+effects 1080p cpu > zoom_blur: 1188.03 ms is more than 20% over the accepted 633.48 ms
+effects 1080p cpu > starfield_border: 57.80 ms is more than 20% over the accepted 32.53 ms
+effects 1080p cpu > stripe_overlay: 14.16 ms is more than 20% over the accepted 7.52 ms
+effects 1080p cpu > torn_edge: 13.72 ms is more than 20% over the accepted 5.76 ms
+effects 1080p cpu > triangle_pixelate: 10.28 ms is more than 20% over the accepted 5.09 ms
+effects 1080p cpu > wave_edge: 14.12 ms is more than 20% over the accepted 6.29 ms
+effects 1080p cpu > zigzag_border: 24.51 ms is more than 20% over the accepted 10.17 ms
+effects 1080p cpu > confetti: 11.58 ms is more than 20% over the accepted 4.16 ms
+effects 1080p cpu > draw_background: 19.74 ms is more than 20% over the accepted 8.82 ms
+effects 1080p cpu > draw_checkerboard: 19.38 ms is more than 20% over the accepted 9.32 ms
+effects 1080p cpu > draw_line: 11.41 ms is more than 20% over the accepted 3.95 ms
+effects 1080p cpu > draw_shape: 11.43 ms is more than 20% over the accepted 3.95 ms
+effects 1080p cpu > fake_cursor: 11.29 ms is more than 20% over the accepted 3.93 ms
+effects 1080p cpu > gradient_overlay: 18.21 ms is more than 20% over the accepted 8.04 ms
+effects 1080p cpu > snowflakes: 16.47 ms is more than 20% over the accepted 9.06 ms
+effects 1080p cpu > draw_background_image: 1.29 ms is more than 2x the `$TS` 0.04 ms
+effects 1080p cpu > draw_background_image: 1.29 ms is more than 20% over the accepted 0.28 ms
+effects 1080p cpu > draw_image: 1.30 ms is more than 2x the `$TS` 0.10 ms
+effects 1080p cpu > draw_image: 1.30 ms is more than 20% over the accepted 0.26 ms
+effects 1080p cpu > draw_particles: 1.33 ms is more than 2x the `$TS` 0.08 ms
+effects 1080p cpu > draw_particles: 1.33 ms is more than 20% over the accepted 0.25 ms
+effects 1080p cpu > draw_text: 1.34 ms is more than 20% over the accepted 0.27 ms
+effects 1080p cpu > text_watermark: 1.31 ms is more than 20% over the accepted 0.27 ms
+effects 1080p cpu > legacy.Alpha: no measurement
+effects 1080p cpu > legacy.BlackWhite: no measurement
+effects 1080p cpu > legacy.Brightness: no measurement
+effects 1080p cpu > legacy.Colorize: no measurement
+effects 1080p cpu > legacy.Contrast: no measurement
+effects 1080p cpu > legacy.Gamma: no measurement
+effects 1080p cpu > legacy.Grayscale: no measurement
+effects 1080p cpu > legacy.Hue: no measurement
+effects 1080p cpu > legacy.Inverse: no measurement
+effects 1080p cpu > legacy.MatrixColor: no measurement
+effects 1080p cpu > legacy.Polaroid: no measurement
+effects 1080p cpu > legacy.ReplaceColor: no measurement
+effects 1080p cpu > legacy.Saturation: no measurement
+effects 1080p cpu > legacy.SelectiveColor: no measurement
+effects 1080p cpu > legacy.Sepia: no measurement
+effects 1080p cpu > legacy.DrawBackground: no measurement
+effects 1080p cpu > legacy.DrawBackgroundImage: no measurement
+effects 1080p cpu > legacy.DrawBorder: no measurement
+effects 1080p cpu > legacy.DrawCheckerboard: no measurement
+effects 1080p cpu > legacy.DrawImage: no measurement
+effects 1080p cpu > legacy.DrawParticles: no measurement
+effects 1080p cpu > legacy.DrawText: no measurement
+effects 1080p cpu > legacy.DrawTextEx: no measurement
+effects 1080p cpu > legacy.Blur: no measurement
+effects 1080p cpu > legacy.ColorDepth: no measurement
+effects 1080p cpu > legacy.EdgeDetect: no measurement
+effects 1080p cpu > legacy.Emboss: no measurement
+effects 1080p cpu > legacy.GaussianBlur: no measurement
+effects 1080p cpu > legacy.Glow: no measurement
+effects 1080p cpu > legacy.MatrixConvolution: no measurement
+effects 1080p cpu > legacy.MeanRemoval: no measurement
+effects 1080p cpu > legacy.Outline: no measurement
+effects 1080p cpu > legacy.Pixelate: no measurement
+effects 1080p cpu > legacy.RGBSplit: no measurement
+effects 1080p cpu > legacy.Reflection: no measurement
+effects 1080p cpu > legacy.Shadow: no measurement
+effects 1080p cpu > legacy.Sharpen: no measurement
+effects 1080p cpu > legacy.Slice: no measurement
+effects 1080p cpu > legacy.Smooth: no measurement
+effects 1080p cpu > legacy.TornEdge: no measurement
+effects 1080p cpu > legacy.WaveEdge: no measurement
+effects 1080p cpu > legacy.AutoCrop: no measurement
+effects 1080p cpu > legacy.Canvas: no measurement
+effects 1080p cpu > legacy.Crop: no measurement
+effects 1080p cpu > legacy.Flip: no measurement
+effects 1080p cpu > legacy.ForceProportions: no measurement
+effects 1080p cpu > legacy.Resize: no measurement
+effects 1080p cpu > legacy.Rotate: no measurement
+effects 1080p cpu > legacy.RoundedCorners: no measurement
+effects 1080p cpu > legacy.Scale: no measurement
+effects 1080p cpu > legacy.Skew: no measurement
+editor render 4k cpu > 50 annotations: 56.16 ms is more than 20% over the accepted 20.88 ms
+editor render 4k cpu > 50 annotations region 512x512: 2.12 ms is more than 20% over the accepted 0.78 ms
