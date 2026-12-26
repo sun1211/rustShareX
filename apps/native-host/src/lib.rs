@@ -5,7 +5,7 @@
 //! stores the message in a private temp file and starts the app with `-NativeMessagingInput <file>`.
 
 use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 use sx_native_message::{HostIo, run_host};
@@ -16,13 +16,47 @@ fn app_path() -> PathBuf {
     if let Some(path) = std::env::var_os("SHAREX_APP") {
         return PathBuf::from(path);
     }
-    // Windows has an `.exe` name, the others a bare one.
-    let name = if cfg!(windows) { "ShareX.exe" } else { "sharex" };
     // Next to the host (Original: ShareX.exe in the host's folder); a bare name falls back to the search path.
     std::env::current_exe()
         .ok()
-        .and_then(|exe| exe.parent().map(|dir| dir.join(name)))
-        .unwrap_or_else(|| PathBuf::from(name))
+        .and_then(|exe| exe.parent().map(app_beside))
+        .unwrap_or_else(|| app_beside(Path::new("")))
+}
+
+/// The app executable in `folder`, the folder of the host.
+fn app_beside(folder: &Path) -> PathBuf {
+    // The other systems have a bare name
+    if !cfg!(windows) {
+        return folder.join("sharex");
+    }
+    let built = folder.join("sharex-desktop.exe");
+    // A package may rename the app as the original calls it; it counts only when the built name is not there
+    let packaged = folder.join("ShareX.exe");
+    if !built.is_file() && packaged.is_file() {
+        return packaged;
+    }
+    built
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::app_beside;
+
+    #[test]
+    fn the_host_starts_the_built_app_and_else_a_packaged_one() {
+        let folder = std::env::temp_dir().join(format!("sx-host-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        assert!(std::fs::create_dir_all(&folder).is_ok());
+        // Nothing there yet: the name the build writes
+        assert_eq!(app_beside(&folder), folder.join("sharex-desktop.exe"));
+        // A package may rename the app as the original calls it
+        assert!(std::fs::write(folder.join("ShareX.exe"), b"").is_ok());
+        assert_eq!(app_beside(&folder), folder.join("ShareX.exe"));
+        // With both, the built name wins
+        assert!(std::fs::write(folder.join("sharex-desktop.exe"), b"").is_ok());
+        assert_eq!(app_beside(&folder), folder.join("sharex-desktop.exe"));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 }
 
 /// A private folder name per message: the process id and the clock make it unique.
