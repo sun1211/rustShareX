@@ -25,16 +25,15 @@ fn app_path() -> PathBuf {
 
 /// The app executable in `folder`, the folder of the host.
 fn app_beside(folder: &Path) -> PathBuf {
-    // The other systems have a bare name
-    // They are done with that name
+    // The other systems have a bare name and are done here
     if !cfg!(windows) {
         return folder.join("sharex");
     }
     let built = folder.join("sharex-desktop.exe");
     // A package may rename the app as the original calls it; it counts only when the built name is not there
     let packaged = folder.join("ShareX.exe");
+    // Only the renamed app is there
     if !built.is_file() && packaged.is_file() {
-        // The renamed app is the only one there
         return packaged;
     }
     built
