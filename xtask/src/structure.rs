@@ -90,6 +90,34 @@ fn load_table(root: &Path) -> Result<Table, String> {
 /// Resolved normal-dependency graph: crate name → dependency names.
 type Graph = HashMap<String, Vec<String>>;
 
+/// The manifests of the packages whose sources are in this checkout (members and path dependencies), sorted.
+pub(crate) fn local_manifests(root: &Path) -> Result<Vec<String>, String> {
+    let output = Command::new("cargo")
+        .args(["metadata", "--format-version", "1", "--manifest-path"])
+        .arg(root.join("Cargo.toml"))
+        .output()
+        .map_err(|e| format!("cannot start cargo: {e}"))?;
+    // A broken manifest is reported with cargo's own message.
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+    }
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())?;
+    Ok(manifests_without_source(&json))
+}
+
+/// The packages of a `cargo metadata` answer that have no registry source: those are the ones on disk here.
+fn manifests_without_source(metadata: &serde_json::Value) -> Vec<String> {
+    let mut manifests: Vec<String> = metadata["packages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|package| package["source"].is_null())
+        .filter_map(|package| package["manifest_path"].as_str().map(str::to_owned))
+        .collect();
+    manifests.sort_unstable();
+    manifests
+}
+
 /// Runs `cargo metadata` for the workspace and returns the packages plus the resolved graph.
 fn metadata(root: &Path) -> Result<(Vec<Package>, Graph), String> {
     let output = Command::new("cargo")
@@ -463,6 +491,19 @@ fn report(name: &str, errors: &[String], scanned: usize) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn local_manifests_are_the_ones_without_a_registry_source() {
+        let metadata = serde_json::json!({ "packages": [
+            { "manifest_path": "b/Cargo.toml", "source": null },
+            { "manifest_path": "serde/Cargo.toml", "source": "registry+https://github.com/rust-lang/crates.io-index" },
+            { "manifest_path": "a/Cargo.toml", "source": null },
+        ]});
+        assert_eq!(
+            super::manifests_without_source(&metadata),
+            ["a/Cargo.toml", "b/Cargo.toml"]
+        );
+    }
+
     use super::*;
 
     const TABLE: &str = "[layers]\n\"crates/contracts\"=0\n\"crates/kernel\"=2\n\"features\"=3\n\"apps\"=5\n\
