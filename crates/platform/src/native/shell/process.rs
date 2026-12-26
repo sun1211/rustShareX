@@ -200,7 +200,19 @@ impl ProcessControl for NativeControl {
         if self.ended.load(Ordering::SeqCst) {
             return Ok(());
         }
-        kill_id(self.id)
+        let killed = kill_id(self.id);
+        // Windows: `taskkill` also fails for a process that ended on its own, which is the goal reached. A held lock means
+        // a `wait` is running, so the child was still alive
+        #[cfg(windows)]
+        // The kill failed: see whether there was anything left to kill
+        if killed.is_err()
+            && let Ok(mut running) = self.running.try_lock()
+            && matches!(running.child.try_wait(), Ok(Some(_)))
+        {
+            // It had ended already
+            return Ok(());
+        }
+        killed
     }
 }
 
@@ -222,9 +234,7 @@ fn configure_tree(command: &mut Command) {
 /// Windows: no console window for the child.
 #[cfg(windows)]
 fn configure_tree(command: &mut Command) {
-    use std::os::windows::process::CommandExt;
-    // CREATE_NO_WINDOW
-    command.creation_flags(0x0800_0000);
+    super::hide_console(command);
 }
 
 /// Other targets have no process groups to set up.
@@ -326,7 +336,7 @@ fn kill_group(child: &mut Child) -> PlatformResult<()> {
 /// Windows: `taskkill` on the process `id` and everything it started.
 #[cfg(windows)]
 pub(super) fn kill_id(id: u32) -> PlatformResult<()> {
-    let status = Command::new("taskkill")
+    let status = super::hide_console(&mut Command::new("taskkill"))
         .args(["/pid", &id.to_string(), "/T", "/F"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())

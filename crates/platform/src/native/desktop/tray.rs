@@ -197,10 +197,14 @@ impl TrayHost {
             .map_err(|e| PlatformError::Invalid(format!("tray icon: {e}")))?;
         let menu = Menu::new();
         build_items(&menu, &state.menu())?;
-        let tray = TrayIconBuilder::new()
+        let builder = TrayIconBuilder::new()
             .with_icon(icon)
             .with_tooltip(state.tooltip())
-            .with_menu(Box::new(menu))
+            .with_menu(Box::new(menu));
+        // Windows: the left button runs the app's click action, so the menu stays on the right button
+        #[cfg(windows)]
+        let builder = builder.with_menu_on_left_click(false);
+        let tray = builder
             .build()
             .map_err(|e| PlatformError::Io(format!("tray icon: {e}")))?;
         tray.set_visible(state.visible())

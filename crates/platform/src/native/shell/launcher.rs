@@ -15,9 +15,34 @@ use std::sync::Arc;
 /// Runs one opener command to completion.
 pub type OpenerRun = dyn Fn(&Argv) -> PlatformResult<()> + Send + Sync;
 
+/// The command line Explorer understands for "show this file": the path alone is quoted. Quoting the whole argument, as
+/// `Command` does for a path with a space, makes Explorer open Documents instead. `None` for every other program.
+#[cfg(windows)]
+pub(super) fn explorer_select(argv: &Argv) -> Option<String> {
+    // Only the reveal of `os::reveal`
+    if argv.program != "explorer.exe" {
+        return None;
+    }
+    // A Windows path cannot hold a quote, so quoting it is enough
+    let path = argv.args.first()?.strip_prefix("/select,")?;
+    Some(format!("/select,\"{path}\""))
+}
+
 /// Runs `argv` for real: no shell, no inherited streams, and a non-zero exit is an error.
 pub fn run_argv(argv: &Argv) -> PlatformResult<()> {
-    let status = Command::new(&argv.program)
+    // Windows: Explorer needs its own quoting, and its exit code says nothing
+    #[cfg(windows)]
+    // "Show this file" is the one command with its own quoting
+    if let Some(argument) = explorer_select(argv) {
+        use std::os::windows::process::CommandExt;
+        Command::new(&argv.program)
+            .raw_arg(argument)
+            .status()
+            .map_err(|e| io_error(&e, &argv.program))?;
+        // Explorer was started; its exit code is 1 even when it worked
+        return Ok(());
+    }
+    let status = super::hide_console(&mut Command::new(&argv.program))
         .args(&argv.args)
         .envs(argv.env.iter().map(|(k, v)| (k, v)))
         .stdin(Stdio::null())

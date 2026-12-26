@@ -1754,6 +1754,9 @@ fn main_window_bounds(ctx: &Context) -> Option<sx_menu_model::Bounds> {
 /// Shows and focuses the main window.
 fn show_window(ctx: &Context) {
     ctx.send_viewport_cmd(ViewportCommand::Visible(true));
+    // Windows: a minimized window ignores the focus request until it is restored
+    #[cfg(windows)]
+    ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
     ctx.send_viewport_cmd(ViewportCommand::Focus);
     // A hidden window runs only the app's logic, so the control channel is told here and not by a pass
     #[cfg(feature = "e2e")]

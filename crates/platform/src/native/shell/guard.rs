@@ -61,7 +61,10 @@ pub fn run(args: &[String], mut input: impl Read + Send + 'static) -> i32 {
     let Some((program, args)) = args.split_first() else {
         return NO_CODE;
     };
-    let started = Command::new(program).args(args).stdin(Stdio::piped()).spawn();
+    let started = super::hide_console(&mut Command::new(program))
+        .args(args)
+        .stdin(Stdio::piped())
+        .spawn();
     // The app sees an end without a picture
     let Ok(mut child) = started else {
         return NO_CODE;

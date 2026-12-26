@@ -6,7 +6,9 @@
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
 use serde_json::json;
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::time::Duration;
 use sx_e2e_client::editor::{click, fill, node, text_of};
 use sx_e2e_client::harness::{trigger_job, wait_for};
@@ -88,6 +90,7 @@ fn wait_text(s: &mut Session, viewport: &str, id: &str, want: &str) -> Result<()
 }
 
 /// How many nodes of `viewport` carry the id `id`.
+#[cfg(unix)]
 fn count(s: &mut Session, viewport: &str, id: &str) -> usize {
     let tree = s.client.inspect(viewport).unwrap_or_default();
     tree["nodes"].as_array().map_or(0, |nodes| {
@@ -309,6 +312,8 @@ fn the_borderless_window_lists_windows_and_saves_its_options() {
 }
 
 /// A fake `ping` first on PATH: a 12.5 ms reply while the flag file exists, a failure otherwise.
+// The fake is a shell script; Windows starts `ping.exe` only, so it has no stand-in there
+#[cfg(unix)]
 fn fake_ping(dir: &Path, flag: &Path) -> String {
     use std::os::unix::fs::PermissionsExt;
     // The script lives in its own `bin` folder, which is put first on PATH below
@@ -326,6 +331,7 @@ fn fake_ping(dir: &Path, flag: &Path) -> String {
 
 /// Covers: [F-T-30][FS-15-14][S-TOOL-28] a good line shows the tiles and a Connected event, a drop counts a disconnect,
 /// events reach the log file, Copy all and Clear
+#[cfg(unix)]
 #[test]
 fn the_network_monitor_shows_events_and_writes_the_log() {
     // Scenario: the TS network monitor test, steps 1-5, with the default 2 s interval
