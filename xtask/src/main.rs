@@ -84,7 +84,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
     // Real commands first; every other known name is a stub until its card lands (plan README §8)
     match command {
         "budget" => budget::run(rest),
-        "ci" => ci(),
+        "ci" => ci(rest),
         "clean" => clean::run(rest),
         "comments" => comments::run(rest),
         "i18n" => i18n::run(rest),
@@ -153,8 +153,15 @@ fn command_list() -> String {
     format!("commands: {}", names.join(", "))
 }
 
-/// `cargo xtask ci`: fmt, clippy, every checker, then the workspace tests; stops at the first failure.
-fn ci() -> Result<(), String> {
+/// `cargo xtask ci [--no-e2e]`: fmt, clippy, every checker, then the workspace tests; stops at the first failure. `--no-e2e` leaves
+/// out the E2E suites, for a CI that runs them in a job of their own.
+fn ci(rest: &[String]) -> Result<(), String> {
+    // A mistyped option must not run the wrong gate
+    if let Some(unknown) = rest.iter().find(|arg| *arg != "--no-e2e") {
+        return Err(format!(
+            "unknown option {unknown}; usage: cargo xtask ci [--no-e2e]"
+        ));
+    }
     // 1. Formatting and lints first: they are the cheapest and fail most often.
     cargo(&["fmt", "--all", "--", "--check"])?;
     cargo(&["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"])?;
@@ -195,7 +202,10 @@ fn ci() -> Result<(), String> {
         "--test",
         "startup",
     ])?;
-    run("e2e", &[])?;
+    // The suites take about two hours, so they can be left to another job
+    if rest.is_empty() {
+        run("e2e", &[])?;
+    }
     // 5. Invariant I14: a normal build of the app never links the control channel.
     release_has_no_e2e()?;
     // 6. Unit, feature and fake-contract tests last.

@@ -42,18 +42,17 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny,cargo-nextest,cargo-llvm-cov
+      # The sample files of custom uploaders are downloaded, not committed
+      - name: Fetch the .sxcu corpus
+        run: cargo xtask fixtures fetch-sxcu-corpus
       # fmt, clippy, every structural checker, trace, status, then `cargo test`.
-      # The gate runs the E2E suites, so on Linux it needs the desktop too
+      # On Linux the E2E suites run in the e2e workflow only; the other tests need the desktop
       - name: cargo xtask ci (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a -s "-screen 0 1920x1200x24 -noreset" dbus-run-session -- ./scripts/ci/linux-session.sh cargo xtask ci
+        run: xvfb-run -a -s "-screen 0 1920x1200x24 -noreset" dbus-run-session -- ./scripts/ci/linux-session.sh cargo xtask ci --no-e2e
       - name: cargo xtask ci
         if: runner.os != 'Linux'
         run: cargo xtask ci
-      # The sample files of custom uploaders are downloaded, not committed
-      - name: Fetch the .sxcu corpus
-        if: ${{ !cancelled() }}
-        run: cargo xtask fixtures fetch-sxcu-corpus
       # The gate stops at its first failure; the tests give their own answer all the same. A few tests judge times, which a busy
       # runner misses now and then: a failed test runs up to two times more and is reported as flaky when it passes then.
       - name: cargo nextest (Linux)
@@ -69,4 +68,4 @@ jobs:
       # Coverage is reported on Linux only; thresholds come with the first feature crates (testing.md §6).
       - name: Coverage report
         if: runner.os == 'Linux'
-        run: cargo llvm-cov --workspace --summary-only
+        run: xvfb-run -a -s "-screen 0 1280x800x24 -noreset" dbus-run-session -- ./scripts/ci/linux-session.sh cargo llvm-cov --workspace --summary-only
