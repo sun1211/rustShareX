@@ -10,6 +10,7 @@ use crate::choices::{CustomUploaders, DataKind, DestinationChoice, Overrides, de
 use crate::config::UploadersStore;
 use crate::custom::{EngineResult, UploadEngine, UploadRequest as CustomRequest};
 use crate::custom_destinations;
+use crate::platform_mega::{SystemEntropy, unit_float};
 use crate::prompts::{DialogHost, UploaderPrompts};
 use crate::remote::PlatformRemote;
 use crate::transport::{PlatformTransport, StoppableTransport};
@@ -398,7 +399,7 @@ impl UploadServices {
         let config = config_of(&document, extra);
         let now = self.clock.now_ms();
         let seed = Mutex::new(now | 1);
-        // A xorshift stream is enough for boundaries and nonces; keys never come from it
+        // A xorshift stream is enough for the multipart boundaries; keys and nonces come from `unit` below
         let random = || {
             let mut state = seed.lock().unwrap_or_else(PoisonError::into_inner);
             *state ^= *state << 13;
@@ -426,7 +427,8 @@ impl UploadServices {
                 .unwrap_or_else(PoisonError::into_inner)
                 .push((key.to_owned(), value.to_owned()));
         };
-        let unit = || 0.5_f64;
+        // Destinations make keys, salts and nonces of this (PrivateBin, MEGA, OAuth), so it is the system's secure generator
+        let unit = || unit_float(&SystemEntropy);
         // The sharing services open their page through the launcher; a launcher that refuses is an error of the run, as the
         // rejected `openUrl` promise is one in `$TS`
         let open = self.launcher.as_ref().map(|launcher| {
