@@ -1,0 +1,22 @@
+{"phase": "tray idle", "secs": 5.1, "app_peak_mib": 25.0, "app_end_mib": 24.9, "app_cpu_pct": 0.0, "helpers_peak_mib": 0, "helpers_cpu_pct": 0.0, "helpers": []}
+start exit 0
+{"phase": "recording 1280x720 at 30 fps", "secs": 12.1, "app_peak_mib": 57.4, "app_end_mib": 56.5, "app_cpu_pct": 2.6, "helpers_peak_mib": 87.3, "helpers_cpu_pct": 11.8, "helpers": ["ffmpeg", "sharex-desktop"]}
+files while recording: []
+stop exit 0
+{"phase": "stopping and encoding", "secs": 12.2, "app_peak_mib": 57.1, "app_end_mib": 42.3, "app_cpu_pct": 1.6, "helpers_peak_mib": 86.9, "helpers_cpu_pct": 0.0, "helpers": ["ffmpeg", "sharex-desktop"]}
+{"phase": "after the recording", "secs": 5.3, "app_peak_mib": 42.3, "app_end_mib": 42.3, "app_cpu_pct": 0.0, "helpers_peak_mib": 0, "helpers_cpu_pct": 0.0, "helpers": []}
+files: []
+children left: []
+log tail: {"level":"info","message":"ShareX 17.0.0 starting","time":"2026-12-26T05:14:35Z"}
+{"level":"info","message":"personal folder: None","time":"2026-12-26T05:14:35Z"}
+{"level":"info","message":"start-up: 6 steps ran","time":"2026-12-26T05:14:35Z"}
+{"level":"info","message":"ui: down","time":"2026-12-26T05:14:35Z"}
+{"level":"info","message":"main window: silent start, hidden","time":"2026-12-26T05:14:35Z"}
+{"level":"info","message":"ShareX 17.0.0 starting","time":"2026-12-26T05:14:48Z"}
+{"level":"info","message":"personal folder: None","time":"2026-12-26T05:14:48Z"}
+{"level":"info","message":"second instance: forwarding arguments","time":"2026-12-26T05:14:48Z"}
+{"level":"info","message":"ui: warming","time":"2026-12-26T05:14:48Z"}
+{"level":"info","message":"ShareX 17.0.0 starting","time":"2026-12-26T05:15:02Z"}
+{"level":"info","message":"personal folder: None","time":"2026-12-26T05:15:02Z"}
+{"level":"info","message":"second instance: forwarding arguments","time":"2026-12-26T05:15:02Z"}
+

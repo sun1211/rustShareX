@@ -1,0 +1,7 @@
+Error message:
+I/O error: request timed out
+
+Request URL:
+http://127.0.0.1:18732/slow
+$C upload $S/f1/big.bin --uploader $S/f1/slow.sxcu  0.10s user 0.19s system 0% cpu 1:40.32 total
+exit 1

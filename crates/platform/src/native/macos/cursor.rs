@@ -7,6 +7,7 @@ use super::support::{cg_image_to_rgba, pointer_points, screen_at_physical, scree
 use crate::capture::{CursorSnapshot, CursorSource};
 use crate::error::{PlatformError, PlatformResult};
 use crate::windows::WindowController;
+use objc2::rc::autoreleasepool;
 use objc2_app_kit::NSCursor;
 use objc2_core_foundation::CGPoint;
 use objc2_core_graphics::{CGError, CGWarpMouseCursorPosition};
@@ -16,48 +17,57 @@ use sx_contracts::image::RgbaImage;
 use sx_geometry::{Physical, Point};
 
 impl CursorSource for MacPlatform {
+    // Both calls run on worker threads. Cocoa frees the pictures it hands out (over 1 MB for one cursor) when the autorelease pool
+    // around the call ends, and such a thread has none: without a pool here they stay until the thread ends
     fn snapshot(&self) -> PlatformResult<Option<CursorSnapshot>> {
-        // Without a pointer event the OS cannot tell where the cursor is
-        let Some(at) = pointer_points() else {
-            return Ok(None);
-        };
-        let all = screens()?;
-        // The display under the pointer fixes the scale and the physical position
-        let Some(screen) = screen_at_point(&all, at.x, at.y) else {
-            return Ok(None);
-        };
-        // The system cursor is the one drawn now (I-beam over text, arrow elsewhere)
-        // The system-wide cursor (not only this app's); Apple deprecated it in favour of ScreenCaptureKit (R5-08)
-        #[allow(deprecated)]
-        let current = NSCursor::currentSystemCursor();
-        let cursor = current.unwrap_or_else(NSCursor::arrowCursor);
-        let hot = cursor.hotSpot();
-        let ns_image = cursor.image();
-        // Render the picture to a bitmap; a cursor without a bitmap is reported as hidden
-        // SAFETY: all three optional arguments may be nil; the call only reads the image.
-        // No bitmap for this cursor
-        let Some(cg) =
-            (unsafe { ns_image.CGImageForProposedRect_context_hints(std::ptr::null_mut(), None, None) })
-        else {
-            // Reported as hidden
-            return Ok(None);
-        };
-        // Cursor bitmaps are premultiplied; this converts them to straight alpha
-        let image = cg_image_to_rgba(&cg, false)?;
-        Ok(Some(CursorSnapshot {
-            image,
-            hotspot: Point::new(hot.x, hot.y),
-            position: screen.to_physical(at.x, at.y),
-            scale_factor: screen.info.scale_factor,
-        }))
+        autoreleasepool(|_| system_cursor())
     }
 
     fn shape(&self) -> Option<CursorShape> {
-        // The system-wide cursor, as above
-        #[allow(deprecated)]
-        let cursor = NSCursor::currentSystemCursor()?;
-        shape_of(&picture_of(&cursor)?)
+        autoreleasepool(|_| {
+            // The system-wide cursor, as below
+            #[allow(deprecated)]
+            let cursor = NSCursor::currentSystemCursor()?;
+            shape_of(&picture_of(&cursor)?)
+        })
     }
+}
+
+/// The cursor drawn now, with its picture and place; `None` when it is hidden or on no display.
+fn system_cursor() -> PlatformResult<Option<CursorSnapshot>> {
+    // Without a pointer event the OS cannot tell where the cursor is
+    let Some(at) = pointer_points() else {
+        return Ok(None);
+    };
+    let all = screens()?;
+    // The display under the pointer fixes the scale and the physical position
+    let Some(screen) = screen_at_point(&all, at.x, at.y) else {
+        return Ok(None);
+    };
+    // The system cursor is the one drawn now (I-beam over text, arrow elsewhere)
+    // The system-wide cursor (not only this app's); Apple deprecated it in favour of ScreenCaptureKit (R5-08)
+    #[allow(deprecated)]
+    let current = NSCursor::currentSystemCursor();
+    let cursor = current.unwrap_or_else(NSCursor::arrowCursor);
+    let hot = cursor.hotSpot();
+    let ns_image = cursor.image();
+    // Render the picture to a bitmap; a cursor without a bitmap is reported as hidden
+    // SAFETY: all three optional arguments may be nil; the call only reads the image.
+    // No bitmap for this cursor
+    let Some(cg) =
+        (unsafe { ns_image.CGImageForProposedRect_context_hints(std::ptr::null_mut(), None, None) })
+    else {
+        // Reported as hidden
+        return Ok(None);
+    };
+    // Cursor bitmaps are premultiplied; this converts them to straight alpha
+    let image = cg_image_to_rgba(&cg, false)?;
+    Ok(Some(CursorSnapshot {
+        image,
+        hotspot: Point::new(hot.x, hot.y),
+        position: screen.to_physical(at.x, at.y),
+        scale_factor: screen.info.scale_factor,
+    }))
 }
 
 /// The picture of a cursor in its own size.

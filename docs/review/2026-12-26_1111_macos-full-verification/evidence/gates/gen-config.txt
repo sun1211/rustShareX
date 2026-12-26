@@ -1,0 +1,1 @@
+xtask gen-config --check: libs/config/src/generated.rs and libs/config/src/typed_generated.rs are up to date

@@ -1,0 +1,23 @@
+start 24.8
+after 20 captures 76.0
+after 40 captures 102.4
+after 60 captures 131.7
+after 80 captures 159.9
+75 s later 138.2
+REGION TYPE                        SIZE     SIZE     SIZE     SIZE     SIZE     SIZE     SIZE    COUNT (non-coalesced) 
+===========                     ======= ========    =====  ======= ========   ======    =====  ======= 
+CG Image                          1104K    1104K    1104K       0K       0K       0K       0K        5 
+CoreAnimation                     1088K    1056K    1056K       0K       0K       0K       0K       68 
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)           384K     384K     384K       0K       0K     384K       0K        4 
+IOSurface                           64K       0K       0K       0K       0K       0K       0K        4 
+Image IO                            32K       0K       0K       0K       0K       0K       0K        2 
+===========                     ======= ========    =====  ======= ========   ======    =====  ======= 
+TOTAL                            389.1G   783.7M   138.3M       0K       0K     832K       0K     6497 
+TOTAL, minus reserved VM space   389.1G   783.7M   138.3M       0K       0K     832K       0K     6497 
+MALLOC ZONE                                  SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+===========                               =======  =========  =========  =========  =========  =========  =========  ======  ======
+DefaultMallocZone_0x103238000              156.3M     123.4M     123.4M         0K      87789      18.6M     104.8M     85%      86
+===========                               =======  =========  =========  =========  =========  =========  =========  ======  ======
+TOTAL                                      157.6M     124.6M     124.6M         0K      93198      18.9M     105.8M     85%     134
+pictures made and deleted 80

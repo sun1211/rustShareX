@@ -1,0 +1,25 @@
+﻿{
+    "window_secs":  300,
+    "at_90s":  {
+                   "private_working_set_mb":  23.5,
+                   "working_set_mb":  76.2,
+                   "private_bytes_mb":  39.7,
+                   "threads":  15,
+                   "handles":  521,
+                   "cpu_ms":  922,
+                   "context_switches":  1749
+               },
+    "at_end":  {
+                   "private_working_set_mb":  23.5,
+                   "working_set_mb":  76.6,
+                   "private_bytes_mb":  41.3,
+                   "threads":  15,
+                   "handles":  515,
+                   "cpu_ms":  984,
+                   "context_switches":  3049
+               },
+    "cpu_percent_of_one_core":  0.0207,
+    "context_switches_per_s":  4.33,
+    "commit":  "04ade81a",
+    "date":  "2026-12-26 13:16"
+}

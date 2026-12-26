@@ -1,0 +1,9 @@
+tray: Tools > Video converter
+missing value,  bars=, 2,  items=, CaptureUploadWorkflowsToolsAfter capture tasksAfter upload tasksDestinationsApplication settings...Task settings...Hotkey settings...Disable hotkeysDestination settings...Custom uploader settings...Screenshots folder...History...Image history...Recent itemsActions toolbarShow ShareXExit
+/private/tmp/claude-501/s/516653221161/scratchpad/tools/tray.applescript:421:498: execution error: System Events got an error: Can’t get menu item "Video converter" of menu 1 of menu item "Tools" of menu "sharex-desktop" of menu bar item 1 of menu bar 2 of application process "sharex-desktop". (-172
+total=8 onscreen=0
+tray: Tools > Hash check
+missing value,  bars=, 2,  items=, CaptureUploadWorkflowsToolsAfter capture tasksAfter upload tasksDestinationsApplication settings...Task settings...Hotkey settings...Disable hotkeysDestination settings...Custom uploader settings...Screenshots folder...History...Image history...Recent itemsActions toolbarShow ShareXExit
+/private/tmp/claude-501/s/516653221161/scratchpad/tools/tray.applescript:421:498: execution error: System Events got an error: Can’t get menu item "Hash check" of menu 1 of menu item "Tools" of menu "sharex-desktop" of menu bar item 1 of menu bar 2 of application process "sharex-desktop". (-1728)
+onscreen layer=3 size=313x86 name="actions-toolbar"
+total=11 onscreen=1

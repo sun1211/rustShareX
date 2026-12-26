@@ -91,7 +91,7 @@ fn open_of(kind: ViewportKind, record: &TaskRecord) -> Option<Open> {
             Some(Open::Exists(view, state))
         }
         AwaitKind::Confirm => confirm_open(&dialog),
-        // The editor and the save path have no dialog here
+        // The editor has its own window and the save path the system's dialog
         AwaitKind::Editor | AwaitKind::SavePath => None,
     }
 }

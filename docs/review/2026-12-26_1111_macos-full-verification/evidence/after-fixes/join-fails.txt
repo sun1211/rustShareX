@@ -1,0 +1,15 @@
+recording: pictures and videos on disk = ["d/ShareX/Screenshots/ScreenRecording-1.part0.mp4 (262192 B)"]
+paused: pictures and videos on disk = ["d/ShareX/Screenshots/ScreenRecording-1.part0.mp4 (391913 B)"]
+second segment: pictures and videos on disk = ["d/ShareX/Screenshots/ScreenRecording-1.part0.mp4 (391913 B)", "d/ShareX/Screenshots/ScreenRecording-1.part1.mp4 (262192 B)"]
+after stop: pictures and videos on disk = ["d/ShareX/Screenshots/ScreenRecording-1.part0.mp4 (391913 B)", "d/ShareX/Screenshots/ScreenRecording-1.part1.mp4 (364849 B)"]
+windows of the app:
+total=11 onscreen=0
+log tail:
+{"level":"info","message":"personal folder: None","time":"2026-12-26T10:27:10Z"}
+{"level":"info","message":"second instance: forwarding arguments","time":"2026-12-26T10:27:10Z"}
+{"level":"info","message":"ShareX 17.0.0 starting","time":"2026-12-26T10:27:13Z"}
+{"level":"info","message":"personal folder: None","time":"2026-12-26T10:27:13Z"}
+{"level":"info","message":"second instance: forwarding arguments","time":"2026-12-26T10:27:13Z"}
+{"level":"info","message":"ShareX 17.0.0 starting","time":"2026-12-26T10:27:18Z"}
+{"level":"info","message":"personal folder: None","time":"2026-12-26T10:27:18Z"}
+{"level":"info","message":"second instance: forwarding arguments","time":"2026-12-26T10:27:18Z"}

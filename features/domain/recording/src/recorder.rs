@@ -305,6 +305,13 @@ pub struct Recorder {
     wake: Condvar,
 }
 
+/// The message of a failure that keeps what was recorded. The toast shows one line, so it is short and names only the file; the
+/// folder is the one every recording goes to.
+fn kept(what: &str, path: &str) -> String {
+    let name = Path::new(path).file_name().unwrap_or_default().to_string_lossy();
+    format!("{what} Kept: {name}")
+}
+
 impl Recorder {
     /// A recorder over a process runner, a file system and the host.
     pub fn new(
@@ -779,7 +786,7 @@ impl Recorder {
             // No usable source cannot be recorded
             let Some(args) = self.segment_args(config, prepared, &options, &path, parts, screen) else {
                 // Nothing to record fails the run
-                return self.finish_failed(&segments, "There is nothing to record.".to_owned());
+                return self.finish_failed(&segments, "There is nothing to record.");
             };
             let request = SpawnRequest {
                 program: prepared.ffmpeg.clone(),
@@ -976,8 +983,8 @@ impl Recorder {
         if let [only] = segments {
             // The rename is the whole join
             if self.fs.rename(Path::new(only), Path::new(&output)).is_err() {
-                // Nothing half-written stays behind
-                return self.finish_failed(segments, "The recording could not be saved.".to_owned());
+                // The segment keeps its own name
+                return self.finish_failed(segments, "Saving failed.");
             }
         } else {
             let joined = joined_path(&output);
@@ -989,7 +996,7 @@ impl Recorder {
                 .is_err()
             {
                 // Nothing more to do on this path
-                return self.finish_failed(segments, "The recording could not be joined.".to_owned());
+                return self.finish_failed(segments, "Joining failed.");
             }
             let request = SpawnRequest {
                 program: prepared.ffmpeg.clone(),
@@ -1011,8 +1018,7 @@ impl Recorder {
             // A failed join removes the half-written file
             if !joined_ok {
                 let _ = self.fs.delete(Path::new(&joined));
-                return self
-                    .finish_failed(segments, "The recording segments could not be joined.".to_owned());
+                return self.finish_failed(segments, "Joining failed.");
             }
             self.delete_all(segments, "");
         }
@@ -1022,11 +1028,8 @@ impl Recorder {
             // match self.encode(config, prepared, recorded)
             match self.encode(config, prepared, recorded) {
                 Ok(path) => final_path = path,
-                Err(message) => {
-                    let _ = self.fs.delete(Path::new(&output));
-                    // return self.fail(message)
-                    return self.fail(message);
-                }
+                // What was recorded stays; the message says where
+                Err(message) => return self.fail(message),
             }
         }
         {
@@ -1310,7 +1313,7 @@ impl Recorder {
             sources: None,
             extras: None,
         })
-        .ok_or_else(|| "The recording could not be encoded.".to_owned())?;
+        .ok_or_else(|| kept("Conversion failed.", target))?;
         // A fixed duration is the total; otherwise what was recorded
         let total_ms = if plan.duration_seconds > 0.0 {
             (plan.duration_seconds * 1000.0) as u64
@@ -1340,7 +1343,7 @@ impl Recorder {
         // A failed encode leaves nothing half-written
         if !ok {
             let _ = self.fs.delete(Path::new(&written));
-            return Err("The recording could not be encoded.".to_owned());
+            return Err(kept("Conversion failed.", target));
         }
         // The intermediate is no longer needed; a same-named result replaces it
         let _ = self.fs.delete(Path::new(target));
@@ -1351,8 +1354,8 @@ impl Recorder {
                 .rename(Path::new(&written), Path::new(&prepared.final_path))
                 .is_err()
         {
-            // Nothing more to do on this path
-            return Err("The recording could not be saved.".to_owned());
+            // The encoded file is complete, only its name is not the wanted one
+            return Err(kept("Saving failed.", &written));
         }
         Ok(prepared.final_path.clone())
     }
@@ -1433,8 +1436,12 @@ impl Recorder {
         Outcome::Failed { message }
     }
 
-    fn finish_failed(&self, segments: &[String], message: String) -> Outcome {
-        self.delete_all(segments, "");
+    /// Ends a recording whose segments could not be made into one file. The segments stay (convention 11.4: only an abort deletes).
+    fn finish_failed(&self, segments: &[String], message: &str) -> Outcome {
+        // Without a segment nothing was recorded yet
+        let message = segments
+            .first()
+            .map_or_else(|| message.to_owned(), |first| kept(message, first));
         self.fail(message)
     }
 

@@ -9,11 +9,12 @@ use crate::model::StepSpec;
 pub const PERSIST_STEP: &str = "persist-recovery";
 
 /// Steps that leave the capture's safe path: after them a crash or failure could lose the pixels.
-const RISKY: [&str; 6] = [
+const RISKY: [&str; 7] = [
     "upload",
     "run-actions",
     "ocr",
     "annotate",
+    "beautify",
     "scan-qr-code",
     "analyze-image",
 ];
@@ -31,8 +32,9 @@ pub const SKIP_UPLOAD: &str = "skip-upload";
 /// Step kind of the multi-file question (S-PIPE-06), the first step of the file that leads a batch of more than ten uploads.
 pub const MULTI_UPLOAD_STEP: &str = "confirm-multi-upload";
 
-/// Steps that put the capture on the disk.
-const SAVING: [&str; 3] = ["save-file", "save-with-dialog", PERSIST_STEP];
+/// Steps that put the capture on the disk. `save-with-dialog` is not one of them: the user may cancel it. The persist step does
+/// nothing when the dialog did save a file.
+const SAVING: [&str; 2] = ["save-file", PERSIST_STEP];
 
 /// True for a step kind that must not run before the capture is on the disk.
 pub fn is_risky(kind: &str) -> bool {

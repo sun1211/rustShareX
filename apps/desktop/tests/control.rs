@@ -112,6 +112,7 @@ fn a_port_without_a_token_opens_nothing() {
 }
 
 /// Whether a process still exists (`kill -0` sends no signal).
+#[cfg(unix)]
 fn alive(pid: &str) -> bool {
     Command::new("kill")
         .args(["-0", pid])

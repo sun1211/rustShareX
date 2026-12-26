@@ -95,6 +95,12 @@ pub fn system_policies(user_name: &str) -> PolicyLayer {
     source.read().map(|map| policy_layer(&map)).unwrap_or_default()
 }
 
+/// The home folder the `%Desktop%` and `%MyPictures%` variables hang from.
+pub fn home_variable(env: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    // Windows names it `USERPROFILE` and sets no `HOME`
+    env("HOME").or_else(|| env("USERPROFILE").filter(|_| cfg!(windows)))
+}
+
 /// The `%Name%` variables a folder path may hold (`$TS` `folderVariables`): the special folders first, then the environment.
 pub fn folder_variables(
     documents: &Path,
@@ -283,6 +289,13 @@ pub fn choose_personal_folder(inputs: &FolderInputs<'_>, fs: &dyn PersonalFolder
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_takes_the_home_folder_from_the_user_profile() {
+        let env = |key: &str| (key == "USERPROFILE").then(|| "C:\\Users\\a".to_owned());
+        assert_eq!(home_variable(&env).as_deref(), Some("C:\\Users\\a"));
+    }
     use std::cell::RefCell;
     use std::collections::{BTreeMap, BTreeSet};
 

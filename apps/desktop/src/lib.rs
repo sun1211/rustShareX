@@ -34,6 +34,7 @@ pub mod recorder_host;
 pub mod region_source;
 pub mod remote_host;
 pub mod runtime_settings;
+pub mod save_as_host;
 pub mod scrolling_host;
 pub mod secrets_cipher;
 pub mod settings_host;
@@ -250,7 +251,7 @@ pub fn run(args: &[String]) -> i32 {
     let variables = config::folder_variables(
         &documents,
         &paths.config(),
-        env("HOME").as_deref().map(std::path::Path::new),
+        config::home_variable(&env).as_deref().map(std::path::Path::new),
         std::env::vars().collect(),
     );
     // Step 4: sandbox, a named folder, then the six rules: `-portable`, a `Portable` file, the policy, `PersonalPath.cfg`, Documents
@@ -559,6 +560,7 @@ fn show(
     let platform_for_editor = platform.clone();
     let single = Arc::clone(&platform.single_instance);
     let dialogs = Arc::clone(&platform.dialogs);
+    let save_as_dialogs = Arc::clone(&platform.dialogs);
     let tile_fs = Arc::clone(&platform.fs);
     let integration = Arc::clone(&platform.integration);
     let launcher = Arc::clone(&platform.launcher);
@@ -989,6 +991,8 @@ fn show(
                 sx_catalog::editor_tasks::EditorTasks::new(editor.clone(), Arc::clone(&pipeline_for_editor)),
                 editor_uploads,
             ));
+            // A task that waits for a path ("Save image to file as...") gets the system's save dialog
+            app.add_frame_hook(save_as_host::frame_hook(save_as_dialogs));
             // The debug log window shows what the app logs
             app.add_frame_hook(startup::log_feed_hook(Arc::clone(&feed_log)));
             // The onboarding marker is written once the user finishes

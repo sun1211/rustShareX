@@ -31,7 +31,7 @@ pub type ReadText = dyn Fn(&std::path::Path) -> Option<String> + Send + Sync;
 
 /// Runs `argv` for real and captures stdout.
 pub fn exec_text(argv: &Argv) -> Option<String> {
-    let output = Command::new(&argv.program)
+    let output = super::hide_console(&mut Command::new(&argv.program))
         .args(&argv.args)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -40,6 +40,10 @@ pub fn exec_text(argv: &Argv) -> Option<String> {
     // A failing reader (missing key, missing file) means "nothing there"
     if !output.status.success() {
         return None;
+    }
+    // `reg.exe` writes in the OEM code page: one letter outside ASCII must not empty the whole hive
+    if cfg!(windows) {
+        return Some(String::from_utf8_lossy(&output.stdout).into_owned());
     }
     String::from_utf8(output.stdout).ok()
 }

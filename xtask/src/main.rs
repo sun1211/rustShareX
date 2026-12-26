@@ -163,7 +163,7 @@ fn ci(rest: &[String]) -> Result<(), String> {
         ));
     }
     // 1. Formatting and lints first: they are the cheapest and fail most often.
-    cargo(&["fmt", "--all", "--", "--check"])?;
+    format_check()?;
     cargo(&["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"])?;
     // 2. The structural checkers, each through this binary so a stub and a real check run the same way.
     for check in CI_CHECKS {
@@ -210,6 +210,22 @@ fn ci(rest: &[String]) -> Result<(), String> {
     release_has_no_e2e()?;
     // 6. Unit, feature and fake-contract tests last.
     cargo(&["test", "--workspace"])
+}
+
+/// The format check of every package of this checkout.
+fn format_check() -> Result<(), String> {
+    // Windows limits a command line to 32 767 characters and `--all` hands rustfmt every target file at once (os error 206),
+    // so there each package is checked on its own. The other systems keep the single call.
+    if !cfg!(windows) {
+        return cargo(&["fmt", "--all", "--", "--check"]);
+    }
+    let root = std::env::current_dir().map_err(|error| format!("cannot read the current folder: {error}"))?;
+    // The same packages `--all` covers: the workspace members and their path dependencies
+    // By manifest, not by `-p`: the vendored frame loop is not a workspace member
+    for manifest in structure::local_manifests(&root)? {
+        cargo(&["fmt", "--manifest-path", &manifest, "--", "--check"])?;
+    }
+    Ok(())
 }
 
 /// Invariant I14: `cargo tree` of the app without features must not contain the control crate.

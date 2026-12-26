@@ -10,7 +10,6 @@ use super::launcher::NativeLauncher;
 use super::os::{self, Argv, Os};
 use super::paths::NativePaths;
 use super::policy::{NativePolicySource, merge_layers, parse_policy_json, parse_reg_query};
-#[cfg(unix)]
 use super::process::NativeProcessRunner;
 use super::single_instance::NativeSingleInstance;
 use super::sound::NativeSoundPlayer;
@@ -1034,4 +1033,57 @@ fn dialog_helpers() {
     }
     // building the dialog objects needs no display; showing them does (verified by hand)
     let _ = NativeDialogs;
+}
+
+/// A USB stick or share without hard links must still get the capture (Windows: `ERROR_INVALID_FUNCTION`).
+#[cfg(windows)]
+#[test]
+fn a_volume_without_hard_links_still_creates_the_file_once() {
+    let dir = Scratch::new();
+    let path = dir.0.join("shot.png");
+    let refused = || Err(std::io::Error::from_raw_os_error(1));
+    assert!(super::files::place_exclusive(refused(), &path, b"one").unwrap());
+    // The second create finds the file and leaves it alone
+    assert!(!super::files::place_exclusive(refused(), &path, b"two").unwrap());
+    assert_eq!(std::fs::read(&path).unwrap(), b"one");
+}
+
+/// `reg.exe` writes in the OEM code page: a letter such as `é` must not empty the whole answer.
+#[cfg(windows)]
+#[test]
+fn program_output_that_is_not_utf8_is_still_read() {
+    let argv = Argv {
+        program: "cmd.exe".to_owned(),
+        args: vec!["/c".to_owned(), "echo \u{e9} DisableUpload".to_owned()],
+        env: Vec::new(),
+    };
+    let text = super::policy::exec_text(&argv).unwrap_or_default();
+    assert!(text.contains("DisableUpload"), "{text:?}");
+}
+
+/// Stopping a process that ended by itself is the goal reached, not a failure.
+#[cfg(windows)]
+#[test]
+fn killing_a_piped_process_that_already_ended_is_not_an_error() {
+    let request = SpawnRequest {
+        program: "cmd.exe".to_owned(),
+        args: vec!["/c".to_owned(), "exit 0".to_owned()],
+        ..SpawnRequest::default()
+    };
+    let piped = NativeProcessRunner.spawn_piped(request).unwrap();
+    // It ends on its own; nobody has waited for it yet
+    std::thread::sleep(Duration::from_secs(2));
+    piped.control.kill_tree().unwrap();
+}
+
+/// Explorer opens Documents when the whole `/select,` argument is quoted: only the path is.
+#[cfg(windows)]
+#[test]
+fn explorer_gets_only_the_path_quoted() {
+    let argv = os::reveal(Os::Windows, Path::new("C:\\a b\\shot.png"));
+    let argument = super::launcher::explorer_select(&argv);
+    assert_eq!(argument.as_deref(), Some("/select,\"C:\\a b\\shot.png\""));
+    // No other program is touched
+    let other = os::reveal(Os::MacOs, Path::new("/a b/shot.png"));
+    assert_eq!(super::launcher::explorer_select(&other), None);
 }

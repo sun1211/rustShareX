@@ -156,7 +156,7 @@ variants): an active recording is **stopped**; otherwise `start`. Deviation: whi
 4. Action-completed sound. If a `-concat` segment exists → FFmpeg concat `[concat, output] → temp` → rename to output
    (this is how **pause** works with FFmpeg).
    Rebuild: one segment is simply renamed to the output; several are joined with `-f concat -safe 0 -c copy` (`concatArgs`), a failed
-   join fails the recording. The action-completed sound plays after the (optional) encode, just before delivery.
+   join fails the recording, keeps the segments and names them in the message (so does a failed second pass with its intermediate). The action-completed sound plays after the (optional) encode, just before delivery.
 5. Two-pass (and not aborted): state `Encoding` with progress → encode the lossless MP4 into the final codec/format
    (GIF via `palettegen=stats_mode=<GIFStatsMode>` + `paletteuse=dither=<GIFDither>[:bayer_scale]`), new file name
    from the pattern, delete the intermediate.

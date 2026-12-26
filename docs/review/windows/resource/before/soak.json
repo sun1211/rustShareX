@@ -1,0 +1,34 @@
+﻿{
+    "captures_saved":  0,
+    "before":  {
+                   "private_working_set_mb":  24.2,
+                   "working_set_mb":  76.9,
+                   "private_bytes_mb":  39,
+                   "threads":  21,
+                   "handles":  529,
+                   "cpu_ms":  1016,
+                   "context_switches":  1551
+               },
+    "after_1":  {
+                    "private_working_set_mb":  25.7,
+                    "working_set_mb":  96.1,
+                    "private_bytes_mb":  38.6,
+                    "threads":  15,
+                    "handles":  532,
+                    "cpu_ms":  3078,
+                    "context_switches":  4005
+                },
+    "after_35":  {
+                     "private_working_set_mb":  31,
+                     "working_set_mb":  86.2,
+                     "private_bytes_mb":  46.1,
+                     "threads":  14,
+                     "handles":  531,
+                     "cpu_ms":  23688,
+                     "context_switches":  20929
+                 },
+    "growth_first_use_mb":  1.5,
+    "growth_1_to_35_mb":  5.3,
+    "commit":  "04ade81a",
+    "date":  "2026-12-26 13:27"
+}

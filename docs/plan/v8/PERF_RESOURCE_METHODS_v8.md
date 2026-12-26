@@ -1,7 +1,7 @@
 # Performance and resource optimization: how we do it
 
 Source: plan v6/v7 work on `rust_migrate` (up to 2026-12-24). Numbers and evidence: `docs/plan/v6/rev7/REPORT.md`,
-`docs/review/app-resource-final-release-macos.md`. Only macOS (Apple M1) has been measured.
+`docs/review/2026-12-23_2152_app-resource-final-release-macos.md`. Only macOS (Apple M1) has been measured.
 
 ## 1. The loop for one change
 

@@ -152,7 +152,10 @@ fn notifications_configure_edits_the_toast_buttons_in_the_overlay_save_writes_th
 /// The fake FFmpeg (`cargo xtask fixtures build-fake-ffmpeg`, folder `target/fake-ffmpeg`); it stands for the FFmpeg the user chose.
 fn fake_ffmpeg() -> String {
     std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/fake-ffmpeg/ffmpeg")
+        .join(format!(
+            "../../target/fake-ffmpeg/ffmpeg{}",
+            std::env::consts::EXE_SUFFIX
+        ))
         .canonicalize()
         .expect("run `cargo xtask fixtures build-fake-ffmpeg` first")
         .to_string_lossy()

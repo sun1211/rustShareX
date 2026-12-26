@@ -654,7 +654,15 @@ pub(crate) fn save_with_dialog(p: &Pipeline, s: &StepSpec, cx: &StepCx) -> StepR
     };
     // The first run asks for the path; a refusal skips the save and the task goes on.
     match &cx.answer {
-        None => StepReport::new(Outcome::Await(AwaitKind::SavePath)),
+        None => {
+            let mut report = StepReport::new(Outcome::Await(AwaitKind::SavePath));
+            // The dialog starts at the place an unasked save would use
+            let folder = p.save_folder(cx.task);
+            // The system ignores a start folder that does not exist; without it the dialog still opens, elsewhere
+            let _ = p.fs.create_dir_all(Path::new(&folder));
+            report.patch.question = Some(HostParts.join(&folder, &enc.name));
+            report
+        }
         // The chosen path is written as it is.
         Some(Decision::Path(path)) => match p.write(Path::new(path), &enc.bytes) {
             Ok(()) => saved(Path::new(path)),

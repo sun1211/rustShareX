@@ -511,6 +511,17 @@ fn queue_persist_policy_inserts_the_recovery_step_and_guards_risky_steps() {
     assert_eq!(policy::ensure_persisted(steps, false).len(), 1);
     let saved = vec![StepSpec::new("save-file"), StepSpec::new("upload")];
     assert_eq!(policy::ensure_persisted(saved, true).len(), 2);
+    // The beautify window waits for the user like the editor does, so the capture is safe before it opens.
+    let out = policy::ensure_persisted(vec![StepSpec::new("beautify")], true);
+    assert_eq!(out[0].kind, "persist-recovery");
+    assert!(!policy::may_run("beautify", true, false, false));
+    // The user may cancel the save dialog, so it does not count as a save: the upload still gets its safety copy.
+    let asked = vec![StepSpec::new("save-with-dialog"), StepSpec::new("upload")];
+    let out = policy::ensure_persisted(asked, true);
+    assert_eq!(
+        out.iter().map(|s| s.kind.as_str()).collect::<Vec<_>>(),
+        ["save-with-dialog", "persist-recovery", "upload"]
+    );
     // The runtime guard refuses a risky step on memory-only data.
     assert!(!policy::may_run("upload", true, false, false));
     assert!(policy::may_run("upload", true, true, false));

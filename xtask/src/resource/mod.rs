@@ -230,7 +230,9 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         || {
             // The control-channel scenarios run on the e2e build, the others on the release build
             let build = if scenario.needs_e2e() { "e2e" } else { "release" };
-            target_dir().join(build).join("sharex-desktop")
+            target_dir()
+                .join(build)
+                .join(format!("sharex-desktop{}", std::env::consts::EXE_SUFFIX))
         },
         PathBuf::from,
     );

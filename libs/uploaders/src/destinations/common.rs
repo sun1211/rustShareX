@@ -155,7 +155,7 @@ pub fn flag_or_on(config: &dyn ConfigSource, key: &str) -> bool {
         .is_some_and(|text| text.eq_ignore_ascii_case("false"))
 }
 
-/// `n` bytes from the unit-float source (nonces and salts; not for key material).
+/// `count` bytes from the unit-float source. Keys are made of them, so the source must be a secure generator.
 pub fn random_bytes(random: &dyn Fn() -> f64, count: usize) -> Vec<u8> {
     (0..count)
         .map(|_| (random() * 256.0).floor().clamp(0.0, 255.0) as u8)

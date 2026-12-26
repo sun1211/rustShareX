@@ -15,6 +15,50 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::UNIX_EPOCH;
 
+/// What the hard link of an exclusive create means: created, already there, or failed.
+pub(super) fn place_exclusive(
+    linked: std::io::Result<()>,
+    path: &Path,
+    bytes: &[u8],
+) -> PlatformResult<bool> {
+    // Created now means it did not exist before
+    match linked {
+        Ok(()) => Ok(true),
+        // Someone else created it first: left untouched
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
+        // FAT32, exFAT and some shares have no hard links: without this the capture would not be saved at all
+        #[cfg(windows)]
+        Err(_) => create_in_place(path, bytes),
+        #[cfg(not(windows))]
+        Err(e) => {
+            let _ = bytes;
+            Err(io_error(&e, &path.display().to_string()))
+        }
+    }
+}
+
+/// Creates `path` with `bytes` unless it exists. Not atomic (a crash can leave a part), so only for volumes without hard links.
+#[cfg(windows)]
+fn create_in_place(path: &Path, bytes: &[u8]) -> PlatformResult<bool> {
+    let subject = path.display().to_string();
+    // `create_new` never opens a file that is there
+    let mut file = match fs::OpenOptions::new().write(true).create_new(true).open(path) {
+        Ok(file) => file,
+        // Someone else's file is left untouched
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Ok(false),
+        // Anything else is a real failure
+        Err(e) => return Err(io_error(&e, &subject)),
+    };
+    // A file that could not be written whole is taken away again
+    if let Err(e) = file.write_all(bytes).and_then(|()| file.sync_all()) {
+        drop(file);
+        let _ = fs::remove_file(path);
+        // The reason of the write is the answer
+        return Err(io_error(&e, &subject));
+    }
+    Ok(true)
+}
+
 /// The real file system. Stateless; share it freely.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NativeFileSystem;
@@ -165,13 +209,7 @@ impl FileSystem for NativeFileSystem {
         // A hard link fails when the target exists, so the file appears complete or not at all
         let linked = fs::hard_link(&temp, path);
         let _ = fs::remove_file(&temp);
-        // Created now means it did not exist before
-        match linked {
-            Ok(()) => Ok(true),
-            // Someone else created it first: left untouched
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
-            Err(e) => Err(io_error(&e, &path.display().to_string())),
-        }
+        place_exclusive(linked, path, bytes)
     }
 
     fn append(&self, path: &Path, bytes: &[u8]) -> PlatformResult<()> {

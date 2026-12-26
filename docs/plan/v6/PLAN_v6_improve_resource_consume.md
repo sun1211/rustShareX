@@ -454,7 +454,7 @@ shared step of the research report, "Study x.y" to the owner's phase table.
 
 #### P6 · Final measurement and report
 - **Depends:** every card marked `done` or `skipped` · **Size:** S · **Fit:** local-mac
-- **Spec:** re-run every P1 scenario on the release build of the final commit (3-run medians, 10 for latency) and write `docs/review/app-resource-final-release-macos.md`: the §1.2 table with baseline (§2), result, gate verdict PASS / FAIL / NOT VERIFIED, the cards that moved each number, and the owner's NOT VERIFIED commands (Windows, Retina, real hotkey, MDM, `.app`). Update `docs/reseach/memory-and-resource-reduction-macos.md` §0 with a pointer to it. The plan's progress board (§10) is closed in the same commit.
+- **Spec:** re-run every P1 scenario on the release build of the final commit (3-run medians, 10 for latency) and write `docs/review/2026-12-23_2152_app-resource-final-release-macos.md`: the §1.2 table with baseline (§2), result, gate verdict PASS / FAIL / NOT VERIFIED, the cards that moved each number, and the owner's NOT VERIFIED commands (Windows, Retina, real hotkey, MDM, `.app`). Update `docs/reseach/memory-and-resource-reduction-macos.md` §0 with a pointer to it. The plan's progress board (§10) is closed in the same commit.
 - **Accept:** [ ] every hard gate has a number; a failed hard gate names the card that owns it and what is left; [ ] numbers reproduce within ±10 % in a second run.
 
 ### 5.2 Track L · Memory comes back (leaks and retained blocks)
@@ -1177,7 +1177,7 @@ helpers of Appendix D. `RR-n` are the recipes of §13.4.
 
 | Step | Card · part | Real-run proof | Stops |
 |---|---|---|---|
-| E-58 | P6 final measurement | Every P1 scenario on the final commit's release binary, 3-run medians (10 for latency), a second run within ±10 %; `docs/review/app-resource-final-release-macos.md` has the §1.2 table with baseline, result, PASS/FAIL, and the card that moved each number | a hard gate FAIL → STOP-9 |
+| E-58 | P6 final measurement | Every P1 scenario on the final commit's release binary, 3-run medians (10 for latency), a second run within ±10 %; `docs/review/2026-12-23_2152_app-resource-final-release-macos.md` has the §1.2 table with baseline, result, PASS/FAIL, and the card that moved each number | a hard gate FAIL → STOP-9 |
 | E-59 | G5 Windows | The owner command pack is written into `handoffs/G5.md` (commands of §5.5 G5); no Windows code is written that cannot be run here. State: `NOT VERIFIED (owner)` | — |
 | E-60 | Z6 `.app` and disk image | The command pack (§5.6 Z6) is written into `handoffs/Z6.md`. State: `NOT VERIFIED (owner)` until R9-11 exists | — |
 | E-61 | C6 | Closed by owner decision D5 = no (2026-12-15); the board row says so | — |

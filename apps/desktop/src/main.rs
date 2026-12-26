@@ -1,4 +1,6 @@
 //! The `sharex-desktop` binary: runs the app and exits with its code.
+// Windows: a release build is a window program, so no console opens with it (a debug build keeps the console for developers)
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 /// The diagnostic build (`--features alloc-trace`) logs every allocation of 1 MiB or more to `SHAREX_ALLOC_TRACE_FILE` (plan v6
 /// card P3). A shipped build never has the feature.

@@ -1,0 +1,49 @@
+﻿{
+    "mark":  "main_window_first_frame",
+    "runs":  [
+                 {
+                     "to_mark_ms":  2027.5,
+                     "cpu_first_5s_ms":  969
+                 },
+                 {
+                     "to_mark_ms":  2025.8,
+                     "cpu_first_5s_ms":  1000
+                 },
+                 {
+                     "to_mark_ms":  2032.2,
+                     "cpu_first_5s_ms":  1062
+                 },
+                 {
+                     "to_mark_ms":  2010.5,
+                     "cpu_first_5s_ms":  1000
+                 },
+                 {
+                     "to_mark_ms":  2017.7,
+                     "cpu_first_5s_ms":  891
+                 },
+                 {
+                     "to_mark_ms":  1973,
+                     "cpu_first_5s_ms":  891
+                 },
+                 {
+                     "to_mark_ms":  1976.8,
+                     "cpu_first_5s_ms":  953
+                 },
+                 {
+                     "to_mark_ms":  1964,
+                     "cpu_first_5s_ms":  969
+                 },
+                 {
+                     "to_mark_ms":  1948,
+                     "cpu_first_5s_ms":  1016
+                 },
+                 {
+                     "to_mark_ms":  1946.7,
+                     "cpu_first_5s_ms":  922
+                 }
+             ],
+    "median_to_mark_ms":  1976.8,
+    "median_cpu_first_5s_ms":  969,
+    "commit":  "04ade81a",
+    "date":  "2026-12-26 13:08"
+}

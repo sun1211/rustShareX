@@ -17,7 +17,7 @@ fn upper_program(cli: &Cli) -> (String, String) {
     )
 }
 
-/// The same program for Windows: a PowerShell script (NOT VERIFIED on Windows, this machine is not one).
+/// The same program for Windows: a PowerShell script.
 #[cfg(windows)]
 fn upper_program(cli: &Cli) -> (String, String) {
     let script = cli.path("upper.ps1");
@@ -25,8 +25,10 @@ fn upper_program(cli: &Cli) -> (String, String) {
         "upper.ps1",
         "param($in, $out)\r\nSet-Content -NoNewline -Path $out -Value ((Get-Content -Raw $in).ToUpper())\r\n",
     );
+    // An action names its program file (`run_program` looks for it on disk), so the full path, not a name on PATH
+    let system = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".to_owned());
     (
-        "powershell.exe".to_owned(),
+        format!("{system}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"),
         format!("-NoProfile -File \"{}\" %input %output", script.display()),
     )
 }

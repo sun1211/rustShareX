@@ -4,8 +4,9 @@
 //! Original: none. Ported from: `$TS` `apps/desktop/vitest.e2e.config.ts` (one file at a time) and `e2e/E2E-REPORT.md`.
 
 use serde_json::json;
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output, Stdio};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// Folder of the suite files and the report.
@@ -431,6 +432,39 @@ fn needs_fake_ffmpeg(suite: &str) -> bool {
     std::fs::read_to_string(format!("{SUITES}/{suite}.rs")).is_ok_and(|text| text.contains(FAKE_FFMPEG))
 }
 
+/// Runs `command`, calls `ended` as soon as it exits and returns what it printed. `Command::output` waits for the pipes to
+/// close first, and an app a suite leaves running keeps them open (on Windows nothing else ends it).
+fn output_then(command: &mut Command, ended: impl FnOnce()) -> std::io::Result<Output> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    // Both pipes are read while it runs, so it never blocks on a full one
+    let stdout = read_in_the_background(child.stdout.take());
+    let stderr = read_in_the_background(child.stderr.take());
+    let status = child.wait()?;
+    // What it left behind still holds the pipes: it has to go before they can end
+    ended();
+    Ok(Output {
+        status,
+        stdout: stdout.join().unwrap_or_default(),
+        stderr: stderr.join().unwrap_or_default(),
+    })
+}
+
+/// Reads `pipe` to its end on a thread of its own.
+fn read_in_the_background(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        // A pipe that is missing or breaks gives what was read until then
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut bytes);
+        }
+        bytes
+    })
+}
+
 /// Stops every app a suite left behind (its sessions write their pid into `dir`).
 fn stop_leftovers(dir: &Path) {
     // A file name that is not a pid is skipped
@@ -547,8 +581,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         if let Some(mode) = ui_stack_mode(&options, suite) {
             command.env("SHAREX_E2E_UI", mode);
         }
-        let output = command.output().map_err(|e| format!("cannot start cargo: {e}"))?;
-        stop_leftovers(&pids);
+        let output = output_then(&mut command, || stop_leftovers(&pids))
+            .map_err(|e| format!("cannot start cargo: {e}"))?;
         let text = String::from_utf8_lossy(&output.stdout).into_owned();
         print!("{text}");
         eprint!("{}", String::from_utf8_lossy(&output.stderr));
@@ -591,6 +625,23 @@ pub fn run(args: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A process the program leaves behind keeps the output open; the clean-up must not wait for it.
+    #[cfg(windows)]
+    #[test]
+    fn the_clean_up_runs_when_the_program_exits_not_when_its_output_closes() {
+        let started = Instant::now();
+        let mut ran_after = None;
+        let mut command = Command::new("cmd.exe");
+        // `start /b` leaves a ping of about three seconds behind that holds the pipes
+        command.args(["/c", "echo done& start /b ping -n 4 127.0.0.1"]);
+        let output = output_then(&mut command, || ran_after = Some(started.elapsed()));
+        assert!(output.is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("done")));
+        assert!(
+            ran_after.is_some_and(|after| after.as_secs() < 2),
+            "{ran_after:?}"
+        );
+    }
 
     const REPORT_TEXT: &str = "# Report\n\n## harness  (Rust: x · card R5-16)\n\n| Test | Ids | Expectation | macOS | Windows | Linux | Last run |\n|---|---|---|---|---|---|---|\n| reset() empties the clipboard | F-APP-01 | empty | not run | not run | not run | |\n| (not ported) | | | not ported | not ported | not ported | |\n\n## other  (Rust: y)\n\n| Test | Ids | Expectation | macOS | Windows | Linux | Last run |\n|---|---|---|---|---|---|---|\n| (not ported) | | | not ported | not ported | not ported | |\n";
 

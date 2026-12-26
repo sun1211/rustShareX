@@ -531,6 +531,59 @@ fn recording_pause_and_resume_join_the_segments() {
     );
 }
 
+/// The message of a recording that failed.
+fn failure(outcome: Outcome) -> String {
+    // Any other end is a failed test
+    let Outcome::Failed { message } = outcome else {
+        panic!("the recording did not fail: {outcome:?}")
+    };
+    message
+}
+
+/// The toast shows one line of about 54 characters: the kept file's name must be inside it, for the names the app gives.
+fn assert_names(message: &str, file: &str) {
+    let (before, _) = message
+        .split_once(file)
+        .unwrap_or_else(|| panic!("{file} not in: {message}"));
+    assert!(
+        before.len() + "ScreenRecording-999.part0.mp4".len() <= 54,
+        "cut off: {message}"
+    );
+}
+
+/// Covers: [F-REC-08] what was recorded is deleted only on abort (convention 11.4): a failed join keeps the segments and says where.
+#[test]
+fn recording_a_failed_join_keeps_the_segments_and_names_their_place() {
+    let r = rig();
+    // Only the join fails; the pause makes it two segments
+    *r.runner.dies_with.lock().unwrap() = Some("concat".to_owned());
+    let done = start(&r, StartMethod::Region, config());
+    r.recorder.pause();
+    until(|| r.recorder.state() == RecorderState::Paused);
+    r.recorder.resume();
+    until(|| r.recorder.state() == RecorderState::Recording);
+    r.recorder.stop();
+    let message = failure(done.join().unwrap());
+    assert!(exists(&r, "/out/rec.part0.mp4") && exists(&r, "/out/rec.part1.mp4"));
+    assert_names(&message, "rec.part0.mp4");
+}
+
+/// Covers: [F-REC-11] a failed GIF conversion keeps the recording it was made from and says where it is.
+#[test]
+fn recording_a_failed_gif_conversion_keeps_the_recording_and_names_its_place() {
+    let r = rig();
+    // Only the conversion writes the GIF
+    *r.runner.dies_with.lock().unwrap() = Some("/out/rec.gif".to_owned());
+    let recorder = Arc::clone(&r.recorder);
+    let done =
+        std::thread::spawn(move || recorder.start(StartMethod::Region, RecordingOutput::Gif, &config()));
+    until(|| r.recorder.state() == RecorderState::Recording);
+    r.recorder.stop();
+    let message = failure(done.join().unwrap());
+    assert!(exists(&r, "/out/rec.mp4") && !exists(&r, "/out/rec.gif"));
+    assert_names(&message, "rec.mp4");
+}
+
 /// Covers: [F-REC-03] no FFmpeg, no source, a region outside the screens and a busy recorder do not start.
 #[test]
 fn recording_refusals_do_not_start() {

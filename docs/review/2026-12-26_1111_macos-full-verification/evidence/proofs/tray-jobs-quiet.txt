@@ -1,0 +1,5 @@
+NOTHING VideoTrimmer rc=0 windows=[]
+NOTHING UploadText rc=0 windows=[]
+NOTHING ImageEffects rc=0 windows=[]
+NOTHING OpenHistory rc=0 windows=[]
+NOTHING StudioRecording rc=0 windows=[]

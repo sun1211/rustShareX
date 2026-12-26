@@ -92,7 +92,7 @@ fn settings() -> Value {
         "UseDefaultCaptureSettings": false, "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile",
         "CaptureSettings": {
             "ScreenRecordSystemAudio": false, "ScreenRecordShowBar": false,
-            "FFmpegOptions": { "OverrideCLIPath": true, "CLIPath": repository("target/fake-ffmpeg/ffmpeg") }
+            "FFmpegOptions": { "OverrideCLIPath": true, "CLIPath": repository(&format!("target/fake-ffmpeg/ffmpeg{}", std::env::consts::EXE_SUFFIX)) }
         }
     })
 }
