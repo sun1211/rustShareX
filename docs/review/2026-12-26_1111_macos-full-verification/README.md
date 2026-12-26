@@ -229,4 +229,17 @@ pool"; the app's worker threads had none, so the pictures stayed about a minute 
 - Findings 6, 7, 8, 9, 10 and 12 were not touched.
 
 **Tests after the fixes.** `cargo nextest run --workspace`: 5,869 of 5,869 pass, 11 skipped. Clippy passes; the static gates are as in section 4 (the same two
-fail, for the missing commit). The end-to-end run of all suites was **not finished** when this was written; 10 cases had failed and were not explained yet.
+fail, for the missing commit). End to end, all 147 suites
+(17:53-18:50): 1,102 pass, 17 failed. The suites with failures were run again: 15 of the 17 pass ([list](evidence/after-fixes/e2e.txt)). In 6 of those the
+window existed but was not on screen; why is not proven.
+
+| Case that still fails | Result | Caused by the fixes? |
+|---|---|---|
+| `visual_editor`, `s-pin-02` | the same picture difference as in section 4 | no, failed before |
+| `ui_lifecycle`, 50 cycles | fails now and then: one open file or 3 to 4 threads more | no: 2 of 6 runs fail now, 3 of 12 on the code before the fixes |
+| `idle_release`, 7 captures | +5.0 MB, limit 3 (was +6.0) | no, failed before |
+| `idle_release`, 5 editor sessions | +80 to +82 MB, limit 5 | no: the code before the fixes gives +80 too, when run at the same time |
+| `idle_frames`, toast fade | median gap 43 ms, limit 38 (was 42) | no, failed before |
+
+The editor number was +14 MB in the morning, on the same old code. Why it is +80 now is **not known**; 63 MB of it are 2 large blocks, about the size of
+two 4K pictures. This needs a look of its own.
