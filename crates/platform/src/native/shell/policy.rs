@@ -41,6 +41,10 @@ pub fn exec_text(argv: &Argv) -> Option<String> {
     if !output.status.success() {
         return None;
     }
+    // `reg.exe` writes in the OEM code page: one letter outside ASCII must not empty the whole hive
+    if cfg!(windows) {
+        return Some(String::from_utf8_lossy(&output.stdout).into_owned());
+    }
     String::from_utf8(output.stdout).ok()
 }
 

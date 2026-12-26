@@ -1048,3 +1048,16 @@ fn a_volume_without_hard_links_still_creates_the_file_once() {
     assert!(!super::files::place_exclusive(refused(), &path, b"two").unwrap());
     assert_eq!(std::fs::read(&path).unwrap(), b"one");
 }
+
+/// `reg.exe` writes in the OEM code page: a letter such as `é` must not empty the whole answer.
+#[cfg(windows)]
+#[test]
+fn program_output_that_is_not_utf8_is_still_read() {
+    let argv = Argv {
+        program: "cmd.exe".to_owned(),
+        args: vec!["/c".to_owned(), "echo \u{e9} DisableUpload".to_owned()],
+        env: Vec::new(),
+    };
+    let text = super::policy::exec_text(&argv).unwrap_or_default();
+    assert!(text.contains("DisableUpload"), "{text:?}");
+}
