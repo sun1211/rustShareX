@@ -44,5 +44,6 @@ Making them platform independent needs the owner's approval; the pixel goldens a
 
 ## What this means for "runs cross platform"
 
-Only the Windows target is installed here. macOS and Linux were **not compiled or tested**. Every change is either behind
-`cfg(windows)`, or gives the same value there as before (`EXE_SUFFIX` is empty). To verify on those systems: `cargo xtask ci`.
+Only the Windows target is installed here. macOS and Linux were **not compiled or tested**. The product changes are behind
+`cfg(windows)` or keep the old behaviour there. One tooling change also runs on macOS and Linux: `cargo xtask e2e` now stops
+leftover apps when a suite exits, before reading the rest of its output. To verify on those systems: `cargo xtask ci`.
