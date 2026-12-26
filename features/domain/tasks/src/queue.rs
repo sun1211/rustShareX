@@ -265,6 +265,7 @@ impl Queue {
                 let persist = steps[rec.cursor].clone();
                 self.records[i].steps = Some(steps);
                 self.request_step(i, persist, out);
+                // The risky step runs once the copy is written.
                 return;
             }
             self.records[i].errors.push(PERSIST_FIRST_KEY.to_owned());
