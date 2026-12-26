@@ -1,7 +1,8 @@
 # ShareX (Rust) on macOS: full verification
 
 Started 2026-12-26 11:11, commit `e05ab748` (`main`), branch `review/macos-verification`. MacBook with Apple M1, 16 GB, macOS 27.3, two screens
-(2560x1440 and 1080x1920). **No product code was changed.** Windows and Linux: list only, in [windows-linux-issues.md](windows-linux-issues.md).
+(2560x1440 and 1080x1920). The review itself changed no product code; findings 1-5, M and 11 were **fixed afterwards**, see
+[section 8](#8-after-the-fixes). Sections 1 to 7 describe the app before those fixes. Windows and Linux: list only, in [windows-linux-issues.md](windows-linux-issues.md).
 
 "Proven live" means it was made to happen on the release build; "read in the code" means the line was opened but the failure was not run.
 
@@ -193,3 +194,39 @@ optimisation off to save hours of building; code and assertions are the shipping
 | `ShareX.app` bundle | DONE: built, signature valid, starts and shows its window ([log](evidence/active/sharex-app-bundle.txt)) |
 | Windows and Linux list | DONE |
 | Reviews renamed with date and time | DONE |
+
+## 8. After the fixes
+
+Same day, same branch, one commit per finding. Each has a test that failed before the fix, and each was repeated on the shipping build
+([evidence](evidence/after-fixes/)).
+
+| # | Commit | Before | After, on the real app |
+|---|---|---|---|
+| 1, 11 | `1b08383a` | every paste had the same key | [two uploads, two different keys](evidence/after-fixes/privatebin-two-uploads.txt) |
+| 2 | `adfc2488` | no dialog, nothing saved | [the system's dialog opens; Save writes the file, Cancel writes nothing](evidence/after-fixes/saveas.txt) |
+| 3 | `4380890f` | all parts deleted, no message | [both parts](evidence/after-fixes/join-fails.txt) and [the recording behind a GIF](evidence/after-fixes/gif-fails.txt) stay; a toast names the file |
+| 4 | `71f287d3` | nothing left after a crash | [recovery copy on disk while the window is open](evidence/after-fixes/beautify.txt) |
+| 5 | `49809830` | 16 of 43 commands opened nothing | [all 16 open their window](evidence/after-fixes/tray-jobs.txt) |
+| M | `6d1eb4db` | 159.9 MB after 80 captures, 138.2 MB at rest | [62.7 MB, 46.5 MB at rest](evidence/after-fixes/capture-growth.txt) |
+
+**Pastes sent before the fix stay readable by anyone who knows the old key.** Delete or replace those that matter.
+
+**What caused M.** Each capture asks macOS for the mouse cursor and gets 1.2 MB of pictures. macOS frees them at the end of an "autorelease
+pool"; the app's worker threads had none, so the pictures stayed about a minute and left the memory broken up.
+
+**Corrections to the sections above**
+
+- M is a forgotten release, not only fragmentation: after 40 captures 66 MB were really in use. The earlier look came 75 s too late to see it.
+- Finding 5 does not affect the rows of the tray menu: with the UI down, "History..." opened its window. Only command lines were affected.
+- Finding 3 was worse than described: no failed recording told the user anything, because nothing listened to the message.
+
+**Still open**
+
+- Memory still grows in long use. The project's own scenario (35 captures, 5 window cycles) now adds [35 to 38 MB](evidence/after-fixes/soak-real.txt);
+  before it was 55 to 60 MB, the limit is 3 MB. What keeps the rest is not known yet.
+- If FFmpeg crashes in a recording that was paused before, the parts from before the pause are still deleted (`recorder.rs`, `give_up`). It is
+  the same kind of loss as finding 3, but another path, which was not part of the approved fix.
+- Findings 6, 7, 8, 9, 10 and 12 were not touched.
+
+**Tests after the fixes.** `cargo nextest run --workspace`: 5,869 of 5,869 pass, 11 skipped. Clippy passes; the static gates are as in section 4 (the same two
+fail, for the missing commit). The end-to-end run of all suites was **not finished** when this was written; 10 cases had failed and were not explained yet.
