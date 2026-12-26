@@ -127,38 +127,49 @@ impl Feature for ShellJobsFeature {
 /// What an exit request does now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExitStep {
-    /// Nothing records: the app quits.
+    /// Nothing records and no task is open: the app quits.
     Quit,
+    /// A task still runs or waits for the user: the app asks before it ends it (architect section 9.12).
+    AskAboutTasks,
     /// A recording runs: the abort question is asked, and the app stays open whatever the answer (flow 01 §6).
     AskAboutRecording,
 }
 
-/// Decides what an exit request does from the recorder's state.
-pub fn exit_step(recording: bool) -> ExitStep {
+/// Decides what an exit request does from the recorder's state and the task queue.
+pub fn exit_step(recording: bool, tasks_open: bool) -> ExitStep {
     // A running recording blocks the exit, it is not lost silently (convention §11.4)
     if recording {
         ExitStep::AskAboutRecording
+    // Ending an open task cuts its upload, or drops a capture that is only in memory
+    } else if tasks_open {
+        ExitStep::AskAboutTasks
     } else {
         ExitStep::Quit
     }
 }
 
-/// The tray's Exit and the `ExitShareX` job: quits, or asks first while a recording runs (`AppLifecycle.requestExit`).
+/// The tray's Exit and the `ExitShareX` job: quits, or asks first while a recording runs (`AppLifecycle.requestExit`) or a task
+/// is open.
 ///
-/// Yes aborts the recording and the app does **not** quit in this call; the user exits again once it has ended.
-pub fn request_exit(recorder: Option<&RecorderHub>, quit: &QuitIntent) {
+/// Yes to the recording question aborts it and the app does **not** quit in this call; the user exits again once it has ended.
+/// The question about tasks is a box of the app's shell, so the caller shows it when this returns [`ExitStep::AskAboutTasks`].
+pub fn request_exit(recorder: Option<&RecorderHub>, tasks_open: bool, quit: &QuitIntent) -> ExitStep {
     let running = recorder
         .and_then(RecorderHub::recorder)
         .filter(|recorder| is_recording_active(recorder.state()));
+    let step = exit_step(running.is_some(), tasks_open);
     // One arm per step
-    match (exit_step(running.is_some()), running) {
+    match (step, running) {
         (ExitStep::AskAboutRecording, Some(recorder)) => {
             // The question waits for the recorder bar's answer, which this (UI) thread gives: ask on another thread
             std::thread::spawn(move || {
                 let _ = recorder.request_exit();
             });
         }
+        // The caller asks; nothing quits before the answer
+        (ExitStep::AskAboutTasks, _) => {}
         // Nothing records (or the recording ended meanwhile): leave
         _ => quit.request(),
     }
+    step
 }

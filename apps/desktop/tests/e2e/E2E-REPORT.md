@@ -207,6 +207,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | a hotkey with the main window hidden reaches the kernel within 10 ms | | | pass | not run | pass | 2026-12-26 |
 | both overlay windows of two displays are made while the screen is still being grabbed | | | pass | not run | pass | 2026-12-26 |
 | the overlay window is made while the screen is still being grabbed | | | pass | not run | pass | 2026-12-26 |
+| exit with a waiting capture asks and only yes ends the app | | | not run | not run | pass | 2026-12-26 |
 
 ## app-windows  (Rust: apps/desktop/tests/e2e/app_windows.rs · card R5-16 · $TS: apps/desktop/e2e/app-windows.test.ts)
 
