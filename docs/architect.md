@@ -992,7 +992,7 @@ S0′ the tray after a session, S1 the main window open. "Down" is the UI stack 
 | T4c | `.app` on disk | – | ≤ binary + 2 MB | – | needs the packaging card (R9-11) |
 | T4d | no size regression | CI | ratchet | – | ok |
 
-The source of the macOS column is `docs/review/app-resource-final-release-macos.md`; the gates that are not measured there are
+The source of the macOS column is `docs/review/2026-12-23_2152_app-resource-final-release-macos.md`; the gates that are not measured there are
 listed with their commands. Budgets that are not resource gates keep their rows:
 
 | Metric | `$TS` v1.1.0 measured | Rust target |

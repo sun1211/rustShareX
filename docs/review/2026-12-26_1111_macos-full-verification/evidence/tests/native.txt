@@ -1,0 +1,56 @@
+test native::common::net::tests::net_bad_proxy_url_is_invalid_at_construction ... ok
+test native::common::net::tests::net_cancel_before_start_sends_nothing ... ok
+test native::common::net::tests::net_invalid_requests_and_unreachable_hosts ... ok
+test native::common::net::tests::net_cancel_token_is_polled_through_the_trait_object ... ok
+test native::common::net::tests::net_contract_http_client_suite ... ok
+test native::common::net::tests::net_download_progress_reports_total_and_body ... ok
+test native::common::net::tests::net_cancel_mid_download_returns_quickly ... ok
+test native::common::net::tests::net_error_statuses_are_data ... ok
+test native::common::net::tests::net_parallel_requests_share_one_client ... ok
+test native::common::net::tests::net_response_over_the_limit_is_refused ... ok
+test native::common::net::tests::net_methods_headers_and_body_roundtrip ... ok
+test native::common::net::tests::net_upload_chunk_size_limits_every_progress_step ... ok
+test native::common::net::tests::net_redirect_to_another_host_drops_authorization ... ok
+test native::common::net::tests::net_redirects_follow_stop_and_loop ... ok
+test native::common::net::tests_clients::net_e2e_wrapper_sends_provider_requests_to_the_mock ... ok
+test native::common::net::tests::net_upload_progress_is_monotonic_and_exact ... ok
+test native::common::net::tests_clients::net_ftp_login_and_connect_failures ... ok
+test native::common::net::tests::net_tls_trusts_only_what_it_is_told ... ok
+test native::common::net::tests_clients::net_ftp_uploads_lists_creates_and_deletes ... ok
+test native::common::net::tests_clients::net_ftp_passes_the_remote_contracts ... ok
+test native::common::net::tests::net_multipart_body_passes_through_intact ... ok
+test native::common::net::tests_clients::net_oauth_hands_over_code_and_state ... ok
+test native::common::net::tests_clients::net_oauth_wrong_state_error_and_probes ... ok
+test native::common::net::tests_clients::net_ftps_pin_is_kept_in_the_file_store ... ok
+test native::common::net::tests::net_cancel_while_waiting_for_the_answer ... ok
+test native::common::net::tests_clients::net_ftps_trust_on_first_use ... ok
+test native::common::net::tests_clients::net_smtp_delivers_the_message_with_its_attachment ... ok
+test native::common::net::tests_clients::net_ftp_cancel_during_connect_and_upload ... ok
+test native::common::net::tests_clients::net_smtp_login_right_and_wrong ... ok
+test native::common::net::tests_clients::net_smtp_passes_its_contract ... ok
+test native::common::net::tests_clients::net_smtp_tls_modes_and_untrusted_certificate ... ok
+test native::common::net::tests_clients::net_stats_lists_interfaces_and_sees_loopback_traffic ... ok
+test native::common::net::tests::net_cancel_mid_upload_stops_the_body ... ok
+test native::common::net::tests_clients::net_oauth_times_out_and_stops ... ok
+test native::common::net::tests::net_timeouts_per_request_and_default ... ok
+test native::common::net::tests_clients::net_smtp_invalid_hung_and_cancelled ... ok
+test native::common::net::tests_clients::net_sftp_passes_the_remote_contracts ... ok
+test native::common::net::tests_clients::net_sftp_roundtrip_and_host_key_pinning ... ok
+test native::common::net::tests_clients::net_sftp_refuses_bad_credentials ... ok
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 156 filtered out; finished in 2.10s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

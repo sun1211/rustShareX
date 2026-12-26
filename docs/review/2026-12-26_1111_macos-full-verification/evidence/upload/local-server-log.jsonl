@@ -1,0 +1,17 @@
+{"path": "/", "body": "{\"adata\":[[\"gICAgICAgICAgICAgICAgA==\",\"gICAgICAgIA=\",100000,256,128,\"aes\",\"cbc\",\"none\"],\"plaintext\",0,0],\"ct\":\"lVzTJ6MVv1VRsslmZztFIQlMldW62XWvMDRBL7kvnFE=\",\"meta\":{\"expire\":\"1week\"},\"v\":2}"}
+{"path": "/", "body": "{\"adata\":[[\"gICAgICAgICAgICAgICAgA==\",\"gICAgICAgIA=\",100000,256,128,\"aes\",\"cbc\",\"none\"],\"plaintext\",0,0],\"ct\":\"lVzTJ6MVv1VRsslmZztFIQlMldW62XWvMDRBL7kvnFE=\",\"meta\":{\"expire\":\"1week\"},\"v\":2}"}
+{"path": "/up", "body": "{\"pick\":\"{random:a|b|c|d|e|f|g}\",\"t\":\"hi\"}"}
+{"path": "/up", "body": "{\"pick\":\"{random:a|b|c|d|e|f|g}\",\"t\":\"hi\"}"}
+{"path": "/up", "body": "{\"pick\":\"{random:a|b|c|d|e|f|g}\",\"t\":\"hi\"}"}
+{"path": "/up", "body": "{\"pick\":\"{random:a|b|c|d|e|f|g}\",\"t\":\"hi\"}"}
+{"path": "/up", "body": "{\"pick\":\"{random:a|b|c|d|e|f|g}\",\"t\":\"hi\"}"}
+{"path": "/up", "body": "{\"pick\":\"{random:a|b|c|d|e|f|g}\",\"t\":\"hi\"}"}
+{"path": "/up", "body": "pick=c&t=hi"}
+{"path": "/up", "body": "pick=c&t=hi"}
+{"path": "/up", "body": "pick=c&t=hi"}
+{"path": "/up", "body": "pick=c&t=hi"}
+{"path": "/up", "body": "pick=c&t=hi"}
+{"path": "/up", "body": "pick=c&t=hi"}
+{"path": "/up", "body": "pick=c&t=hi"}
+{"path": "/up", "body": "pick=c&t=hi"}
+{"path": "/slow", "expected": 157286623, "got": 86704128, "secs": 102.5}

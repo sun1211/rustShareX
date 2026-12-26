@@ -1,0 +1,17 @@
+== fifty x2 Sat Dec 26 16:15:36 +07 2026
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 10.08s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 10.12s
+== ignored Sat Dec 26 16:15:58 +07 2026
+test upload_runs_an_image_task_that_sends_the_picture_to_the_image_destination ... FAILED
+
+--
+thread 'upload_runs_an_image_task_that_sends_the_picture_to_the_image_destination' (2195529) panicked at crates/e2e-client/src/editor.rs:397:29:
+Timed out waiting for upload request
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 20 filtered out; finished in 15.97s
+
+test the_output_file_replaces_the_captured_file_as_the_one_that_is_uploaded ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 1.21s
+
+== quiet Sat Dec 26 16:16:18 +07 2026

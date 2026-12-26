@@ -46,7 +46,7 @@ Each row: commit · state · what was verified (method) · what is open. Evidenc
 | I7-01 Lifecycle soak | `2b0eb63e` | PARTIAL | e2e 50 cycles ≤ +2 MiB, 10 × 4K editor ≤ +3 MiB (break-its red: 37.0 → 87.0 MiB, threads 19 → 67); quit while warming exits 0 | release 50-cycle run (~1 h); no break-it for the quit case |
 | I7-02 E2E flows from Down | `812c8f95` | PARTIAL | capture survives a teardown mid-upload (break-it `tasks.stop_all` red) | hotkey leg, toast/editor legs, other teardown points, `soak-real` from Down |
 | I7-03 `host-own` default, eframe out | `b399feac` | **BLOCKED** (D-15) | `cargo tree -p sharex-desktop \| grep eframe` is not empty; K7-09 criterion fails | owner decision, §6 |
-| C7-01 Final measurement | `0b3eeb6a` | PARTIAL | short set ×2 on both final binaries, loaded (`docs/review/app-resource-final-release-macos.md`) | long set, quiet numbers, 12 gates without a number |
+| C7-01 Final measurement | `0b3eeb6a` | PARTIAL | short set ×2 on both final binaries, loaded (`docs/review/2026-12-23_2152_app-resource-final-release-macos.md`) | long set, quiet numbers, 12 gates without a number |
 | C7-02 Full suites and docs | `1df181f4` | PARTIAL | ADR 0024, architect §3/§16/§18, convention §7.0, E2E own-host section (red first); ui-rule fix | `ci` green twice not met here (§3) |
 | C7-03 Final report, sign-offs | this commit | PARTIAL | this report; ledger and checkpoint table | OS-1…OS-4 files not produced (§5) |
 
@@ -79,7 +79,7 @@ Each row: commit · state · what was verified (method) · what is open. Evidenc
 
 ## 4. Before → after of the §1.2 gates (macOS, medians)
 
-Source and the full table with both binaries and both passes: `docs/review/app-resource-final-release-macos.md`. All `loaded`.
+Source and the full table with both binaries and both passes: `docs/review/2026-12-23_2152_app-resource-final-release-macos.md`. All `loaded`.
 
 | Gate | Hard / goal | Baseline (v6 P4) | Final, `eframe` / `own` | Verdict |
 |---|---|---|---|---|

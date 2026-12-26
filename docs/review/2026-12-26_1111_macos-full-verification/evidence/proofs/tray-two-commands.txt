@@ -1,0 +1,6 @@
+12 s after -VideoConverter:
+total=0 onscreen=0
+3 s after a second command (-HashCheck):
+onscreen layer=0 size=850x632 name="video-converter"
+onscreen layer=0 size=700x592 name="ShareX - Hash check"
+total=4 onscreen=2

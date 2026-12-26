@@ -1,0 +1,1 @@
+xtask fixtures --check-oracle: ok (312 files, 31 rows)

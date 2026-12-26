@@ -1,0 +1,8 @@
+start threads 12 fds 41 MiB phys_footprint_bytes=27034608 windows on screen 0
+cycle 1 [windows=1 close_pressed=1] threads 12 fds 45 MiB phys_footprint_bytes=36766728 windows on screen 0
+cycle 2 [windows=1 close_pressed=1] threads 12 fds 45 MiB phys_footprint_bytes=36537352 windows on screen 0
+cycle 5 [windows=1 close_pressed=1] threads 12 fds 45 MiB phys_footprint_bytes=36848648 windows on screen 0
+cycle 10 [windows=1 close_pressed=1] threads 12 fds 45 MiB phys_footprint_bytes=36979720 windows on screen 0
+cycle 15 [windows=1 close_pressed=1] threads 11 fds 45 MiB phys_footprint_bytes=37176328 windows on screen 0
+cycle 20 [windows=1 close_pressed=1] threads 11 fds 45 MiB phys_footprint_bytes=37356552 windows on screen 0
+[('Thread', 7), ('Thread   DispatchQueue_1: com.apple.main-thread  (serial)', 1), ('Thread: com.apple.NSEventThread', 1), ('Thread: sx-effects', 1)]
