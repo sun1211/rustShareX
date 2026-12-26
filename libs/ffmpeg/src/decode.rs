@@ -13,12 +13,19 @@ pub struct DecodeRange {
     pub fps: f64,
     /// Width and height of the pictures.
     pub size: (u32, u32),
+    /// The file starts before 0, because its sound begins a little before its first picture.
+    pub starts_early: bool,
 }
 
 /// The arguments for `range` of the file `input`: each picture arrives as width x height x 4 bytes, without a gap.
 pub fn build_decode_args(input: &str, range: &DecodeRange) -> Vec<String> {
     let text = |parts: &[&str]| parts.iter().map(|part| (*part).to_owned()).collect::<Vec<_>>();
     let mut args = text(&["-v", "error", "-nostdin"]);
+    // FFmpeg counts times from the start of the file. When that is the early start of the sound, every picture comes that much
+    // late and the seek hits the picture before; the time stamps of the file itself are right
+    if range.starts_early {
+        args.extend(text(&["-seek_timestamp", "1"]));
+    }
     // Containers round time stamps to the millisecond. Half a frame early, the wanted frame is the first one at or after
     // the seek time whichever way its own was rounded: seek = (n - 0.5) / fps
     let seeks = range.first_frame > 0;

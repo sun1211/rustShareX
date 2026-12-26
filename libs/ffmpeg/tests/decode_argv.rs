@@ -11,6 +11,7 @@ fn decode_argv() {
         frames: Some(1),
         fps: 30.0,
         size: (640, 360),
+        starts_early: false,
     };
     let one = build_decode_args("a b.mkv", &range).join("|");
     assert_eq!(
@@ -25,5 +26,12 @@ fn decode_argv() {
     assert_eq!(
         all,
         "-v|error|-nostdin|-i|a b.mkv|-map|0:v:0|-vf|fps=30:round=near,scale=640:360|-f|rawvideo|-pix_fmt|rgba|-"
+    );
+    // A file that starts before 0 is read by its own time stamps
+    range.starts_early = true;
+    let early = build_decode_args("a b.mkv", &range).join("|");
+    assert!(
+        early.starts_with("-v|error|-nostdin|-seek_timestamp|1|-i|a b.mkv|"),
+        "{early}"
     );
 }

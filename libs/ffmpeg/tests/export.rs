@@ -39,9 +39,9 @@ fn input(tracks: usize) -> ExportArgsInput {
 fn every_piece_is_cut_sped_up_and_put_in_its_place() {
     assert_eq!(
         build_export_sound(&sound(1), 2500),
-        "[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,adelay=0:all=1[s0];\
+        "[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,adelay=0:all=1,apad=whole_dur=2.5[s0];\
          [1:a:0]atrim=start=5:end=6,asetpts=PTS-STARTPTS,atempo=2,adelay=2000:all=1[s1];\
-         [s0][s1]amix=inputs=2:normalize=0:duration=longest,apad=whole_dur=2.5[a]"
+         [s0][s1]amix=inputs=2:normalize=0:duration=longest[a]"
     );
     // Two tracks give four pieces
     assert!(build_export_sound(&sound(2), 2500).contains("[s0][s1][s2][s3]amix=inputs=4"));
@@ -66,10 +66,10 @@ fn music_is_cut_made_as_loud_as_chosen_and_put_in_its_place() {
     ];
     assert_eq!(
         build_export_sound(&both, 2500),
-        "[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,adelay=0:all=1[s0];\
+        "[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,adelay=0:all=1,apad=whole_dur=2.5[s0];\
          [2:a:0]atrim=start=0:end=1.5,asetpts=PTS-STARTPTS,volume=0.5,adelay=500:all=1[s1];\
          [3:a:0]atrim=start=0:end=1.5,asetpts=PTS-STARTPTS,loudnorm,aresample=48000,volume=1,adelay=0:all=1[s2];\
-         [s0][s1][s2]amix=inputs=3:normalize=0:duration=longest,apad=whole_dur=2.5[a]"
+         [s0][s1][s2]amix=inputs=3:normalize=0:duration=longest[a]"
     );
     // Over a recording without sound the music is the first input after the pictures
     both.tracks = 0;
@@ -157,10 +157,10 @@ fn each_track_of_a_clip_has_its_own_loudness() {
     let graph = build_export_sound(&two, 2500);
     assert_eq!(
         graph,
-        "[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,adelay=0:all=1[s0];\
+        "[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,adelay=0:all=1,apad=whole_dur=2.5[s0];\
          [1:a:0]atrim=start=5:end=6,asetpts=PTS-STARTPTS,atempo=2,adelay=2000:all=1[s1];\
          [1:a:1]atrim=start=0:end=2,asetpts=PTS-STARTPTS,volume=0.5,adelay=0:all=1[s2];\
-         [s0][s1][s2]amix=inputs=3:normalize=0:duration=longest,apad=whole_dur=2.5[a]"
+         [s0][s1][s2]amix=inputs=3:normalize=0:duration=longest[a]"
     );
     // The same as a file of its own: the recording is the only input
     let args = build_sound_args(&two, 2500, "/r/s.m4a");
