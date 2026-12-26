@@ -21,14 +21,15 @@ mod resource_cases {
     use super::resource::quiet::{busy_processes, describe_load, load_from, load_json};
     use super::resource::report::{Metrics, Outcome, Run, check_in_scope, render_report, results_json};
     use super::resource::sample::{
-        Footprint, MacSampler, ProcessSample, Sampler, parse_footprint, parse_top_samples, rows_under_header,
-        wakeups_in_window,
+        Footprint, ProcessSample, parse_footprint, parse_top_samples, rows_under_header, wakeups_in_window,
     };
     use super::resource::scenario::{
         Scenario, SoakPhase, Workspace, gate_metrics, idle_matrix_args, launch_args, launch_env, record,
         sample_file_name, save_sample, seed_personal_folder, stored_label,
     };
     use super::resource::{commit_label, results_file_name, soak_phase};
+    #[cfg(unix)]
+    use crate::resource::sample::{MacSampler, Sampler};
 
     /// One mebibyte: `footprint` prints its sizes in powers of 1024.
     const MIB: u64 = 1024 * 1024;
@@ -928,6 +929,8 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
 
     /// The cases of card P7-02 (plan v7): the footprint in bytes, a harness that keeps the runs that finished, a `top` that
     /// fails without ending the run, and the quiet check of D-03. The name of the module keeps `resource` in the test path.
+    // Its cases start shell scripts, which Windows cannot run
+    #[cfg(unix)]
     mod p7_02_resource {
         use std::cell::{Cell, RefCell};
         use std::collections::VecDeque;
@@ -1430,6 +1433,8 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
     /// The cases of card P7-04 (plan v7): the real-hotkey scenario. The parts that read the app's marks and choose the key are
     /// pure; the loop runs against a real child process (a shell script that stands in for the app) and a fake keyboard, the OS
     /// boundary. The real app and the real keyboard are the card's real run.
+    // Its cases start shell scripts, which Windows cannot run
+    #[cfg(unix)]
     mod p7_04_resource {
         use std::cell::{Cell, RefCell};
         use std::collections::VecDeque;

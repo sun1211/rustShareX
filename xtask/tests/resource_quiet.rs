@@ -4,6 +4,8 @@
 //! These cases run the real `xtask` binary against a real busy process (`yes` writing to /dev/null uses one whole core), so
 //! nothing is mocked. Run: `cargo test -p xtask --test resource_quiet`.
 // A case that cannot continue panics with its reason, as the other test files of this package do
+// The cases use process groups, `yes` and shell scripts, which Windows does not have
+#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::os::unix::process::CommandExt;

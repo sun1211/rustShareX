@@ -262,6 +262,15 @@ fn select_region_recognizes_again_and_cancel_changes_nothing() {
     );
     pump(&mut h);
     click(&mut h, "s-ocr-region");
+    // The region is picked on a thread; the window is idle for a moment before the second recognition starts
+    for _ in 0..200 {
+        // Stop as soon as it has started
+        if recognitions(&io).len() == 2 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        pump(&mut h);
+    }
     assert_eq!(recognitions(&io).len(), 2);
     assert_eq!(recognitions(&io)[1].split(' ').nth(1), Some("1"));
     // The picked image is cancelled (the fake has none), so nothing is recognized again
