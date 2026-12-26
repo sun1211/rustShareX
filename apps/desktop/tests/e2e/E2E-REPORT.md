@@ -1092,7 +1092,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | a region capture from down shows the overlay and returns to down | | | pass | not run | pass | 2026-12-25 |
 | a window content is built once per up and dropped at down | | | pass | not run | pass | 2026-12-25 |
 | fifty open close cycles grow at most 2 mb | | | fail | not run | pass | 2026-12-25 |
-| open then close ends in down after the linger | | | pass | not run | pass | 2026-12-25 |
+| open then close ends in down after the linger | | | pass | not run | pass | 2026-12-26 |
 | quit while warming exits cleanly | | | pass | not run | pass | 2026-12-25 |
 | reopening in linger costs no gpu creation | | | pass | not run | pass | 2026-12-25 |
 | ten cycles with a 4k editor open each time | | | pass | not run | pass | 2026-12-25 |

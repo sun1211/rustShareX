@@ -182,8 +182,13 @@ fn open_then_close_ends_in_down_after_the_linger() {
                 ));
             }
             // 3. Closing hides it to the tray: the stack lingers, then goes Down
+            let before = ui_state(s)?;
             s.client.call("window.close", serde_json::json!({}))?;
-            let ended = states_until(s, "down", Duration::from_secs(10))?;
+            let mut ended = states_until(s, "down", Duration::from_secs(10))?;
+            // The linger can begin before the first look after the close, so Up is the state read just before it
+            if ended.first() != Some(&before) {
+                ended.insert(0, before);
+            }
             // The close leads through the linger to Down, in this order
             if ended != ["up", "linger", "down"] {
                 // Fail with the states seen
