@@ -3,17 +3,15 @@ name: native
 # Native contract suites: the real OS implementations against the same contract tests as the fakes.
 on:
   push:
-    branches: [rust_migrate]
+    branches: [main]
   pull_request:
-    branches: [rust_migrate]
+    branches: [main]
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   native:
-    # Skipped until the native platform code exists (card R1-10); the job then starts on its own.
-    if: hashFiles('crates/platform/src/native/**') != ''
     name: native (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:

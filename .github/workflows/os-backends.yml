@@ -3,7 +3,7 @@ name: os-backends
 # The native backends on the systems they are written for: build, native contract tests, and the real app taking real captures.
 on:
   push:
-    branches: ["claude/beautiful-gates-vtqk0a"]
+    branches: [main, "claude/beautiful-gates-vtqk0a"]
   workflow_dispatch:
 
 permissions:

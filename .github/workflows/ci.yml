@@ -3,12 +3,14 @@ name: ci
 # Gate of every card: formatting, lints, structural checks, traceability and the workspace tests on three OSes.
 on:
   push:
-    branches: [rust_migrate]
+    branches: [main]
   pull_request:
-    branches: [rust_migrate]
+    branches: [main]
 
 env:
   CARGO_TERM_COLOR: always
+  # The line tables of a debug build are not used here and fill the disk of the runner
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
   ci:
@@ -23,9 +25,11 @@ jobs:
         with:
           # `orig-check` and `trace --check-ports` read the pinned `$TS` commit from git history.
           fetch-depth: 0
-      # Make sure the pinned `$TS` branch is reachable for `git show 6f1119d1:…`.
-      - name: Fetch the $TS branch
-        run: git fetch origin main:refs/remotes/origin/main --no-tags
+      - name: Linux system packages
+        if: runner.os == 'Linux'
+        run: >
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          pkg-config libdbus-1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-0 libfreetype-dev libfontconfig1-dev
       # The toolchain version comes from rust-toolchain.toml.
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -38,10 +42,13 @@ jobs:
       # fmt, clippy, every structural checker, trace, status, then `cargo test`.
       - name: cargo xtask ci
         run: cargo xtask ci
+      # The gate stops at its first failure; the tests give their own answer all the same
       - name: cargo nextest
-        run: cargo nextest run --workspace
+        if: ${{ !cancelled() }}
+        run: cargo nextest run --workspace --no-fail-fast
       # Advisories need the network, so they run here and not in the local `ci`.
       - name: cargo deny advisories
+        if: ${{ !cancelled() }}
         run: cargo deny check advisories
       # Coverage is reported on Linux only; thresholds come with the first feature crates (testing.md §6).
       - name: Coverage report
