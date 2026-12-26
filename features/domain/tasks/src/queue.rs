@@ -257,6 +257,16 @@ impl Queue {
         };
         // The persist-before-risk guard: refuse instead of risking the capture.
         if !policy::may_run(&step.kind, rec.volatile, rec.persisted, rec.file_path.is_some()) {
+            // A planned save that was skipped wrote nothing: write the recovery copy first, then come back to this step.
+            // Only once, so a persist step that saved nothing still ends in the refusal below.
+            if !steps[..rec.cursor].iter().any(|s| s.kind == policy::PERSIST_STEP) {
+                let mut steps = steps;
+                steps.insert(rec.cursor, StepSpec::new(policy::PERSIST_STEP));
+                let persist = steps[rec.cursor].clone();
+                self.records[i].steps = Some(steps);
+                self.request_step(i, persist, out);
+                return;
+            }
             self.records[i].errors.push(PERSIST_FIRST_KEY.to_owned());
             self.finalize(i, Some(FailKind::Policy), now, out);
             // The step never runs.
