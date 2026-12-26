@@ -1035,3 +1035,16 @@ fn dialog_helpers() {
     // building the dialog objects needs no display; showing them does (verified by hand)
     let _ = NativeDialogs;
 }
+
+/// A USB stick or share without hard links must still get the capture (Windows: `ERROR_INVALID_FUNCTION`).
+#[cfg(windows)]
+#[test]
+fn a_volume_without_hard_links_still_creates_the_file_once() {
+    let dir = Scratch::new();
+    let path = dir.0.join("shot.png");
+    let refused = || Err(std::io::Error::from_raw_os_error(1));
+    assert!(super::files::place_exclusive(refused(), &path, b"one").unwrap());
+    // The second create finds the file and leaves it alone
+    assert!(!super::files::place_exclusive(refused(), &path, b"two").unwrap());
+    assert_eq!(std::fs::read(&path).unwrap(), b"one");
+}
