@@ -1145,9 +1145,15 @@ impl DesktopApp {
             self.log
                 .info("Forwarded command dropped: the application was not ready in time");
         }
+        let ran = !taken.run.is_empty();
         // Both sources go through the same function below
         for args in taken.run {
             self.run_command_line(args);
+        }
+        // This pass has already looked at which windows the features want; with the UI down no other pass follows by itself, so
+        // the window a command asked for would stay closed
+        if ran {
+            self.shell.waker().wake();
         }
     }
 

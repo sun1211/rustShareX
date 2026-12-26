@@ -1094,6 +1094,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | a capture finishes while the ui is down | | | pass | not run | pass | 2026-12-26 |
 | a recording keeps the ui up | | | pass | not run | pass | 2026-12-26 |
 | a region capture from down shows the overlay and returns to down | | | pass | not run | pass | 2026-12-26 |
+| a second launch opens its window from down | K7-09 F-APP-02 | The arguments of a second launch (`-OpenHistory`) bring the UI stack up within 5 s although nothing else happens in the app. | pass | not run | not run | 2026-12-26 |
 | a window content is built once per up and dropped at down | | | pass | not run | pass | 2026-12-26 |
 | fifty open close cycles grow at most 2 mb | | | pass | not run | pass | 2026-12-26 |
 | open then close ends in down after the linger | | | pass | not run | pass | 2026-12-26 |
