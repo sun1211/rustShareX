@@ -423,9 +423,10 @@ fn process_streaming_contract_on_real_processes() {
     let recording = SpawnRequest {
         program: ffmpeg.display().to_string(),
         args: vec![
-            "-y".into(),
             "-f".into(),
             "avfoundation".into(),
+            // The fake writes to what stands behind `-y`, so it comes right before the output
+            "-y".into(),
             dir.path().join("out.mp4").display().to_string(),
         ],
         ..SpawnRequest::default()
