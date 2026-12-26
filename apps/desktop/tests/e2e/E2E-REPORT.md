@@ -1660,7 +1660,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| starts with an empty personal folder and shows the main window | F-APP-01 FS-01-01 | launch: starts with an empty personal folder and shows the main window (tray menu and default hotkeys: B-18) | pass | not run | pass | 2026-12-25 |
+| starts with an empty personal folder and shows the main window | F-APP-01 FS-01-01 | launch: starts with an empty personal folder and shows the main window (tray menu and default hotkeys: B-18) | pass | pass | pass | 2026-12-26 |
 | printscreen on one display saves the exact pixels of the fixture | F-CAP-01 FS-05-01 | Ignored: needs the display fake (SHAREX_E2E_FAKE_CAPTURE, R5-13) and the capture pipeline | not run | not run | not run | |
 | two displays with different scale factors are stitched into one virtual screen | F-CAP-01 FS-05-01 | Ignored: needs the display fake (SHAREX_E2E_FAKE_CAPTURE, R5-13) and the capture pipeline | not run | not run | not run | |
 | a drag on the overlay saves exactly the selected rectangle and the rectangle is remembered | F-RGN-02 FS-05-03 | Ignored: needs the region overlay (B-24) and the display fake | not run | not run | not run | |
