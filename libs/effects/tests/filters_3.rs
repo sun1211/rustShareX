@@ -163,8 +163,9 @@ fn every_effect_matches_the_oracle_goldens() {
                 }
             };
             // Random and hash-only effects compare their size only
-            let size_only =
-                RANDOM.contains(&id) || (expected["rgba"].is_null() && SIZE_ONLY_HASHED.contains(&id));
+            let size_only = RANDOM.contains(&id) || (expected["rgba"].is_null() && SIZE_ONLY_HASHED.contains(&id))
+                // The hash of this one was made on a Mac; Skia rounds differently on Linux
+                || (cfg!(target_os = "linux") && expected["rgba"].is_null() && id == "macos_window");
             // Size only, or the per-pixel comparison with the effect's tolerance
             let reason = if size_only {
                 // The size is the whole check here

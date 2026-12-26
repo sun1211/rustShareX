@@ -954,6 +954,12 @@ mod oracle {
                         compared += 1;
                         // The snowflake glow blur differs by up to 6 levels between the CanvasKit and Skia builds
                         let (delta, ratio) = if id == "snowflakes" { (6, 0.6) } else { (1, 0.001) };
+                        // Skia rounds the edges of the confetti differently on Linux than on the Mac of the goldens
+                        let delta = if id == "confetti" && cfg!(target_os = "linux") {
+                            2
+                        } else {
+                            delta
+                        };
                         // A mismatch is recorded with the case name
                         if let Some(reason) = oracle_support::compare(&image, expected, delta, ratio) {
                             failures.push(format!("{key}: {reason}"));

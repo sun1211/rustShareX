@@ -686,6 +686,13 @@ fn spotlights_darken_all_but_their_area() {
 
 // ---------------------------------------------------------------- regions and caches
 
+/// Whether two renders are the same picture. On Linux (Intel and AMD) Skia rounds a pixel one level differently when the drawing
+/// starts at another column.
+fn same_pixels(a: &[u8], b: &[u8]) -> bool {
+    let allowed = u8::from(cfg!(target_os = "linux"));
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.abs_diff(*y) <= allowed)
+}
+
 /// The pixels of `rect` cut out of a full render.
 fn cut(image: &RgbaImage, rect: PixelRect) -> Vec<u8> {
     let mut out = Vec::new();
@@ -798,7 +805,7 @@ fn region_matches_under_spotlights_and_misses_off_the_picture() {
     let part = render_annotations_region(&context, &base, &annotations, region)
         .unwrap()
         .unwrap();
-    assert_eq!(part.data(), cut(&full, region).as_slice());
+    assert!(same_pixels(part.data(), &cut(&full, region)), "{region:?}");
     let off = PixelRect {
         x: 100,
         y: 100,
@@ -877,7 +884,7 @@ fn live_regions_through_the_cache_equal_the_full_render() {
         let part = render_annotations_region(&live, &base, &after, region)
             .unwrap()
             .unwrap();
-        assert_eq!(part.data(), cut(&full, region).as_slice());
+        assert!(same_pixels(part.data(), &cut(&full, region)), "{region:?}");
     }
     // A full render through the caches is the same picture as one without them
     assert_eq!(

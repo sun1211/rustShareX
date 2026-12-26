@@ -65,6 +65,8 @@ fn tolerance(id: &str) -> (u8, f64) {
         "ornate_scroll_border" => (40, 0.15),
         // Gradient mask on premultiplied pixels: two pixels of a 224 pixel golden are 2 levels apart
         "reflection" => (2, 0.01),
+        // Mostly transparent dots: Skia rounds their edges differently on Linux than on the Mac of the goldens
+        "pointillism" if cfg!(target_os = "linux") => (5, 0.001),
         _ => (1, 0.001),
     }
 }
