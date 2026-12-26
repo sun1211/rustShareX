@@ -200,7 +200,19 @@ impl ProcessControl for NativeControl {
         if self.ended.load(Ordering::SeqCst) {
             return Ok(());
         }
-        kill_id(self.id)
+        let killed = kill_id(self.id);
+        // Windows: `taskkill` also fails for a process that ended on its own, which is the goal reached. A held lock means
+        // a `wait` is running, so the child was still alive
+        #[cfg(windows)]
+        // The kill failed: see whether there was anything left to kill
+        if killed.is_err()
+            && let Ok(mut running) = self.running.try_lock()
+            && matches!(running.child.try_wait(), Ok(Some(_)))
+        {
+            // It had ended already
+            return Ok(());
+        }
+        killed
     }
 }
 

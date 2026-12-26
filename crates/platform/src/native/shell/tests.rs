@@ -10,7 +10,6 @@ use super::launcher::NativeLauncher;
 use super::os::{self, Argv, Os};
 use super::paths::NativePaths;
 use super::policy::{NativePolicySource, merge_layers, parse_policy_json, parse_reg_query};
-#[cfg(unix)]
 use super::process::NativeProcessRunner;
 use super::single_instance::NativeSingleInstance;
 use super::sound::NativeSoundPlayer;
@@ -1060,4 +1059,19 @@ fn program_output_that_is_not_utf8_is_still_read() {
     };
     let text = super::policy::exec_text(&argv).unwrap_or_default();
     assert!(text.contains("DisableUpload"), "{text:?}");
+}
+
+/// Stopping a process that ended by itself is the goal reached, not a failure.
+#[cfg(windows)]
+#[test]
+fn killing_a_piped_process_that_already_ended_is_not_an_error() {
+    let request = SpawnRequest {
+        program: "cmd.exe".to_owned(),
+        args: vec!["/c".to_owned(), "exit 0".to_owned()],
+        ..SpawnRequest::default()
+    };
+    let piped = NativeProcessRunner.spawn_piped(request).unwrap();
+    // It ends on its own; nobody has waited for it yet
+    std::thread::sleep(Duration::from_secs(2));
+    piped.control.kill_tree().unwrap();
 }
