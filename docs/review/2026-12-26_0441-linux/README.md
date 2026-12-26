@@ -8,7 +8,7 @@ Commit reviewed: `e05ab748`. **Linux only**; Windows and macOS are on hold. No a
 |---|---|
 | Is the structure good? | Yes. All structure checks pass. Some documents are out of date |
 | Is the logic safe? | Mostly, but **a capture can be lost when saving fails or is skipped** |
-| Does the Linux app work? | Mostly. 5,831 tests passed, 3 failed because of the test machine. E2E: 8 cases still fail (7 blocked, 1 real failure with unknown cause) |
+| Does the Linux app work? | Mostly. 5,831 tests passed, 3 failed because of the test machine. E2E: 1 case fails here and on GitHub, 1 more only on GitHub; 7 SFTP cases could not run here but pass on GitHub |
 | Is it fast and light? | Yes while waiting (16.6 MB, 0 % processor). The program file is over its size limit |
 
 ## Fix first
@@ -25,7 +25,7 @@ Commit reviewed: `e05ab748`. **Linux only**; Windows and macOS are on hold. No a
 |---|---|---|---|
 | T1 | Evaluate the structure | DONE | [01-structure.md](01-structure.md) |
 | T2 | Evaluate the logic | DONE (areas not read are listed there) | [02-logic.md](02-logic.md) |
-| T3 | Make sure the Linux app is not broken | **BLOCKED in part**: nothing changed in the app, but 7 SFTP E2E cases could not run; 1 E2E case fails | [03-linux-health.md](03-linux-health.md) |
+| T3 | Make sure the Linux app is not broken | **BLOCKED in part**: nothing changed in the app, but 7 SFTP E2E cases could not run here (they pass on GitHub CI); 2 E2E cases fail | [03-linux-health.md](03-linux-health.md) |
 | T4 | Benchmarks: memory, processor, idle, active | **BLOCKED in part**: everything measured except screen recording | [04-performance.md](04-performance.md) |
 | T5 | Report in a new dated folder | DONE | this folder |
 

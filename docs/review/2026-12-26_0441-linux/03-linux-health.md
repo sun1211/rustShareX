@@ -5,7 +5,7 @@ Commit tested: `e05ab748`. Date: 2026-12-26 (UTC). Ubuntu 24.04, virtual X11 scr
 ## Verdict
 
 **No app code was changed by this review, so it cannot have broken anything.** The current Linux app passes its checks,
-except the points below. **E2E is not fully green: 8 cases failed, so this is not a PASS for every feature.**
+except the points below. **E2E is not fully green: 1 case fails repeatably (here and on GitHub), 1 more fails on GitHub only.**
 
 ## Results
 
@@ -47,10 +47,27 @@ To run the SFTP cases (they were **not verified**; SFTP on Linux is unproven by 
 USER=$(id -un) xvfb-run -a -s "-screen 0 1920x1200x24 -noreset" dbus-run-session -- ./scripts/ci/linux-session.sh cargo xtask e2e --suite destinations --suite layout_parity --suite remote_storage_window
 ```
 
+## GitHub CI, same commit (`e05ab748`), Ubuntu runners
+
+Read with `gh api …/actions/runs/<id>/jobs` and the e2e job log.
+
+| Job | Result |
+|---|---|
+| `ci (ubuntu-24.04)` | success |
+| `native (ubuntu-22.04)` | success |
+| `os-backends / linux` | success |
+| `e2e (ubuntu-24.04)` | **failure**: 2 of 1,046 results' suites failed: `ui_lifecycle`, `pin_to_screen_cases` |
+
+- The 7 SFTP cases that are BLOCKED here **passed there** (`... ok` in the job log).
+- `ui_lifecycle::open_then_close_ends_in_down_after_the_linger` fails there with the same message, so it is **reproducible**.
+- `pintoscreenfromscreen_pins_the_dragged_region_over_its_place_on_the_screen` failed there (picture 270x160, window
+  294x184) and passed here, so it is **not stable**.
+
+Windows and macOS jobs also failed; they are on hold and were not examined.
+
 ## Not verified
 
 - `cargo xtask ci` as one command (its parts were run separately; `deny`, `orig-check` and `trace` were not run).
 - Wayland, a real desktop (GNOME, KDE), a real graphics card, real hotkeys and real upload services.
-- GitHub CI for this commit: the four workflows on `main` were still `queued` when checked.
 
 Per-case E2E results: `apps/desktop/tests/e2e/E2E-REPORT.md` (Linux column updated by these runs).
