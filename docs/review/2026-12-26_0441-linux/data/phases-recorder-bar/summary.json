@@ -1,0 +1,371 @@
+{
+ "checks": {
+  "windows_open": 1,
+  "windows_after_close": 0,
+  "video": null
+ },
+ "phases": {
+  "os-before": {
+   "seconds": 30,
+   "sys_cpu_pct_all_cores": {
+    "median": 0.0,
+    "mean": 0.1,
+    "max": 0.5
+   },
+   "sys_used_mib": {
+    "median": 591.6,
+    "mean": 591.6,
+    "max": 591.6
+   }
+  },
+  "idle-tray": {
+   "seconds": 20,
+   "sys_cpu_pct_all_cores": {
+    "median": 0.2,
+    "mean": 0.5,
+    "max": 5.5
+   },
+   "sys_used_mib": {
+    "median": 616.7,
+    "mean": 616.7,
+    "max": 616.8
+   },
+   "app_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 0.8,
+    "max": 16.0
+   },
+   "app_mem_mib": {
+    "median": 16.5,
+    "mean": 17.0,
+    "max": 27.3
+   },
+   "app_rss_mib": {
+    "median": 90.1,
+    "mean": 90.6,
+    "max": 100.9
+   },
+   "app_threads": {
+    "median": 11.0,
+    "mean": 11.1,
+    "max": 12
+   },
+   "app_wakeups_per_s": {
+    "median": 0.0,
+    "mean": 68.4,
+    "max": 1367.8
+   },
+   "helper_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0.0
+   },
+   "helper_mem_mib": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0
+   }
+  },
+  "idle-window": {
+   "seconds": 20,
+   "sys_cpu_pct_all_cores": {
+    "median": 0.2,
+    "mean": 0.8,
+    "max": 11.0
+   },
+   "sys_used_mib": {
+    "median": 668.9,
+    "mean": 669.4,
+    "max": 676.7
+   },
+   "app_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 1.8,
+    "max": 36.0
+   },
+   "app_mem_mib": {
+    "median": 50.5,
+    "mean": 50.5,
+    "max": 50.5
+   },
+   "app_rss_mib": {
+    "median": 149.0,
+    "mean": 149.0,
+    "max": 149.0
+   },
+   "app_threads": {
+    "median": 24.5,
+    "mean": 24.5,
+    "max": 25
+   },
+   "app_wakeups_per_s": {
+    "median": 0.0,
+    "mean": 169.4,
+    "max": 3388.3
+   },
+   "helper_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0.0
+   },
+   "helper_mem_mib": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0
+   }
+  },
+  "window-closed": {
+   "seconds": 150,
+   "sys_cpu_pct_all_cores": {
+    "median": 0.2,
+    "mean": 0.5,
+    "max": 16.1
+   },
+   "sys_used_mib": {
+    "median": 651.0,
+    "mean": 656.9,
+    "max": 711.2
+   },
+   "app_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 0.8,
+    "max": 61.7
+   },
+   "app_mem_mib": {
+    "median": 17.9,
+    "mean": 33.0,
+    "max": 51.1
+   },
+   "app_rss_mib": {
+    "median": 102.9,
+    "mean": 124.2,
+    "max": 149.9
+   },
+   "app_threads": {
+    "median": 10.0,
+    "mean": 16.7,
+    "max": 26
+   },
+   "app_wakeups_per_s": {
+    "median": 0.0,
+    "mean": 50.5,
+    "max": 3910.7
+   },
+   "helper_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0.0
+   },
+   "helper_mem_mib": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0
+   }
+  },
+  "recording-select": {
+   "seconds": 4,
+   "sys_cpu_pct_all_cores": {
+    "median": 1.6,
+    "mean": 5.9,
+    "max": 19.2
+   },
+   "sys_used_mib": {
+    "median": 716.5,
+    "mean": 716.5,
+    "max": 716.5
+   },
+   "app_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 12.8,
+    "max": 51.0
+   },
+   "app_mem_mib": {
+    "median": 55.4,
+    "mean": 55.4,
+    "max": 55.4
+   },
+   "app_rss_mib": {
+    "median": 153.8,
+    "mean": 153.8,
+    "max": 153.8
+   },
+   "app_threads": {
+    "median": 27.0,
+    "mean": 27.0,
+    "max": 27
+   },
+   "app_wakeups_per_s": {
+    "median": 0.0,
+    "mean": 1041.7,
+    "max": 4166.6
+   },
+   "helper_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0.0
+   },
+   "helper_mem_mib": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0
+   }
+  },
+  "recording": {
+   "seconds": 45,
+   "sys_cpu_pct_all_cores": {
+    "median": 1.7,
+    "mean": 1.7,
+    "max": 4.2
+   },
+   "sys_used_mib": {
+    "median": 690.5,
+    "mean": 694.4,
+    "max": 735.8
+   },
+   "app_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 0.2,
+    "max": 9.0
+   },
+   "app_mem_mib": {
+    "median": 55.4,
+    "mean": 55.4,
+    "max": 55.4
+   },
+   "app_rss_mib": {
+    "median": 153.8,
+    "mean": 153.8,
+    "max": 153.8
+   },
+   "app_threads": {
+    "median": 27,
+    "mean": 26.5,
+    "max": 27
+   },
+   "app_wakeups_per_s": {
+    "median": 0.0,
+    "mean": 9.8,
+    "max": 442.9
+   },
+   "helper_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0.0
+   },
+   "helper_mem_mib": {
+    "median": 0,
+    "mean": 0.0,
+    "max": 0
+   }
+  },
+  "recording-stopping": {
+   "seconds": 10,
+   "sys_cpu_pct_all_cores": {
+    "median": 2.0,
+    "mean": 1.9,
+    "max": 2.7
+   },
+   "sys_used_mib": {
+    "median": 696.4,
+    "mean": 698.2,
+    "max": 711.4
+   },
+   "app_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 0.3,
+    "max": 3.0
+   },
+   "app_mem_mib": {
+    "median": 55.5,
+    "mean": 55.5,
+    "max": 55.5
+   },
+   "app_rss_mib": {
+    "median": 153.9,
+    "mean": 153.9,
+    "max": 153.9
+   },
+   "app_threads": {
+    "median": 26.0,
+    "mean": 26.0,
+    "max": 26
+   },
+   "app_wakeups_per_s": {
+    "median": 0.0,
+    "mean": 14.5,
+    "max": 145.0
+   },
+   "helper_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0.0
+   },
+   "helper_mem_mib": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0
+   }
+  },
+  "idle-after-recording": {
+   "seconds": 90,
+   "sys_cpu_pct_all_cores": {
+    "median": 0.2,
+    "mean": 0.2,
+    "max": 0.5
+   },
+   "sys_used_mib": {
+    "median": 690.0,
+    "mean": 690.0,
+    "max": 690.4
+   },
+   "app_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0.0
+   },
+   "app_mem_mib": {
+    "median": 55.5,
+    "mean": 55.5,
+    "max": 55.5
+   },
+   "app_rss_mib": {
+    "median": 153.9,
+    "mean": 153.9,
+    "max": 153.9
+   },
+   "app_threads": {
+    "median": 26.0,
+    "mean": 26.0,
+    "max": 26
+   },
+   "app_wakeups_per_s": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0.0
+   },
+   "helper_cpu_pct_one_core": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0.0
+   },
+   "helper_mem_mib": {
+    "median": 0.0,
+    "mean": 0.0,
+    "max": 0
+   }
+  },
+  "os-after": {
+   "seconds": 30,
+   "sys_cpu_pct_all_cores": {
+    "median": 0.0,
+    "mean": 0.1,
+    "max": 0.8
+   },
+   "sys_used_mib": {
+    "median": 623.8,
+    "mean": 624.2,
+    "max": 627.4
+   }
+  }
+ }
+}
