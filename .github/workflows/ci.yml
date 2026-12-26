@@ -42,7 +42,12 @@ jobs:
         with:
           tool: cargo-deny,cargo-nextest,cargo-llvm-cov
       # fmt, clippy, every structural checker, trace, status, then `cargo test`.
+      # The gate runs the E2E suites, so on Linux it needs the desktop too
+      - name: cargo xtask ci (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1920x1200x24 -noreset" dbus-run-session -- ./scripts/ci/linux-session.sh cargo xtask ci
       - name: cargo xtask ci
+        if: runner.os != 'Linux'
         run: cargo xtask ci
       # The sample files of custom uploaders are downloaded, not committed
       - name: Fetch the .sxcu corpus

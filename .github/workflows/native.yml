@@ -30,9 +30,10 @@ jobs:
           xvfb openbox xdotool x11-xserver-utils x11-utils xterm hsetroot dbus-x11 gnome-keyring
           mesa-vulkan-drivers libxkbcommon-x11-0 tesseract-ocr pulseaudio pulseaudio-utils ffmpeg imagemagick
           pkg-config libdbus-1-dev libwayland-dev libxkbcommon-dev libfreetype-dev libfontconfig1-dev
+      # Left out: two measurements that need a file or an optimised build, and the effects of R3-12, open on every system
       - name: Native contract suites (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a -s "-screen 0 1280x800x24 -noreset" dbus-run-session -- ./scripts/ci/linux-session.sh cargo test --workspace --features native-tests --no-fail-fast -- --ignored
+        run: xvfb-run -a -s "-screen 0 1280x800x24 -noreset" dbus-run-session -- ./scripts/ci/linux-session.sh cargo test --workspace --features native-tests --no-fail-fast -- --ignored --skip timing_of_a_1080p_recording --skip ten_seconds_as_fhd --skip every_effect_matches_the_oracle_goldens
       - name: Native contract suites
         if: runner.os != 'Linux'
         run: cargo test --workspace --features native-tests --no-fail-fast -- --ignored
