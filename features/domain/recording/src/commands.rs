@@ -344,7 +344,7 @@ impl RecordingDeps {
         let folder = self.ffmpeg.paths.documents().join("ShareX").join("Screenshots");
         // The folder may not exist yet; a failure shows later as FFmpeg's own error
         let _ = self.ffmpeg.fs.create_dir_all(&folder);
-        // The first number whose every possible extension is free
+        // The first number whose every possible extension is free, a kept segment of a failed recording included
         (1..)
             .map(|n| folder.join(format!("ScreenRecording-{n}")))
             .find(|base| {
@@ -352,7 +352,11 @@ impl RecordingDeps {
                     "mp4", "mkv", "webm", "gif", "mov", "m4a", "mp3", "ogg", "wav", "flac",
                 ]
                 .iter()
-                .all(|ext| self.ffmpeg.fs.stat(&base.with_extension(ext)).is_err())
+                .all(|ext| {
+                    [ext.to_string(), format!("part0.{ext}")]
+                        .iter()
+                        .all(|end| self.ffmpeg.fs.stat(&base.with_extension(end)).is_err())
+                })
             })
             .unwrap_or_else(|| folder.join("ScreenRecording"))
     }
@@ -485,15 +489,6 @@ pub struct RecordingProgress {
 }
 
 impl Event for RecordingProgress {}
-
-/// A recording failed or was refused; the notifications feature shows the text (`showOutput` of the original).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RecordingNotice {
-    /// What went wrong.
-    pub message: String,
-}
-
-impl Event for RecordingNotice {}
 
 /// Copies the recorder's newest report into the state and tells the listeners when it changed.
 pub struct Refresh;
@@ -1324,10 +1319,11 @@ impl Command for RecordingDone {
             }
             Outcome::Done { .. } | Outcome::Aborted | Outcome::NotStarted(_) => None,
         };
-        // The text goes to the notifications feature
+        // The notifications feature shows the text (`showOutput` of the original)
         if let Some(message) = &notice {
-            ctx.emit(RecordingNotice {
-                message: message.clone(),
+            ctx.enqueue(CommandRequest {
+                id: "notifications.show_tip".into(),
+                params: json!({ "text": message }),
             });
         }
         // No FFmpeg: the prompt offers the download or a file (S-NEW-06)

@@ -211,6 +211,31 @@ impl Command for StartFileProbe {
     }
 }
 
+/// What `notifications.show_tip` received (the notifications feature is not part of this kernel).
+#[derive(Clone, Default, serde::Serialize)]
+struct Tips {
+    texts: Vec<String>,
+}
+
+/// Stands in for the notifications feature's `notifications.show_tip`.
+struct TipProbe;
+
+impl Command for TipProbe {
+    const ID: &'static str = "notifications.show_tip";
+    type Params = serde_json::Value;
+    type Output = ();
+    fn metadata() -> CommandMeta {
+        CommandMeta {
+            origins: &Origin::ALL,
+            reaction_safe: true,
+            ..CommandMeta::new("cmd.notifications.show_tip")
+        }
+    }
+    fn run(ctx: &mut Ctx, p: serde_json::Value) -> Result<(), CommandError> {
+        ctx.write::<Tips, _>(|t| t.texts.push(p["text"].as_str().unwrap_or_default().to_owned()))
+    }
+}
+
 impl Feature for StartFileProbe {
     fn id(&self) -> &'static str {
         "start-file-probe"
@@ -223,7 +248,9 @@ impl Feature for StartFileProbe {
     }
     fn install(&self, ins: &mut Installer) -> Result<(), InstallError> {
         ins.slice(true, StartFileCalls::default())?;
-        ins.command::<StartFileProbe>()
+        ins.command::<StartFileProbe>()?;
+        ins.slice(true, Tips::default())?;
+        ins.command::<TipProbe>()
     }
 }
 
@@ -749,4 +776,43 @@ fn a_cancelled_studio_recording_opens_nothing() {
     r.k.settle().unwrap();
     assert!(r.k.view().get::<StudioOpens>().unwrap().calls.is_empty());
     assert_eq!(state(&r).last_not_started, Some("cancelled"));
+}
+
+/// Covers: [F-REC-08] the user is told that a recording failed (flow 11: a failed join fails the recording).
+#[test]
+fn a_failed_recording_tells_the_user_why() {
+    let mut r = rig(region(), true);
+    r.k.dispatch_as(
+        Origin::Job,
+        "recording.screen",
+        json!({ "taskSettings": settings() }),
+    )
+    .unwrap();
+    until("recording", || r.recorder.state() == RecorderState::Recording);
+    // The file FFmpeg writes is lost under it
+    let part = fake_platform()
+        .paths
+        .documents()
+        .join("ShareX/Screenshots/ScreenRecording-1.part0.mp4");
+    r.fs.delete(&part).unwrap();
+    r.k.dispatch_as(Origin::Ui, "recording.stop", json!({})).unwrap();
+    r.k.settle().unwrap();
+    assert_eq!(state(&r).failed, 1);
+    let tips = r.k.view().get::<Tips>().unwrap().texts.clone();
+    assert_eq!(tips.len(), 1, "{tips:?}");
+    assert!(tips[0].starts_with("FFmpeg stopped"), "{tips:?}");
+}
+
+/// Covers: [F-REC-08] the kept segment of a failed recording keeps its number: the next recording does not write over it.
+#[test]
+fn a_new_recording_does_not_take_the_number_of_a_kept_segment() {
+    let mut r = rig(region(), true);
+    record_once(&mut r, "recording.screen", settings());
+    let first = r.files.0.lock().unwrap()[0].1.clone();
+    // The next number has only a segment
+    let kept = first.replace("ScreenRecording-1.mp4", "ScreenRecording-2.part0.mp4");
+    r.fs.seed(Path::new(&kept), b"kept");
+    record_once(&mut r, "recording.screen", settings());
+    let second = r.files.0.lock().unwrap()[1].1.clone();
+    assert!(second.ends_with("/ScreenRecording-3.mp4"), "{second}");
 }
