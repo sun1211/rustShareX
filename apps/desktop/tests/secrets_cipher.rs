@@ -11,7 +11,7 @@
 use sharex_desktop::secrets_cipher::PasswordCipher;
 use sx_feature_settings::SecretsCipher;
 
-/// A blob the `$TS` cipher made (`libs/config/tests/fixtures/make_ts_cipher_blobs.mjs` ran the `$TS` code under Node).
+/// A blob the `$TS` cipher made (the `$TS` code ran under Node).
 const TS_BLOBS: &str = include_str!("../../../libs/config/tests/fixtures/ts_cipher_blobs.json");
 
 /// Covers: [F-SET-15] round trip with the right password, and the blob never shows the plain text

@@ -2,7 +2,7 @@
 //!
 //! Ported from: `$TS packages/node/test/secrets-cipher.test.ts` (three cases) and `packages/node/src/node-secrets-cipher.ts`.
 //! The blob format is `salt (16) | iv (12) | tag (16) | ciphertext`, AES-256-GCM, key = scrypt(N = 2^15, r = 8, p = 1) of the
-//! UTF-8 password. The expected values come from `fixtures/ts_cipher_blobs.json`, which `fixtures/make_ts_cipher_blobs.mjs`
+//! UTF-8 password. The expected values come from `fixtures/ts_cipher_blobs.json`, which a script
 //! made by running the `$TS` code under Node (nothing in it was computed by Rust code). `random salt and iv per export` is a
 //! property of the desktop app's `PasswordCipher`, so it is tested in `apps/desktop/tests/secrets_cipher.rs`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]

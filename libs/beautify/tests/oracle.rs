@@ -1,5 +1,5 @@
 //! Oracle replay: beautifier math, parsers, smart padding, tile scaling and thumbnail rules against `$TS` results
-//! (`fixtures/oracle/beautify`, produced by `generator/oracle-export-beautify.test.ts`).
+//! (`fixtures/oracle/beautify`).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use serde_json::Value;

@@ -30,7 +30,7 @@
 |---|---|
 | `scrolling::the_options_dialog_saves_the_options_and_they_come_back_after_a_restart` | `scrolling.rs:379:6: … "Timed out waiting for the options in the saved settings; saved options Err(Error(\"EOF while parsing a value\", line: 1, column: 0)); log \"\""` |
 
-**C · stored visual baselines are older than the UI parity work, needs D11 (P0.4, STOP-2)** · deterministic (2 of 2). Side-by-side: `handoffs/P0/sidebyside/sheet.html` (stored baseline, actual, Electron reference per id).
+**C · stored visual baselines are older than the UI parity work, needs D11 (P0.4, STOP-2)** · deterministic (2 of 2). Side-by-side: `handoffs/P0/sidebyside/sheet.html` (the pictures were removed on 2026-12-25; see commit `f01a9efd`) (stored baseline, actual, Electron reference per id).
 
 | Id | Suite | Diff vs the stored baseline | Note |
 |---|---|---|---|
@@ -81,7 +81,7 @@ Command: `cargo xtask e2e --suite visual_capture --suite visual_editor --suite v
 | green twice in a row, without the update flag | `cargo xtask e2e --visual`, run 1 and run 2 | both `exit=0`; per suite `1 passed`, `8 passed`, `3 passed`, no failure | PASS |
 | only the approved pictures changed | `git status --short` | 21 PNG files under `apps/desktop/tests/e2e/visual/mac/` | see the scope note |
 
-**Scope note (needs the owner's eye).** The 21 files are the 12 approved ids **plus 8 sub-states that the same 12 test functions also compare** and that the old run never reached, because a test stops at its first failing picture: `s-ed-03`, `s-ed-04`, `s-ed-06`, `s-ed-07a`, `s-fx-02`, `s-fx-03`, `s-pin-02`, `s-pin-03`. They were stale for the same reason and the 12 tests cannot be green without them, so they were updated in the same run, but you approved the 12 by name. Pictures: `handoffs/P0/sidebyside-extra/sheet.html` (old stored | new | Electron). Sizes: `s-fx-02`/`s-fx-03` 1000x700 to 1180x760, `s-pin-03` 480x960 to 760x560 (the Electron reference is 760x560), the others unchanged in size. To refuse any of them: `git checkout 268f41fa -- apps/desktop/tests/e2e/visual/mac/<id>.dark.png` and the owning test stays red.
+**Scope note (needs the owner's eye).** The 21 files are the 12 approved ids **plus 8 sub-states that the same 12 test functions also compare** and that the old run never reached, because a test stops at its first failing picture: `s-ed-03`, `s-ed-04`, `s-ed-06`, `s-ed-07a`, `s-fx-02`, `s-fx-03`, `s-pin-02`, `s-pin-03`. They were stale for the same reason and the 12 tests cannot be green without them, so they were updated in the same run, but you approved the 12 by name. Pictures: `handoffs/P0/sidebyside-extra/sheet.html` (the pictures were removed on 2026-12-25; see commit `f01a9efd`) (old stored | new | Electron). Sizes: `s-fx-02`/`s-fx-03` 1000x700 to 1180x760, `s-pin-03` 480x960 to 760x560 (the Electron reference is 760x560), the others unchanged in size. To refuse any of them: `git checkout 268f41fa -- apps/desktop/tests/e2e/visual/mac/<id>.dark.png` and the owning test stays red.
 
 **Open risk (not closed here).** `s-view-01`, `s-fx-0x`, `s-pin-0x` take their size from the display the window opens on. The new baselines were taken with the windows opening on the layout of this session (they came out 1080x1728 for the viewer: the 1080x1920 display). They passed twice in a row, but the stored size is a property of this display arrangement; if the cursor or the main display changes, `s-view-01` can go red again. P0.7's second green run and every later full run are the check.
 
