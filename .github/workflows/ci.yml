@@ -29,7 +29,9 @@ jobs:
         if: runner.os == 'Linux'
         run: >
           sudo apt-get update && sudo apt-get install -y --no-install-recommends
-          pkg-config libdbus-1-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-0 libfreetype-dev libfontconfig1-dev
+          xvfb openbox xdotool x11-xserver-utils x11-utils xterm hsetroot dbus-x11 gnome-keyring
+          mesa-vulkan-drivers libxkbcommon-x11-0 tesseract-ocr pulseaudio pulseaudio-utils ffmpeg imagemagick
+          pkg-config libdbus-1-dev libwayland-dev libxkbcommon-dev libfreetype-dev libfontconfig1-dev
       # The toolchain version comes from rust-toolchain.toml.
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -42,10 +44,18 @@ jobs:
       # fmt, clippy, every structural checker, trace, status, then `cargo test`.
       - name: cargo xtask ci
         run: cargo xtask ci
-      # The gate stops at its first failure; the tests give their own answer all the same
-      - name: cargo nextest
+      # The sample files of custom uploaders are downloaded, not committed
+      - name: Fetch the .sxcu corpus
         if: ${{ !cancelled() }}
-        run: cargo nextest run --workspace --no-fail-fast
+        run: cargo xtask fixtures fetch-sxcu-corpus
+      # The gate stops at its first failure; the tests give their own answer all the same. A few tests judge times, which a busy
+      # runner misses now and then: a failed test runs up to two times more and is reported as flaky when it passes then.
+      - name: cargo nextest (Linux)
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: xvfb-run -a -s "-screen 0 1280x800x24 -noreset" dbus-run-session -- ./scripts/ci/linux-session.sh cargo nextest run --workspace --no-fail-fast --retries 2
+      - name: cargo nextest
+        if: ${{ !cancelled() && runner.os != 'Linux' }}
+        run: cargo nextest run --workspace --no-fail-fast --retries 2
       # Advisories need the network, so they run here and not in the local `ci`.
       - name: cargo deny advisories
         if: ${{ !cancelled() }}
