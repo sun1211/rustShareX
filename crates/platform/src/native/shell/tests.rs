@@ -1075,3 +1075,15 @@ fn killing_a_piped_process_that_already_ended_is_not_an_error() {
     std::thread::sleep(Duration::from_secs(2));
     piped.control.kill_tree().unwrap();
 }
+
+/// Explorer opens Documents when the whole `/select,` argument is quoted: only the path is.
+#[cfg(windows)]
+#[test]
+fn explorer_gets_only_the_path_quoted() {
+    let argv = os::reveal(Os::Windows, Path::new("C:\\a b\\shot.png"));
+    let argument = super::launcher::explorer_select(&argv);
+    assert_eq!(argument.as_deref(), Some("/select,\"C:\\a b\\shot.png\""));
+    // No other program is touched
+    let other = os::reveal(Os::MacOs, Path::new("/a b/shot.png"));
+    assert_eq!(super::launcher::explorer_select(&other), None);
+}
