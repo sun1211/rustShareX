@@ -1,0 +1,4 @@
+Cancel ['window Save', 'field 20261226172632907.jpg', 'field ', 'press 0', '']
+on disk: [] windows: ['total=8 onscreen=0']
+Save ['window Save', 'field 20261226172641246.jpg', 'field ', 'press 0', '']
+on disk: [('p/Screenshots/2026-12/20261226172641246.jpg', 932968)] windows: ['onscreen layer=3 size=400x68 name="toast"', 'total=3 onscreen=1']

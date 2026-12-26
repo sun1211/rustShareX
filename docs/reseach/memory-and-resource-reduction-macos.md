@@ -23,7 +23,7 @@ displays 2560×1440 and 1080×1920, **both at scale 1 (not Retina)**.
 > one run of the build of row E-03, so "47 to 61 MB" is a lower bound of the spread, not its range.
 
 The owner's goal: macOS physical footprint **below 30 MB**, and **other resource consumption −50 %**, measured against
-[`../review/app-resource-bench-macos.md`](../review/app-resource-bench-macos.md) (called "the bench" below).
+[`../review/2026-12-14_2210_app-resource-bench-macos.md`](../review/2026-12-14_2210_app-resource-bench-macos.md) (called "the bench" below).
 
 This file reports every study done for that goal, then compares three designs (A, B, C) with their flows, resource
 profiles, pros and cons. The raw data and the probe sources are in the appendices, so each number can be re-checked.
@@ -120,7 +120,7 @@ file descriptors, start-up time and CPU, peak footprint during a burst, and GPU-
 
 ## 2. Baseline: what the bench said
 
-Digest of [`app-resource-bench-macos.md`](../review/app-resource-bench-macos.md) (E2E build, fake capture, one run per
+Digest of [`2026-12-14_2210_app-resource-bench-macos.md`](../review/2026-12-14_2210_app-resource-bench-macos.md) (E2E build, fake capture, one run per
 session). All values [B].
 
 | Item | Value |
@@ -898,7 +898,7 @@ crash loses no capture; G-C4 e2e suites on two processes.
 ### 8.3 What changes in the docs whichever design is chosen
 
 `docs/architect.md` §16 budgets per state (S0, S1 per scale, S2); a note that "idle memory after start < 80 MB" is
-replaced; `docs/review/app-resource-bench-macos.md` finding 1 and 2 get their causes (C1–C4, C7–C8); for B an ADR
+replaced; `docs/review/2026-12-14_2210_app-resource-bench-macos.md` finding 1 and 2 get their causes (C1–C4, C7–C8); for B an ADR
 replacing ADR 0004; for C an ADR for the second process. `E2E-REPORT.md` is updated with every re-run.
 
 ---

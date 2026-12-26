@@ -96,7 +96,7 @@ lto = "fat"
 strip = true
 
 # Everything is built for size except the code that works on pixels (measured 2026-12-25 on Linux x86-64,
-# `docs/review/app-resource-linux.md`): 62.1 to 49.1 MB, and of 286 benches none is more than 20 % slower (median +0.5 %, worst
+# `docs/review/2026-12-26_1101_app-resource-linux/README.md`): 62.1 to 49.1 MB, and of 286 benches none is more than 20 % slower (median +0.5 %, worst
 # +16 % on a 3 ms effect). A package that `cargo xtask budget` measures, or that draws, encodes or packs, keeps opt-level 3 here; a
 # new one of that kind belongs in this list. `sx-platform` does not: 0.95 MB more, for the same processor time in a Full HD recording.
 [profile.release.package.image]

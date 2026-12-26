@@ -1,0 +1,30 @@
+{"phase": "tray idle", "secs": 5.1, "app_peak_mib": 25.0, "app_end_mib": 25.0, "app_cpu_pct": 0.0, "helpers_peak_mib": 0, "helpers_cpu_pct": 0.0, "helpers": []}
+exit 0 exit 0 exit 0 exit 0 exit 0 exit 0 exit 0 exit 0 exit 0 exit 0 
+{"phase": "after 10 full-screen captures", "secs": 5.3, "app_peak_mib": 106.1, "app_end_mib": 48.6, "app_cpu_pct": 6.8, "helpers_peak_mib": 12.5, "helpers_cpu_pct": 0.0, "helpers": ["afplay"]}
+{"phase": "30 s later", "secs": 5.2, "app_peak_mib": 48.3, "app_end_mib": 48.3, "app_cpu_pct": 0.0, "helpers_peak_mib": 0, "helpers_cpu_pct": 0.0, "helpers": []}
+files: [
+ "Screenshots/2026-12/20261226120851389.jpg 1162069 B",
+ "Screenshots/2026-12/20261226120851871.jpg 1166795 B",
+ "Screenshots/2026-12/20261226120852472.jpg 1165943 B",
+ "Screenshots/2026-12/20261226120853087.jpg 1156842 B",
+ "Screenshots/2026-12/20261226120853611.jpg 1157432 B",
+ "Screenshots/2026-12/20261226120854031.jpg 1158605 B",
+ "Screenshots/2026-12/20261226120854519.jpg 1155704 B",
+ "Screenshots/2026-12/20261226120855059.jpg 1145897 B",
+ "Screenshots/2026-12/20261226120855600.jpg 1138263 B",
+ "Screenshots/2026-12/20261226120856130.jpg 1146399 B"
+]
+children left: []
+log tail: {"level":"info","message":"ShareX 17.0.0 starting","time":"2026-12-26T05:08:54Z"}
+{"level":"info","message":"personal folder: None","time":"2026-12-26T05:08:54Z"}
+{"level":"info","message":"second instance: forwarding arguments","time":"2026-12-26T05:08:54Z"}
+{"level":"info","message":"ShareX 17.0.0 starting","time":"2026-12-26T05:08:54Z"}
+{"level":"info","message":"personal folder: None","time":"2026-12-26T05:08:54Z"}
+{"level":"info","message":"second instance: forwarding arguments","time":"2026-12-26T05:08:54Z"}
+{"level":"info","message":"ShareX 17.0.0 starting","time":"2026-12-26T05:08:55Z"}
+{"level":"info","message":"personal folder: None","time":"2026-12-26T05:08:55Z"}
+{"level":"info","message":"second instance: forwarding arguments","time":"2026-12-26T05:08:55Z"}
+{"level":"info","message":"ShareX 17.0.0 starting","time":"2026-12-26T05:08:55Z"}
+{"level":"info","message":"personal folder: None","time":"2026-12-26T05:08:55Z"}
+{"level":"info","message":"second instance: forwarding arguments","time":"2026-12-26T05:08:55Z"}
+

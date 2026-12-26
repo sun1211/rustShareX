@@ -28,6 +28,13 @@ impl Random for SystemEntropy {
     }
 }
 
+/// A float in [0, 1) from four random bytes.
+pub(crate) fn unit_float(random: &dyn Random) -> f64 {
+    let mut bytes = [0u8; 4];
+    random.fill(&mut bytes);
+    f64::from(u32::from_le_bytes(bytes)) / 4_294_967_296.0
+}
+
 /// The MEGA calls over a platform HTTP client.
 pub struct PlatformMega {
     transport: PlatformTransport,
@@ -47,7 +54,7 @@ impl PlatformMega {
 
     /// Runs `f` over the env of one operation (no settings: login and listing take everything as arguments).
     fn with_env<R>(&self, f: impl FnOnce(&Env<'_>) -> R) -> R {
-        let unit = || self.unit_float();
+        let unit = || unit_float(self.random.as_ref());
         let requester = Requester::new(&self.transport, unit);
         // Every MEGA call runs with empty settings: the session travels in the arguments
         let config = MapConfig::from_pairs(&[]);
@@ -66,13 +73,6 @@ impl PlatformMega {
             ports: Ports::default(),
         };
         f(&env)
-    }
-
-    /// A float in [0, 1) from four random bytes.
-    fn unit_float(&self) -> f64 {
-        let mut bytes = [0u8; 4];
-        self.random.fill(&mut bytes);
-        f64::from(u32::from_le_bytes(bytes)) / 4_294_967_296.0
     }
 }
 

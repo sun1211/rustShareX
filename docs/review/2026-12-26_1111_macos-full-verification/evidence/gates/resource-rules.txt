@@ -1,0 +1,1 @@
+xtask resource-rules: ok (2312 files; no-file-uri 0 (0 allowed, enforce), no-bare-repaint 0 (0 allowed, enforce), no-stored-context 0 (0 allowed, enforce), idle-audit 12 (12 allowed, enforce), no-large-vec-clone 1 (1 allowed, enforce); allow-list 13 entries (L2b 1, none 12))

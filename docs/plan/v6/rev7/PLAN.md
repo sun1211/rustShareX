@@ -556,7 +556,7 @@ Every U card: DoD applies; real-run evidence in `logs/<card>-*.txt`.
 
 | Card | Task | Req | Depends | Steps | Verify | Done when |
 |---|---|---|---|---|---|---|
-| **C7-01** Final measurement (v6 P6) | every gate on the final release binary, quiet (D-03), bytes, 3 runs (10 latency), second pass within ±10 % | RQ-01…RQ-19 | I7-03 | §11.3 set ×2; `docs/review/app-resource-final-release-macos.md` with baseline, Phase A result, final result, PASS/FAIL/NOT VERIFIED/loaded, owning card per FAIL | `cargo xtask resource --check` | every gate has a number or an §8 entry; a FAIL is recorded with what is left (no stop) |
+| **C7-01** Final measurement (v6 P6) | every gate on the final release binary, quiet (D-03), bytes, 3 runs (10 latency), second pass within ±10 % | RQ-01…RQ-19 | I7-03 | §11.3 set ×2; `docs/review/2026-12-23_2152_app-resource-final-release-macos.md` with baseline, Phase A result, final result, PASS/FAIL/NOT VERIFIED/loaded, owning card per FAIL | `cargo xtask resource --check` | every gate has a number or an §8 entry; a FAIL is recorded with what is left (no stop) |
 | **C7-02** Full suites and docs (B10, X4-2) | `ci` green twice; ADR 0024 "UI stack on demand"; `docs/architect.md` §3/§16/§18; `docs/convention.md` four rules; `docs/control-protocol.md` (`ui.state`, `ui_down`); E2E-REPORT host column | RQ-21, RQ-22 | C7-01 | write docs; run ci ×2 | `cargo xtask ci; echo $?` ×2 | DoD |
 | **C7-03** Final report and sign-off files | v6 §11.2 report; side-by-side PNGs for OS-1…OS-4 under `handoffs/`; final checkpoint; every row of TASKS.md marked | all | C7-02 | — | ledger counts | the report lists every non-DONE row with reason; never "complete" while a row is not DONE |
 
@@ -865,5 +865,5 @@ docs/plan/v6/rev7/
   HANDOFF.md       only when a session ends mid-card
   logs/            <card>-red.txt, <card>-attempts.md, <card>-real-*.txt, <card>.patch
   handoffs/        side-by-side PNGs, flakes.md
-docs/review/app-resource-final-release-macos.md   C7-01 output
+docs/review/2026-12-23_2152_app-resource-final-release-macos.md   C7-01 output
 ```

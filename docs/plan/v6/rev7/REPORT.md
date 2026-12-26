@@ -939,7 +939,7 @@ The card's break-it "park again → red" is this comparison; the e2e case does n
 
 ## C7-01 · Final measurement (2026-12-23) — PARTIAL: short set ×2 on both final binaries, loaded; long set NOT VERIFIED (owner decision)
 
-**Criteria (card):** every gate on the final release binary, quiet (D-03), bytes, 3 runs (10 latency), second pass within ±10 %; `docs/review/app-resource-final-release-macos.md` with baseline, Phase A result, final result, PASS/FAIL/NOT VERIFIED/loaded, owning card per FAIL; `cargo xtask resource --check`; a FAIL is recorded with what is left.
+**Criteria (card):** every gate on the final release binary, quiet (D-03), bytes, 3 runs (10 latency), second pass within ±10 %; `docs/review/2026-12-23_2152_app-resource-final-release-macos.md` with baseline, Phase A result, final result, PASS/FAIL/NOT VERIFIED/loaded, owning card per FAIL; `cargo xtask resource --check`; a FAIL is recorded with what is left.
 
 **What ran.** Release builds of `b399feac`, default (eframe, 42,553,968 B) and `--features host-own` (42,570,544 B); `xtask-P705 resource` scenarios `size` ×1, `start-silent` ×10, `start-window` ×10, `wake-main` ×10, `hotkey-real` ×10, twice (pass 1 and pass 2) on each binary (about 10 min per pass, both binaries); D-03 pre-check `--quiet-wait 0 --quiet-window 3`: the machine was not quiet (Finder 48 to 63 %, load 4.8 to 6.8) so every result is flagged `loaded`. The scope (short only) is the owner's decision "not take long time testing at the moment like idle testing … we can re-verify all after all", confirmed again for this card with the question "Short runs now, long runs later".
 
@@ -951,7 +951,7 @@ The card's break-it "park again → red" is this comparison; the e2e case does n
 
 **Finding:** on `host-own` the `hotkey-real` harness restarted the app after every press (10 of 10 in both passes: "another app was frontmost after a press"), on `eframe` 1 and 0 times: the own-host overlay does not become the frontmost app. Not investigated; recorded for D-15 parity.
 
-**No leftovers:** `find $HOME/sharex-v7-runs -type f ( -name '*.jpg' -o -name '*.png' )` = 0; no `sharex-desktop-c701-*` process. Evidence `docs/plan/v6/rev7/logs/C7-01/`, report `docs/review/app-resource-final-release-macos.md`.
+**No leftovers:** `find $HOME/sharex-v7-runs -type f ( -name '*.jpg' -o -name '*.png' )` = 0; no `sharex-desktop-c701-*` process. Evidence `docs/plan/v6/rev7/logs/C7-01/`, report `docs/review/2026-12-23_2152_app-resource-final-release-macos.md`.
 
 ## C7-02 · Full suites and docs (2026-12-24) — PARTIAL: docs DONE; "`ci` green twice" NOT MET (BLOCKED on this machine by two visual suites)
 

@@ -114,7 +114,7 @@ functions in several crates. Do not merge the small crates: it saves few files a
 | No active-use metric | CPU time and allocations per pass, with a gate; take the baseline before S1 |
 | Editor move (< 8 ms) and 4K region to clipboard (< 300 ms) are only in `architect.md` §16 | Rows in `resource.toml` and scenarios that fill them |
 | The 26 MB tray footprint is one reading on a loaded machine | 3 `idle-real` runs; provisional until then |
-| 11 of 20 gate rows have no final number | One quiet-machine session; commands in `docs/review/app-resource-final-release-macos.md` §3 |
+| 11 of 20 gate rows have no final number | One quiet-machine session; commands in `docs/review/2026-12-23_2152_app-resource-final-release-macos.md` §3 |
 
 ## 6. Targets still open
 

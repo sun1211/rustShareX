@@ -1,0 +1,130 @@
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test app_lifecycle -- --test-threads=1
+test a_file_named_on_the_command_line_is_uploaded_when_the_app_starts ... ok
+test a_file_named_with_auto_close_on_the_command_line_is_uploaded_then_the_app_ends_with_code_zero ... ok
+test a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms ... ok
+test a_region_capture_writes_the_six_capture_marks_in_order ... ok
+test a_second_launch_forwards_to_the_first_instance_and_exits_with_zero ... ok
+test a_second_launch_with_an_uploader_file_over_a_hidden_main_window_asks_its_question_and_the_app_keeps_running ... ok
+test a_second_launch_with_arguments_leaves_a_hidden_main_window_hidden ... ok
+test a_second_launch_without_arguments_puts_the_tray_icon_back_and_one_with_arguments_does_not ... ok
+test a_second_launch_without_arguments_shows_a_hidden_main_window ... ok
+test a_second_launch_writes_launch_received_and_the_window_first_frame_follows ... ok
+test a_silent_start_writes_the_start_marks_in_order ... ok
+test app_counters_answers_after_a_silent_start ... ok
+test auto_close_ends_the_app_with_code_zero_once_the_upload_is_done ... ok
+test auto_close_still_ends_the_app_when_the_upload_fails ... ok
+test auto_close_with_two_uploads_ends_only_after_the_second_has_reached_the_host ... ok
+test auto_close_without_any_task_keeps_the_app_running ... ok
+test both_overlay_windows_of_two_displays_are_made_while_the_screen_is_still_being_grabbed ... ok
+test exit_saves_the_settings_synchronously_even_though_the_debounced_save_has_not_run_yet ... ok
+test main_window_broken_settings_give_the_default_bounds_and_the_app_runs ... FAILED
+test main_window_ignores_saved_bounds_when_both_remember_settings_are_off_and_writes_nothing ... FAILED
+test main_window_opens_at_the_saved_size_and_position ... FAILED
+test main_window_resize_is_written_once_at_the_end_and_the_next_start_opens_at_that_size ... ok
+test main_window_saved_position_on_no_display_is_dropped_for_the_default_position ... FAILED
+test main_window_saved_width_below_the_minimum_is_raised_to_760 ... ok
+test main_window_with_only_the_position_remembered_keeps_the_default_size ... FAILED
+test main_window_with_only_the_size_remembered_does_not_use_the_saved_position ... FAILED
+test multi_starts_an_independent_instance_next_to_a_running_one ... ok
+test personal_folder_cfg_beside_the_exe_beats_the_cfg_in_the_default_folder ... ok
+test personal_folder_cfg_expands_the_mydocuments_variable ... ok
+test personal_folder_cfg_in_the_default_folder_names_the_folder ... ok
+test personal_folder_change_is_refused_in_the_sandbox ... ok
+test personal_folder_change_is_refused_with_a_portable_file ... ok
+test personal_folder_change_is_refused_with_the_personal_path_policy ... ok
+test personal_folder_change_is_refused_with_the_portable_flag ... ok
+test personal_folder_changed_in_settings_is_used_after_a_restart_and_changing_it_back_works ... ok
+test personal_folder_chosen_in_the_folder_dialog_is_stored_and_the_dialog_says_to_restart ... ok
+test personal_folder_default_is_documents_sharex ... ok
+test personal_folder_empty_cfg_is_ignored ... ok
+test personal_folder_named_by_the_environment_alone_is_still_used_over_every_rule ... ok
+test personal_folder_policy_beats_both_cfg_files ... ok
+test personal_folder_portable_file_uses_the_exe_folder_over_policy_and_cfg ... ok
+test personal_folder_portable_flag_uses_the_exe_folder_over_policy_and_cfg ... ok
+test personal_folder_relative_cfg_path_resolves_against_the_exe_folder ... ok
+test personal_folder_sandbox_wins_over_every_other_rule_and_creates_nothing ... ok
+test personal_folder_that_cannot_be_created_falls_back_to_the_default_with_a_notice ... ok
+test restart_now_relaunches_with_silent_and_leaves_the_running_app ... ok
+test sandbox_creates_no_files_and_nothing_is_written_to_the_settings_folder ... ok
+test silent_with_the_tray_icon_off_still_shows_the_main_window ... ok
+test the_first_instance_runs_the_arguments_of_a_second_launch ... ok
+test the_open_buttons_of_the_paths_page_open_the_personal_and_the_screenshots_folder ... ok
+test the_overlay_and_the_toast_write_their_first_frame_marks ... ok
+test the_overlay_window_is_made_while_the_screen_is_still_being_grabbed ... ok
+test the_silent_run_setting_keeps_the_main_window_closed_at_start ... ok
+test without_auto_close_the_app_keeps_running_after_the_upload ... ok
+test without_the_perf_variable_nothing_is_written ... ok
+thread 'main_window_broken_settings_give_the_default_bounds_and_the_app_runs' (1964780) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:1701:13:
+thread 'main_window_ignores_saved_bounds_when_both_remember_settings_are_off_and_writes_nothing' (1964828) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:1701:13:
+thread 'main_window_opens_at_the_saved_size_and_position' (1964870) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:1701:13:
+thread 'main_window_saved_position_on_no_display_is_dropped_for_the_default_position' (1965264) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:1701:13:
+thread 'main_window_with_only_the_position_remembered_keeps_the_default_size' (1965360) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:1701:13:
+thread 'main_window_with_only_the_size_remembered_does_not_use_the_saved_position' (1965400) panicked at apps/desktop/tests/e2e/app_lifecycle.rs:1701:13:
+test result: FAILED. 49 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 87.72s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test capture_overlay -- --test-threads=1
+test a_double_click_inside_the_selection_confirms_it ... ok
+test a_quick_drag_saves_exactly_the_dragged_rectangle ... ok
+test a_right_click_with_nothing_selected_cancels ... ok
+test a_right_press_while_creating_cancels_only_the_creation ... ok
+test a_tiny_drag_on_a_window_captures_the_window ... ok
+test active_monitor_mode_shows_one_overlay ... ignored, the e2e fakes have no controllable cursor position: owner B-13 follow-up, NOT-VERIFIED.md
+test adjust_mode_moves_the_selection_and_enter_saves_it ... ok
+test an_annotation_drawn_in_the_overlay_is_flattened_into_the_saved_file ... ok
+test an_overlay_made_for_a_capture_is_gone_after_it ... ok
+test arrow_keys_warp_the_cursor ... ok
+test ctrl_moves_the_selection_while_it_is_created ... ok
+test delete_and_escape_clear_then_cancel ... ok
+test dragging_a_resize_node_changes_the_size ... ok
+test keys_in_the_first_500_ms_are_ignored ... ok
+test last_region_repeats_the_last_rectangle ... ok
+test last_region_without_a_memory_opens_the_overlay ... ok
+test shift_makes_the_selection_square ... ok
+test space_captures_the_whole_virtual_screen ... ok
+test tab_selects_the_region_tool_and_ctrl_h_toggles_the_toolbar ... ok
+test the_crosshair_draws_lines_through_the_pointer ... FAILED
+test the_dim_strength_darkens_the_frame ... FAILED
+test the_info_text_expands_a_custom_format ... ok
+test the_magnifier_can_be_switched_off ... ok
+test the_middle_button_swaps_the_tool_type ... ok
+test the_overlay_appears_within_150_ms_of_the_request ... ignored, quiet environment only (row N-28): run it with `cargo xtask e2e --quiet --suite capture_overlay`
+test the_selection_label_shows_the_size ... ok
+test the_smallest_window_wins_and_a_click_captures_it ... ok
+test the_wheel_changes_the_magnifier_pixel_count ... ok
+test tilde_captures_the_display_under_the_pointer ... ok
+test with_control_detection_off_only_the_window_is_found ... ok
+test with_window_detection_off_nothing_is_highlighted ... ok
+test x1_saves_the_whole_virtual_screen ... ok
+test x2_saves_the_clicked_display ... ok
+thread 'the_crosshair_draws_lines_through_the_pointer' (1968008) panicked at apps/desktop/tests/e2e/capture_overlay.rs:989:6:
+thread 'the_dim_strength_darkens_the_frame' (1968058) panicked at apps/desktop/tests/e2e/capture_overlay.rs:945:6:
+test result: FAILED. 29 passed; 2 failed; 2 ignored; 0 measured; 0 filtered out; finished in 46.48s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test custom_uploader -- --test-threads=1
+test an_empty_url_template_uses_the_body_an_error_message_template_maps_the_error_a_body_that_is_not_json_says_so ... ok
+test an_image_multipart_without_a_form_name_fails_before_sending_a_text_multipart_without_one_sends_only_its_arguments ... ok
+test an_imported_authorization_header_goes_to_the_secure_store_not_the_json_exporting_it_warns_before_writing_the_credential ... ok
+test data_bodies_input_is_json_escaped_in_a_json_body_and_xml_escaped_in_an_xml_body_other_braces_stay_text ... ok
+test every_editor_tab_edits_its_fields_capabilities_method_parameters_headers_body_types_response_templates_and_variable_menus ... ok
+test form_text_json_url_shortener_and_binary_file_bodies_have_their_content_types_and_payloads ... ok
+test importing_old_files_a_query_string_moves_into_parameters_a_13x_files_dollar_syntax_is_migrated_and_uploads_a_1231_file_is_refused ... ok
+test imports_sxcu_files_by_the_picker_export_all_writes_them_back_and_a_re_import_is_equal ... ok
+test multipart_image_the_file_goes_as_the_form_name_filename_is_url_encoded_in_the_url_only_parameters_and_arguments_are_sent ... ok
+test new_duplicate_remove_search_and_clear_all_edit_the_library_saved_on_disk ... ok
+test opening_a_sxcu_from_the_os_no_only_adds_it_cancel_imports_nothing ... ok
+test opening_a_sxcu_from_the_os_that_cannot_be_read_or_is_not_supported_asks_nothing_and_shows_the_reason ... ok
+test opening_a_sxcu_from_the_os_yes_adds_it_and_makes_it_the_active_uploader_for_its_types_switching_the_default_destinations ... ok
+test opens_from_the_main_navigation_at_1120_by_760_with_the_empty_library_and_the_applied_immediately_status ... ok
+test select_asks_through_the_parser_select_window_one_button_per_option_in_a_sharex_select_window_the_clicked_option_goes_into_the_request ... ok
+test test_runs_each_destination_type_against_the_mock_host_and_shows_the_response_the_text_test_asks_for_its_text_first ... ok
+test the_url_syntax_overlay_opens_with_the_sample_response_and_the_result_url_template_evaluates_live_and_close_returns ... ok
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 25.11s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test history_windows -- --test-threads=1
+test a_history_window_opens_at_its_saved_size_and_place ... ok
+test a_history_window_that_is_not_moved_keeps_its_place ... ok
+test a_resized_history_window_stores_its_size_and_opens_at_it_again ... ok
+test nothing_is_stored_while_a_history_window_does_not_remember ... ok
+test the_history_window_opens_with_its_search_box ... ok
+test the_image_history_window_opens_with_its_search_box ... ok
+test the_open_history_job_opens_the_window ... ok
+test the_open_image_history_job_opens_the_window ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.33s
+$ cargo test --profile e2e -p sharex-desktop --features e2e --test layout_parity -- --test-threads=1

@@ -1,0 +1,14 @@
+effects 1080p cpu/pinch_bulge
+                        time:   [16.116 ms 16.195 ms 16.270 ms]
+effects 1080p cpu/rotate_180
+                        time:   [1.3405 ms 1.3426 ms 1.3463 ms]
+effects 1080p cpu/border
+                        time:   [4.6161 ms 4.6293 ms 4.6398 ms]
+effects 1080p cpu/frosted_glass_ice_edges
+                        time:   [188.22 ms 188.48 ms 188.78 ms]
+effects 1080p cpu/reflection
+                        time:   [8.4692 ms 8.5240 ms 8.5992 ms]
+effects 1080p cpu/legacy.Smooth
+                        time:   [33.259 ms 36.361 ms 41.377 ms]
+effects 1080p cpu/legacy.Resize
+                        time:   [3.0025 ms 3.1589 ms 3.5162 ms]

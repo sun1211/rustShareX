@@ -2,7 +2,7 @@
 
 Release build of commit `ff54f9ef`, measured on 2026-12-25 with `cargo xtask resource` and the real app: real key presses, real captures, a real
 recording. "Before" is commit `008c08e9`, measured the same day; the changes in between are the ones described under "What was too high". Raw results:
-[`app-resource-linux/`](app-resource-linux/), and [`before/`](app-resource-linux/before/).
+[this folder](.), and [`before/`](before/).
 
 ## In short
 
@@ -13,7 +13,7 @@ recording. "Before" is commit `008c08e9`, measured the same day; the changes in 
 
 ## Results
 
-Medians. The limits are the project's own (`xtask/budgets/resource.toml`). The macOS column is the one of the [README](../../README.md#resource-use): another computer
+Medians. The limits are the project's own (`xtask/budgets/resource.toml`). The macOS column is the one of the [README](../../../README.md#resource-use): another computer
 (Apple M1) and the code before these changes, so compare memory and wake-ups, not times.
 
 | What | Before | Now | Lowest to highest | Limit | Result | macOS |
@@ -109,7 +109,7 @@ They are not about resource use, and were not changed.
 | Drawing | By the processor (Mesa llvmpipe / lavapipe); there is no graphics card |
 | Program | `cargo build --release -p sharex-desktop`, 49,102,304 bytes |
 
-`cargo xtask resource` asks macOS programs such as `footprint` for its numbers. [`linux-tools.py`](app-resource-linux/linux-tools.py) stands in for them and reads the same facts from the Linux
+`cargo xtask resource` asks macOS programs such as `footprint` for its numbers. [`linux-tools.py`](linux-tools.py) stands in for them and reads the same facts from the Linux
 kernel. The measuring code of the project was not changed.
 
 | Number | Where it comes from |
@@ -135,7 +135,7 @@ kernel. The measuring code of the project was not changed.
 On a Linux computer with X11, Python 3, `xdotool`, `wmctrl`, `xprop` and `xrandr`. **Close your own ShareX first, and do not touch the keyboard: the script presses real keys.**
 
 ```bash
-mkdir -p target/linux-tools && for name in footprint physfoot ps lsof top sw_vers sysctl system_profiler lsappinfo inject axclose winlist; do ln -sf "$PWD/docs/review/app-resource-linux/linux-tools.py" "target/linux-tools/$name"; done
+mkdir -p target/linux-tools && for name in footprint physfoot ps lsof top sw_vers sysctl system_profiler lsappinfo inject axclose winlist; do ln -sf "$PWD/docs/review/2026-12-26_1101_app-resource-linux/linux-tools.py" "target/linux-tools/$name"; done
 ```
 
 ```bash

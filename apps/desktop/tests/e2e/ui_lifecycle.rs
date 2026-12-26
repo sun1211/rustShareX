@@ -659,6 +659,35 @@ fn a_region_capture_from_down_shows_the_overlay_and_returns_to_down() {
     .unwrap();
 }
 
+static COMMAND_LINE: FileSession = OnceLock::new();
+
+/// Covers: [K7-09] [F-APP-02] the arguments of a second launch (what a tray-only user, a script or the file manager sends) open their
+/// window although the UI stack is Down and nothing else happens in the app.
+#[test]
+fn a_second_launch_opens_its_window_from_down() {
+    let options = SessionOptions {
+        single_instance: true,
+        ..lifecycle_options()
+    };
+    run_test(&COMMAND_LINE, &options, "ui_lifecycle", "command-line", |s| {
+        when_idle(&mut s.client)?;
+        wait_state(s, "down", Duration::from_secs(10))?;
+        // The second launch hands its line over and ends
+        let ended = std::process::Command::new(env!("CARGO_BIN_EXE_sharex-desktop"))
+            .arg("-OpenHistory")
+            .env("SHAREX_PERSONAL_FOLDER", &s.personal_folder)
+            .status()
+            .map_err(|e| e.to_string())?;
+        // A launch that failed handed nothing over
+        if !ended.success() {
+            return Err(format!("the second launch ended with {ended}"));
+        }
+        // `ui.state` is answered without a frame of the app, so the wait itself cannot open the window
+        wait_state(s, "up", Duration::from_secs(5))
+    })
+    .unwrap();
+}
+
 static CAPTURE: FileSession = OnceLock::new();
 
 /// Covers: [K7-09] [RQ-20] a capture is never lost because the UI is Down: the file is saved and the history has its row while
