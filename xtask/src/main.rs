@@ -37,6 +37,8 @@ const STUBS: &[(&str, &str)] = &[];
 
 /// Checks `ci` runs after fmt and clippy and before the tests, in the order of plan README §8.
 const CI_CHECKS: &[&str] = &[
+    // Reads a commit of the old app that is not on GitHub; on Linux it is run by hand (owner decision, 2026-12-26)
+    #[cfg(not(target_os = "linux"))]
     "orig-check",
     "layers",
     "boundaries",
@@ -161,6 +163,8 @@ fn ci() -> Result<(), String> {
         run(check, &[])?;
     }
     // 3. Ownership of every `$TS` card, traceability of every done card, and an up-to-date status board.
+    // The ownership check reads the same commit as `orig-check`
+    #[cfg(not(target_os = "linux"))]
     run("trace", &["--check-ports".to_owned()])?;
     run("trace", &["--enforce".to_owned()])?;
     run("status", &["--check".to_owned()])?;
