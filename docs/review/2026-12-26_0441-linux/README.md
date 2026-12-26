@@ -1,6 +1,7 @@
 # ShareX (Rust) · Linux review, 2026-12-26 04:41 UTC
 
-Commit reviewed: `e05ab748`. **Linux only**; Windows and macOS are on hold. No app code was changed.
+Commit reviewed: `e05ab748`. **Linux only**; Windows and macOS are on hold. The review changed no app code; **afterwards L1 and L2 (capture loss) were
+fixed**, see [05-capture-loss-fix.md](05-capture-loss-fix.md). The answers below are from before the fix.
 
 ## Short answer
 
@@ -13,8 +14,8 @@ Commit reviewed: `e05ab748`. **Linux only**; Windows and macOS are on hold. No a
 
 ## Fix first
 
-1. **A failed save leaves the capture only in memory** ([02-logic.md](02-logic.md), L1, proven).
-2. **"Skip existing file" plus upload saves and uploads nothing** (L2, proven).
+1. ~~A failed save leaves the capture only in memory~~ (L1, **fixed**).
+2. ~~"Skip existing file" plus upload saves and uploads nothing~~ (L2, **fixed**).
 3. **Exit does not warn about running or waiting tasks** (L3, read in code).
 4. **Wayland has no guard against recording** (L4; effect not verified).
 5. **README clones another repository** ([01-structure.md](01-structure.md), S1).

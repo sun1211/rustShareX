@@ -1,6 +1,8 @@
 # T2 · Current logic (Linux)
 
-Commit reviewed: `e05ab748`. Date: 2026-12-26 (UTC). No code was changed.
+Commit reviewed: `e05ab748`. Date: 2026-12-26 (UTC). No code was changed by the review itself.
+
+**Update: L1 and L2 were fixed afterwards**, see [05-capture-loss-fix.md](05-capture-loss-fix.md). The text below describes the state before the fix.
 
 ## Verdict
 
@@ -30,7 +32,8 @@ PROBE skip_existing_then_upload: state=Failed(Policy) persisted=false file_path=
 - **Do:** when a save step fails, write the recovery copy.
 
 ### L2 · High · Proven · "Skip" on an existing file blocks the upload and saves nothing
-- **When:** "file exists" is set to Cancel (or the user answers Skip), and upload is on.
+- **When:** "file exists" is set to Cancel, and upload is on. (The "file exists" window has no Skip button; the skip answer
+  `reject` reaches the task only from the test/command channel.)
 - **Evidence:** third output line: the upload is refused (`tasks.persist_first`) and nothing was written.
 - **Result:** the user only declined to overwrite, but gets a failed upload and no file.
 - **Do:** write the recovery copy when the save is skipped, so the upload can run.
