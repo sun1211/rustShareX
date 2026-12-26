@@ -1,0 +1,84 @@
+{
+  "commit": "d17da24",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "process_api",
+        "cpu_percent": 0.3,
+        "pid": 1
+      },
+      {
+        "command": "claude",
+        "cpu_percent": 0.2,
+        "pid": 370
+      },
+      {
+        "command": "python3",
+        "cpu_percent": 0.1,
+        "pid": 21666
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": true,
+    "tries": 1,
+    "uptime": "08:47:26 up  4:06,  0 user,  load average: 0.00, 0.01, 0.00"
+  },
+  "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "max": {
+    "peak_bytes": 55939072.0,
+    "peak_over_pre_mb": 36.80078125,
+    "pre_press_bytes": 17350656.0
+  },
+  "median": {
+    "peak_bytes": 55758848.0,
+    "peak_over_pre_mb": 36.71875,
+    "pre_press_bytes": 17297408.0
+  },
+  "min": {
+    "peak_bytes": 55250944.0,
+    "peak_over_pre_mb": 36.1953125,
+    "pre_press_bytes": 17256448.0
+  },
+  "notes": [
+    "release build, one real full-screen capture per run, the footprint read about four times a second for 6 s (RR-13, observational: a peak between two reads is missed)"
+  ],
+  "os": "Ubuntu 24.04.5 LTS",
+  "p50": {
+    "peak_bytes": 55758848.0,
+    "peak_over_pre_mb": 36.71875,
+    "pre_press_bytes": 17297408.0
+  },
+  "p95": {
+    "peak_bytes": 55939072.0,
+    "peak_over_pre_mb": 36.80078125,
+    "pre_press_bytes": 17350656.0
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "peak_bytes": 55758848.0,
+        "peak_over_pre_mb": 36.71875,
+        "pre_press_bytes": 17256448.0
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "peak_bytes": 55250944.0,
+        "peak_over_pre_mb": 36.1953125,
+        "pre_press_bytes": 17297408.0
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "peak_bytes": 55939072.0,
+        "peak_over_pre_mb": 36.80078125,
+        "pre_press_bytes": 17350656.0
+      }
+    }
+  ],
+  "scenario": "peak-real"
+}

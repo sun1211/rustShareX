@@ -25,6 +25,8 @@ pub struct StepCx<'a> {
     pub payload: &'a Value,
     /// Local file of the task.
     pub file_path: Option<&'a str>,
+    /// True once the capture is on the disk, as a saved file or a recovery copy.
+    pub persisted: bool,
 }
 
 /// Runs one kind of step.

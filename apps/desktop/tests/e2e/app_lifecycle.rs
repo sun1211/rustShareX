@@ -19,7 +19,7 @@ use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
 use sx_e2e_client::hotkeys::DEFAULTS;
 use sx_e2e_client::main_window::patch_application;
 use sx_e2e_client::mock_http::{MockReply, MockServer};
-use sx_e2e_client::pipeline::{accelerators_of, press_accelerator, wait_for_dialog};
+use sx_e2e_client::pipeline::{accelerators_of, press_accelerator, start_capture, wait_for_dialog};
 use sx_e2e_client::screens::texts_in;
 use sx_e2e_client::session::{Session, SessionOptions};
 
@@ -2593,4 +2593,43 @@ fn app_counters_answers_after_a_silent_start() {
         );
     }
     app.close();
+}
+
+/// Covers: [FS-01-05] Exit while a capture waits in the after-capture window asks first, also with the main window hidden;
+/// No keeps the app, Yes ends it with code 0 (architect §9.12, convention §11.4)
+#[test]
+fn exit_with_a_waiting_capture_asks_and_only_yes_ends_the_app() {
+    // 1. A silent start (only the tray), then a capture that stops at the after-capture window
+    let mut app = Session::start(&SessionOptions {
+        args: vec!["-silent".into()],
+        ..options()
+    })
+    .unwrap();
+    when_idle(&mut app.client).unwrap();
+    start_capture(&mut app.client, "ShowAfterCaptureWindow, SaveImageToFile").unwrap();
+    wait_for_dialog(&mut app.client, "after-capture", "s-pipe-after-continue").unwrap();
+    // 2. Exit: the question opens and the app is still there; No closes the question
+    for answer in ["s-com-01-no", "s-com-01-yes"] {
+        trigger_job(&mut app.client, "jobs.run", json!({ "job": "ExitShareX" })).unwrap();
+        wait_for_dialog(&mut app.client, "dialog", "s-com-01-yes").unwrap();
+        assert_eq!(
+            app.wait_exit(Duration::from_secs(2)),
+            None,
+            "quit before an answer"
+        );
+        // The app may be gone before it replies to the Yes click
+        let _ = app
+            .client
+            .call("ui.clickId", json!({ "viewport": "dialog", "id": answer }));
+        // 3. No leaves the app and its waiting task; the next round answers Yes
+        if answer == "s-com-01-no" {
+            assert_eq!(app.wait_exit(Duration::from_secs(2)), None, "quit after No");
+            wait_for_dialog(&mut app.client, "after-capture", "s-pipe-after-continue").unwrap();
+        }
+    }
+    assert_eq!(
+        app.wait_exit(Duration::from_secs(30)),
+        Some(0),
+        "exit code after Yes"
+    );
 }

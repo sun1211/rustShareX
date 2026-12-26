@@ -388,3 +388,59 @@ fn a_captured_window_names_the_file_with_the_window_pattern() {
     r.capture(2, solid(8, 8));
     assert_eq!(r.task(2).file_name, "shot.png");
 }
+
+/// Covers: [F-PIPE-12] [FS-06-02]
+#[test]
+fn a_failed_save_keeps_a_recovery_copy() {
+    // Regression: a save that failed left the capture only in memory, so quitting lost it.
+    let mut r = rig(settings(F::SAVE_IMAGE_TO_FILE));
+    // A file sits where the save folder should be: only saving fails, the recovery folder stays writable.
+    r.fs.seed(std::path::Path::new("/shots"), b"not a folder");
+    r.capture(1, solid(4, 4));
+    let t = r.task(1);
+    // The failure is still reported, and the capture is on the disk.
+    assert_eq!(t.state, TaskState::Failed(FailKind::Step));
+    assert!(t.persisted);
+    let copy = format!("/recovery/{}", t.recovery_name.unwrap());
+    assert_eq!(r.file(&copy)[..8], PNG);
+    // A retry that fails again keeps the first copy instead of writing another one (the marker would be overwritten).
+    r.fs.seed(std::path::Path::new(&copy), b"first copy");
+    r.k.dispatch_as(
+        sx_contracts::origin::Origin::Control,
+        "tasks.retry",
+        json!({ "task": 1 }),
+    )
+    .unwrap();
+    r.pump();
+    assert_eq!(r.task(1).state, TaskState::Failed(FailKind::Step));
+    assert_eq!(r.file(&copy), b"first copy");
+}
+
+/// Covers: [F-PIPE-09] [F-PIPE-12]
+#[test]
+fn a_failed_save_as_keeps_a_recovery_copy() {
+    // Regression: the chosen path could not be written and nothing else held the capture.
+    let mut r = rig(settings(F::SAVE_IMAGE_TO_FILE_WITH_DIALOG));
+    r.fs.seed(std::path::Path::new("/chosen"), b"not a folder");
+    r.capture(1, solid(4, 4));
+    r.answer(1, json!({ "path": "/chosen/mine.png" }));
+    let t = r.task(1);
+    assert_eq!(t.state, TaskState::Failed(FailKind::Step));
+    assert_eq!(
+        r.file(&format!("/recovery/{}", t.recovery_name.unwrap()))[..8],
+        PNG
+    );
+}
+
+/// Covers: [F-PIPE-08]
+#[test]
+fn a_skipped_save_with_nothing_risky_after_it_leaves_no_recovery_copy() {
+    // The user declined the save and nothing else needs the capture: no file appears anywhere.
+    let mut s = settings(F::SAVE_IMAGE_TO_FILE);
+    s.file_exist_action = FileExistAction::Cancel;
+    let mut r = rig(s);
+    r.fs.seed(std::path::Path::new("/shots/shot.png"), b"old");
+    r.capture(1, solid(4, 4));
+    assert_eq!(r.task(1).state, TaskState::Completed);
+    assert_eq!(r.task(1).recovery_name, None);
+}

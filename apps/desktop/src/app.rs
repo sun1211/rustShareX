@@ -5,7 +5,7 @@
 use crate::capture_bridge::{CaptureBridge, MenuTargets, toast_message};
 use crate::launch_router::{LaunchRouter, Taken};
 use crate::logging::Logger;
-use crate::shell_jobs::AppJob;
+use crate::shell_jobs::{AppJob, ExitStep};
 use egui::{self, Context, ViewportCommand};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -50,7 +50,8 @@ use sx_platform::native::desktop::tray::{NativeTray, TrayHost};
 use sx_platform::native::memory::map::NativeFileMapper;
 use sx_platform::tray::{Tray, TrayEvent, TrayMenuItem};
 use sx_shell::prompts::{
-    MessageBoxButtons, MessageBoxIcon, MessageBoxRequest, PromptAnswer, PromptId, PromptKind,
+    MessageBoxButtons, MessageBoxIcon, MessageBoxRequest, MessageBoxResult, PromptAnswer, PromptId,
+    PromptKind,
 };
 use sx_shell::{QuitIntent, Shell, ViewportKind};
 use sx_shell_core::UiRequest;
@@ -882,6 +883,8 @@ pub struct DesktopApp {
     opened: Vec<OpenedQuestion>,
     /// The questions of the Studio.
     studio_questions: crate::studio_questions::StudioQuestions,
+    // The "tasks are still running" question of Exit while it is on screen
+    exit_question: Option<PromptId>,
     // The `-ImageEffect` imports and their two questions; absent until the app wires it
     effect_imports: Option<crate::effect_import::EffectImports>,
     // The questions uploaders ask (email, YouTube, server trust, a custom uploader's select); absent until the app wires it
@@ -949,6 +952,7 @@ impl DesktopApp {
             launches,
             opened: Vec::new(),
             studio_questions: crate::studio_questions::StudioQuestions::default(),
+            exit_question: None,
             effect_imports: None,
             upload_dialogs: None,
             shell_jobs: None,
@@ -1029,14 +1033,51 @@ impl DesktopApp {
         self.auto_close = on;
     }
 
-    /// The tray's Exit and the `ExitShareX` job: quits, or asks first while a recording runs (flow 01 section 6) or a Studio project has
-    /// changes that are in no file (plan v8 U-39).
+    /// The tray's Exit and the `ExitShareX` job: quits, or asks first while a recording runs (flow 01 section 6), a Studio project has
+    /// changes that are in no file (plan v8 U-39) or a task still runs or waits (architect section 9.12).
     fn request_exit(&mut self) {
         // The answer comes back through `take_quit`
         if crate::studio_questions::hold_quit(&mut self.shell) {
             return;
         }
-        crate::shell_jobs::request_exit(self.recorder.as_deref(), &self.shell.quit_intent());
+        // Any task that has not ended counts: queued, running, stopping or waiting for the user
+        let tasks_open = self
+            .shell
+            .dispatcher()
+            .view()
+            .get::<sx_feature_tasks::TasksState>()
+            .is_some_and(|tasks| !tasks.queue.is_idle());
+        let quit = self.shell.quit_intent();
+        let step = crate::shell_jobs::request_exit(self.recorder.as_deref(), tasks_open, &quit);
+        // One question at a time: a second Exit while it is on screen adds none
+        if step == ExitStep::AskAboutTasks && self.exit_question.is_none() {
+            self.exit_question = Some(self.shell.prompt(PromptKind::Message(MessageBoxRequest {
+                caption: None,
+                // The shell's translated text for "tasks are still running or changes are unsaved"
+                message: self.shell.i18n().tr("dialog.needsForce.message"),
+                buttons: MessageBoxButtons::YesNo,
+                icon: MessageBoxIcon::Question,
+                // No, so that Enter keeps the app and its tasks
+                default_button: 1,
+            })));
+        }
+    }
+
+    /// Quits when the question about open tasks was answered Yes; any other answer keeps the app running.
+    fn answer_exit_question(&mut self) {
+        // No question is on screen
+        let Some(id) = self.exit_question else {
+            return;
+        };
+        // The user still thinks
+        let Some(answer) = self.shell.take_answer(id) else {
+            return;
+        };
+        self.exit_question = None;
+        // Only Yes ends the app; the tasks are stopped by the shutdown as before
+        if answer == PromptAnswer::Message(MessageBoxResult::Yes) {
+            self.shell.quit_intent().request();
+        }
     }
 
     /// Runs the shell jobs the kernel queued since the last frame: show the window, pop the tray menu up, exit. The frame
@@ -1066,6 +1107,7 @@ impl DesktopApp {
         if let Some(host) = &self.host {
             host.show_requested_menu();
         }
+        self.answer_exit_question();
         self.run_auto_close();
     }
 

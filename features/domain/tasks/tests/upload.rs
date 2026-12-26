@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use sx_contracts::cancel::Cancel;
-use sx_contracts::flags::{AfterCaptureTasks as F, AfterUploadTasks as U};
+use sx_contracts::flags::{AfterCaptureTasks as F, AfterUploadTasks as U, FileExistAction};
 use sx_contracts::ids::TaskId;
 use sx_contracts::origin::Origin;
 use sx_feature_tasks::TaskState;
@@ -1303,5 +1303,35 @@ fn an_attempt_is_an_error_only_with_errors_and_either_no_link_expected_or_no_lin
             want,
             "errors {errors:?}, link {url:?}, link expected {url_expected}"
         );
+    }
+}
+
+/// Covers: [F-PIPE-08] [F-PIPE-12]
+#[test]
+fn a_skipped_save_still_uploads_after_keeping_a_recovery_copy() {
+    // Regression: "file exists" set to Cancel, or answered Skip, refused the upload and saved nothing.
+    for action in [FileExistAction::Cancel, FileExistAction::Ask] {
+        let (mut r, port, _up) = up_rig(
+            F::SAVE_IMAGE_TO_FILE | F::UPLOAD_IMAGE_TO_HOST,
+            base(),
+            &[],
+            true,
+            |_, _| good("http://h/1"),
+        );
+        let mut s = settings(F::SAVE_IMAGE_TO_FILE | F::UPLOAD_IMAGE_TO_HOST);
+        s.file_exist_action = action;
+        r.pipe.configure(s);
+        r.fs.seed(std::path::Path::new("/shots/shot.png"), b"old");
+        r.capture(1, solid(4, 4));
+        // Under Ask, "reject" is the answer that skips the save ("cancel" would stop the whole task).
+        if action == FileExistAction::Ask {
+            r.answer(1, json!("reject"));
+        }
+        let t = r.task(1);
+        assert_eq!(t.state, TaskState::Completed, "{action:?}: {:?}", t.errors);
+        assert_eq!(port.log.lock().unwrap().uploads.len(), 1);
+        // The capture was on the disk before the upload, and the old file is untouched.
+        assert!(r.exists(&format!("/recovery/{}", t.recovery_name.unwrap())));
+        assert_eq!(r.file("/shots/shot.png"), b"old");
     }
 }
