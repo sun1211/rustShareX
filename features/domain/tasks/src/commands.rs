@@ -132,6 +132,7 @@ fn start_step(ctx: &mut Ctx, d: &Arc<TasksDeps>, out: Out) {
         answer,
         payload,
         file_path,
+        persisted,
     } = out
     else {
         // Only run requests need a job.
@@ -161,6 +162,7 @@ fn start_step(ctx: &mut Ctx, d: &Arc<TasksDeps>, out: Out) {
                         progress: env.progress,
                         payload: &payload,
                         file_path: file_path.as_deref(),
+                        persisted,
                     };
                     e.run(&step, &cx)
                 }

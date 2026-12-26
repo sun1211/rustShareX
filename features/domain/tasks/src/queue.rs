@@ -56,6 +56,8 @@ pub enum Out {
         payload: Value,
         /// Local file of the task.
         file_path: Option<String>,
+        /// True once the capture is on the disk.
+        persisted: bool,
     },
     /// Cancel the running step's token.
     Cancel(TaskId),
@@ -278,6 +280,7 @@ impl Queue {
             answer: rec.answer.take(),
             payload: rec.payload.clone(),
             file_path: rec.file_path.clone(),
+            persisted: rec.persisted,
         });
     }
 

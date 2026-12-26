@@ -573,8 +573,16 @@ fn saved(path: &Path) -> StepReport {
     report
 }
 
+/// The report of a save that could not be written: the task fails with `text`, and a recovery copy keeps the capture.
+fn failed_save(p: &Pipeline, s: &StepSpec, cx: &StepCx, text: &str) -> StepReport {
+    let mut report = StepReport::fail(text);
+    // X2: memory must not be the only holder. The patch is empty when the recovery folder cannot be written either.
+    report.patch = persist_recovery(p, s, cx).patch;
+    report
+}
+
 /// Saves the encoded picture into the save folder, honouring `FileExistAction`.
-pub(crate) fn save_file(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+pub(crate) fn save_file(p: &Pipeline, s: &StepSpec, cx: &StepCx) -> StepReport {
     // Without encoded bytes there is nothing to save.
     let Some(enc) = encoded(p, cx) else {
         return not_encoded();
@@ -634,12 +642,12 @@ pub(crate) fn save_file(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport 
     // A failed write leaves the pixels in the store, so a retry can save them.
     match result {
         Ok(written) => saved(&written),
-        Err(text) => StepReport::fail(&text),
+        Err(text) => failed_save(p, s, cx, &text),
     }
 }
 
 /// Saves the picture where the user chooses.
-pub(crate) fn save_with_dialog(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
+pub(crate) fn save_with_dialog(p: &Pipeline, s: &StepSpec, cx: &StepCx) -> StepReport {
     // Without encoded bytes there is nothing to save.
     let Some(enc) = encoded(p, cx) else {
         return not_encoded();
@@ -650,7 +658,7 @@ pub(crate) fn save_with_dialog(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> Step
         // The chosen path is written as it is.
         Some(Decision::Path(path)) => match p.write(Path::new(path), &enc.bytes) {
             Ok(()) => saved(Path::new(path)),
-            Err(text) => StepReport::fail(&text),
+            Err(text) => failed_save(p, s, cx, &text),
         },
         Some(_) => skipped("Save as"),
     }
@@ -705,7 +713,7 @@ pub(crate) fn save_thumbnail(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepRe
 /// X2: writes the capture into the recovery folder unless a file already holds it.
 pub(crate) fn persist_recovery(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
     // A saved file (or an earlier recovery copy) already holds the capture.
-    if cx.file_path.is_some() {
+    if cx.file_path.is_some() || cx.persisted {
         return skipped("Recovery copy");
     }
     // A task without pixels has nothing to keep.
