@@ -35,6 +35,13 @@ No failure was found to be a product bug. How sure that is differs per group:
 **Not changed on purpose:** the expected values of the 65 still failing. Project rule: never change a test to make it pass.
 Making them platform independent needs the owner's approval; the pixel goldens also need someone to look at the differences.
 
+## Second run, after the fixes (commit `483671de`)
+
+**5,717 passed, 66 failed, 11 ignored.** Same failures as above except: the CLI `action` case now passes, and
+`a_default_click_on_a_file_that_is_not_a_picture_opens_it_with_the_system` failed once. That case passed in the first run and
+15 of 15 times alone, so it is flaky under load; cause not found. Commits after `483671de` touch `xtask` and documents only
+(`xtask` unit tests: 113 passed).
+
 ## What this means for "runs cross platform"
 
 Only the Windows target is installed here. macOS and Linux were **not compiled or tested**. Every change is either behind
