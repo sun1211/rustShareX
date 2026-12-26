@@ -31,7 +31,7 @@ pub type ReadText = dyn Fn(&std::path::Path) -> Option<String> + Send + Sync;
 
 /// Runs `argv` for real and captures stdout.
 pub fn exec_text(argv: &Argv) -> Option<String> {
-    let output = Command::new(&argv.program)
+    let output = super::hide_console(&mut Command::new(&argv.program))
         .args(&argv.args)
         .stdin(Stdio::null())
         .stderr(Stdio::null())

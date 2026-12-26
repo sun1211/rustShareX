@@ -42,7 +42,7 @@ pub fn run_argv(argv: &Argv) -> PlatformResult<()> {
         // Explorer was started; its exit code is 1 even when it worked
         return Ok(());
     }
-    let status = Command::new(&argv.program)
+    let status = super::hide_console(&mut Command::new(&argv.program))
         .args(&argv.args)
         .envs(argv.env.iter().map(|(k, v)| (k, v)))
         .stdin(Stdio::null())

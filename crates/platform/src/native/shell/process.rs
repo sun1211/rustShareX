@@ -234,9 +234,7 @@ fn configure_tree(command: &mut Command) {
 /// Windows: no console window for the child.
 #[cfg(windows)]
 fn configure_tree(command: &mut Command) {
-    use std::os::windows::process::CommandExt;
-    // CREATE_NO_WINDOW
-    command.creation_flags(0x0800_0000);
+    super::hide_console(command);
 }
 
 /// Other targets have no process groups to set up.
@@ -338,7 +336,7 @@ fn kill_group(child: &mut Child) -> PlatformResult<()> {
 /// Windows: `taskkill` on the process `id` and everything it started.
 #[cfg(windows)]
 pub(super) fn kill_id(id: u32) -> PlatformResult<()> {
-    let status = Command::new("taskkill")
+    let status = super::hide_console(&mut Command::new("taskkill"))
         .args(["/pid", &id.to_string(), "/T", "/F"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
