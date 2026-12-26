@@ -8,8 +8,12 @@ pub fn local_utc_offset_minutes() -> i64 {
     {
         unix_offset_minutes()
     }
-    // Where there is no `localtime_r` the offset is unknown, so UTC (what a missing `date` gave before)
-    #[cfg(not(unix))]
+    #[cfg(target_os = "windows")]
+    {
+        super::windows::local_utc_offset_minutes()
+    }
+    // Elsewhere the offset is unknown, so UTC (what a missing `date` gave before)
+    #[cfg(not(any(unix, target_os = "windows")))]
     {
         0
     }

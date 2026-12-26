@@ -1,6 +1,6 @@
 # 0014. OCR engines per OS
 
-- **Status:** Proposed (evidence: RS6 on macOS only; Windows and Linux NOT VERIFIED)
+- **Status:** Proposed (evidence: RS6 on macOS; the engines of Windows and Linux are built, their accuracy is not measured)
 - **Date:** 2026-05
 - **Card:** R0-15
 - **Deciders:** owner
@@ -18,6 +18,10 @@ Option 2 behind an `OcrEngine` trait in `crates/platform`: macOS Apple Vision `a
 Windows Windows.Media.Ocr (NOT VERIFIED, to be measured on Windows); Linux and every language the native engine lacks (he, fa, hu)
 use Tesseract with the X8 pack manifest and the 2x pre-scale (93.9 %, 163 ms). `ocrs` is not adopted (Latin only, 206 ms).
 ONNX (`ort`) loaded dynamically (`load-dynamic`) for background removal, not for OCR.
+
+Linux runs the `tesseract` program instead of linking the library: nothing has to be compiled, and a crash cannot take the app with it.
+The picture and the text go through pipes. A downloaded pack in the app's Tessdata folder wins over the data of the distribution. Without
+the program the OCR window says which package is missing.
 
 ## Consequences
 - Vision "fast" level is never used (37 %).

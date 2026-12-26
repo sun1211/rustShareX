@@ -85,3 +85,75 @@ impl<K: Copy + Eq + Hash> Plan<K> {
         }
     }
 }
+
+/// ShareX: what an X11 window manager forgets about a window while it is hidden: where it was moved to and that it stays above the
+/// others. Both are told once more right behind the command that shows the window. It also keeps the title, which cannot be read back.
+#[derive(Default)]
+pub struct HeldState {
+    /// The last place set while the window was hidden.
+    position: Option<egui::Pos2>,
+    /// The level the window was made with, or the one set last.
+    level: egui::WindowLevel,
+    /// The title the window was made with, or the one set last.
+    title: Option<String>,
+}
+
+impl HeldState {
+    /// The state of a window made with this level.
+    pub fn with_level(level: Option<egui::WindowLevel>) -> Self {
+        Self {
+            level: level.unwrap_or_default(),
+            ..Self::default()
+        }
+    }
+
+    /// The title a window was made with.
+    pub fn set_title(&mut self, title: Option<String>) {
+        self.title = title;
+    }
+
+    /// The title of the window: what the system `told`, or the one set last when it told an empty one (winit always does on Linux).
+    pub fn title(&self, told: Option<String>) -> Option<String> {
+        told.filter(|t| !t.is_empty())
+            .or_else(|| self.title.clone().or_else(|| Some(String::new())))
+    }
+
+    /// The commands to send to a window that is `hidden` (or not) for the ones the app asked for.
+    pub fn repeat_when_shown(
+        &mut self,
+        mut hidden: bool,
+        commands: Vec<egui::ViewportCommand>,
+    ) -> Vec<egui::ViewportCommand> {
+        let mut out = Vec::with_capacity(commands.len() + 2);
+        // In the order they were sent
+        for command in commands {
+            let shows = matches!(command, egui::ViewportCommand::Visible(true));
+            // Only a move of a hidden window is lost
+            if let (true, egui::ViewportCommand::OuterPosition(at)) = (hidden, &command) {
+                self.position = Some(*at);
+            }
+            // The level counts whenever it was set
+            if let egui::ViewportCommand::WindowLevel(level) = command {
+                self.level = level;
+            }
+            // The system does not tell it again
+            if let egui::ViewportCommand::Title(title) = &command {
+                self.title = Some(title.clone());
+            }
+            // Later moves in the same batch meet the new state
+            if let egui::ViewportCommand::Visible(visible) = command {
+                hidden = !visible;
+            }
+            out.push(command);
+            // An ordinary window has no level to lose
+            if shows && self.level != egui::WindowLevel::Normal {
+                out.push(egui::ViewportCommand::WindowLevel(self.level));
+            }
+            // Taken, so showing the window again later leaves it where the user moved it
+            if shows && let Some(at) = self.position.take() {
+                out.push(egui::ViewportCommand::OuterPosition(at));
+            }
+        }
+        out
+    }
+}

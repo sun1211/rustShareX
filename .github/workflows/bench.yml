@@ -21,7 +21,7 @@ jobs:
     # The criterion benches are slow and noisy: never on a pull request
     if: github.event_name != 'pull_request'
     # The budgets were measured on macOS arm64, so that is where they are judged.
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -34,7 +34,7 @@ jobs:
     # Release build, then the scenarios whose numbers do not depend on how fast the machine is. `--scope ci` fails the job only
     # for the rows of `xtask/budgets/resource.toml` whose scope is "ci"; latency rows (scope "local") only warn here and are
     # judged on the owner's machine. A budget changes only in a commit that says why.
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

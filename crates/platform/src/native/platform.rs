@@ -1,4 +1,5 @@
-//! The macOS `Platform`: every backend that exists, `Unsupported` for the rest (card R5-08a, gap K10).
+//! The native `Platform` of the OS this is built for: every backend that exists, `Unsupported` for the rest (card R5-08a,
+//! gap K10).
 //!
 //! Ported from: architect §9.1 step 6 (the composition root builds one platform bundle). A backend that has no
 //! native implementation yet stays `Unsupported`; the card that adds one moves its field into `platform` and updates
@@ -15,7 +16,6 @@ use crate::native::common::updater::NativeUpdater;
 use crate::native::desktop::hotkeys::NativeHotkeys;
 use crate::native::desktop::secure_store::NativeSecureStore;
 use crate::native::desktop::tray::NativeTray;
-use crate::native::macos::MacPlatform;
 use crate::native::shell::dialogs::NativeDialogs;
 use crate::native::shell::files::NativeFileSystem;
 use crate::native::shell::guard::GuardedRunner;
@@ -23,6 +23,7 @@ use crate::native::shell::history_db::NativeHistoryDb;
 use crate::native::shell::launcher::NativeLauncher;
 use crate::native::shell::paths::NativePaths;
 use crate::native::shell::policy::NativePolicySource;
+#[cfg(not(target_os = "windows"))]
 use crate::native::shell::print::LpPrinter;
 use crate::native::shell::process::NativeProcessRunner;
 use crate::native::shell::single_instance::NativeSingleInstance;
@@ -31,6 +32,16 @@ use crate::native::shell::watcher::NativeFileWatcher;
 use crate::process::ProcessRunner;
 use std::path::PathBuf;
 use std::sync::Arc;
+
+// The OS backends of R5-02 and R5-03: one unit type per OS that implements every trait
+#[cfg(target_os = "linux")]
+use crate::native::linux::LinuxPlatform as OsPlatform;
+#[cfg(target_os = "macos")]
+use crate::native::macos::MacPlatform as OsPlatform;
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+use crate::native::unsupported::Unsupported as OsPlatform;
+#[cfg(target_os = "windows")]
+use crate::native::windows::WindowsPlatform as OsPlatform;
 
 /// What the native bundle needs that is not discoverable from the OS.
 #[derive(Clone, Debug)]
@@ -47,32 +58,40 @@ pub struct NativeConfig {
     pub guard: Option<String>,
 }
 
-/// Builds the macOS platform bundle.
+/// Builds the platform bundle of this OS.
 pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
     let paths = Arc::new(NativePaths::detect());
     let fs = Arc::new(NativeFileSystem);
     let mut bundle = Platform::unsupported(fs.clone(), paths.clone());
-    // The OS backends of R5-02 and R5-03 are one struct that implements every trait.
-    let mac = Arc::new(MacPlatform);
-    bundle.displays = mac.clone();
-    bundle.capturer = mac.clone();
-    bundle.windows = mac.clone();
-    bundle.window_controller = mac.clone();
-    bundle.cursor = mac.clone();
-    bundle.wallpaper = mac.clone();
-    bundle.input = mac.clone();
-    // The global mouse hook is a listen-only event tap (D5)
-    bundle.hooks = mac.clone();
-    // Microphones, routing drivers and cameras come from AVFoundation (D5)
-    bundle.media = mac.clone();
-    bundle.clipboard = mac.clone();
-    // OCR is Apple Vision (D5, ADR 0014)
-    bundle.ocr = mac.clone();
-    // The ONNX runtime (`ort`, loaded dynamically) and system audio (ScreenCaptureKit) are native too (D5, ADR 0020)
-    bundle.ml = mac.clone();
-    bundle.system_audio = mac.clone();
-    bundle.screen_streamer = mac.clone();
-    bundle.permissions = mac;
+    // Which struct this is depends on the OS; what it cannot do answers `Unsupported`
+    let os = Arc::new(OsPlatform);
+    bundle.displays = os.clone();
+    bundle.capturer = os.clone();
+    bundle.windows = os.clone();
+    bundle.window_controller = os.clone();
+    bundle.cursor = os.clone();
+    bundle.wallpaper = os.clone();
+    bundle.input = os.clone();
+    // The global mouse hook only listens (D5)
+    bundle.hooks = os.clone();
+    // The clipboard is `NSPasteboard` on macOS and `arboard` elsewhere
+    #[cfg(target_os = "macos")]
+    {
+        bundle.clipboard = os.clone();
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        bundle.clipboard = Arc::new(crate::native::desktop::clipboard::NativeClipboard::default());
+    }
+    // Microphones, loopback devices and cameras (D5)
+    bundle.media = os.clone();
+    // The OCR engine of this OS (D5, ADR 0014)
+    bundle.ocr = os.clone();
+    // The ONNX runtime (`ort`, loaded dynamically) and system audio (D5, ADR 0020)
+    bundle.ml = os.clone();
+    bundle.system_audio = os.clone();
+    bundle.screen_streamer = os.clone();
+    bundle.permissions = os;
     // The shell group of R5-01.
     bundle.watcher = Arc::new(NativeFileWatcher);
     bundle.launcher = Arc::new(NativeLauncher::new());
@@ -82,8 +101,15 @@ pub fn platform(config: &NativeConfig) -> PlatformResult<Platform> {
         None => Arc::new(NativeProcessRunner),
     };
     bundle.process = process.clone();
-    // Printing goes through CUPS `lp`, staged in the temp folder
-    bundle.printer = Arc::new(LpPrinter::new(process, bundle.paths.temp()));
+    // Printing goes through CUPS `lp`, staged in the temp folder, and through GDI on Windows
+    #[cfg(not(target_os = "windows"))]
+    {
+        bundle.printer = Arc::new(LpPrinter::new(process, bundle.paths.temp()));
+    }
+    #[cfg(target_os = "windows")]
+    {
+        bundle.printer = Arc::new(crate::native::windows::GdiPrinter);
+    }
     bundle.dialogs = Arc::new(NativeDialogs);
     bundle.sound = Arc::new(NativeSoundPlayer::new(paths_cache(&bundle), fs));
     bundle.policy = Arc::new(NativePolicySource::new(&config.user_name));

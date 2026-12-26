@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
 use sx_e2e_client::editor::text_of;
-use sx_e2e_client::harness::{read_application_config, trigger_job, wait_for, when_idle};
+use sx_e2e_client::harness::{device_lister, read_application_config, trigger_job, wait_for, when_idle};
 use sx_e2e_client::session::{FileSession, Session, SessionOptions, run_test};
 
 static APP: FileSession = OnceLock::new();
@@ -58,12 +58,29 @@ fn no_ffmpeg_options() -> SessionOptions {
     }
 }
 
-/// An app whose PATH holds only the fake FFmpeg, which lists devices.
+/// How many devices the fake lists: a camera, a microphone and a loopback. Linux reads the cameras from the kernel, so there the
+/// real ones of this machine count instead of the fake one.
+fn listed_devices() -> usize {
+    // Only Linux has these files
+    if !cfg!(target_os = "linux") {
+        return 3;
+    }
+    let cameras = std::fs::read_dir("/dev")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            name.strip_prefix("video")
+                .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+        })
+        .count();
+    2 + cameras
+}
+
+/// An app whose PATH holds only the fake program that lists devices.
 fn devices_options() -> SessionOptions {
-    let folder = fake_ffmpeg()
-        .parent()
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let folder = device_lister(&fake_ffmpeg()).unwrap();
     SessionOptions {
         env: vec![
             ("FAKE_FFMPEG_DEVICES".to_owned(), "1".to_owned()),
@@ -302,9 +319,9 @@ fn the_ffmpeg_options_window_lists_the_devices_ffmpeg_reports() {
             when_idle(&mut s.client)?;
             trigger_job(&mut s.client, "recording.open_options", json!({}))?;
             // The window asks for the list when it opens and says how many devices it found
+            let wanted = format!("{} capture devices found.", listed_devices());
             wait_for(Duration::from_secs(20), "the device status line", || {
-                label_of(s, "ffmpeg-options", "fo-device-status")
-                    .filter(|text| text == "3 capture devices found.")
+                label_of(s, "ffmpeg-options", "fo-device-status").filter(|text| *text == wanted)
             })?;
             Ok(())
         },
@@ -529,10 +546,13 @@ fn the_video_tab_shows_the_panel_of_the_saved_codec() {
 }
 
 /// The app whose PATH holds no FFmpeg and whose settings name the fake one (the custom FFmpeg path of the options window).
+#[cfg(not(target_os = "linux"))]
 static CUSTOM_PATH_APP: FileSession = OnceLock::new();
 
 /// Covers: [F-REC-14, F-REC-02] the device lists come from the FFmpeg the settings name, not only from the PATH
 /// Ported: v4/05 FR-30 (a custom FFmpeg path was ignored when the microphone and camera lists were built)
+/// Linux builds these lists without FFmpeg (`devices.rs`), so the case has no meaning there.
+#[cfg(not(target_os = "linux"))]
 #[test]
 fn the_device_list_uses_the_custom_ffmpeg_path_of_the_settings() {
     // A failed case poisons the lock; the next one still runs

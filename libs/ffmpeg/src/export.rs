@@ -155,8 +155,8 @@ fn loudness(level: TrackLevel) -> String {
 
 /// The graph that puts every piece of every track and all music in its place and sums them into `[a]`; empty without sound.
 ///
-/// Input 1 is the recording when it is heard; the music files follow. `normalize=0` keeps the levels, `apad` fills the silence
-/// after the last sound up to `duration_ms`. Without that end FFmpeg makes silence for ever, and now and then its scheduler then waits for
+/// Input 1 is the recording when it is heard; the music files follow. `normalize=0` keeps the levels, `apad` fills the first piece
+/// with silence up to `duration_ms`. Without that end FFmpeg makes silence for ever, and now and then its scheduler then waits for
 /// the pictures without reading them (seen with 9.0.2: 4 of 24 runs never ended).
 pub fn build_export_sound(sound: &ExportSound, duration_ms: i64) -> String {
     sound_graph(sound, duration_ms, 1)
@@ -205,11 +205,14 @@ fn sound_graph(sound: &ExportSound, duration_ms: i64, first: usize) -> String {
     if graph.is_empty() {
         return String::new();
     }
+    // One piece as long as the video makes the sum as long. After `amix` the silence is lost in FFmpeg 4.4
+    if let Some(first) = graph.first_mut() {
+        *first = first.replace("[s0]", &format!(",apad=whole_dur={}[s0]", seconds(duration_ms)));
+    }
     let count = graph.len();
     let labels: String = (0..count).map(|index| format!("[s{index}]")).collect();
     graph.push(format!(
-        "{labels}amix=inputs={count}:normalize=0:duration=longest,apad=whole_dur={}[a]",
-        seconds(duration_ms)
+        "{labels}amix=inputs={count}:normalize=0:duration=longest[a]"
     ));
     graph.join(";")
 }

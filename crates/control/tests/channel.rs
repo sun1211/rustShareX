@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use sx_control::{ControlConfig, EngineHost, EngineQueue, Limits, Router, Server, UiBridge, base64};
@@ -51,6 +51,8 @@ struct Rig {
     quit: Arc<Mutex<Option<bool>>>,
     busy: Arc<Mutex<Vec<String>>>,
     executed: Arc<Mutex<Vec<(String, Value)>>>,
+    /// How long one frame takes to draw, in milliseconds.
+    frame_ms: Arc<AtomicU64>,
 }
 
 impl Rig {
@@ -85,6 +87,8 @@ impl Rig {
         let text = Arc::new(Mutex::new(String::new()));
         let (loop_stop, loop_clicks, loop_text) = (Arc::clone(&stop), Arc::clone(&clicks), Arc::clone(&text));
         let loop_far = Arc::clone(&far_clicks);
+        let frame_ms = Arc::new(AtomicU64::new(0));
+        let loop_frame_ms = Arc::clone(&frame_ms);
         // The frame loop: pump the engine queue, run one pass, repeat until stopped
         std::thread::spawn(move || {
             let mut host = host;
@@ -110,6 +114,7 @@ impl Rig {
                     ..Default::default()
                 };
                 let mut output = ctx.run_ui(input, |ui| {
+                    std::thread::sleep(Duration::from_millis(loop_frame_ms.load(Ordering::SeqCst)));
                     let button = ui.button("Increment");
                     let _ = ui.ctx().accesskit_node_builder(button.id, |n| {
                         n.set_author_id("s-test-increment".to_owned())
@@ -152,6 +157,7 @@ impl Rig {
             quit,
             busy,
             executed,
+            frame_ms,
         }
     }
 
@@ -457,6 +463,25 @@ fn settle_times_out_and_lists_what_is_busy() {
     rig.busy.lock().unwrap().clear();
     assert_eq!(
         client.call("app.settle", json!({"timeout_ms": 5000})),
+        Ok(json!("ok"))
+    );
+}
+
+/// Covers: [R5-07a] asking the engine whether it is busy draws a frame; on a computer that draws slowly the question itself must
+/// not keep the UI busy for ever
+#[test]
+fn settle_ends_when_a_frame_is_slow_to_draw() {
+    let rig = Rig::start(Limits::default());
+    let mut client = rig.client();
+    client.call("app.settle", json!({})).expect("settle");
+    // Longer than a frame of a loaded computer that draws without a graphics card
+    rig.frame_ms.store(80, Ordering::SeqCst);
+    // The click leaves the window drawing when the question comes
+    client
+        .call("ui.clickId", json!({"id": "s-test-increment"}))
+        .expect("click");
+    assert_eq!(
+        client.call("app.settle", json!({"timeout_ms": 3000})),
         Ok(json!("ok"))
     );
 }

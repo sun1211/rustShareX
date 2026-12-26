@@ -165,6 +165,8 @@ mod resource_size_cases {
 
     /// Covers: [Z1-1] the code size attributed to each crate of a symbol build matches the size of the crate's own object
     /// within 10 %.
+    // `size -m` and the symbols it reads are those of macOS programs
+    #[cfg(not(target_os = "linux"))]
     #[test]
     fn sections_and_crate_attribution_from_a_fixture() {
         let (attributed, truth_a, truth_b) = build();

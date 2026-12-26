@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use sx_e2e_client::destinations::text_of;
 use sx_e2e_client::editor::answer_dialog;
 use sx_e2e_client::harness::{trigger_job, wait_for, when_idle};
+use sx_e2e_client::hotkeys::DEFAULTS;
 use sx_e2e_client::main_window::patch_application;
 use sx_e2e_client::mock_http::{MockReply, MockServer};
 use sx_e2e_client::pipeline::{accelerators_of, press_accelerator, wait_for_dialog};
@@ -1633,11 +1634,12 @@ fn personal_folder_named_by_the_environment_alone_is_still_used_over_every_rule(
 // R-07: the remembered main window bounds (flow 01 §7, flow 19: defaults 900 x 720, minimum width 760; Q4: a saved position
 // on a display that is gone is dropped and the default position is used). `RememberMainFormSize` and
 // `RememberMainFormPosition` choose what is restored; `MainFormSize` {Width, Height} and `MainFormPosition` {X, Y} hold it.
-// The size is read from `ui.screenshot` (the main viewport's logical size); the position has no control method yet, so it is
-// read from the OS window list of the app's process (macOS only: see the report, HOOKS).
+// The size is read from `ui.screenshot` (the main viewport's logical size); the position is read from the OS window list of the app's
+// process on macOS and from what X11 tells the window on Linux. On Windows the cases do not run.
 // ---------------------------------------------------------------------------------------------------------------------
 
 /// The logical size of the main window, from its screenshot.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn main_size(app: &mut Session) -> (u64, u64) {
     let shot = app
         .client
@@ -1647,6 +1649,7 @@ fn main_size(app: &mut Session) -> (u64, u64) {
 }
 
 /// Starts an app whose personal folder holds `config` as `ApplicationConfig.json` and waits until it is idle.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn launch_with_config(config: &str) -> Session {
     let mut app = Session::start(&SessionOptions {
         seed: vec![("ApplicationConfig.json".to_owned(), config.to_owned())],
@@ -1678,7 +1681,7 @@ function run(argv) {
 
 /// The top left corner (x, y) in points of the on-screen window titled `ShareX` of the app, from the OS window list.
 #[cfg(target_os = "macos")]
-fn main_position(app: &Session) -> (i64, i64) {
+fn main_position(app: &mut Session) -> (i64, i64) {
     let out = Command::new("osascript")
         .args([
             "-l",
@@ -1704,18 +1707,46 @@ fn main_position(app: &Session) -> (i64, i64) {
     (parts[1].parse().unwrap(), parts[2].parse().unwrap())
 }
 
+/// The top left corner (x, y) of the main window with its frame, as X11 tells it. The window manager puts the frame around the window
+/// after it is shown, so the place counts once it has held still for a second.
+#[cfg(target_os = "linux")]
+fn main_position(app: &mut Session) -> (i64, i64) {
+    let mut last = (0, 0);
+    let mut still = 0;
+    // Ten looks per second, for ten seconds at most
+    for _ in 0..100 {
+        let state = app
+            .client
+            .call("window.state", json!({ "viewport": "main" }))
+            .unwrap();
+        let place = (
+            state["x"].as_f64().unwrap_or(-1.0).round() as i64,
+            state["y"].as_f64().unwrap_or(-1.0).round() as i64,
+        );
+        // A move starts the count again
+        still = if place == last { still + 1 } else { 0 };
+        last = place;
+        // One second without a change
+        if still == 10 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    last
+}
+
 /// The window position of an app started with no settings at all: where the OS puts a new window.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn default_position() -> (i64, i64) {
     let mut app = launch_with_config("{}");
-    let position = main_position(&app);
+    let position = main_position(&mut app);
     app.close();
     position
 }
 
 /// Asserts that two window positions are the same place. The OS converts the window frame between floating point and whole
 /// points, so a position can come back one point off (seen: 119 for 120 and 829 for 830); two points are allowed.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn assert_same_place(actual: (i64, i64), expected: (i64, i64), what: &str) {
     assert!(
         (actual.0 - expected.0).abs() <= 2 && (actual.1 - expected.1).abs() <= 2,
@@ -1726,18 +1757,18 @@ fn assert_same_place(actual: (i64, i64), expected: (i64, i64), what: &str) {
 /// How long the window is left alone after the app answers. A resize in the first moments of the app's life is not
 /// remembered (found by hand: a resize right after the control channel is up is never written, the same resize two
 /// seconds later is), so the tests let the start-up finish before they resize.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 const STARTUP_GRACE: Duration = Duration::from_secs(3);
 
 /// How long the tests watch the settings file after a resize. The save was seen within two seconds of the last resize.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 const SAVE_WATCH: Duration = Duration::from_secs(6);
 
 /// Resizes the window through the app in `steps` (one control call each, like a drag, with the app drawing its frames after each
 /// step) and watches `ApplicationConfig.json` while doing so and for `SAVE_WATCH` after. Returns the number of distinct writes
 /// seen (by modification time) and the file's text at the end. The engine only runs its pending work (the save of the settled
 /// bounds) when something drives it, so the watch calls `app.settle` in every round, as the other flows of this suite do.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn drag_and_watch(app: &mut Session, steps: &[(f64, f64)]) -> (usize, String) {
     let file = app.personal_folder.join("ApplicationConfig.json");
     // 1. The start-up is over and the file is as the app left it
@@ -1774,7 +1805,7 @@ fn drag_and_watch(app: &mut Session, steps: &[(f64, f64)]) -> (usize, String) {
 
 /// Covers: [F-APP-12][FS-01-07] with both remember settings on, the window opens at the saved size and position
 /// Ported: card R-07 "size on ... restart -> 1000x800" and flow 01 §7
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn main_window_opens_at_the_saved_size_and_position() {
     // 1. Both settings on, 1000 x 800 at (120, 140)
@@ -1783,13 +1814,13 @@ fn main_window_opens_at_the_saved_size_and_position() {
     );
     // 2. The window has that size and that place
     assert_eq!(main_size(&mut app), (1000, 800));
-    assert_same_place(main_position(&app), (120, 140), "saved position");
+    assert_same_place(main_position(&mut app), (120, 140), "saved position");
     app.close();
 }
 
 /// Covers: [F-APP-12][FS-01-07] with both settings off the saved bounds are ignored (900 x 720, default place) and a resize writes nothing
 /// Ported: card R-07 "both off -> 900x720 and nothing written"
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn main_window_ignores_saved_bounds_when_both_remember_settings_are_off_and_writes_nothing() {
     let default_place = default_position();
@@ -1798,7 +1829,7 @@ fn main_window_ignores_saved_bounds_when_both_remember_settings_are_off_and_writ
     let mut app = launch_with_config(seed);
     // 2. The default size and the default place
     assert_eq!(main_size(&mut app), (900, 720));
-    assert_same_place(main_position(&app), default_place, "both settings off");
+    assert_same_place(main_position(&mut app), default_place, "both settings off");
     // 3. A resize through the app is not written: the file is byte for byte the seed after the watch
     let (writes, text) = drag_and_watch(&mut app, &[(960.0, 760.0), (1000.0, 800.0)]);
     assert_eq!(writes, 0, "the file was written although both settings are off");
@@ -1813,7 +1844,7 @@ fn main_window_ignores_saved_bounds_when_both_remember_settings_are_off_and_writ
 
 /// Covers: [F-APP-12][FS-01-07] only the position on: the window is placed but keeps the default size
 /// Ported: card R-07 "only position on -> size stays the default"
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn main_window_with_only_the_position_remembered_keeps_the_default_size() {
     // 1. Position on, size off, a saved size that must not be used
@@ -1822,13 +1853,13 @@ fn main_window_with_only_the_position_remembered_keeps_the_default_size() {
     );
     // 2. 900 x 720 at the saved place
     assert_eq!(main_size(&mut app), (900, 720));
-    assert_same_place(main_position(&app), (120, 140), "saved position");
+    assert_same_place(main_position(&mut app), (120, 140), "saved position");
     app.close();
 }
 
 /// Covers: [F-APP-12][FS-01-07] only the size on: the window has the saved size and not the saved position
 /// Ported: card R-07 "size on" (the mirror of the position-only case)
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn main_window_with_only_the_size_remembered_does_not_use_the_saved_position() {
     // 1. Size on, position off, a saved position that must not be used
@@ -1837,7 +1868,7 @@ fn main_window_with_only_the_size_remembered_does_not_use_the_saved_position() {
     );
     // 2. 1000 x 800, and a place that is not the saved one
     assert_eq!(main_size(&mut app), (1000, 800));
-    let place = main_position(&app);
+    let place = main_position(&mut app);
     assert!(
         (place.0 - 120).abs() > 2 || (place.1 - 140).abs() > 2,
         "the window is at the saved position {place:?}"
@@ -1847,7 +1878,7 @@ fn main_window_with_only_the_size_remembered_does_not_use_the_saved_position() {
 
 /// Covers: [F-APP-12][FS-01-07] a saved width below the minimum is raised to 760
 /// Ported: card R-07 "saved width 300 -> 760" and flow 19 "minimum width 760"
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn main_window_saved_width_below_the_minimum_is_raised_to_760() {
     // 1. A saved width of 300
@@ -1860,7 +1891,7 @@ fn main_window_saved_width_below_the_minimum_is_raised_to_760() {
 
 /// Covers: [F-APP-12][FS-01-07] broken settings (a file that is not JSON, values of the wrong type) give the defaults and no crash
 /// Ported: card R-07 "broken values in the JSON -> defaults"
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn main_window_broken_settings_give_the_default_bounds_and_the_app_runs() {
     let default_place = default_position();
@@ -1875,14 +1906,14 @@ fn main_window_broken_settings_give_the_default_bounds_and_the_app_runs() {
         let mut app = launch_with_config(config);
         // 2. The app answers, with the default size and place
         assert_eq!(main_size(&mut app), (900, 720), "{kind}");
-        assert_same_place(main_position(&app), default_place, kind);
+        assert_same_place(main_position(&mut app), default_place, kind);
         app.close();
     }
 }
 
 /// Covers: [F-APP-12][FS-01-07] Q4: a saved position on a display that is gone is dropped and the default position is used
 /// Ported: card R-07 Q4 "Use the default position, as the actions toolbar does"
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn main_window_saved_position_on_no_display_is_dropped_for_the_default_position() {
     let default_place = default_position();
@@ -1892,14 +1923,18 @@ fn main_window_saved_position_on_no_display_is_dropped_for_the_default_position(
             r#"{{"RememberMainFormPosition":true,"MainFormPosition":{{"X":{x},"Y":{y}}}}}"#
         ));
         // 2. The window is where a window with no saved position is
-        assert_same_place(main_position(&app), default_place, &format!("saved ({x}, {y})"));
+        assert_same_place(
+            main_position(&mut app),
+            default_place,
+            &format!("saved ({x}, {y})"),
+        );
         app.close();
     }
 }
 
 /// Covers: [F-APP-12][FS-01-07] resizing writes the size once, when the resize has settled, not once per step; a restart opens at that size
 /// Ported: card R-07 "dragging writes once at the end, not per frame" and "size on, resize to 1000x800, restart -> 1000x800"
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn main_window_resize_is_written_once_at_the_end_and_the_next_start_opens_at_that_size() {
     // 1. Size remembered; a drag of four steps, the last one 1000 x 800
@@ -2281,8 +2316,8 @@ fn a_region_capture_writes_the_six_capture_marks_in_order() {
             "{name} before the press"
         );
     }
-    // 3. Ctrl+Option+1 is the region capture; the press goes through the same sink as a real one
-    assert!(press_accelerator(&mut app.client, "Control+Alt+1").unwrap());
+    // 3. The first default is the region capture; the press goes through the same sink as a real one
+    assert!(press_accelerator(&mut app.client, DEFAULTS[0]).unwrap());
     wait_for(Duration::from_secs(15), "the overlay_first_frame mark", || {
         (!mark_lines(&perf_lines(&file), "overlay_first_frame").is_empty()).then_some(())
     })
@@ -2378,8 +2413,8 @@ fn a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms() {
     })
     .unwrap();
     std::thread::sleep(Duration::from_secs(2));
-    // 3. Ctrl+Option+1 is the region capture; the press goes through the same sink as a real one
-    assert!(press_accelerator(&mut app.client, "Control+Alt+1").unwrap());
+    // 3. The first default is the region capture; the press goes through the same sink as a real one
+    assert!(press_accelerator(&mut app.client, DEFAULTS[0]).unwrap());
     wait_for(Duration::from_secs(15), "the overlay_first_frame mark", || {
         (!mark_lines(&perf_lines(&file), "overlay_first_frame").is_empty()).then_some(())
     })
@@ -2434,8 +2469,8 @@ fn region_capture_marks_with_a_slow_grab(layout: &str, name: &str) -> Vec<String
     })
     .unwrap();
     std::thread::sleep(Duration::from_secs(2));
-    // Ctrl+Option+1 is the region capture
-    assert!(press_accelerator(&mut app.client, "Control+Alt+1").unwrap());
+    // The first default is the region capture
+    assert!(press_accelerator(&mut app.client, DEFAULTS[0]).unwrap());
     wait_for(Duration::from_secs(15), "the overlay_first_frame mark", || {
         (!mark_lines(&perf_lines(&file), "overlay_first_frame").is_empty()).then_some(())
     })

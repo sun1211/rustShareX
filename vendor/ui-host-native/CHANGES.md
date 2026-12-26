@@ -24,3 +24,13 @@
   of the recorder was an opaque black panel over the recorded region.
 - v8 C-02: `src/native/run.rs`: `new_events` sets the event loop like the other handlers. A timer that woke the loop painted the invisible root
   window without it, so the capture overlay could not be created and egui stopped the app ("the user callback was never called").
+- Linux: `src/plan.rs` `HeldState`, used by `Viewport::process_commands` in `src/native/wgpu_integration.rs`: a position set while a window
+  is hidden and the "stay above the others" level are sent again right after the window is shown. X11 window managers place a window when
+  it appears and ignore the level of a hidden one; without this every notification appeared in the top-left corner, and notifications,
+  pinned pictures and the recording bar went behind the next window that was clicked.
+- Linux: `src/plan.rs` `HeldState::title`, used by the same file: a window's title set last is what the app reads back, because winit
+  always tells an empty one on Linux. The windows compare it with the title they want; without this each open one set its title on
+  every frame and the app never stopped drawing.
+- Linux: `src/drivers.rs` (pure, tests in `crates/ui-host/tests/drivers.rs`) and `src/native/painter.rs` are new: the stack starts with the
+  Vulkan drivers alone and is built again with OpenGL when the first window cannot be drawn on, or is drawn in software on a computer with
+  a graphics card. eframe loads both kinds, and the unused one kept 12 MB while a window was open.

@@ -63,6 +63,7 @@ pub struct FrameSource {
     size: (u32, u32),
     duration_ms: u64,
     sounds: Vec<String>,
+    starts_early: bool,
     current: Arc<Mutex<Current>>,
     /// The frame used last is at the back.
     cache: Mutex<VecDeque<Arc<Frame>>>,
@@ -106,6 +107,10 @@ impl FrameSource {
             size: (width, height),
             duration_ms: info.duration_ms,
             sounds: audio_track_names(&said),
+            // `Duration: 00:00:10.02, start: -0.021000, bitrate: ...`
+            starts_early: said
+                .lines()
+                .any(|line| line.trim_start().starts_with("Duration: ") && line.contains(", start: -")),
             current: Arc::default(),
             cache: Mutex::default(),
         })
@@ -194,6 +199,7 @@ impl FrameSource {
             frames,
             fps: self.fps,
             size,
+            starts_early: self.starts_early,
         };
         let request = SpawnRequest {
             program: self.ffmpeg.clone(),

@@ -669,3 +669,17 @@ fn ui_p_4_01_the_windows_open_at_the_ts_default_size() {
 fn studio_opens_1280_by_800_with_minimum_960_by_600() {
     assert_window(ViewportKind::Studio, (1280, 800), (960, 600));
 }
+
+/// A window that waits hidden for its use would stand empty on a system that cannot hide it (Wayland).
+/// Covers: [FS-05-14]
+#[test]
+fn no_window_waits_hidden_where_windows_cannot_be_hidden() {
+    // The first frame of a shell in which nothing is open
+    let waits = |hides: bool| {
+        let ctx = desktop_context();
+        let mut shell = shell_with(&ctx, &FakeClock::new());
+        shell.set_hides_windows(hides);
+        frame(&ctx, &mut shell).contains_key(&ViewportId::from_hash_of(ViewportKind::Dialog.id()))
+    };
+    assert_eq!([waits(true), waits(false)], [true, false]);
+}

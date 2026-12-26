@@ -26,6 +26,8 @@ allow = [
     "Ubuntu-font-1.0",
     "MPL-2.0",
     "Unicode-3.0",
+    # Public domain; only `ksni`, the tray icon of Linux
+    "Unlicense",
     "Zlib",
 ]
 confidence-threshold = 0.9

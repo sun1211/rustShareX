@@ -7,12 +7,14 @@
 //! panic from ending a capture in the middle of the pipeline).
 //! Run: `cargo run --example panic_boundary -p sx-platform`, and the same with `RUSTFLAGS="-C panic=abort"`.
 #![allow(clippy::print_stdout)] // the example reports its outcome on the terminal
-#![cfg(unix)]
 
+#[cfg(unix)]
 use std::ffi::{c_int, c_void};
+#[cfg(unix)]
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 /// The comparison function of `qsort`: it fails on purpose and catches its own failure.
+#[cfg(unix)]
 extern "C" fn compare(left: *const c_void, _right: *const c_void) -> c_int {
     // The panic must stay inside the callback
     let outcome = catch_unwind(AssertUnwindSafe(|| {
@@ -23,9 +25,14 @@ extern "C" fn compare(left: *const c_void, _right: *const c_void) -> c_int {
     outcome.unwrap_or(0)
 }
 
+#[cfg(unix)]
 fn main() {
     let mut data = [3_u8, 1, 2];
     // SAFETY: `data` is a valid array of 3 one-byte elements and `compare` has the signature `qsort` calls
     unsafe { libc::qsort(data.as_mut_ptr().cast(), data.len(), 1, Some(compare)) };
     println!("survived");
 }
+
+/// Windows has no C callback of this kind in the app.
+#[cfg(not(unix))]
+fn main() {}

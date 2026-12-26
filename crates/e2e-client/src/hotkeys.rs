@@ -13,14 +13,25 @@ use std::time::Duration;
 /// The viewport of the hotkey settings window.
 pub const WINDOW: &str = "hotkey-settings";
 
-/// The Ctrl+Option+1..5 defaults of macOS as registered with the OS.
-pub const MAC_DEFAULTS: [&str; 5] = [
-    "Control+Alt+1",
-    "Control+Alt+2",
-    "Control+Alt+3",
-    "Control+Alt+4",
-    "Control+Alt+5",
-];
+/// The five default hotkeys of this OS as registered with it (flow 03, section 5): region, full screen, active window, recording and
+/// GIF recording. Ctrl+Option+1..5 on macOS, the Print key elsewhere.
+pub const DEFAULTS: [&str; 5] = if cfg!(target_os = "macos") {
+    [
+        "Control+Alt+1",
+        "Control+Alt+2",
+        "Control+Alt+3",
+        "Control+Alt+4",
+        "Control+Alt+5",
+    ]
+} else {
+    [
+        "Control+PrintScreen",
+        "PrintScreen",
+        "Alt+PrintScreen",
+        "Shift+PrintScreen",
+        "Control+Shift+PrintScreen",
+    ]
+};
 
 /// Opens the hotkey settings window from the main navigation and waits until its toolbar is drawn.
 pub fn open_hotkeys(s: &mut Session) -> Result<(), String> {
@@ -124,7 +135,7 @@ pub fn wait_rows(s: &mut Session, rows: usize) -> Result<(), String> {
 pub fn reset_to_defaults(s: &mut Session) -> Result<(), String> {
     click(s, "s-hotkeys-reset")?;
     click(s, "s-hotkeys-reset-confirm")?;
-    wait_rows(s, MAC_DEFAULTS.len())
+    wait_rows(s, DEFAULTS.len())
 }
 
 /// Picks `job` of `category` in the job menu of a row.

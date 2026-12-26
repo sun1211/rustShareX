@@ -22,12 +22,45 @@ const FAKE_WINDOWS: &str = r#"{"windows":[
   {"id":"101","title":"Notes - Editor","processName":"notes","bounds":{"x":20,"y":30,"width":200,"height":120}}],
   "active":"101"}"#;
 
-/// The app on the negative-origin layout with the fixed window list.
-fn options() -> SessionOptions {
-    let layout = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+/// The layout of the test: the negative-origin fixture.
+#[cfg(not(target_os = "linux"))]
+fn layout() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/display-layouts/negative-origin")
         .canonicalize()
-        .expect("the fixture folder exists");
+        .expect("the fixture folder exists")
+}
+
+/// The layout of the test: display 2 of the negative-origin fixture alone. X11 has no place left of 0, so a window manager moves the
+/// overlay of display 1 on top of the one in the picture.
+#[cfg(target_os = "linux")]
+fn layout() -> PathBuf {
+    let fixture =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/display-layouts/negative-origin");
+    // Written on each launch under `target/`, so the committed fixtures stay the generated ones
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/e2e/overlay-layout");
+    std::fs::create_dir_all(&folder).expect("the layout folder");
+    let text = std::fs::read_to_string(fixture.join("layout.json")).expect("the fixture's layout");
+    let mut layout: serde_json::Value = serde_json::from_str(&text).expect("the layout is JSON");
+    layout["displays"]
+        .as_array_mut()
+        .expect("a list of displays")
+        .retain(|display| display["id"] == "2");
+    std::fs::write(folder.join("layout.json"), layout.to_string()).expect("the layout file");
+    std::fs::copy(fixture.join("display-2.png"), folder.join("display-2.png")).expect("the display picture");
+    folder.canonicalize().expect("the layout folder exists")
+}
+
+/// The overlay in the picture: the windows are numbered by the place of their display in the layout.
+const OVERLAY: &str = if cfg!(target_os = "linux") {
+    "region-overlay-1"
+} else {
+    "region-overlay-2"
+};
+
+/// The app on the layout of the test with the fixed window list.
+fn options() -> SessionOptions {
+    let layout = layout();
     SessionOptions {
         app: env!("CARGO_BIN_EXE_sharex-desktop").into(),
         env: vec![
@@ -110,7 +143,7 @@ fn s_cap_01_region_capture_overlay() {
         trigger_job(&mut s.client, "capture.region", json!({ "settings": settings }))?;
         wait_for(Duration::from_secs(15), "the overlay", || {
             s.client
-                .inspect("region-overlay-2")
+                .inspect(OVERLAY)
                 .ok()
                 .filter(|t| t["nodes"].as_array().is_some_and(|n| !n.is_empty()))
         })?;
@@ -118,13 +151,11 @@ fn s_cap_01_region_capture_overlay() {
         std::thread::sleep(Duration::from_millis(700));
         // The pointer ends on (121, 91), over the window
         for (x, y) in [(120.0, 90.0), (121.0, 91.0)] {
-            s.client.call(
-                "ui.hover",
-                json!({ "x": x, "y": y, "viewport": "region-overlay-2" }),
-            )?;
+            s.client
+                .call("ui.hover", json!({ "x": x, "y": y, "viewport": OVERLAY }))?;
         }
         std::thread::sleep(Duration::from_millis(500));
-        let png = s.client.screenshot("region-overlay-2")?;
+        let png = s.client.screenshot(OVERLAY)?;
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/e2e/visual");
         let update = Update::from_env(std::env::var("UPDATE_BASELINES").ok().as_deref());
         // The overlay has no theme: both baselines hold the same picture
@@ -143,10 +174,9 @@ fn s_cap_01_region_capture_overlay() {
             }
         }
         // Close the overlay so the next test starts clean
-        let _ = s.client.call(
-            "ui.key",
-            json!({ "key": "Escape", "viewport": "region-overlay-2" }),
-        );
+        let _ = s
+            .client
+            .call("ui.key", json!({ "key": "Escape", "viewport": OVERLAY }));
         // Fail with every difference at once
         if failures.is_empty() {
             Ok(())

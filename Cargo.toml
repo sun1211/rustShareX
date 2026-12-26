@@ -87,38 +87,122 @@ opt-level = 1
 #   to 2.38 ms, the rule allows 20 %), which the owner accepted on 2026-12-19 (Z2 variant (a)).
 # - panic = "unwind" (the default): "abort" saves 7.8 MB but ends the process on a panic inside a job, hook, effect or FFI
 #   callback instead of failing that one command (12 `catch_unwind` guards); decision D3 is no.
-# - opt-level = 3 (the default): "s" saves 4.4 MB and slows 143 of 256 benches by more than 20 %.
+# - opt-level = "s", and 3 for the packages listed below: "s" for everything slows 143 of 256 benches by more than 20 %.
 # - strip = true: the symbols are for the diagnostic builds, which ask for `strip = "none"` on the command line.
 [profile.release]
+opt-level = "s"
 codegen-units = 1
 lto = "fat"
 strip = true
 
-# Plan v7 card K7-05 (measured 2026-12-23, `docs/plan/v6/rev7/logs/K7-05/`): the code that no capture or editor path waits on is built
-# for size. The seven together make the stripped binary 0.56 MB smaller (49.95 to 49.39 MB; the 0.5 MB rule is met by the group,
-# not by one package: the largest, naga, holds 0.88 MB of code in all), and `start-silent` T3a is 233.8 ms before and 238.7 ms after
-# over 60 starts per side, a difference the 10 to 25 ms spread between rounds hides. The image codecs (`image`, `png`, `zune-jpeg`,
-# `image-webp`, `tiff`) stay at opt-level 3: with them the saving is 0.63 MB, 0.07 MB more, for code every save and every decode runs.
-[profile.release.package.russh]
-opt-level = "s"
+# Everything is built for size except the code that works on pixels (measured 2026-12-25 on Linux x86-64,
+# `docs/review/app-resource-linux.md`): 62.1 to 49.1 MB, and of 286 benches none is more than 20 % slower (median +0.5 %, worst
+# +16 % on a 3 ms effect). A package that `cargo xtask budget` measures, or that draws, encodes or packs, keeps opt-level 3 here; a
+# new one of that kind belongs in this list. `sx-platform` does not: 0.95 MB more, for the same processor time in a Full HD recording.
+[profile.release.package.image]
+opt-level = 3
 
-[profile.release.package.rustls]
-opt-level = "s"
+[profile.release.package.image-webp]
+opt-level = 3
 
-[profile.release.package.lettre]
-opt-level = "s"
+[profile.release.package.png]
+opt-level = 3
 
-[profile.release.package.rxing]
-opt-level = "s"
+[profile.release.package.tiff]
+opt-level = 3
 
-[profile.release.package.naga]
-opt-level = "s"
+[profile.release.package.zune-core]
+opt-level = 3
 
-[profile.release.package.zip]
-opt-level = "s"
+[profile.release.package.zune-jpeg]
+opt-level = 3
 
-[profile.release.package.sx-uploaders]
-opt-level = "s"
+[profile.release.package.weezl]
+opt-level = 3
+
+[profile.release.package.miniz_oxide]
+opt-level = 3
+
+[profile.release.package.fdeflate]
+opt-level = 3
+
+[profile.release.package.flate2]
+opt-level = 3
+
+[profile.release.package.zlib-rs]
+opt-level = 3
+
+[profile.release.package.crc32fast]
+opt-level = 3
+
+[profile.release.package.simd-adler32]
+opt-level = 3
+
+[profile.release.package.adler2]
+opt-level = 3
+
+[profile.release.package.bytemuck]
+opt-level = 3
+
+[profile.release.package.memchr]
+opt-level = 3
+
+[profile.release.package.tiny-skia]
+opt-level = 3
+
+[profile.release.package.tiny-skia-path]
+opt-level = 3
+
+[profile.release.package.vello_common]
+opt-level = 3
+
+[profile.release.package.vello_cpu]
+opt-level = 3
+
+[profile.release.package.fearless_simd]
+opt-level = 3
+
+[profile.release.package.epaint]
+opt-level = 3
+
+[profile.release.package.skrifa]
+opt-level = 3
+
+[profile.release.package.skia-safe]
+opt-level = 3
+
+[profile.release.package.sx-annotations]
+opt-level = 3
+
+[profile.release.package.sx-beautify]
+opt-level = 3
+
+[profile.release.package.sx-codecs]
+opt-level = 3
+
+[profile.release.package.sx-color]
+opt-level = 3
+
+[profile.release.package.sx-editor-core]
+opt-level = 3
+
+[profile.release.package.sx-effects]
+opt-level = 3
+
+[profile.release.package.sx-geometry]
+opt-level = 3
+
+[profile.release.package.sx-raster]
+opt-level = 3
+
+[profile.release.package.sx-stitching]
+opt-level = 3
+
+[profile.release.package.sx-studio-scene]
+opt-level = 3
+
+[profile.release.package.sx-tools-image]
+opt-level = 3
 
 # E2E builds are release builds that keep debug assertions (architect §18).
 [profile.e2e]

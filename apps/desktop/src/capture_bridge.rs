@@ -339,7 +339,8 @@ mod tests {
     #[test]
     fn the_screenshots_go_under_the_personal_folder() {
         let settings = pipeline_settings(Path::new("/p"));
-        assert_eq!(settings.save_dir, "/p/Screenshots");
-        assert_eq!(settings.recovery_dir, "/p/Recovery");
+        // Compared as paths: Windows joins with a backslash
+        assert_eq!(Path::new(&settings.save_dir), Path::new("/p/Screenshots"));
+        assert_eq!(Path::new(&settings.recovery_dir), Path::new("/p/Recovery"));
     }
 }

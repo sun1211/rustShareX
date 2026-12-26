@@ -1,0 +1,160 @@
+{
+  "commit": "108f5309",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "process_api",
+        "cpu_percent": 0.8,
+        "pid": 1
+      },
+      {
+        "command": "python3",
+        "cpu_percent": 0.2,
+        "pid": 18960
+      },
+      {
+        "command": "environment-man",
+        "cpu_percent": 0.2,
+        "pid": 27654
+      },
+      {
+        "command": "claude",
+        "cpu_percent": 0.2,
+        "pid": 27662
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": true,
+    "tries": 1,
+    "uptime": "15:18:07 up 10:54,  0 user,  load average: 0.09, 0.44, 1.11"
+  },
+  "machine": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+  "max": {
+    "T3a": 223.168239,
+    "T3f": 0.22,
+    "cpu_5s_ms": 220.0,
+    "mark_ms": 223.168239
+  },
+  "median": {
+    "T3a": 210.830488,
+    "T3f": 0.2,
+    "cpu_5s_ms": 200.0,
+    "mark_ms": 210.830488
+  },
+  "min": {
+    "T3a": 203.138838,
+    "T3f": 0.19,
+    "cpu_5s_ms": 190.0,
+    "mark_ms": 203.138838
+  },
+  "notes": [
+    "one start before the runs was discarded: the first launch of a new binary is slow"
+  ],
+  "os": "Ubuntu 24.04.5 LTS",
+  "p50": {
+    "T3a": 210.830488,
+    "T3f": 0.2,
+    "cpu_5s_ms": 200.0,
+    "mark_ms": 210.830488
+  },
+  "p95": {
+    "T3a": 223.168239,
+    "T3f": 0.22,
+    "cpu_5s_ms": 220.0,
+    "mark_ms": 223.168239
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 217.893061,
+        "T3f": 0.21,
+        "cpu_5s_ms": 210.0,
+        "mark_ms": 217.893061
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 203.585328,
+        "T3f": 0.19,
+        "cpu_5s_ms": 190.0,
+        "mark_ms": 203.585328
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 204.565274,
+        "T3f": 0.19,
+        "cpu_5s_ms": 190.0,
+        "mark_ms": 204.565274
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 206.468871,
+        "T3f": 0.2,
+        "cpu_5s_ms": 200.0,
+        "mark_ms": 206.468871
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 203.138838,
+        "T3f": 0.19,
+        "cpu_5s_ms": 190.0,
+        "mark_ms": 203.138838
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 218.206413,
+        "T3f": 0.2,
+        "cpu_5s_ms": 200.0,
+        "mark_ms": 218.206413
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 223.168239,
+        "T3f": 0.22,
+        "cpu_5s_ms": 220.0,
+        "mark_ms": 223.168239
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 210.830488,
+        "T3f": 0.2,
+        "cpu_5s_ms": 200.0,
+        "mark_ms": 210.830488
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 213.00407399999995,
+        "T3f": 0.2,
+        "cpu_5s_ms": 200.0,
+        "mark_ms": 213.00407399999995
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "T3a": 221.422687,
+        "T3f": 0.21,
+        "cpu_5s_ms": 210.0,
+        "mark_ms": 221.422687
+      }
+    }
+  ],
+  "scenario": "start-silent"
+}

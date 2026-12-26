@@ -10,6 +10,7 @@ use super::launcher::NativeLauncher;
 use super::os::{self, Argv, Os};
 use super::paths::NativePaths;
 use super::policy::{NativePolicySource, merge_layers, parse_policy_json, parse_reg_query};
+#[cfg(unix)]
 use super::process::NativeProcessRunner;
 use super::single_instance::NativeSingleInstance;
 use super::sound::NativeSoundPlayer;
@@ -20,8 +21,11 @@ use crate::fs::{FileSystem, FileWatcher, Paths, ReadingFileMapper};
 use crate::history_db::{HistoryDb, HistoryFilter, HistoryItem, HistoryRecord};
 use crate::launcher::Launcher;
 use crate::native::memory::map::NativeFileMapper;
-use crate::process::{OutputLine, OutputStream, ProcessRunner, SpawnRequest};
+#[cfg(unix)]
+use crate::process::{OutputLine, OutputStream};
+use crate::process::{ProcessRunner, SpawnRequest};
 use crate::single_instance::{InstanceRole, SingleInstance};
+#[cfg(unix)]
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -248,6 +252,7 @@ fn argv_builders_per_os() {
     assert_eq!(os::play_file(Os::MacOs, Path::new("/x.wav")).program, "afplay");
 }
 
+#[cfg(unix)]
 fn sleeper(seconds: &str) -> SpawnRequest {
     SpawnRequest {
         program: "sleep".into(),
@@ -418,9 +423,10 @@ fn process_streaming_contract_on_real_processes() {
     let recording = SpawnRequest {
         program: ffmpeg.display().to_string(),
         args: vec![
-            "-y".into(),
             "-f".into(),
             "avfoundation".into(),
+            // The fake writes to what stands behind `-y`, so it comes right before the output
+            "-y".into(),
             dir.path().join("out.mp4").display().to_string(),
         ],
         ..SpawnRequest::default()
@@ -705,6 +711,31 @@ fn single_instance_serves_a_peer_that_writes_after_connecting() {
     assert_eq!(ack.trim_end(), "ok");
     assert_eq!(*got.lock().unwrap(), [vec!["-late".to_owned()]]);
     primary.release().unwrap();
+}
+
+/// A connection that outlives the primary for a moment does not stop the next start (quit and open again): on Windows it keeps the
+/// name of the pipe alive.
+#[test]
+fn single_instance_starts_again_while_an_old_connection_ends() {
+    let dir = Scratch::new();
+    let first = NativeSingleInstance::new(dir.path(), "again");
+    let second = NativeSingleInstance::new(dir.path(), "again");
+    assert_eq!(first.acquire().unwrap(), InstanceRole::Primary);
+    let old = second.connect().unwrap();
+    first.release().unwrap();
+    // The old peer goes while the new instance is already starting
+    let peer = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        drop(old);
+    });
+    let (send, answer) = std::sync::mpsc::channel();
+    // On its own thread, so an endless wait is a failure and not a test that never ends
+    std::thread::spawn(move || send.send(second.acquire()));
+    let role = answer
+        .recv_timeout(std::time::Duration::from_secs(30))
+        .expect("an answer in time");
+    assert_eq!(role.unwrap(), InstanceRole::Primary);
+    peer.join().unwrap();
 }
 
 /// Arguments forwarded before the receiver is set are delivered once it is.

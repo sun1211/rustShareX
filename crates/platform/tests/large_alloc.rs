@@ -3,12 +3,13 @@
 //! Spec: "a `GlobalAlloc` over `System`: requests of 1 MiB or more with an alignment up to the page size go to `mmap` /
 //! `munmap`; `realloc` between the two classes allocates, copies, frees; everything else is `System`". The allocator is
 //! installed as this test binary's allocator and the footprint is read with `proc_pid_rusage` (the number `footprint -p`
-//! prints). The cases share one process, so each takes a lock: another case's blocks would move the footprint.
+//! prints) on macOS and from `/proc/self/smaps_rollup` on Linux. The cases share one process, so each takes a lock: another case's blocks would move the footprint.
 //! Run: `cargo test -p sx-platform --test large_alloc`.
-#![cfg(target_os = "macos")]
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 #![allow(unsafe_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::alloc::{GlobalAlloc, Layout};
+#[cfg(target_os = "macos")]
 use std::ffi::c_void;
 use std::hint::black_box;
 use std::sync::{Mutex, PoisonError};
@@ -25,6 +26,7 @@ const MIB: usize = 1 << 20;
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 /// `rusage_info_v2` of `<libproc.h>`: every field is a `u64` after the 16-byte uuid.
+#[cfg(target_os = "macos")]
 #[repr(C)]
 #[derive(Default)]
 struct RusageInfoV2 {
@@ -40,12 +42,28 @@ struct RusageInfoV2 {
     rest: [u64; 10],
 }
 
+#[cfg(target_os = "macos")]
 unsafe extern "C" {
     /// `<libproc.h>`: resource usage of a process in the flavour asked.
     fn proc_pid_rusage(pid: i32, flavor: i32, buffer: *mut c_void) -> i32;
 }
 
+/// The footprint of this process in bytes: the pages that belong to no file.
+#[cfg(target_os = "linux")]
+fn footprint() -> usize {
+    let text = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap();
+    // `Pss_Anon:     51234 kB`
+    let kib: usize = text
+        .lines()
+        .find_map(|line| line.strip_prefix("Pss_Anon:"))
+        .and_then(|rest| rest.split_whitespace().next())
+        .and_then(|number| number.parse().ok())
+        .unwrap();
+    kib * 1024
+}
+
 /// The footprint of this process in bytes (`phys_footprint`, flavour 2).
+#[cfg(target_os = "macos")]
 fn footprint() -> usize {
     let mut usage = RusageInfoV2::default();
     // SAFETY: `usage` is a `repr(C)` buffer as large as `rusage_info_v2`, which is what flavour 2 writes.

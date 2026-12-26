@@ -1,12 +1,12 @@
 //! Byte-for-byte comparison with the `$TS` encoders. `tests/data/oracle/expected.json` was produced by running the `$TS`
-//! sources under node (`tests/data/oracle/export.mjs` holds the exact commands). Original: the `$TS` writers are ports of
+//! sources under node (the script is in the history: `git show f01a9efd:libs/codecs/tests/data/oracle/export.mjs`). Original: the `$TS` writers are ports of
 //! `SkiaImageHelpers.SaveJPEG/SaveGIF` and `ImageHelpers.SaveBMP`, so equality with them is the parity evidence.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use sx_codecs::gif::encode_gif;
 use sx_codecs::{BmpBitDepth, JpegOptions, JpegSubsampling, encode_bmp, encode_jpeg};
 use sx_raster::RgbaImage;
 
-// The picture of export.mjs
+// The picture of the script
 fn picture(transparent: bool) -> RgbaImage {
     let (width, height) = (37u32, 23u32);
     let mut data = Vec::new();

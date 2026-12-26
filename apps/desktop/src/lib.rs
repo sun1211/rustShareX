@@ -106,6 +106,26 @@ pub fn gpu_options() -> ui_host::egui_wgpu::WgpuConfiguration {
 /// How long the UI stack outlives the last window (plan v7 decision D-16).
 const UI_LINGER: std::time::Duration = std::time::Duration::from_secs(60);
 
+/// How long after the UI stack is gone its memory is returned: the threads of the graphics driver end, and free what they hold, a moment
+/// after the stack was dropped.
+const RELEASE_AFTER: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Returns the memory of the UI stack to the OS once the stack is gone (`state` is the name the loop publishes): what the windows used is
+/// free then, and an app in the tray needs little of it.
+fn release_after_down(state: &str) {
+    // Every other state still uses its memory, and only the C library of Linux keeps what was freed
+    if state != "down" || !cfg!(target_os = "linux") {
+        return;
+    }
+    // Not on the event loop, which must not wait. A thread that cannot start leaves the memory where it is, which harms nothing
+    let _ = std::thread::Builder::new()
+        .name("sx-memory-release".to_owned())
+        .spawn(|| {
+            std::thread::sleep(RELEASE_AFTER);
+            sx_platform::native::memory::relief::give_back_free_memory();
+        });
+}
+
 /// Turns the lifecycle of the UI stack on for the own host. The e2e build keeps the stack Up with `SHAREX_E2E_UI=always`, so
 /// every suite that is not about the lifecycle keeps its windows, and shortens the linger with `SHAREX_UI_LINGER_MS`. Returns
 /// the options and, in the e2e build, the cell `ui.state` reads (the release build has no control channel).
@@ -143,6 +163,7 @@ fn with_ui_lifecycle(
     let observer: Option<Arc<dyn Fn(&'static str) + Send + Sync>> = {
         let observer_cell = Arc::clone(&cell);
         Some(Arc::new(move |name| {
+            release_after_down(name);
             // One arm per name the loop publishes
             observer_cell.set(match name {
                 "down" => sx_control::ui_state::UiState::Down,
@@ -152,9 +173,9 @@ fn with_ui_lifecycle(
             });
         }))
     };
-    // The release build has nobody to tell
+    // The release build has no control channel to tell
     #[cfg(not(feature = "e2e"))]
-    let observer = None;
+    let observer: Option<Arc<dyn Fn(&'static str) + Send + Sync>> = Some(Arc::new(release_after_down));
     // The e2e counter `gpu_surface_created` counts the devices the loop creates
     #[cfg(feature = "e2e")]
     let gpu_created: Option<Arc<dyn Fn() + Send + Sync>> =
@@ -613,6 +634,10 @@ fn show(
             let mut shell = Shell::with_file_mapper(ctx, dispatcher, clock, &NativeFileMapper)?;
             // Everything off the UI thread that must nudge the UI holds a clone of this waker, never the context
             let waker = shell.waker();
+            // A Wayland compositor shows every window that exists
+            shell.set_hides_windows(!compose::is_wayland(compose::current_os(), &|key| {
+                std::env::var(key).ok()
+            }));
             // A toast window's first drawn content is the toast's first frame
             shell.on_first_frame(Box::new(|kind| {
                 // Only the toast kinds are marked; the other windows have no mark

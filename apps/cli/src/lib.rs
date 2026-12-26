@@ -25,8 +25,6 @@ use sx_feature_settings::SettingsDeps;
 use sx_kernel::{Dispatcher, KernelBuilder};
 use sx_platform::bundle::Platform;
 use sx_platform::fs::Paths;
-#[cfg(not(target_os = "macos"))]
-use sx_platform::native::shell::files::NativeFileSystem;
 use sx_platform::native::shell::paths::NativePaths;
 use sx_platform::time::SystemClock;
 
@@ -113,29 +111,18 @@ fn personal_folder(env: Env, paths: &dyn Paths) -> PathBuf {
     }
 }
 
-/// The platform of this program: the native macOS bundle there, native files and paths with `Unsupported` elsewhere.
+/// The native platform of this OS; a service the OS has no backend for answers `Unsupported`.
 fn platform(env: Env) -> Result<Platform, String> {
-    #[cfg(target_os = "macos")]
-    {
-        let config = sx_platform::native::platform::NativeConfig {
-            user_name: env("USER").unwrap_or_default(),
-            secure_service: "ShareX".to_owned(),
-            instance_id: "sharex-cli".to_owned(),
-            // The command line keeps no history of its own.
-            history_db: None,
-            // It starts no recording
-            guard: None,
-        };
-        sx_platform::native::platform::platform(&config).map_err(|e| e.to_string())
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = env;
-        Ok(Platform::unsupported(
-            Arc::new(NativeFileSystem),
-            Arc::new(NativePaths::detect()),
-        ))
-    }
+    let config = sx_platform::native::platform::NativeConfig {
+        user_name: env("USER").unwrap_or_default(),
+        secure_service: "ShareX".to_owned(),
+        instance_id: "sharex-cli".to_owned(),
+        // The command line keeps no history of its own.
+        history_db: None,
+        // It starts no recording
+        guard: None,
+    };
+    sx_platform::native::platform::platform(&config).map_err(|e| e.to_string())
 }
 
 /// Builds the full catalog into a dispatcher (no start-up work runs: the command line only reads).

@@ -57,6 +57,8 @@ pub struct Shell {
     // A new mode or accent waits here for the frame's own context, which applies it
     theme_dirty: bool,
     windows: WindowRegistry,
+    // The system can hide a window that exists; without that the dialog window is made when it opens
+    hides_windows: bool,
     // Told the kind of each window whose content was drawn for the first time since it opened (the perf marks)
     first_frame_hook: Option<Box<dyn Fn(ViewportKind)>>,
     // The kinds whose content has been drawn since they opened, so the hook is told once per opening
@@ -97,6 +99,7 @@ impl Shell {
             waker,
             theme_dirty: false,
             windows: WindowRegistry::default(),
+            hides_windows: true,
             first_frame_hook: None,
             first_drawn: HashSet::new(),
         })
@@ -339,6 +342,11 @@ impl Shell {
         }
     }
 
+    /// Whether this system can hide a window that exists (a Wayland compositor cannot); it can until told otherwise.
+    pub fn set_hides_windows(&mut self, hides: bool) {
+        self.hides_windows = hides;
+    }
+
     /// The waker of this shell: how any thread asks the UI for a frame. Clones share one switch, so a host that takes the UI
     /// down detaches them all with one call.
     pub fn waker(&self) -> UiWaker {
@@ -395,7 +403,7 @@ impl Shell {
             );
         }
         // A parked window is created here, while the root window is drawn, and stays hidden until it opens
-        for kind in parked {
+        for kind in parked.into_iter().filter(|_| self.hides_windows) {
             render_parked_window(ctx, kind, &self.windows);
         }
         let view = self.core.dispatcher_ref().view();

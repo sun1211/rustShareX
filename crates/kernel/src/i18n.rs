@@ -110,10 +110,20 @@ struct Pending {
     ftl: &'static str,
 }
 
+/// Whether the `.ftl` text defines the message `id`. The text is scanned, not parsed: a Fluent message starts at the first column as
+/// `id`, spaces, `=`; a comment (`#`), a term (`-`), an indented line and a longer id that starts with the same letters are not it.
+fn defines(ftl: &str, id: &str) -> bool {
+    // One line at a time: the id, then only spaces, then `=`
+    ftl.lines().any(|line| {
+        line.strip_prefix(id)
+            .is_some_and(|rest| rest.trim_start_matches([' ', '\t']).starts_with('='))
+    })
+}
+
 /// All catalogs and the current language.
 pub struct I18n {
     bundles: RwLock<HashMap<String, Bundle>>,
-    /// Catalogs kept as text until a key is missing from the parsed ones (row K7-03: parsed Fluent resources are the one
+    /// Catalogs kept as text until a key they define is asked for (row K7-03: parsed Fluent resources are the one
     /// start-up heap owner over 1 MB, and tray mode needs only a few of them).
     pending: Mutex<Vec<Pending>>,
     language: String,
@@ -186,8 +196,8 @@ impl I18n {
         insert_resource(bundles, language, feature, ftl)
     }
 
-    /// Keeps the `.ftl` text of `feature` for `language` without parsing it (row K7-03). The first key that the parsed
-    /// catalogs do not have parses every pending one ([`I18n::parse_pending`]), so a window that needs its strings gets
+    /// Keeps the `.ftl` text of `feature` for `language` without parsing it (row K7-03). The first key it
+    /// defines and the parsed catalogs do not have parses it, so a window that needs its strings gets
     /// them with the same text an eager catalog would give; an app that never opens it never pays for the parse.
     pub fn add_lazy_resource(&mut self, language: &str, feature: &str, ftl: &'static str) {
         // Only the text is kept here
@@ -206,45 +216,43 @@ impl I18n {
         self.pending.lock().unwrap_or_else(PoisonError::into_inner).len()
     }
 
-    /// Whether a pending catalog (of `language` when given) defines the message `id`. The text is scanned, not parsed: a Fluent
-    /// message starts at the first column as `id`, spaces, `=`; a comment (`#`), a term (`-`), an indented line and a longer id
-    /// that starts with the same letters are not it.
-    fn pending_defines(&self, language: Option<&str>, id: &str) -> bool {
-        let pending = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
-        // Every pending catalog of the language asked for
-        pending
-            .iter()
-            .filter(|p| language.is_none_or(|l| p.language == l))
-            .any(|p| {
-                // One line at a time: the id, then only spaces, then `=`
-                p.ftl.lines().any(|line| {
-                    line.strip_prefix(id)
-                        .is_some_and(|rest| rest.trim_start_matches([' ', '\t']).starts_with('='))
-                })
-            })
-    }
-
-    /// [`I18n::parse_pending`] for a lookup, which has nobody to return the errors to: a rejected catalog is named in the log.
-    fn parse_pending_logged(&self) {
-        // Each rejected catalog is one log line; its keys then fall back like any missing key
-        for error in self.parse_pending() {
+    /// Parses the pending catalogs (of `language` when given) that define the message `id` and says whether there was one. The others
+    /// stay text: parsed, a catalog takes 17 times the memory of its text, and it stays when its window has closed.
+    ///
+    /// A lookup has nobody to return the errors to: a rejected catalog is named in the log, and its keys then fall back like any
+    /// missing key.
+    fn parse_defining(&self, language: Option<&str>, id: &str) -> bool {
+        let defining = self.take_pending(|p| language.is_none_or(|l| p.language == l) && defines(p.ftl, id));
+        let found = !defining.is_empty();
+        // Each rejected catalog is one log line
+        for error in self.parse(defining) {
             tracing::warn!("i18n: a lazy catalog was rejected: {error}");
         }
+        found
     }
 
     /// Parses every pending catalog now and returns what [`I18n::add_resource`] would have returned for each rejected one
     /// (a syntax error, or an id an earlier catalog already has); the other catalogs are added.
     pub fn parse_pending(&self) -> Vec<I18nError> {
-        // The list is taken out first, so a lookup that runs meanwhile sees no pending catalog and does not wait on this one
-        let pending = std::mem::take(&mut *self.pending.lock().unwrap_or_else(PoisonError::into_inner));
-        // Nothing pending: no write lock
-        if pending.is_empty() {
+        self.parse(self.take_pending(|_| true))
+    }
+
+    /// Takes the pending catalogs that `wanted` picks out of the list, in the order they were added.
+    fn take_pending(&self, wanted: impl FnMut(&mut Pending) -> bool) -> Vec<Pending> {
+        let mut pending = self.pending.lock().unwrap_or_else(PoisonError::into_inner);
+        pending.extract_if(.., wanted).collect()
+    }
+
+    /// Parses `catalogs`, which are no longer pending, so a lookup that runs meanwhile does not wait on this one.
+    fn parse(&self, catalogs: Vec<Pending>) -> Vec<I18nError> {
+        // Nothing to add: no write lock
+        if catalogs.is_empty() {
             return Vec::new();
         }
         let mut bundles = self.bundles.write().unwrap_or_else(PoisonError::into_inner);
         let mut errors = Vec::new();
         // One catalog after the other, in the order they were added
-        for item in pending {
+        for item in catalogs {
             // A rejected catalog is reported and the rest go on
             if let Err(error) = insert_resource(&mut bundles, &item.language, &item.feature, item.ftl) {
                 errors.push(error);
@@ -309,17 +317,15 @@ impl I18n {
                 .or_else(|| self.lookup(DEFAULT_LANGUAGE, &id, &fluent))
         };
         let mut found = self.lookup(&self.language, &id, &fluent);
-        // A miss in the current language while one of its own pending catalogs defines the id: parse them and look again before
+        // A miss in the current language while one of its own pending catalogs defines the id: parse that one and look again before
         // English answers
-        if found.is_none() && self.pending_defines(Some(&self.language), &id) {
-            self.parse_pending_logged();
+        if found.is_none() && self.parse_defining(Some(&self.language), &id) {
             found = self.lookup(&self.language, &id, &fluent);
         }
         let mut found = found.or_else(|| self.lookup(DEFAULT_LANGUAGE, &id, &fluent));
-        // A miss everywhere while a pending catalog defines the id: parse them and look again (a window's strings are found the first
+        // A miss everywhere while a pending catalog defines the id: parse that one and look again (a window's strings are found the first
         // time it asks); an id nobody defines parses nothing
-        if found.is_none() && self.pending_defines(None, &id) {
-            self.parse_pending_logged();
+        if found.is_none() && self.parse_defining(None, &id) {
             found = find();
         }
         // Missing everywhere: remember it and show the fallback.

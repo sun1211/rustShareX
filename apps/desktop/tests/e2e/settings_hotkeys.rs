@@ -2,7 +2,7 @@
 //!
 //! Each case resets the list to the per-OS defaults first (the file's app keeps `HotkeysConfig.json` between cases), then
 //! drives the egui window through its accessibility ids and checks the result in `HotkeysConfig.json` and in the
-//! accelerators registered with the OS fake. The expectations are the macOS ones (Ctrl+Option+1..5, `⌃⌥` labels).
+//! accelerators registered with the OS fake. The defaults and the labels are those of the system the tests run on.
 #![cfg(feature = "e2e")]
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 use sx_e2e_client::harness::wait_for;
 use sx_e2e_client::hotkeys::{
-    MAC_DEFAULTS, add_workflow, click, enabled, has, label, node, open_hotkeys, press, reset_to_defaults,
+    DEFAULTS, add_workflow, click, enabled, has, label, node, open_hotkeys, press, reset_to_defaults,
     row_count, saved_workflows, status_of, wait_registered, wait_rows, wait_saved,
 };
 use sx_e2e_client::pipeline::{accelerators_of, press_accelerator};
@@ -60,14 +60,21 @@ fn dispatched(s: &mut Session) -> Result<u64, String> {
         .unwrap_or(0))
 }
 
-/// Covers: [S-SET-03][FS-03-09][F-HK-10] the macOS defaults: Ctrl+Option+1..5 registered, never Cmd+Shift+3/4/5; every row registered
+/// The text of a hotkey button: symbols on macOS, words elsewhere.
+fn os_label(mac: &'static str, other: &'static str) -> &'static str {
+    // The two forms of `hotkey_label`
+    if cfg!(target_os = "macos") { mac } else { other }
+}
+
+/// Covers: [S-SET-03][FS-03-09][F-HK-10] the defaults of this OS (macOS: Ctrl+Option+1..5, never Cmd+Shift+3/4/5; elsewhere the Print
+/// key): every row registered
 #[test]
 fn the_macos_defaults_are_registered() {
     run_test(&APP, &options(), "settings_hotkeys", "defaults", |s| {
         start(s)?;
         let accelerators = accelerators_of(&mut s.client)?;
         // 1. The per-OS table is registered with the OS
-        for accelerator in MAC_DEFAULTS {
+        for accelerator in DEFAULTS {
             assert!(
                 accelerators.iter().any(|a| a == accelerator),
                 "{accelerator} in {accelerators:?}"
@@ -81,10 +88,10 @@ fn the_macos_defaults_are_registered() {
                 .count();
             assert_eq!(clash, 0, "Cmd+Shift+{digit}");
         }
-        // 3. Each row shows the macOS label and the registered status
-        assert_eq!(label(s, "s-hotkeys-key-0"), "⌃⌥1");
+        // 3. Each row shows the label of this OS and the registered status
+        assert_eq!(label(s, "s-hotkeys-key-0"), os_label("⌃⌥1", "Ctrl + PrtSc"));
         // One status per default row
-        for row in 0..MAC_DEFAULTS.len() {
+        for row in 0..DEFAULTS.len() {
             assert_eq!(status_of(s, row), "registered", "row {row}");
         }
         Ok(())
@@ -136,11 +143,14 @@ fn add_job_and_record_saves_and_registers() {
         assert_eq!(label(s, &format!("s-hotkeys-key-{index}")), "Press a key…");
         press(s, "K", &["ctrl", "shift"])?;
         wait_saved(s, "hotkey saved", |list| {
-            list.len() == MAC_DEFAULTS.len() + 1 && list[index]["HotkeyInfo"]["Hotkey"] == "K, Shift, Control"
+            list.len() == DEFAULTS.len() + 1 && list[index]["HotkeyInfo"]["Hotkey"] == "K, Shift, Control"
         })?;
         wait_registered(s, "Control+Shift+K")?;
         assert_eq!(status_of(s, index), "registered");
-        assert_eq!(label(s, &format!("s-hotkeys-key-{index}")), "⌃⇧K");
+        assert_eq!(
+            label(s, &format!("s-hotkeys-key-{index}")),
+            os_label("⌃⇧K", "Ctrl + Shift + K")
+        );
         Ok(())
     })
     .unwrap();
@@ -158,7 +168,10 @@ fn command_is_the_win_flag_and_escape_clears() {
             list[index]["HotkeyInfo"]["Hotkey"] == "M, Shift" && list[index]["HotkeyInfo"]["Win"] == true
         })?;
         wait_registered(s, "Shift+Super+M")?;
-        assert_eq!(label(s, &format!("s-hotkeys-key-{index}")), "⇧⌘M");
+        assert_eq!(
+            label(s, &format!("s-hotkeys-key-{index}")),
+            os_label("⇧⌘M", "Shift + Super + M")
+        );
         // 2. Recording again and pressing Esc clears it: None, not configured, unregistered
         record(s, index, "Escape", &[])?;
         wait_saved(s, "cleared", |list| list[index]["HotkeyInfo"]["Hotkey"] == "None")?;
@@ -178,7 +191,12 @@ fn command_is_the_win_flag_and_escape_clears() {
 fn a_duplicate_hotkey_marks_both_rows_and_the_second_fails() {
     run_test(&APP, &options(), "settings_hotkeys", "conflict", |s| {
         start(s)?;
-        // Scenario: a new row takes Ctrl+Option+1, which the first default row already owns
+        // The Print key of the other systems cannot be typed into the window, so there the first row takes Ctrl+Alt+1 first
+        if !cfg!(target_os = "macos") {
+            record(s, 0, "1", &["ctrl", "alt"])?;
+            wait_registered(s, "Control+Alt+1")?;
+        }
+        // Scenario: a new row takes Ctrl+Option+1, which the first row already owns
         let index = add_workflow(s, "capture", "ActiveMonitor")?;
         record(s, index, "1", &["ctrl", "alt"])?;
         wait_saved(s, "duplicate saved", |list| {
@@ -203,7 +221,7 @@ fn a_duplicate_hotkey_marks_both_rows_and_the_second_fails() {
 fn duplicate_move_and_remove_change_the_saved_list() {
     run_test(&APP, &options(), "settings_hotkeys", "list commands", |s| {
         start(s)?;
-        let defaults = MAC_DEFAULTS.len();
+        let defaults = DEFAULTS.len();
         let jobs: Vec<String> = saved_workflows(&s.personal_folder)
             .expect("the list is saved")
             .iter()

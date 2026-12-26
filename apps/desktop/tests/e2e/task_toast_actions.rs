@@ -281,20 +281,37 @@ fn f_task_23_pin_to_screen_opens_a_pin_window_with_the_picture() {
 
 /// The entry a file of this test becomes in the user's Trash: removed on drop by its exact name, and nothing else in
 /// the Trash is ever touched.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 struct TrashEntry(std::path::PathBuf);
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 impl TrashEntry {
-    /// `~/.Trash/<name>` for a file name no other run, test or user file has.
+    /// The place in the Trash of a file name no other run, test or user file has: `~/.Trash/<name>` on macOS, the folder of the
+    /// freedesktop.org Trash specification on Linux.
     fn of(name: &str) -> Self {
-        let home = std::env::var_os("HOME").expect("HOME is set");
-        Self(std::path::PathBuf::from(home).join(".Trash").join(name))
+        let home = std::path::PathBuf::from(std::env::var_os("HOME").expect("HOME is set"));
+        // One folder per system
+        let folder = if cfg!(target_os = "macos") {
+            home.join(".Trash")
+        } else {
+            std::env::var_os("XDG_DATA_HOME")
+                .map_or_else(|| home.join(".local/share"), std::path::PathBuf::from)
+                .join("Trash/files")
+        };
+        Self(folder.join(name))
     }
 }
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 impl Drop for TrashEntry {
     fn drop(&mut self) {
         // Only the entry of this test, by its exact unique name
         let _ = std::fs::remove_file(&self.0);
+        // Linux keeps a note about each entry in the folder beside it
+        if let (Some(folder), Some(name)) = (self.0.parent(), self.0.file_name()) {
+            let note = format!("{}.trashinfo", name.to_string_lossy());
+            let _ = std::fs::remove_file(folder.with_file_name("info").join(note));
+        }
     }
 }
 
@@ -303,7 +320,7 @@ impl Drop for TrashEntry {
 /// Original: `NotificationWindow` `ToastClickAction.DeleteFile` asks, then `FileHelpers.DeleteFile(path, true)`
 /// (`RecycleOption.SendToRecycleBin`); `$TS` deleted for good, which is not followed. The file has a name of its own so
 /// its Trash entry can be found and removed without touching anything else.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn f_task_24_delete_file_asks_first_and_sends_the_file_to_the_trash_when_confirmed() {
     run_test(&APP, &options(), "task_toast_actions", "delete file", |s| {

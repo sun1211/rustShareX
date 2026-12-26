@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 use sx_config::backup::secrets_cipher::{CipherError, open};
 use sx_e2e_client::harness::{trigger_job, when_idle};
 use sx_e2e_client::session::{Session, SessionOptions};
@@ -293,6 +294,9 @@ fn an_import_with_a_wrong_password_is_refused_with_import_wrong_password_and_cha
     )
     .unwrap();
     trigger_job(&mut second.client, "settings.save", json!({ "kind": "all" })).unwrap();
+    when_idle(&mut second.client).unwrap();
+    // A change is saved once more by itself 500 ms after it was made (F-SET-13); that save belongs to the state before the import
+    std::thread::sleep(Duration::from_millis(1500));
     when_idle(&mut second.client).unwrap();
     let before = folder_snapshot(&second.personal_folder);
     assert!(

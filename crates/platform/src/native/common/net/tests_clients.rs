@@ -697,7 +697,16 @@ fn net_oauth_hands_over_code_and_state() {
         .trim_end_matches('/')
         .parse()
         .unwrap();
-    assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+    // The thread of the listener ends a moment after `close`, so it gets one second
+    let refused = (0..100).any(|_| {
+        let refused = TcpStream::connect(("127.0.0.1", port)).is_err();
+        // Still open: look again a little later
+        if !refused {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        refused
+    });
+    assert!(refused, "the port still accepts");
 }
 
 /// Covers: [F-CU-12] a wrong state is refused with the invalid-state page, a provider error is reported, and a probe

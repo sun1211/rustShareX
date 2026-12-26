@@ -12,10 +12,13 @@ use sx_raster::RgbaImage;
 
 /// How many threads of this process are named like the preview worker.
 fn preview_threads() -> usize {
-    thread_names()
-        .iter()
-        .filter(|n| *n == "editor-effect-preview")
-        .count()
+    // Linux keeps the first 15 bytes of a thread name
+    let name = if cfg!(target_os = "linux") {
+        "editor-effect-p"
+    } else {
+        "editor-effect-preview"
+    };
+    thread_names().iter().filter(|n| *n == name).count()
 }
 
 /// Covers: [C4-5] a new worker has no thread; the first request starts it, and it answers.

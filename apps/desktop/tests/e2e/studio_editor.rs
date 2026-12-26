@@ -699,7 +699,11 @@ fn the_clips_panel_finds_inserts_and_removes() {
                 let name = label(s, WINDOW, "s-stu-20-clip-0")?;
                 (name == "clip-harbour.mkv" && label(s, WINDOW, "s-stu-20-clip-1").is_none()).then_some(())
             })?;
-            click(s, "s-stu-20-add-0")?;
+            // FFmpeg joins the two recordings; that may take longer than `click` waits, and the limit is the one of the next step
+            s.client.call(
+                "ui.clickId",
+                json!({ "viewport": WINDOW, "id": "s-stu-20-add-0" }),
+            )?;
             wait_for(Duration::from_secs(30), "the inserted clip", || {
                 (blocks(s, "clip").ok()?.len() == 2).then_some(())
             })?;

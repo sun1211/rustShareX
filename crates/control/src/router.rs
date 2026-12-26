@@ -15,6 +15,9 @@ use std::time::{Duration, Instant};
 
 /// Default wait of `app.settle`.
 const SETTLE_DEFAULT_MS: u64 = 5_000;
+/// How long the UI may take to finish drawing before the engine is asked again. The question itself makes the app draw, so a
+/// pause shorter than a slow frame would keep the UI busy for ever; a UI that is done earlier ends the wait at once.
+const UI_WAIT: Duration = Duration::from_secs(1);
 
 /// What the app adds to the channel: answers a method it owns, `None` for any other (used for `tray.*`).
 pub type Extension = Arc<dyn Fn(&str, &Value) -> Option<Result<Value, String>> + Send + Sync>;
@@ -65,7 +68,9 @@ impl Router {
             // A UI stack that is Down has no window, so it is idle by definition; otherwise the UI counts as busy until its
             // repaint delays are long and no input is queued
             let ui_idle = self.ui_state.get() == crate::ui_state::UiState::Down
-                || self.ui.settle(Duration::from_millis(50));
+                || self
+                    .ui
+                    .settle(UI_WAIT.min(timeout.saturating_sub(start.elapsed())));
             // A busy UI is named in the error
             if !ui_idle {
                 // Name the windows that keep repainting, so a stuck dialog is visible in the error

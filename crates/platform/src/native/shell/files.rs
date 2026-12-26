@@ -101,8 +101,32 @@ fn move_to_trash(path: &Path) -> PlatformResult<()> {
     }
 }
 
-/// Every other target has no Trash implementation yet: `Unsupported`, and the file stays (never a permanent delete).
-#[cfg(not(target_os = "macos"))]
+/// The Recycle Bin of Windows.
+#[cfg(target_os = "windows")]
+use crate::native::windows::move_to_trash;
+
+/// The trash of the Linux desktops (`gio trash`, part of GLib); without the program the file stays (never a permanent delete).
+#[cfg(target_os = "linux")]
+fn move_to_trash(path: &Path) -> PlatformResult<()> {
+    let output = std::process::Command::new("gio")
+        .args(["trash", "--"])
+        .arg(path)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map_err(|_| PlatformError::Unsupported("fs.trash"))?;
+    // A folder without a trash (another file system) is refused
+    if !output.status.success() {
+        return Err(PlatformError::Io(format!(
+            "{}: {}",
+            path.display(),
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    Ok(())
+}
+
+/// Every other target has no trash: `Unsupported`, and the file stays (never a permanent delete).
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn move_to_trash(_path: &Path) -> PlatformResult<()> {
     Err(PlatformError::Unsupported("fs.trash"))
 }

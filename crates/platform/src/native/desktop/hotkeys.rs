@@ -1,5 +1,5 @@
 //! `GlobalHotkeys` on the `global-hotkey` crate (Carbon `RegisterEventHotKey` on macOS, `RegisterHotKey` on Windows,
-//! X11 grabs on Linux). Original: `HotkeyManager` (RegisterHotKey) with its "already in use" report.
+//! own X11 grabs on Linux). Original: `HotkeyManager` (RegisterHotKey) with its "already in use" report.
 //!
 //! The OS refusing a combination because another application owns it is `Conflict` (and `AlreadyExists`); the same
 //! combination under a second own id is refused here before the OS is asked. Presses arrive on the crate's global
@@ -7,8 +7,16 @@
 
 use crate::error::{PlatformError, PlatformResult};
 use crate::input::{GlobalHotkeys, HotkeySink, HotkeyStatus};
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+use global_hotkey::GlobalHotKeyManager;
 use global_hotkey::hotkey::HotKey;
-use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
+use global_hotkey::{GlobalHotKeyEvent, HotKeyState};
+// On Windows the manager works only on the thread that created it
+#[cfg(target_os = "windows")]
+use crate::native::windows::HotKeyThread as GlobalHotKeyManager;
+// On Linux the manager of the crate wakes the processor 20 times a second
+#[cfg(target_os = "linux")]
+use crate::native::linux::HotKeyThread as GlobalHotKeyManager;
 use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -42,11 +50,9 @@ fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
 impl NativeHotkeys {
     /// Creates the manager and installs the process-wide press handler.
     pub fn new() -> PlatformResult<Self> {
-        let manager =
-            GlobalHotKeyManager::new().map_err(|e| PlatformError::Io(format!("hotkey manager: {e}")))?;
         let shared = Arc::new(Mutex::new(Shared::default()));
         let handler_state = shared.clone();
-        GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
+        let handler = move |event: GlobalHotKeyEvent| {
             // Releases are not presses
             if event.state() != HotKeyState::Pressed {
                 return;
@@ -65,13 +71,30 @@ impl NativeHotkeys {
             if let (Some(id), Some(sink)) = (target, sink) {
                 sink(&id);
             }
-        }));
+        };
+        // The own manager of Linux calls the handler itself
+        #[cfg(target_os = "linux")]
+        let manager = GlobalHotKeyManager::new(handler)?;
+        #[cfg(not(target_os = "linux"))]
+        let manager = {
+            let manager =
+                GlobalHotKeyManager::new().map_err(|e| PlatformError::Io(format!("hotkey manager: {e}")))?;
+            GlobalHotKeyEvent::set_event_handler(Some(handler));
+            manager
+        };
         Ok(Self { manager, shared })
     }
 }
 
 impl GlobalHotkeys for NativeHotkeys {
     fn register(&self, id: &str, accelerator: &str) -> PlatformResult<()> {
+        // The X11 grab would "succeed" and never see a key of a Wayland window
+        #[cfg(target_os = "linux")]
+        // No key would ever arrive, so the row must say so
+        if crate::native::linux::is_wayland() {
+            // The UI shows the row as failed
+            return Err(PlatformError::Unsupported("hotkeys on Wayland"));
+        }
         // An empty combination is a mistake of the caller
         if accelerator.trim().is_empty() {
             return Err(PlatformError::Invalid("empty hotkey".to_owned()));
@@ -92,8 +115,19 @@ impl GlobalHotkeys for NativeHotkeys {
         if let Some(old) = state.entries.remove(id) {
             let _ = self.manager.unregister(old.hotkey);
         }
+        // The plain grab does not notice a key the Linux desktop holds
+        #[cfg(target_os = "linux")]
+        let is_desktop_key = crate::native::linux::is_desktop_key(&hotkey);
+        #[cfg(not(target_os = "linux"))]
+        let is_desktop_key = false;
+        // Known to be taken: the OS is not asked
+        let answer = if is_desktop_key {
+            Err(global_hotkey::Error::AlreadyRegistered(hotkey))
+        } else {
+            self.manager.register(hotkey)
+        };
         // The OS decides: free, owned by another application, or refused
-        match self.manager.register(hotkey) {
+        match answer {
             Ok(()) => {
                 state.entries.insert(
                     id.to_owned(),

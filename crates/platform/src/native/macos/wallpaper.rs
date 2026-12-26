@@ -8,28 +8,13 @@ use super::MacPlatform;
 use super::support::ns_image_png;
 use crate::capture::{DesktopWallpaper, WallpaperLayout, WallpaperReader};
 use crate::error::{PlatformError, PlatformResult};
+use crate::native::frame::sniff;
 use objc2::AnyThread;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_app_kit::{NSImage, NSScreen, NSWorkspace};
 use objc2_foundation::{MainThreadMarker, NSDictionary, NSNumber, NSString};
 use sx_contracts::image::{EncodedImage, ImageFormat};
-
-/// The format of `bytes` by magic number, `None` for anything the app does not encode.
-fn sniff(bytes: &[u8]) -> Option<ImageFormat> {
-    // Each format starts with a fixed signature
-    if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
-        Some(ImageFormat::Png)
-    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        Some(ImageFormat::Jpeg)
-    } else if bytes.starts_with(b"GIF8") {
-        Some(ImageFormat::Gif)
-    } else if bytes.starts_with(b"BM") {
-        Some(ImageFormat::Bmp)
-    } else {
-        None
-    }
-}
 
 /// The layout from NSWorkspace's desktop-image options.
 fn layout(options: Option<Retained<NSDictionary<NSString, AnyObject>>>) -> WallpaperLayout {

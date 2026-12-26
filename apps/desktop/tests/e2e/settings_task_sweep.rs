@@ -8,9 +8,10 @@
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
 use serde_json::{Value, json};
+use std::path::Path;
 use std::sync::OnceLock;
 use std::time::Duration;
-use sx_e2e_client::harness::{read_application_config, trigger_job, wait_for};
+use sx_e2e_client::harness::{device_lister, read_application_config, trigger_job, wait_for};
 use sx_e2e_client::session::{FileSession, SessionOptions, run_test};
 use sx_feature_workflows::task::pages::{Mode, pages};
 
@@ -183,11 +184,8 @@ fn combo_labels(s: &mut sx_e2e_client::session::Session, id: &str) -> Result<Vec
 /// highlighter options… button opens its page
 #[test]
 fn screen_recorder_device_combos_list_default_first_mouse_highlighter_options_opens_its_page() {
-    // The fake FFmpeg is the only program on the app's PATH, so it is the FFmpeg the listing finds
-    let folder = std::path::Path::new(&fake_ffmpeg())
-        .parent()
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    // The fake lister is the only program on the app's PATH, so it is the one the listing finds
+    let folder = device_lister(std::path::Path::new(&fake_ffmpeg())).unwrap();
     let options = SessionOptions {
         env: vec![
             ("FAKE_FFMPEG_DEVICES".to_owned(), "1".to_owned()),
@@ -230,7 +228,12 @@ fn screen_recorder_device_combos_list_default_first_mouse_highlighter_options_op
                 (
                     "s-control-tscreenrecordsystemaudiodeviceid",
                     "Default system audio device",
-                    "BlackHole 2ch",
+                    // The loopback: a virtual device on macOS, the monitor of the speakers on Linux
+                    if cfg!(target_os = "linux") {
+                        "speakers.monitor"
+                    } else {
+                        "BlackHole 2ch"
+                    },
                 ),
                 (
                     "s-control-tscreenrecordmicrophonedeviceid",
@@ -243,6 +246,21 @@ fn screen_recorder_device_combos_list_default_first_mouse_highlighter_options_op
                     "Test Camera",
                 ),
             ] {
+                // Linux reads the cameras from the kernel, which no test can fake: without one the combo is off and says so
+                if cfg!(target_os = "linux") && device == "Test Camera" && !Path::new("/dev/video0").exists()
+                {
+                    reveal(s, &TASK, id)?;
+                    let tree = s.client.inspect("task-settings")?;
+                    let combo = node(&tree, id).ok_or(format!("no {id}"))?.clone();
+                    assert!(combo.to_string().contains("No devices"), "{combo}");
+                    continue;
+                }
+                // The camera of this machine has a name of its own
+                let device = if cfg!(target_os = "linux") && device == "Test Camera" {
+                    default
+                } else {
+                    device
+                };
                 // The first draw asks for the list; wait until the device is among the entries
                 let labels = wait_for(Duration::from_secs(20), &format!("{device} in {id}"), || {
                     combo_labels(s, id).ok().filter(|l| l.iter().any(|x| x == device))

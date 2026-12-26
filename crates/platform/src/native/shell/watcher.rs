@@ -176,6 +176,30 @@ fn merge(pending: WatchKind, next: WatchKind) -> WatchKind {
     }
 }
 
+/// Every file in `folder` and its subfolders; a folder that cannot be read has none. Links to folders are not followed, so
+/// a link to a parent cannot make this endless.
+fn files_below(folder: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut folders = vec![folder.to_path_buf()];
+    // Depth does not matter for the result, so a plain stack of folders is enough
+    while let Some(next) = folders.pop() {
+        // Gone again or not readable: nothing to list
+        let Ok(entries) = std::fs::read_dir(&next) else {
+            continue;
+        };
+        // One entry is a folder to look into or a file
+        for entry in entries.flatten() {
+            // `file_type` does not follow links
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() => folders.push(entry.path()),
+                Ok(_) => files.push(entry.path()),
+                Err(_) => {}
+            }
+        }
+    }
+    files
+}
+
 impl FileWatcher for NativeFileWatcher {
     fn watch(
         &self,
@@ -219,10 +243,13 @@ impl FileWatcher for NativeFileWatcher {
             let mut pending: BTreeMap<PathBuf, WatchKind> = BTreeMap::new();
             // What this watch has reported so far (it lives and dies with the delivery thread)
             let mut reported = Reported::default();
+            // Subfolders that appeared in this batch (recursive watches only)
+            let mut new_folders: Vec<PathBuf> = Vec::new();
             // Collect, wait for quiet, deliver
             loop {
+                let nothing_yet = pending.is_empty() && new_folders.is_empty();
                 // A new event joins the batch; silence ends it (an empty batch has nothing to end, so it just waits)
-                match wait_for_event(&incoming, pending.is_empty(), QUIET_WINDOW) {
+                match wait_for_event(&incoming, nothing_yet, QUIET_WINDOW) {
                     Ok((path, kind)) => {
                         // Direct children, or any depth when recursive, and only names passing the filter
                         let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
@@ -232,6 +259,14 @@ impl FileWatcher for NativeFileWatcher {
                         } else {
                             path.parent() == Some(root.as_path())
                         };
+                        // WORKAROUND: inotify watches a new subfolder only after it was created, so files written into it at once
+                        // are never announced; the folder is listed when the batch closes
+                        let new_folder =
+                            spec.recursive && kind == WatchKind::Created && inside && path.is_dir();
+                        // Kept apart from the files: a folder itself is never reported
+                        if new_folder {
+                            new_folders.push(path.clone());
+                        }
                         // Other folders and other names are not ours
                         if inside && name.is_some_and(|n| spec.matches(&n)) {
                             let merged = pending.get(&path).map_or(kind, |old| merge(*old, kind));
@@ -240,6 +275,16 @@ impl FileWatcher for NativeFileWatcher {
                     }
                     // A quiet window: the collected paths are complete
                     Err(mpsc::RecvTimeoutError::Timeout) => {
+                        // Files that were already in a new subfolder when the OS began to watch it have no event of their own
+                        for path in new_folders.drain(..).flat_map(|folder| files_below(&folder)) {
+                            let wanted = path
+                                .file_name()
+                                .is_some_and(|n| spec.matches(&n.to_string_lossy()));
+                            // Only names passing the filter; an event that did arrive for the file is kept as it is
+                            if wanted {
+                                pending.entry(path).or_insert(WatchKind::Created);
+                            }
+                        }
                         // Oldest path first
                         for (path, kind) in std::mem::take(&mut pending) {
                             // A stopped watch delivers nothing more

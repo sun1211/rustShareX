@@ -4,7 +4,9 @@
 //! they are verified by hand; the option mapping and colour parsing are unit tested.
 
 use crate::dialogs::{Dialogs, FileDialogOptions};
-use crate::error::{PlatformError, PlatformResult};
+#[cfg(not(target_os = "windows"))]
+use crate::error::PlatformError;
+use crate::error::PlatformResult;
 use std::path::PathBuf;
 
 /// Pickers of the running desktop.
@@ -94,7 +96,12 @@ impl Dialogs for NativeDialogs {
         Ok(parse_osascript_color(&String::from_utf8_lossy(&output.stdout)))
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    fn pick_color(&self, initial: [u8; 4]) -> PlatformResult<Option<[u8; 4]>> {
+        crate::native::windows::pick_color(initial)
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     fn pick_color(&self, _initial: [u8; 4]) -> PlatformResult<Option<[u8; 4]>> {
         Err(PlatformError::Unsupported("colour dialog"))
     }

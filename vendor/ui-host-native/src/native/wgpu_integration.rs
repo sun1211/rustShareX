@@ -30,6 +30,7 @@ use crate::{
     App, AppCreator, CreationContext, NativeOptions, Result, Storage, lifecycle,
     native::{
         epi_integration::EpiIntegration,
+        painter::Painter,
         winit_integration::{EventResult, PassMode, sleep_if_invisible_or_minimized},
     },
 };
@@ -120,7 +121,7 @@ impl Drop for WgpuWinitRunning<'_> {
 pub struct SharedState {
     egui_ctx: egui::Context,
     viewports: Viewports,
-    painter: egui_wgpu::winit::Painter,
+    painter: Painter,
     viewport_from_window: HashMap<WindowId, ViewportId>,
     focused_viewport: Option<ViewportId>,
     resized_viewport: Option<ViewportId>,
@@ -136,6 +137,10 @@ pub struct Viewport {
     class: ViewportClass,
     builder: ViewportBuilder,
     deferred_commands: Vec<egui::viewport::ViewportCommand>,
+
+    /// ShareX: what X11 forgets while the window is hidden.
+    #[cfg(target_os = "linux")]
+    held: crate::plan::HeldState,
     info: ViewportInfo,
     actions_requested: Vec<ActionRequested>,
 
@@ -306,7 +311,7 @@ impl<'app> WgpuWinitApp<'app> {
         {
             create_new.display_handle = Some(Box::new(event_loop.owned_display_handle()));
         }
-        let mut painter = pollster::block_on(egui_wgpu::winit::Painter::new(
+        let mut painter = pollster::block_on(Painter::new(
             egui_ctx.clone(),
             wgpu_options,
             // One switch for all windows, but only some are see-through: `clear_color_of` keeps the others opaque
@@ -393,6 +398,8 @@ impl<'app> WgpuWinitApp<'app> {
                 Viewport {
                     ids: ViewportIdPair::ROOT,
                     class: ViewportClass::Root,
+                    #[cfg(target_os = "linux")]
+                    held: crate::plan::HeldState::with_level(builder.window_level),
                     builder,
                     deferred_commands: vec![],
                     info: viewport_info,
@@ -556,6 +563,8 @@ impl<'app> WgpuWinitApp<'app> {
                 Viewport {
                     ids: ViewportIdPair::ROOT,
                     class: ViewportClass::Root,
+                    #[cfg(target_os = "linux")]
+                    held: crate::plan::HeldState::with_level(builder.window_level),
                     builder,
                     deferred_commands: vec![],
                     info: ViewportInfo::default(),
@@ -1076,6 +1085,8 @@ impl WgpuWinitRunning<'_> {
                 window,
                 egui_winit,
                 info,
+                #[cfg(target_os = "linux")]
+                held,
                 ..
             } = viewport;
 
@@ -1085,6 +1096,11 @@ impl WgpuWinitRunning<'_> {
                 return Ok(EventResult::Wait);
             };
             egui_winit::update_viewport_info(info, &integration.egui_ctx, window, false);
+            // ShareX: the system tells no title
+            #[cfg(target_os = "linux")]
+            {
+                info.title = held.title(info.title.take());
+            }
 
             // A hidden window is not painted, since nothing would be shown — unless someone
             // wants the pixels anyway, e.g. to screenshot an app that is in the background:
@@ -1501,10 +1517,16 @@ impl Viewport {
         self.deferred_commands.append(&mut commands);
 
         if let Some(window) = self.window.as_ref() {
+            let commands = core::mem::take(&mut self.deferred_commands);
+            // ShareX: X11 forgets the place and the level of a hidden window (Wayland has neither)
+            #[cfg(target_os = "linux")]
+            let commands = self
+                .held
+                .repeat_when_shown(window.is_visible() == Some(false), commands);
             egui_winit::process_viewport_commands(
                 egui_ctx,
                 &mut self.info,
-                core::mem::take(&mut self.deferred_commands),
+                commands,
                 window,
                 &mut self.actions_requested,
             );
@@ -1517,7 +1539,7 @@ impl Viewport {
         event_loop: &ActiveEventLoop,
         egui_ctx: &egui::Context,
         windows_id: &mut HashMap<WindowId, ViewportId>,
-        painter: &mut egui_wgpu::winit::Painter,
+        painter: &mut Painter,
         clipboard_shortcuts: bool,
     ) {
         if self.window.is_some() {
@@ -1552,6 +1574,12 @@ impl Viewport {
                 self.egui_winit = Some(egui_winit);
 
                 egui_winit::update_viewport_info(&mut self.info, egui_ctx, &window, true);
+                // ShareX: a new window has the title of its builder
+                #[cfg(target_os = "linux")]
+                {
+                    self.held.set_title(self.builder.title.clone());
+                    self.info.title = self.held.title(self.info.title.take());
+                }
                 self.window = Some(window);
             }
             Err(err) => {
@@ -1643,6 +1671,11 @@ fn render_immediate_viewport(
             return;
         };
         egui_winit::update_viewport_info(&mut viewport.info, egui_ctx, window, false);
+        // ShareX: the system tells no title
+        #[cfg(target_os = "linux")]
+        {
+            viewport.info.title = viewport.held.title(viewport.info.title.take());
+        }
 
         let mut input = egui_winit.take_egui_input(window);
         input.viewports = viewports
@@ -1724,7 +1757,7 @@ fn render_immediate_viewport(
 
 pub(crate) fn remove_viewports_not_in(
     viewports: &mut Viewports,
-    painter: &mut egui_wgpu::winit::Painter,
+    painter: &mut Painter,
     viewport_from_window: &mut HashMap<WindowId, ViewportId>,
     viewport_output: &OrderedViewportIdMap<ViewportOutput>,
 ) {
@@ -1741,7 +1774,7 @@ fn handle_viewport_output(
     egui_ctx: &egui::Context,
     viewport_output: &OrderedViewportIdMap<ViewportOutput>,
     viewports: &mut Viewports,
-    painter: &mut egui_wgpu::winit::Painter,
+    painter: &mut Painter,
     viewport_from_window: &mut HashMap<WindowId, ViewportId>,
 ) {
     for (
@@ -1790,7 +1823,7 @@ fn initialize_or_update_viewport<'a>(
     class: ViewportClass,
     mut builder: ViewportBuilder,
     viewport_ui_cb: Option<Arc<dyn Fn(&mut egui::Ui) + Send + Sync>>,
-    painter: &mut egui_wgpu::winit::Painter,
+    painter: &mut Painter,
 ) -> &'a mut Viewport {
     use std::collections::btree_map::Entry;
 
@@ -1810,6 +1843,8 @@ fn initialize_or_update_viewport<'a>(
             entry.insert(Viewport {
                 ids,
                 class,
+                #[cfg(target_os = "linux")]
+                held: crate::plan::HeldState::with_level(builder.window_level),
                 builder,
                 deferred_commands: vec![],
                 info: Default::default(),

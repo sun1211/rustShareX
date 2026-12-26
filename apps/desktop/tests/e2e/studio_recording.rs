@@ -43,6 +43,7 @@ static PILL: FileSession = OnceLock::new();
 static LEFT_OUT: FileSession = OnceLock::new();
 static WEBCAM: FileSession = OnceLock::new();
 static LOST: FileSession = OnceLock::new();
+#[cfg(target_os = "macos")]
 static CLICKS: FileSession = OnceLock::new();
 /// The place of the dashed frame around the area of [`pick_low_area`].
 const FRAME: [f64; 4] = [17.0, 57.0, 206.0, 126.0];
@@ -433,16 +434,43 @@ fn overlay_state(s: &mut Session, part: &str) -> String {
         .to_owned()
 }
 
+/// The area of the newest X11 recording in the encoder's log, in the form of the crop filter: `width:height:x:y`.
+fn x11_area(log: &str) -> String {
+    // One JSON array of arguments per call; only a call that reads the screen counts
+    let call: Vec<String> = log
+        .lines()
+        .rev()
+        .filter_map(|line| serde_json::from_str::<Vec<String>>(line).ok())
+        .find(|args| args.iter().any(|a| a == "x11grab"))
+        .unwrap_or_default();
+    // The argument behind `name`
+    let value = |name: &str| {
+        let at = call.iter().position(|a| a == name);
+        at.and_then(|at| call.get(at + 1)).cloned().unwrap_or_default()
+    };
+    // The first input is the screen: `:0.0+40,30`
+    let place = value("-i").split_once('+').map(|(_, p)| p.replace(',', ":"));
+    format!(
+        "{}:{}",
+        value("-video_size").replace('x', ":"),
+        place.unwrap_or_default()
+    )
+}
+
 /// The part of the screen in the last FFmpeg call (`w:h:x:y`) and what the newest session says it is.
 fn recorded(s: &Session) -> (String, String) {
     let log = std::fs::read_to_string(s.personal_folder.join("fake-ffmpeg.log")).unwrap_or_default();
     // The numbers behind the last crop filter
-    let crop = log
-        .rsplit("crop=")
-        .next()
-        .and_then(|rest| rest.split(|c: char| c != ':' && !c.is_ascii_digit()).next())
-        .unwrap_or_default()
-        .to_owned();
+    // macOS records the whole screen and crops it; X11 records only the area, whose size and place are options of the screen device
+    let crop = if cfg!(target_os = "linux") {
+        x11_area(&log)
+    } else {
+        log.rsplit("crop=")
+            .next()
+            .and_then(|rest| rest.split(|c: char| c != ':' && !c.is_ascii_digit()).next())
+            .unwrap_or_default()
+            .to_owned()
+    };
     let newest = sessions(s)
         .into_iter()
         .max_by_key(|path| path.metadata().and_then(|m| m.modified()).ok())
@@ -699,6 +727,11 @@ fn a_missing_sound_is_told_and_the_recording_goes_on() {
 
 /// E-U09-2, E-U09-3: with the camera on, its picture floats in the chosen shape; without it the window is gone.
 /// Covers: [F-RL-REC-10][S-STU-04]
+/// Linux reads the cameras from the kernel (`/dev/video*`), not from FFmpeg, so there the case needs a real camera.
+#[cfg_attr(
+    target_os = "linux",
+    ignore = "needs a camera of the machine: the fake FFmpeg cannot list one on Linux"
+)]
 #[test]
 fn the_camera_floats_in_the_chosen_shape_until_it_is_off() {
     let mut options = recording_options();

@@ -1,0 +1,96 @@
+name: os-backends
+
+# The native backends on the systems they are written for: build, native contract tests, and the real app taking real captures.
+on:
+  push:
+    branches: [main, "claude/beautiful-gates-vtqk0a"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  # The line tables of a debug build are not used here and fill the disk of the runner
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  # Three jobs, so that each log can be read as soon as its part ends
+  windows-tests:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - build: "-p sx-platform --features native-tests"
+            run: "--no-fail-fast -- --nocapture"
+          - build: "-p sx-catalog -p sharex-desktop --lib"
+            run: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ strategy.job-index }}
+      - name: Build the tests
+        run: cargo test --no-run ${{ matrix.build }}
+      - name: cargo test
+        timeout-minutes: 10
+        run: cargo test ${{ matrix.build }} ${{ matrix.run }}
+
+  windows-app:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the app and the command line
+        run: cargo build -p sharex-desktop -p sharex-cli
+      - name: The real app takes real captures
+        timeout-minutes: 8
+        shell: pwsh
+        run: ./scripts/ci/app-smoke.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-app
+          path: target/smoke
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: System packages
+        run: >
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          xvfb openbox xdotool x11-xserver-utils x11-utils xterm hsetroot dbus-x11 gnome-keyring
+          mesa-vulkan-drivers libxkbcommon-x11-0 tesseract-ocr pulseaudio pulseaudio-utils ffmpeg imagemagick
+          pkg-config libdbus-1-dev libwayland-dev libxkbcommon-dev libfreetype-dev libfontconfig1-dev
+      # A desktop without a screen: X server, window manager, session bus, unlocked keyring, sound server
+      - name: Native contract tests and the real app
+        run: xvfb-run -a -s "-screen 0 1280x800x24 -noreset" dbus-run-session -- ./scripts/ci/linux-desktop.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-app
+          path: target/smoke
+
+  # The shared code of this workflow's change must still compile on the system the app was first written for
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Lints of the platform crate
+        run: cargo clippy -p sx-platform --features native-tests --all-targets -- -D warnings
+      - name: Capabilities and start-up of the app
+        run: cargo test -p sx-catalog -p sharex-desktop --lib

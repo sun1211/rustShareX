@@ -272,7 +272,8 @@ fn captions_match_their_goldens() {
         // The edges of the letters differ a little between systems
         let tolerance = Tolerance {
             max_channel_delta: 24,
-            max_differing_ratio: 0.002,
+            // The pictures are from a Mac; the font engine of Linux sets the letters up to a pixel apart
+            max_differing_ratio: if cfg!(target_os = "linux") { 0.007 } else { 0.002 },
         };
         sx_test_support::assert_golden!(&format!("studio_scene/caption_{name}"), &actual, tolerance);
     }

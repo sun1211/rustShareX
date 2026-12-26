@@ -1,0 +1,94 @@
+{
+  "commit": "ff54f9ef",
+  "groups": {},
+  "load": {
+    "busiest": [
+      {
+        "command": "rustc",
+        "cpu_percent": 100.4,
+        "pid": 28806
+      },
+      {
+        "command": "rustc",
+        "cpu_percent": 100.4,
+        "pid": 29106
+      },
+      {
+        "command": "rustc",
+        "cpu_percent": 100.2,
+        "pid": 29058
+      },
+      {
+        "command": "rustc",
+        "cpu_percent": 99.2,
+        "pid": 29120
+      },
+      {
+        "command": "process_api",
+        "cpu_percent": 1.2,
+        "pid": 1
+      }
+    ],
+    "busiest_unreadable": null,
+    "quiet": false,
+    "tries": 1,
+    "uptime": "15:39:56 up 11:16,  0 user,  load average: 4.02, 4.01, 3.39"
+  },
+  "machine": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+  "max": {
+    "peak_bytes": 56733696.0,
+    "peak_over_pre_mb": 37.66015625,
+    "pre_press_bytes": 17281024.0
+  },
+  "median": {
+    "peak_bytes": 56610816.0,
+    "peak_over_pre_mb": 37.54296875,
+    "pre_press_bytes": 17244160.0
+  },
+  "min": {
+    "peak_bytes": 56578048.0,
+    "peak_over_pre_mb": 37.4765625,
+    "pre_press_bytes": 17244160.0
+  },
+  "notes": [
+    "release build, one real full-screen capture per run, the footprint read about four times a second for 6 s (RR-13, observational: a peak between two reads is missed)"
+  ],
+  "os": "Ubuntu 24.04.5 LTS",
+  "p50": {
+    "peak_bytes": 56610816.0,
+    "peak_over_pre_mb": 37.54296875,
+    "pre_press_bytes": 17244160.0
+  },
+  "p95": {
+    "peak_bytes": 56733696.0,
+    "peak_over_pre_mb": 37.66015625,
+    "pre_press_bytes": 17281024.0
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "peak_bytes": 56733696.0,
+        "peak_over_pre_mb": 37.66015625,
+        "pre_press_bytes": 17244160.0
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "peak_bytes": 56610816.0,
+        "peak_over_pre_mb": 37.54296875,
+        "pre_press_bytes": 17244160.0
+      }
+    },
+    {
+      "label": "",
+      "metrics": {
+        "peak_bytes": 56578048.0,
+        "peak_over_pre_mb": 37.4765625,
+        "pre_press_bytes": 17281024.0
+      }
+    }
+  ],
+  "scenario": "peak-real"
+}

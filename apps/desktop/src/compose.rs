@@ -96,19 +96,23 @@ pub fn current_os() -> Os {
     }
 }
 
+/// A Wayland session: no global hotkeys, no region overlay, and no window that exists can be hidden.
+pub fn is_wayland(os: Os, env: &dyn Fn(&str) -> Option<String>) -> bool {
+    os == Os::Linux && env("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty())
+}
+
 /// The capability table of the machine this binary runs on.
 ///
-/// macOS has every native backend (`MacPlatform`), so its window, cursor and clipboard-file rows are on; the other
-/// systems only have the file and path services until lane D.
+/// Every OS has a native bundle (`MacPlatform`, `WindowsPlatform`, `LinuxPlatform`), so its window, cursor and clipboard-file
+/// rows are on. The exception is a Wayland session, which shows a program neither the windows of others nor the pointer.
 pub fn machine_capabilities(os: Os, arch: Arch, env: &dyn Fn(&str) -> Option<String>) -> CapabilityTable {
-    let native = os == Os::Macos;
+    let wayland = is_wayland(os, env);
     desktop_capabilities(DesktopCapabilityInput {
         os,
-        helper_available: native,
-        // A Wayland session has no global hotkeys and no region overlay
-        wayland: os == Os::Linux && env("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty()),
-        clipboard_files: native,
-        cursor_image: native,
+        helper_available: !wayland,
+        wayland,
+        clipboard_files: true,
+        cursor_image: !wayland,
         // The version is not probed yet: `None` assumes a new macOS
         macos_major: None,
         arch: Some(arch),
@@ -121,31 +125,19 @@ pub fn menu_capabilities(table: &CapabilityTable) -> Capabilities {
     Capabilities::from_pairs(&pairs)
 }
 
-/// The native platform; other systems get native files and paths with `Unsupported` services until lane D.
+/// The native platform of this OS; a service the OS has no backend for answers `Unsupported`.
 pub fn native_platform(user: &str, history_db: Option<PathBuf>) -> Result<Platform, String> {
-    // The macOS bundle carries every native backend that exists
-    #[cfg(target_os = "macos")]
-    {
-        // The secure store service and the single-instance id are fixed names
-        let config = sx_platform::native::platform::NativeConfig {
-            user_name: user.to_owned(),
-            secure_service: "ShareX".to_owned(),
-            instance_id: "sharex-desktop".to_owned(),
-            history_db,
-            guard: std::env::current_exe()
-                .ok()
-                .map(|path| path.to_string_lossy().into_owned()),
-        };
-        sx_platform::native::platform::platform(&config).map_err(|e| e.to_string())
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (user, history_db);
-        Ok(Platform::unsupported(
-            Arc::new(sx_platform::native::shell::files::NativeFileSystem),
-            Arc::new(sx_platform::native::shell::paths::NativePaths::detect()),
-        ))
-    }
+    // The secure store service and the single-instance id are fixed names
+    let config = sx_platform::native::platform::NativeConfig {
+        user_name: user.to_owned(),
+        secure_service: "ShareX".to_owned(),
+        instance_id: "sharex-desktop".to_owned(),
+        history_db,
+        guard: std::env::current_exe()
+            .ok()
+            .map(|path| path.to_string_lossy().into_owned()),
+    };
+    sx_platform::native::platform::platform(&config).map_err(|e| e.to_string())
 }
 
 /// The OS integrations of this machine (plan E5); only macOS has a backend so far, so other systems leave
@@ -569,5 +561,37 @@ mod tests {
         // The same table without the session variable keeps them
         let x11 = menu_capabilities(&machine_capabilities(Os::Linux, Arch::X64, &|_| None));
         assert!(x11.is_supported(PlatformFeature::HotkeysGlobal));
+    }
+
+    /// Covers: [FS-19-02] the table follows the native backends: every OS has the window, cursor, scrolling and file clipboard
+    /// features, and a Wayland session, which shows no program the windows of others, has none that need them.
+    #[test]
+    fn every_os_with_native_backends_offers_the_window_features() {
+        let features = [
+            PlatformFeature::WindowsDetect,
+            PlatformFeature::CaptureWindow,
+            PlatformFeature::CaptureCursor,
+            PlatformFeature::CaptureScrolling,
+        ];
+        let table = |os, env: &dyn Fn(&str) -> Option<String>| {
+            menu_capabilities(&machine_capabilities(os, Arch::X64, env))
+        };
+        // The three systems with a native bundle
+        for os in [Os::Macos, Os::Windows, Os::Linux] {
+            let caps = table(os, &|_| None);
+            assert!(caps.is_supported(PlatformFeature::ClipboardFiles), "{os:?}");
+            // Each of the window features
+            for feature in features {
+                assert!(caps.is_supported(feature), "{os:?} {feature:?}");
+            }
+        }
+        let wayland = table(Os::Linux, &|key| {
+            (key == "WAYLAND_DISPLAY").then(|| "wayland-0".to_owned())
+        });
+        // None of them on Wayland
+        for feature in features {
+            assert!(!wayland.is_supported(feature), "Wayland {feature:?}");
+        }
+        assert!(wayland.is_supported(PlatformFeature::CaptureDisplays));
     }
 }

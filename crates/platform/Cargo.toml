@@ -14,7 +14,7 @@ native-tests = ["fake", "native-shell", "native-desktop"]
 # R5-01: files, paths, watcher, processes, launcher, sound, single instance, policies, dialogs, SQLite history.
 native-shell = ["dep:rusqlite", "dep:notify", "dep:interprocess", "dep:fs4", "dep:rfd", "dep:rustix", "dep:png", "file-map"]
 # R5-04: global hotkeys, tray and menus, secure store (the Keychain, Credential Manager, Secret Service).
-native-desktop = ["dep:global-hotkey", "dep:tray-icon", "dep:muda", "dep:keyring"]
+native-desktop = ["dep:global-hotkey", "dep:tray-icon", "dep:muda", "dep:keyring", "dep:arboard", "dep:png"]
 # Plan v6 card L6: `NativeFileMapper`, a read-only memory map of a file (the system font), so its clean pages are not
 # part of the footprint.
 file-map = ["dep:memmap2"]
@@ -37,8 +37,10 @@ interprocess = { version = "2", optional = true }
 fs4 = { version = "1", optional = true }
 rfd = { version = "0.18", optional = true }
 global-hotkey = { version = "0.10", optional = true }
-tray-icon = { version = "0.27", optional = true }
-muda = { version = "0.22", optional = true }
+# Without the default GTK backends: the app has no GTK event loop, and GTK aborts the process when it is not initialised.
+# Linux uses the D-Bus StatusNotifierItem backend instead (`ksni`, below)
+tray-icon = { version = "0.27", default-features = false, optional = true }
+muda = { version = "0.22", default-features = false, optional = true }
 sx-geometry = { path = "../../libs/geometry", version = "0.1.0" }
 sx-contracts = { path = "../contracts", version = "0.1.0" }
 # FTP(S), SMTP, SFTP, the OAuth loopback listener and interface counters of R7-01 (ADR 0007, ADR 0017). All blocking;
@@ -83,10 +85,57 @@ block2 = { version = "0.6", default-features = false, features = ["std"] }
 keyring = { version = "3", default-features = false, features = ["apple-native"], optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
+# D5 / ADR 0020: the ONNX runtime, loaded at run time as on macOS; `directml` is the GPU provider of the original.
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "directml", "api-24"] }
+# R5-02 / R5-03 (docs/dependencies.md, SD6): the Win32 and WinRT bindings of `native/windows`. Only the areas it calls.
+windows = { version = "0.62", features = [
+    "Globalization",
+    "Graphics_Imaging",
+    "Media_Ocr",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Printing",
+    "Win32_Media_Audio",
+    "Win32_Media_DirectShow",
+    "Win32_Media_MediaFoundation",
+    "Win32_Storage_Xps",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_System_Variant",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# `windows::core::implement` generates code that names this crate (the Recycle Bin's progress sink).
+windows-core = "0.62"
 keyring = { version = "3", default-features = false, features = ["windows-native"], optional = true }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+# R5-03 (docs/dependencies.md): the clipboard of Linux and Windows; macOS uses NSPasteboard directly.
+arboard = { version = "3.7", default-features = false, features = ["image-data", "wayland-data-control"], optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust"], optional = true }
+tray-icon = { version = "0.27", default-features = false, features = ["ksni"], optional = true }
+# D5 / ADR 0020: the ONNX runtime, loaded at run time as on macOS; `cuda` is the GPU provider of `$TS` on Linux.
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "cuda", "api-24"] }
+# The OCR pre-scale decodes and encodes pictures.
+png.workspace = true
+# The X11 backends (`native/linux`, ADR 0008): monitors, screen pixels, cursor, windows, input. Pure Rust, no libX11.
+x11rb = { version = "0.13", default-features = false, features = ["randr", "xfixes", "xtest", "xinput", "xkb", "resource_manager"] }
+# The Wayland backends (ADR 0008): screenshots through the desktop portal, the outputs of the compositor.
+ashpd = { version = "0.13", default-features = false, features = ["async-io", "screenshot"] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
 
 # Blocking HTTP client of R7-01 (ADR 0007): rustls with the OS trust store, SOCKS proxies, no async runtime.
 [dependencies.ureq]

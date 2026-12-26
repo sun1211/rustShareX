@@ -139,9 +139,20 @@ fn a_history_window_opens_at_its_saved_size_and_place() {
         json!({ "Location": "60, 80", "Size": "900, 600" }),
     )
     .unwrap();
-    let state = open_and_read(&mut s, false, "history");
+    let placed = open_and_read(&mut s, false, "history").map(|first| {
+        // On X11 the window manager puts its frame around the window after it is shown; until then the place is that of the content
+        let mut seen = first;
+        let _ = wait_for(Duration::from_secs(5), "the framed window", || {
+            seen = s
+                .client
+                .call("window.state", json!({ "viewport": "history" }))
+                .ok()?;
+            (near(&seen, "x", 60.0) && near(&seen, "y", 80.0)).then_some(())
+        });
+        seen
+    });
     s.close();
-    let state = state.unwrap();
+    let state = placed.unwrap();
     assert!(
         near(&state, "width", 900.0)
             && near(&state, "height", 600.0)
@@ -258,4 +269,44 @@ fn nothing_is_stored_while_a_history_window_does_not_remember() {
     })();
     s.close();
     outcome.unwrap();
+}
+
+/// Covers: [F-HIST-10][S-HIST-01] FR-53: a history window that is opened and closed again and again without being moved stays where it
+/// is; the frame the system draws around it must not add to the stored place each time.
+#[test]
+fn a_history_window_that_is_not_moved_keeps_its_place() {
+    let mut s = app_remembering(
+        "HistorySettings",
+        true,
+        json!({ "Location": "60, 80", "Size": "900, 600" }),
+    )
+    .unwrap();
+    let mut places = Vec::new();
+    // Three times: a place that creeps moves by the height of the title bar each time
+    for _ in 0..3 {
+        let outcome = open_and_read(&mut s, false, "history").and_then(|_| {
+            // Longer than the quiet period after which the place is stored
+            std::thread::sleep(Duration::from_millis(1500));
+            let state = s.client.call("window.state", json!({ "viewport": "history" }))?;
+            places.push((state["x"].clone(), state["y"].clone()));
+            trigger_job(
+                &mut s.client,
+                "history.open_window",
+                json!({ "image": false, "open": false }),
+            )?;
+            wait_for(Duration::from_secs(10), "the closed window", || {
+                s.client.inspect("history").is_err().then_some(())
+            })
+        });
+        outcome.unwrap();
+    }
+    let stored = read_application_config(&s.personal_folder);
+    s.close();
+    let stored = stored
+        .unwrap()
+        .map(|file| file["HistorySettings"]["WindowState"].clone());
+    assert!(
+        places.iter().all(|place| *place == (json!(60.0), json!(80.0))),
+        "the window was opened at {places:?}; stored: {stored:?}"
+    );
 }

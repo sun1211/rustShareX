@@ -23,6 +23,8 @@ pub struct OcrOptions {
     pub scale_factor: Option<f64>,
     /// The picture holds one line of text.
     pub single_line: bool,
+    /// Where downloaded language packs (`<code>.traineddata`) are, for an engine that reads them.
+    pub data_folder: Option<std::path::PathBuf>,
 }
 
 /// What was read.

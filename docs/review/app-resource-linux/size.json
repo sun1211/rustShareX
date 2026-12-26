@@ -1,0 +1,64 @@
+{
+  "commit": "108f5309",
+  "groups": {},
+  "load": null,
+  "machine": "Intel(R) Xeon(R) Processor @ 2.80GHz",
+  "max": {
+    "T4a": 49.102304,
+    "T4b-gzip": 23.213912,
+    "T4b-xz": 17.337104,
+    "binary_bytes": 49102304.0,
+    "gzip_bytes": 23213912.0,
+    "xz_bytes": 17337104.0
+  },
+  "median": {
+    "T4a": 49.102304,
+    "T4b-gzip": 23.213912,
+    "T4b-xz": 17.337104,
+    "binary_bytes": 49102304.0,
+    "gzip_bytes": 23213912.0,
+    "xz_bytes": 17337104.0
+  },
+  "min": {
+    "T4a": 49.102304,
+    "T4b-gzip": 23.213912,
+    "T4b-xz": 17.337104,
+    "binary_bytes": 49102304.0,
+    "gzip_bytes": 23213912.0,
+    "xz_bytes": 17337104.0
+  },
+  "notes": [
+    "no `.app` bundle was given (`--app <path>`): T4c is not measured (needs card R9-11)"
+  ],
+  "os": "Ubuntu 24.04.5 LTS",
+  "p50": {
+    "T4a": 49.102304,
+    "T4b-gzip": 23.213912,
+    "T4b-xz": 17.337104,
+    "binary_bytes": 49102304.0,
+    "gzip_bytes": 23213912.0,
+    "xz_bytes": 17337104.0
+  },
+  "p95": {
+    "T4a": 49.102304,
+    "T4b-gzip": 23.213912,
+    "T4b-xz": 17.337104,
+    "binary_bytes": 49102304.0,
+    "gzip_bytes": 23213912.0,
+    "xz_bytes": 17337104.0
+  },
+  "runs": [
+    {
+      "label": "",
+      "metrics": {
+        "T4a": 49.102304,
+        "T4b-gzip": 23.213912,
+        "T4b-xz": 17.337104,
+        "binary_bytes": 49102304.0,
+        "gzip_bytes": 23213912.0,
+        "xz_bytes": 17337104.0
+      }
+    }
+  ],
+  "scenario": "size"
+}

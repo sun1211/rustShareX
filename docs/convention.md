@@ -177,10 +177,12 @@ architect §5 and Appendix A.12 are the rules. Enforcement:
   `print_stderr`, `dbg_macro` = deny). Use `tracing` (§13).
 - **`unsafe`** only in `crates/platform/src/native/**`, each block with `// SAFETY:` (clippy
   `undocumented_unsafe_blocks` = deny); every other crate has `#![forbid(unsafe_code)]`.
-- **Global allocator** (plan v6 card L4): `apps/desktop` installs `sx_platform::native::memory::large::LargeAllocator`, which
+- **Global allocator** (plan v6 card L4): on macOS and Linux `apps/desktop` installs `sx_platform::native::memory::large::LargeAllocator`, which
   serves requests of 1 MiB or more (alignment up to 4 KiB) from `mmap` and returns them with `munmap` at the free, so the
   footprint after a capture or an editor session does not depend on how long `malloc` keeps a freed block. Everything
-  else is `System`; there is no switch in a release build. The diagnostic build (`--features alloc-trace`) installs the
+  else is `System`; there is no switch in a release build. On Linux `main` also calls
+  `memory::relief::set_up_the_c_library` first (big blocks of the C++ libraries, two thread heaps) and the app returns freed
+  pages a second after the UI stack went Down (`malloc` keeps them otherwise; plan v7 K7-02). The diagnostic build (`--features alloc-trace`) installs the
   tracer instead. A change to the threshold needs the imaging benches of `cargo xtask budget` before and after.
 - **No `async`** in L0–L3 (plan RD4, architect SD3). Platform implementations may use an async runtime internally behind a
   blocking trait method.

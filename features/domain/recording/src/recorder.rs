@@ -144,6 +144,10 @@ pub trait RecorderHost: Send + Sync {
     fn screens(&self) -> Vec<CatalogDevice> {
         Vec::new()
     }
+    /// The X11 screen of this session (`DISPLAY`); none outside X11.
+    fn x11_display(&self) -> Option<String> {
+        std::env::var("DISPLAY").ok().filter(|d| !d.is_empty())
+    }
     /// Told once which recorder this host serves, so a window host can follow it.
     fn attach(&self, _recorder: &Arc<Recorder>) {}
 }
@@ -545,8 +549,10 @@ impl Recorder {
             draw_cursor: true,
             // The part under the countdown is not part of the wanted length
             duration: (plan.duration_seconds > 0.0).then_some(plan.duration_seconds + lead),
-            sources: mac.map(|m| PlatformSources {
-                avfoundation: Some(m.source),
+            // Each builder reads only the source of its own OS
+            sources: Some(PlatformSources {
+                avfoundation: mac.map(|m| m.source),
+                x11_display: self.host.x11_display(),
                 ..PlatformSources::default()
             }),
             extras: None,
