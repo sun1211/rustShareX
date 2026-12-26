@@ -730,7 +730,10 @@ fn write_input(s: &Session, name: &str, size: usize) -> Result<PathBuf, String> 
 /// no camera. A recording ends by itself after 60 s (both pictures take about 20 s), so the fake FFmpeg never runs on for ever.
 fn recorder_settings(show_bar: bool) -> serde_json::Value {
     let fake = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/fake-ffmpeg/ffmpeg")
+        .join(format!(
+            "../../target/fake-ffmpeg/ffmpeg{}",
+            std::env::consts::EXE_SUFFIX
+        ))
         .canonicalize()
         .expect("run `cargo xtask fixtures build-fake-ffmpeg` first");
     json!({ "UseDefaultAfterCaptureJob": false, "AfterCaptureJob": "SaveImageToFile", "CaptureSettings": {

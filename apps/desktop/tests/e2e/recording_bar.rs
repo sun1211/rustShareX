@@ -26,7 +26,10 @@ static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// The fake FFmpeg built by `cargo xtask fixtures build-fake-ffmpeg`.
 fn fake_ffmpeg() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/fake-ffmpeg/ffmpeg")
+        .join(format!(
+            "../../target/fake-ffmpeg/ffmpeg{}",
+            std::env::consts::EXE_SUFFIX
+        ))
         .canonicalize()
         .expect("run `cargo xtask fixtures build-fake-ffmpeg` first")
 }

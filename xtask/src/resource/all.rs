@@ -55,7 +55,7 @@ fn build() -> Result<PathBuf, String> {
     if !status.success() {
         return Err("the release build failed".to_owned());
     }
-    Ok(target_dir().join("release/sharex-desktop"))
+    Ok(target_dir().join(format!("release/sharex-desktop{}", std::env::consts::EXE_SUFFIX)))
 }
 
 /// Runs the command. A number above its limit is shown in the report and is no error; `--check` is the gate.

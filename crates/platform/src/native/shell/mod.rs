@@ -25,6 +25,18 @@ pub mod single_instance;
 pub mod sound;
 pub mod watcher;
 
+/// Windows: the app is a window program, so a console child would open a console window of its own; this prevents it.
+/// Elsewhere there is nothing to hide.
+pub(crate) fn hide_console(command: &mut std::process::Command) -> &mut std::process::Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW
+        command.creation_flags(0x0800_0000);
+    }
+    command
+}
+
 #[cfg(test)]
 mod tests;
 

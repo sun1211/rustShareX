@@ -536,7 +536,10 @@ fn a_recording_keeps_the_ui_up() {
         .canonicalize()
         .expect("the fixture folder exists");
     let fake_ffmpeg = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/fake-ffmpeg/ffmpeg")
+        .join(format!(
+            "../../target/fake-ffmpeg/ffmpeg{}",
+            std::env::consts::EXE_SUFFIX
+        ))
         .canonicalize()
         .expect("run `cargo xtask fixtures build-fake-ffmpeg` first");
     let mut options = lifecycle_options();

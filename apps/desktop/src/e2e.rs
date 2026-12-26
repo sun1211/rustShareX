@@ -1107,9 +1107,11 @@ pub struct TrayProbe {
 }
 
 /// How often the watcher looks at its parent.
+#[cfg(unix)]
 const PARENT_POLL: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// Blocks until `parent_id` stops returning `expected`; true once it changed (the launcher is gone).
+#[cfg(any(unix, test))]
 fn watch_parent(expected: u32, every: std::time::Duration, mut parent_id: impl FnMut() -> u32) -> bool {
     // Poll until the parent id differs: a dead parent leaves the process adopted by init (pid 1 or a subreaper).
     while parent_id() == expected {

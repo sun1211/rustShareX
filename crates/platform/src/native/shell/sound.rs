@@ -29,7 +29,7 @@ pub type PlayerStart = dyn Fn(&Argv) -> PlatformResult<()> + Send + Sync;
 
 /// Starts `argv` for real: the child is reaped on its own thread so playback never blocks the caller.
 pub fn start_detached(argv: &Argv) -> PlatformResult<()> {
-    let mut child = Command::new(&argv.program)
+    let mut child = super::hide_console(&mut Command::new(&argv.program))
         .args(&argv.args)
         .envs(argv.env.iter().map(|(k, v)| (k, v)))
         .stdin(Stdio::null())
