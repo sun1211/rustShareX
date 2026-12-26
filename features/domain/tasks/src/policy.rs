@@ -9,11 +9,12 @@ use crate::model::StepSpec;
 pub const PERSIST_STEP: &str = "persist-recovery";
 
 /// Steps that leave the capture's safe path: after them a crash or failure could lose the pixels.
-const RISKY: [&str; 6] = [
+const RISKY: [&str; 7] = [
     "upload",
     "run-actions",
     "ocr",
     "annotate",
+    "beautify",
     "scan-qr-code",
     "analyze-image",
 ];
