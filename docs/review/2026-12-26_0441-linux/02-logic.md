@@ -2,7 +2,8 @@
 
 Commit reviewed: `e05ab748`. Date: 2026-12-26 (UTC). No code was changed by the review itself.
 
-**Update: L1 and L2 were fixed afterwards**, see [05-capture-loss-fix.md](05-capture-loss-fix.md). The text below describes the state before the fix.
+**Update: L1, L2 and L3 were fixed afterwards**, see [05-capture-loss-fix.md](05-capture-loss-fix.md) and
+[06-exit-warning-fix.md](06-exit-warning-fix.md). The text below describes the state before the fixes.
 
 ## Verdict
 
