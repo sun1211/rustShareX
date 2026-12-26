@@ -28,8 +28,10 @@ mod resource_cases {
         sample_file_name, save_sample, seed_personal_folder, stored_label,
     };
     use super::resource::{commit_label, results_file_name, soak_phase};
+    #[cfg(target_os = "macos")]
+    use crate::resource::sample::MacSampler;
     #[cfg(unix)]
-    use crate::resource::sample::{MacSampler, Sampler};
+    use crate::resource::sample::Sampler;
 
     /// One mebibyte: `footprint` prints its sizes in powers of 1024.
     const MIB: u64 = 1024 * 1024;
@@ -1103,22 +1105,25 @@ user    801   ??    0.1 S    46T   1:59.49  21:16.30 /System/Library/CoreService
             record_bytes(&mut metrics, "30s", 41_943_041);
             assert_eq!(metrics["footprint_30s_mb"], Some(40.0));
             assert_eq!(metrics["footprint_30s_bytes"], Some(41_943_041.0));
-            // 3. The real sampler on a live process
-            let pid = std::process::id();
-            let (bytes, method) = MacSampler.physical_footprint_bytes(pid).unwrap();
-            let reference = std::process::Command::new("footprint")
-                .args(["-p", &pid.to_string(), "-f", "bytes"])
-                .output()
-                .unwrap();
-            let reference = parse_footprint(&String::from_utf8_lossy(&reference.stdout))
-                .unwrap()
-                .total_bytes;
-            assert!(
-                bytes.abs_diff(reference) <= MIB,
-                "{method}: {bytes} B against footprint -f bytes: {reference} B"
-            );
-            // A reading in whole megabytes would be a multiple of 1,048,576 (the chance of a byte reading being one is 1 in a million)
-            assert_ne!(bytes % MIB, 0, "{method}: {bytes} B is a whole number of MiB");
+            // 3. The real sampler on a live process; it reads macOS
+            #[cfg(target_os = "macos")]
+            {
+                let pid = std::process::id();
+                let (bytes, method) = MacSampler.physical_footprint_bytes(pid).unwrap();
+                let reference = std::process::Command::new("footprint")
+                    .args(["-p", &pid.to_string(), "-f", "bytes"])
+                    .output()
+                    .unwrap();
+                let reference = parse_footprint(&String::from_utf8_lossy(&reference.stdout))
+                    .unwrap()
+                    .total_bytes;
+                assert!(
+                    bytes.abs_diff(reference) <= MIB,
+                    "{method}: {bytes} B against footprint -f bytes: {reference} B"
+                );
+                // A reading in whole megabytes would be a multiple of 1,048,576 (the chance of a byte reading being one is 1 in a million)
+                assert_ne!(bytes % MIB, 0, "{method}: {bytes} B is a whole number of MiB");
+            }
         }
 
         /// The metrics of an `idle-real` run whose +30 s sample is `bytes` (the whole-MB value of the same sample reads 40, as

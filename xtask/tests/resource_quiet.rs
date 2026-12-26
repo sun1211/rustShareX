@@ -81,6 +81,8 @@ fn out_dir(case: &str) -> PathBuf {
 
 /// Covers: [PROC1] rule N1: a measuring scenario on a busy machine is not refused: it starts the run and prints the load with
 /// the busy process named (here the app is `/usr/bin/true`, which ends at once, so the run fails later and for its own reason)
+// The harness names the busy process with the `top` of macOS
+#[cfg(not(target_os = "linux"))]
 #[test]
 fn a_measuring_scenario_on_a_busy_machine_starts_and_prints_the_load() {
     let out = out_dir("busy");
@@ -148,6 +150,8 @@ fn the_size_scenario_runs_on_a_busy_machine() {
 }
 
 /// Covers: [PROC1] rule N1: `--quiet-check` only reads the machine: with a busy process it names it and still exits with 0
+// The harness names the busy process with the `top` of macOS
+#[cfg(not(target_os = "linux"))]
 #[test]
 fn the_quiet_check_flag_names_the_busy_process_and_exits_with_0() {
     let busy = busy_process();
