@@ -212,10 +212,16 @@ pub(super) fn start_sshd(name: &str) -> Sshd {
     std::fs::write(dir.join("authorized_keys"), keys).unwrap();
     let port = free_port();
     // Key-only login, no PAM, and the OpenSSH sftp subsystem
+    // Debian and Ubuntu keep the server program elsewhere
+    let sftp_server = if cfg!(target_os = "linux") {
+        "/usr/lib/openssh/sftp-server"
+    } else {
+        "/usr/libexec/sftp-server"
+    };
     let config = format!(
         "Port {port}\nListenAddress 127.0.0.1\nHostKey {d}/host_key\nPidFile {d}/sshd.pid\n\
          AuthorizedKeysFile {d}/authorized_keys\nUsePAM no\nPasswordAuthentication no\n\
-         PubkeyAuthentication yes\nStrictModes no\nLogLevel ERROR\nSubsystem sftp /usr/libexec/sftp-server\n",
+         PubkeyAuthentication yes\nStrictModes no\nLogLevel ERROR\nSubsystem sftp {sftp_server}\n",
         d = dir.display()
     );
     std::fs::write(dir.join("sshd_config"), config).unwrap();
