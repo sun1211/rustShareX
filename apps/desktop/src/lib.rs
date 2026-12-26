@@ -250,7 +250,7 @@ pub fn run(args: &[String]) -> i32 {
     let variables = config::folder_variables(
         &documents,
         &paths.config(),
-        env("HOME").as_deref().map(std::path::Path::new),
+        config::home_variable(&env).as_deref().map(std::path::Path::new),
         std::env::vars().collect(),
     );
     // Step 4: sandbox, a named folder, then the six rules: `-portable`, a `Portable` file, the policy, `PersonalPath.cfg`, Documents
