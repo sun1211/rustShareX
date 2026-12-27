@@ -209,7 +209,7 @@ When you stop, set the step and the plan to `blocked` and write in the Log: what
 
 ## 5. Before you start
 
-Run everything from the repository root on Linux. Install once: `apt-get install -y xvfb xauth dbus-x11 openbox xdotool wmctrl picom hsetroot x11-xserver-utils x11-utils pulseaudio gnome-keyring mesa-vulkan-drivers ffmpeg` and the `-dev` packages named in `.github/workflows/ci.yml`.
+Run everything from the repository root on Linux. Install once: `apt-get install -y xvfb xauth dbus-x11 openbox xdotool wmctrl picom hsetroot x11-xserver-utils x11-utils pulseaudio gnome-keyring mesa-vulkan-drivers libxkbcommon-x11-0 ffmpeg` and the `-dev` packages named in `.github/workflows/ci.yml`.
 
 | Check | How | Expected |
 |---|---|---|
@@ -608,7 +608,7 @@ Command of T15 (about 3 minutes after the build):
 
 ```bash
 mkdir -p target/linux-tools && for n in footprint physfoot ps lsof top sw_vers sysctl system_profiler lsappinfo inject axclose winlist; do ln -sf "$PWD/docs/review/2026-12-26_1101_app-resource-linux/linux-tools.py" "target/linux-tools/$n"; done
-xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" dbus-run-session -- ./scripts/ci/linux-session.sh bash -c 'export PATH=$PWD/target/linux-tools:$PATH RR_TOOLS=$PWD/target/linux-tools; for s in "size" "start-silent --runs 10" "idle-real --runs 1 --window 60"; do cargo xtask resource --scenario $s --bin $PWD/target/release/sharex-desktop --out $PWD/target/resource; done; cargo xtask resource --check --out $PWD/target/resource'
+xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" dbus-run-session -- ./scripts/ci/linux-session.sh bash -c 'picom >/dev/null 2>&1 & sleep 2; export PATH=$PWD/target/linux-tools:$PATH RR_TOOLS=$PWD/target/linux-tools; for s in "size" "start-silent --runs 10" "idle-real --runs 1 --window 60"; do cargo xtask resource --scenario $s --bin $PWD/target/release/sharex-desktop --out $PWD/target/resource --quiet-wait 0; done; cargo xtask resource --check --out $PWD/target/resource'
 ```
 
 ## 8. Verification and verdict
