@@ -21,6 +21,21 @@ fn failed(error: &arboard::Error) -> PlatformError {
     PlatformError::Io(format!("clipboard: {error}"))
 }
 
+/// A picture for `arboard` from straight RGBA rows; a side of 0 or another number of bytes is `Invalid`.
+fn picture(width: u32, height: u32, rgba: &[u8]) -> PlatformResult<arboard::ImageData<'_>> {
+    let (width, height) = (width as usize, height as usize);
+    let bytes = width.checked_mul(height).and_then(|pixels| pixels.checked_mul(4));
+    // The library trusts the sizes, so they are checked here
+    if width == 0 || height == 0 || bytes != Some(rgba.len()) {
+        return Err(PlatformError::Invalid("the size does not fit the pixels".into()));
+    }
+    Ok(arboard::ImageData {
+        width,
+        height,
+        bytes: rgba.into(),
+    })
+}
+
 /// "Nothing of this kind" is an answer, not an error.
 fn absent<T>(result: Result<T, arboard::Error>) -> PlatformResult<Option<T>> {
     match result {
@@ -93,13 +108,17 @@ impl Clipboard for NativeClipboard {
     fn write_image(&self, png: &[u8]) -> PlatformResult<()> {
         // Decoded first: bytes that are not a PNG must not empty the clipboard
         let image = png::decode(png)?;
-        self.write(|c| {
-            c.set_image(arboard::ImageData {
-                width: image.width as usize,
-                height: image.height as usize,
-                bytes: (&*image.data).into(),
-            })
-        })
+        self.write_pixels(image.width, image.height, &image.data)
+    }
+
+    fn takes_pixels(&self) -> bool {
+        true
+    }
+
+    fn write_pixels(&self, width: u32, height: u32, rgba: &[u8]) -> PlatformResult<()> {
+        // Checked first: a wrong size must not empty the clipboard
+        let image = picture(width, height, rgba)?;
+        self.write(|c| c.set_image(image))
     }
 
     fn read_files(&self) -> PlatformResult<Vec<PathBuf>> {
@@ -131,5 +150,36 @@ impl Clipboard for NativeClipboard {
 
     fn clear(&self) -> PlatformResult<()> {
         self.write(arboard::Clipboard::clear)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Covers: [F-CLIPBOARD-CONTRACT] (PLAN-001 R3) a size that does not fit the pixels is refused before the clipboard is opened.
+    #[test]
+    fn pixels_of_a_wrong_size_are_invalid() {
+        let clipboard = NativeClipboard::default();
+        // Too few, too many, no width, no height, and a size whose product overflows
+        for (width, height, bytes) in [
+            (2, 1, 7),
+            (2, 1, 9),
+            (0, 1, 0),
+            (1, 0, 0),
+            (u32::MAX, u32::MAX, 4),
+        ] {
+            assert!(
+                matches!(
+                    clipboard.write_pixels(width, height, &vec![0; bytes]),
+                    Err(PlatformError::Invalid(_))
+                ),
+                "{width}x{height} with {bytes} bytes"
+            );
+        }
+        // The right size passes, with the pixels as they are
+        let image = picture(1, 2, &[1, 2, 3, 4, 5, 6, 7, 8]).unwrap();
+        assert_eq!((image.width, image.height), (1, 2));
+        assert_eq!(&*image.bytes, [1, 2, 3, 4, 5, 6, 7, 8]);
     }
 }

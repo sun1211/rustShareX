@@ -3,7 +3,7 @@
 //! Original: `ClipboardHelpers` over `System.Windows.Forms.Clipboard`.
 //! Ported from: `$TS packages/core/src/interfaces/system.ts` (`Clipboard`).
 
-use crate::error::PlatformResult;
+use crate::error::{PlatformError, PlatformResult};
 use std::path::PathBuf;
 use sx_contracts::image::EncodedImage;
 
@@ -32,6 +32,16 @@ pub trait Clipboard: Send + Sync {
     fn read_image(&self) -> PlatformResult<Option<EncodedImage>>;
     /// Replaces the clipboard with a PNG; bytes that are not a PNG are `Invalid`.
     fn write_image(&self, png: &[u8]) -> PlatformResult<()>;
+    /// True when the system library behind this clipboard wants pixels: then [`Clipboard::write_pixels`] saves the caller the
+    /// PNG that `write_image` would only decode again.
+    fn takes_pixels(&self) -> bool {
+        false
+    }
+    /// Replaces the clipboard with a picture of straight RGBA rows (`width * height * 4` bytes, else `Invalid`), for a
+    /// clipboard whose system library wants pixels (needs [`Clipboard::takes_pixels`]).
+    fn write_pixels(&self, _width: u32, _height: u32, _rgba: &[u8]) -> PlatformResult<()> {
+        Err(PlatformError::Unsupported("clipboard.pixels"))
+    }
     /// The file paths; empty when the clipboard holds none.
     fn read_files(&self) -> PlatformResult<Vec<PathBuf>>;
     /// Replaces the clipboard with file paths (needs [`ClipboardKind::Files`]).

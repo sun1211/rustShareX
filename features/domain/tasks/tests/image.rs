@@ -4,13 +4,19 @@
 
 mod common;
 
-use common::{noisy, rig, settings, solid};
+use common::{noisy, rig, rig_on_clipboard, settings, solid};
 use proptest::prelude::*;
 use serde_json::json;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use sx_contracts::flags::{AfterCaptureTasks as F, FileExistAction};
+use sx_contracts::image::EncodedImage;
 use sx_feature_tasks::pipeline::plan_image_steps;
 use sx_feature_tasks::policy::is_risky;
 use sx_feature_tasks::{AwaitKind, FailKind, TaskState};
+use sx_platform::clipboard::{Clipboard, ClipboardKind};
+use sx_platform::error::PlatformResult;
+use sx_platform::fake::RecordingClipboard;
 
 /// A PNG signature.
 const PNG: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
@@ -246,6 +252,82 @@ fn copy_image_puts_a_png_on_the_clipboard_and_pin_runs_its_hook() {
     assert_eq!(image.bytes[..8], PNG);
     // The pin hook ran once.
     assert_eq!(*r.hooks.calls.lock().unwrap(), ["pin"]);
+}
+
+/// A clipboard that takes pixels, as the one of Linux and Windows; the rest goes to the recording clipboard.
+struct PixelClipboard {
+    inner: RecordingClipboard,
+    /// Width, height and bytes of each picture given as pixels.
+    pixels: Mutex<Vec<(u32, u32, Vec<u8>)>>,
+}
+
+impl Clipboard for PixelClipboard {
+    fn takes_pixels(&self) -> bool {
+        true
+    }
+    fn write_pixels(&self, width: u32, height: u32, rgba: &[u8]) -> PlatformResult<()> {
+        self.pixels.lock().unwrap().push((width, height, rgba.to_vec()));
+        Ok(())
+    }
+    fn supports(&self) -> Vec<ClipboardKind> {
+        self.inner.supports()
+    }
+    fn read_text(&self) -> PlatformResult<Option<String>> {
+        self.inner.read_text()
+    }
+    fn write_text(&self, text: &str) -> PlatformResult<()> {
+        self.inner.write_text(text)
+    }
+    fn read_image(&self) -> PlatformResult<Option<EncodedImage>> {
+        self.inner.read_image()
+    }
+    fn write_image(&self, png: &[u8]) -> PlatformResult<()> {
+        self.inner.write_image(png)
+    }
+    fn read_files(&self) -> PlatformResult<Vec<PathBuf>> {
+        self.inner.read_files()
+    }
+    fn write_files(&self, paths: &[PathBuf]) -> PlatformResult<()> {
+        self.inner.write_files(paths)
+    }
+    fn read_html(&self) -> PlatformResult<Option<String>> {
+        self.inner.read_html()
+    }
+    fn write_html(&self, html: &str) -> PlatformResult<()> {
+        self.inner.write_html(html)
+    }
+    fn clear(&self) -> PlatformResult<()> {
+        Clipboard::clear(&self.inner)
+    }
+}
+
+/// Covers: [F-PIPE-13] (PLAN-001 R3) no PNG is made for a clipboard that wants pixels; the pixels are the captured ones.
+#[test]
+fn copy_image_hands_pixels_to_a_clipboard_that_takes_them() {
+    let taker = Arc::new(Mutex::new(None));
+    let slot = Arc::clone(&taker);
+    let mut r = rig_on_clipboard(
+        settings(F::COPY_IMAGE_TO_CLIPBOARD),
+        |_| {},
+        |builder| builder,
+        move |inner| {
+            let clipboard = Arc::new(PixelClipboard {
+                inner,
+                pixels: Mutex::default(),
+            });
+            *slot.lock().unwrap() = Some(Arc::clone(&clipboard));
+            clipboard
+        },
+    );
+    // Every pixel differs, so a wrong order or size shows
+    let picture = noisy(4, 4);
+    let expected = (4, 4, picture.data().to_vec());
+    r.capture(1, picture);
+    assert_eq!(r.task(1).state, TaskState::Completed);
+    let clipboard = taker.lock().unwrap().take().unwrap();
+    assert_eq!(*clipboard.pixels.lock().unwrap(), [expected]);
+    // `write_image` was never called
+    assert_eq!(r.clipboard.writes(), []);
 }
 
 /// Covers: [F-PIPE-14]

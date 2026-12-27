@@ -43,7 +43,7 @@ S1, S2, S5, S6, S7 and S8 do not depend on each other. One agent should still do
 | S2 | A script measures the peak memory of an upload | none | R1 | done |
 | S3 | The request body is shared, not copied | S2 | R1, R2 | done |
 | S4 | The form body is built in one pass | S3 | R1, R2 | done |
-| S5 | The clipboard takes pixels on Linux and Windows | none | R3 | todo |
+| S5 | The clipboard takes pixels on Linux and Windows | none | R3 | done |
 | S6 | The Studio frame cache has a byte limit | none | R4 | todo |
 | S7 | A full editor render moves its pixels | none | R5 | todo |
 | S8 | Big blocks grow without a copy on Linux | none | R6 | todo |
@@ -521,7 +521,17 @@ xvfb-run -a dbus-run-session -- cargo test --locked --no-fail-fast -p sx-platfor
 
 **Undo:** `git revert` of the commit of this step
 
-**Evidence:** _not run yet_
+**Evidence:**
+
+The new test on the old step: `left: [] right: [(4, 4, [108, 78, ...` (no pixels arrived). After the change, on Linux with a real X11 clipboard:
+
+```text
+test copy_image_hands_pixels_to_a_clipboard_that_takes_them ... ok
+test copy_image_puts_a_png_on_the_clipboard_and_pin_runs_its_hook ... ok
+test native::desktop::clipboard::tests::pixels_of_a_wrong_size_are_invalid ... ok
+test native::linux::tests::the_clipboard_passes_the_contract ... ok
+passed 1114 failed 0 ignored 2        (the seven crates; the base commit: passed 1103 failed 2 ignored 2)
+```
 
 ### S6: Limit the Studio frame cache by bytes
 

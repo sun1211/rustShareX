@@ -20,6 +20,7 @@ use sx_pipeline_plan::{
     FileExistsDecision, FileExistsOutcome, PathParts, THUMBNAIL_JPEG_QUALITY, resolve_existing_file,
     thumbnail_file_name,
 };
+use sx_platform::error::PlatformResult;
 use sx_platform::time::Clock;
 use sx_raster::RgbaImage;
 
@@ -477,12 +478,19 @@ pub(crate) fn annotate(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
     }
 }
 
-/// Puts the picture on the clipboard as a PNG.
+/// Puts the picture on the clipboard: as pixels where the system library wants them, else as a PNG.
 pub(crate) fn copy_image(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport {
     // A task without pixels has nothing to work on.
     let Some(image) = p.pixels(cx.task) else {
         return missing();
     };
+    // A PNG would only be decoded again by a clipboard that wants pixels.
+    if p.clipboard.takes_pixels() {
+        return copied(
+            p.clipboard
+                .write_pixels(image.width(), image.height(), image.data()),
+        );
+    }
     // The fast level: the clipboard picture is not kept.
     let options = PngOptions {
         compression_level: 1,
@@ -494,8 +502,12 @@ pub(crate) fn copy_image(p: &Pipeline, _s: &StepSpec, cx: &StepCx) -> StepReport
         // The encoder's refusal.
         Err(_) => return StepReport::fail("The picture could not be encoded"),
     };
-    // A clipboard another program holds is an error of this step only.
-    match p.clipboard.write_image(&bytes) {
+    copied(p.clipboard.write_image(&bytes))
+}
+
+/// The report of a clipboard write: a clipboard another program holds is an error of this step only.
+fn copied(written: PlatformResult<()>) -> StepReport {
+    match written {
         Ok(()) => StepReport::done(),
         Err(_) => StepReport::fail("The picture could not be copied"),
     }
