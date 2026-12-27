@@ -94,6 +94,7 @@ fn the_body_reaches_the_client_without_a_copy() {
     let client = Arc::new(AddressClient(Mutex::new(Vec::new())));
     let transport = PlatformTransport::new(client.clone());
     let request = post("https://h.test/a", &vec![7; 1_000_000]);
+    // Where the uploader's buffer lies
     let Body::Bytes(bytes) = &request.body else {
         panic!("the request has a body");
     };
