@@ -45,7 +45,7 @@ S1, S2, S5, S6, S7 and S8 do not depend on each other. One agent should still do
 | S4 | The form body is built in one pass | S3 | R1, R2 | done |
 | S5 | The clipboard takes pixels on Linux and Windows | none | R3 | done |
 | S6 | The Studio frame cache has a byte limit | none | R4 | done |
-| S7 | A full editor render moves its pixels | none | R5 | todo |
+| S7 | A full editor render moves its pixels | none | R5 | done |
 | S8 | Big blocks grow without a copy on Linux | none | R6 | todo |
 | S9 | The documents say the new limits | S1, S4, S5, S6, S7, S8 | R7 | todo |
 
@@ -602,7 +602,16 @@ grep -c 'rendered.data().to_vec()' features/domain/editor/src/composite.rs; carg
 
 **Undo:** `git revert` of the commit of this step
 
-**Evidence:** _not run yet_
+**Evidence:**
+
+```text
+grep -c: 0
+test result: ok. 4 passed; 0 failed                                  (--test composite)
+before  round 0: Full allocated 132710 KB, peak +66355 KB, pixels-hash e3578c6c03d0eb6f, picture is 33177 KB
+after   round 0: Full allocated 99533 KB, peak +66355 KB, pixels-hash e3578c6c03d0eb6f, picture is 33177 KB
+```
+
+One picture less is copied per render; the highest use during the render is the same.
 
 ### S8: Let big blocks grow without a copy on Linux
 
