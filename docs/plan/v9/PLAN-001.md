@@ -39,7 +39,7 @@ S1, S2, S5, S6, S7 and S8 do not depend on each other. One agent should still do
 
 | Step | Result | Depends on | Covers | Status |
 |---|---|---|---|---|
-| S1 | The Linux benchmark script finds its helper | none | R7 | todo |
+| S1 | The Linux benchmark script finds its helper | none | R7 | done |
 | S2 | A script measures the peak memory of an upload | none | R1 | todo |
 | S3 | The request body is shared, not copied | S2 | R1, R2 | todo |
 | S4 | The form body is built in one pass | S3 | R1, R2 | todo |
@@ -284,7 +284,13 @@ p=$(grep -o 'docs/review/[^"]*linux-tools.py' docs/review/2026-12-26_0441-linux/
 
 **Undo:** `git checkout -- docs/review/2026-12-26_0441-linux/bench/run.sh`
 
-**Evidence:** _not run yet_
+**Evidence:**
+
+```text
+docs/review/2026-12-26_1101_app-resource-linux/linux-tools.py
+found
+syntax-ok
+```
 
 ### S2: Add a script that measures the peak memory of an upload
 
