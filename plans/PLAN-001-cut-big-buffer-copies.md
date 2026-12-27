@@ -450,10 +450,11 @@ cargo test --locked -p sx-http-codec -p sx-uploaders -p sx-feature-upload 2>&1 |
 **Check:**
 
 ```bash
-xvfb-run -a dbus-run-session -- cargo test --locked --no-fail-fast -p sx-platform -p sx-feature-tasks --features sx-platform/native-tests 2>&1 | grep -E '^test result|FAILED|takes_them|copy_image_puts_a_png'
+xvfb-run -a dbus-run-session -- cargo test --locked -p sx-platform --features native-tests clipboard -- --test-threads=1 2>&1 | grep -E '^test |FAILED'
+cargo test --locked -p sx-feature-tasks 2>&1 | grep -E '^test result|FAILED|takes_them|copy_image_puts_a_png'
 ```
 
-**Pass when:** `copy_image_hands_pixels_to_a_clipboard_that_takes_them ... ok` and `copy_image_puts_a_png_on_the_clipboard_and_pin_runs_its_hook ... ok` appear, and every `test result` line has no more failures than in section 5.
+**Pass when:** `copy_image_hands_pixels_to_a_clipboard_that_takes_them ... ok` and `copy_image_puts_a_png_on_the_clipboard_and_pin_runs_its_hook ... ok` appear, the new tests of point 5 and `the_clipboard_passes_the_contract` are `ok`, and every `test result` line says `ok` with `0 failed`.
 
 **If it fails:** if the old test fails, the default of `takes_pixels` is not `false`.
 
