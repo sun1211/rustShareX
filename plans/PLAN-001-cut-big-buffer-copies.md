@@ -595,7 +595,7 @@ grep -c 'upload-peak.py\|CACHE_BYTES' docs/architect.md; grep -c 'mremap\|Arc<Ve
 | T6 | normal | R3 | none | `cargo test --locked -p sx-feature-tasks --test image copy_image` | `2 passed; 0 failed` |
 | T7 | error | R3 | none | `cargo test --locked -p sx-platform --features native-tests --lib native::desktop::clipboard` (without the feature this file is not compiled and nothing is tested) | `0 failed`; a wrong length and a side of 0 are `Invalid` |
 | T8 | normal | R3 | a display: put `xvfb-run -a dbus-run-session --` before the command | `cargo test --locked -p sx-platform --features native-tests clipboard -- --test-threads=1` | `0 failed`: a picture written to the real clipboard is read back |
-| T9 | edge | R4 | none | `cargo test --locked -p sx-feature-studio --lib decode` | the 4 tests of S6 are `ok`, `0 failed` |
+| T9 | edge | R4 | none | `cargo test --locked -p sx-feature-studio --lib decode` | the 4 tests of S6 are `ok`, `4 passed; 0 failed` |
 | T10 | normal | R5 | none | the check of S7 | `0`, then `4 passed; 0 failed` |
 | T11 | normal | R6 | none | the check of S8 | `5 passed; 0 failed` |
 | T12 | normal | R7 | none | the checks of S1 and S9 | as in S1 and S9 |
