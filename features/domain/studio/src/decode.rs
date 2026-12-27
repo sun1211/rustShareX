@@ -10,8 +10,9 @@ use sx_ffmpeg::{DecodeRange, build_decode_args};
 use sx_platform::error::PlatformError;
 use sx_platform::process::{ProcessControl, ProcessRunner, SpawnRequest};
 
-/// Frames kept for seeking back and forth.
-const CACHE_FRAMES: usize = 64;
+/// Bytes of pictures kept for seeking back and forth, per video: 32 of a 960x540 preview. A limit by number let a cropped 4K
+/// recording hold 2 GiB.
+const CACHE_BYTES: usize = 64 * 1024 * 1024;
 /// How far before the end of the file the search for the last picture starts; each further try goes four times as far.
 const TAIL_SECONDS: f64 = 1.0;
 
@@ -54,6 +55,44 @@ struct Current {
     process: Option<Weak<dyn ProcessControl>>,
 }
 
+/// The pictures kept for seeking back and forth. The one used last is at the back.
+#[derive(Default)]
+struct FrameCache {
+    frames: VecDeque<Arc<Frame>>,
+    /// Bytes of all pictures in `frames`.
+    bytes: usize,
+}
+
+impl FrameCache {
+    /// The picture of frame `number` in `size`; it becomes the one used last.
+    fn get(&mut self, number: u64, size: (u32, u32)) -> Option<Arc<Frame>> {
+        // The same frame at another size is another picture
+        let at = self
+            .frames
+            .iter()
+            .position(|frame| frame.number == number && (frame.width, frame.height) == size)?;
+        let frame = self.frames.remove(at)?;
+        self.frames.push_back(Arc::clone(&frame));
+        Some(frame)
+    }
+
+    /// Adds a picture; the ones not used for the longest time leave a full cache.
+    fn keep(&mut self, frame: Frame) -> Arc<Frame> {
+        let frame = Arc::new(frame);
+        self.bytes += frame.rgba.len();
+        self.frames.push_back(Arc::clone(&frame));
+        // The new picture stays, also when it alone is over the limit
+        while self.bytes > CACHE_BYTES && self.frames.len() > 1 {
+            // Never empty here: more than one is left
+            let Some(oldest) = self.frames.pop_front() else {
+                break;
+            };
+            self.bytes -= oldest.rgba.len();
+        }
+        frame
+    }
+}
+
 /// The decoder of one video file.
 pub struct FrameSource {
     runner: Arc<dyn ProcessRunner>,
@@ -65,8 +104,8 @@ pub struct FrameSource {
     sounds: Vec<String>,
     starts_early: bool,
     current: Arc<Mutex<Current>>,
-    /// The frame used last is at the back.
-    cache: Mutex<VecDeque<Arc<Frame>>>,
+    /// At most [`CACHE_BYTES`].
+    cache: Mutex<FrameCache>,
 }
 
 /// The lock, also after a panic elsewhere: the data behind these locks is valid after every statement.
@@ -148,7 +187,7 @@ impl FrameSource {
     pub fn frame_at(&self, time_ms: u64, size: (u32, u32)) -> Result<Arc<Frame>, DecodeError> {
         let number = self.number_at(time_ms.min(self.duration_ms));
         // Seen before: no process
-        if let Some(frame) = self.cached(number, size) {
+        if let Some(frame) = lock(&self.cache).get(number, size) {
             return Ok(frame);
         }
         // One picture is enough for a seek
@@ -157,7 +196,7 @@ impl FrameSource {
             // The sound can be longer than the picture
             None => self.last_frame(size)?,
         };
-        Ok(self.keep(frame))
+        Ok(lock(&self.cache).keep(frame))
     }
 
     /// All frames from `time_ms` to the end, as fast as they are taken. It replaces the decoding that runs.
@@ -226,30 +265,6 @@ impl FrameSource {
             ended: false,
         })
     }
-
-    /// The frame from the cache; it becomes the one used last.
-    fn cached(&self, number: u64, size: (u32, u32)) -> Option<Arc<Frame>> {
-        let mut cache = lock(&self.cache);
-        // The same frame at another size is another picture
-        let at = cache
-            .iter()
-            .position(|frame| frame.number == number && (frame.width, frame.height) == size)?;
-        let frame = cache.remove(at)?;
-        cache.push_back(Arc::clone(&frame));
-        Some(frame)
-    }
-
-    /// Puts a frame into the cache; the one not used for the longest time leaves a full cache.
-    fn keep(&self, frame: Frame) -> Arc<Frame> {
-        let frame = Arc::new(frame);
-        let mut cache = lock(&self.cache);
-        // Room for the new one
-        if cache.len() >= CACHE_FRAMES {
-            cache.pop_front();
-        }
-        cache.push_back(Arc::clone(&frame));
-        frame
-    }
 }
 
 /// Frames in order, read from a running FFmpeg. The process waits while nobody takes frames and ends with the stream.
@@ -302,5 +317,67 @@ impl Iterator for FrameStream {
             height,
             rgba,
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A black picture of frame `number`.
+    fn picture(number: u64, width: u32, height: u32) -> Frame {
+        Frame {
+            number,
+            width,
+            height,
+            rgba: vec![0; width as usize * height as usize * 4],
+        }
+    }
+
+    /// Covers: (PLAN-001 R4) 67,108,864 bytes hold 32 preview pictures of 2,073,600 bytes.
+    #[test]
+    fn the_cache_holds_its_byte_limit() {
+        let mut cache = FrameCache::default();
+        // More than fit
+        for number in 0..40 {
+            cache.keep(picture(number, 960, 540));
+        }
+        assert_eq!((cache.frames.len(), cache.bytes), (32, 66_355_200));
+    }
+
+    /// Covers: (PLAN-001 R4) pictures of a cropped 4K recording count by their size.
+    #[test]
+    fn a_large_picture_leaves_room_for_few() {
+        let mut cache = FrameCache::default();
+        // 33,177,600 bytes each
+        for number in 0..5 {
+            cache.keep(picture(number, 3840, 2160));
+        }
+        assert_eq!((cache.frames.len(), cache.bytes), (2, 66_355_200));
+    }
+
+    /// Covers: (PLAN-001 R4) one picture above the limit is kept alone, else each look would decode it again.
+    #[test]
+    fn one_picture_over_the_limit_stays() {
+        let mut cache = FrameCache::default();
+        cache.keep(picture(0, 960, 540));
+        // Twice the limit: everything else leaves
+        cache.keep(picture(1, 8192, 4096));
+        assert_eq!((cache.frames.len(), cache.bytes), (1, 134_217_728));
+        assert_eq!(cache.get(1, (8192, 4096)).map(|frame| frame.number), Some(1));
+    }
+
+    /// Covers: (PLAN-001 R4) the picture not used for the longest time leaves first.
+    #[test]
+    fn the_picture_used_last_stays() {
+        let mut cache = FrameCache::default();
+        // Exactly full
+        for number in 0..32 {
+            cache.keep(picture(number, 960, 540));
+        }
+        assert!(cache.get(0, (960, 540)).is_some());
+        cache.keep(picture(32, 960, 540));
+        assert!(cache.get(0, (960, 540)).is_some(), "the picture just used left");
+        assert!(cache.get(1, (960, 540)).is_none(), "the oldest picture stayed");
     }
 }

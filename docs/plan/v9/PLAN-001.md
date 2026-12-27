@@ -44,7 +44,7 @@ S1, S2, S5, S6, S7 and S8 do not depend on each other. One agent should still do
 | S3 | The request body is shared, not copied | S2 | R1, R2 | done |
 | S4 | The form body is built in one pass | S3 | R1, R2 | done |
 | S5 | The clipboard takes pixels on Linux and Windows | none | R3 | done |
-| S6 | The Studio frame cache has a byte limit | none | R4 | todo |
+| S6 | The Studio frame cache has a byte limit | none | R4 | done |
 | S7 | A full editor render moves its pixels | none | R5 | todo |
 | S8 | Big blocks grow without a copy on Linux | none | R6 | todo |
 | S9 | The documents say the new limits | S1, S4, S5, S6, S7, S8 | R7 | todo |
@@ -565,7 +565,16 @@ cargo test --locked -p sx-feature-studio 2>&1 | grep -E '^test result|FAILED|byt
 
 **Undo:** `git revert` of the commit of this step
 
-**Evidence:** _not run yet_
+**Evidence:**
+
+The 4 tests on the old rule: `left: (40, 82944000) right: (32, 66355200)`, `left: (5, 165888000) right: (2, 66355200)`, `left: (2, 136291328) right: (1, 134217728)`, `the oldest picture stayed`. After the change all 4 are `ok`, and 70 seeks in a real video (macOS, `/usr/bin/time -l`):
+
+```text
+before  70 seeks at (1920, 1080), pixels-hash 1ffc194bb7d571db   545932080  peak memory footprint
+after   70 seeks at (1920, 1080), pixels-hash 1ffc194bb7d571db    79053304  peak memory footprint
+before  70 seeks at (960, 540), pixels-hash a055dffce4c07160     144245312  peak memory footprint
+after   70 seeks at (960, 540), pixels-hash a055dffce4c07160      79151608  peak memory footprint
+```
 
 ### S7: Move the pixels out of a full editor render
 
