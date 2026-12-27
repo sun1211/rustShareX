@@ -96,7 +96,7 @@ Also not included: Wayland, a real graphics card, GIF conversion memory (596 MB 
 | Peak memory, 100 MiB form upload | 527 MiB | 260 MiB or less |
 | Peak memory, 100 MiB binary upload | 527 MiB | 260 MiB or less |
 | PNG work for "copy image" on Linux | encode, decode, encode again | one encode, inside the clipboard library |
-| Processor time of that extra work, 4K picture | @@CLIP4K@@ | 0 ms |
+| Processor time of that extra work, 4K picture | about 640 ms (encode 570 to 584, decode 69 to 72); Full HD: about 160 ms. Measured for this plan in a release build, 2 runs of 7 rounds, on an artificial picture | 0 ms |
 | Studio frame cache | 64 pictures of any size: 127 MiB at 960x540, up to 2.0 GiB for a 4K recording cropped to a quarter of its width | 64 MiB |
 | Copies made by a full editor render | one extra (8.3 MB at Full HD, 33 MB at 4K) | none |
 | Growing a mapped block on Linux | new block, copy, free | the kernel moves the pages |
@@ -215,7 +215,7 @@ Run everything from the repository root on Linux. Install once: `apt-get install
 |---|---|---|
 | Project is at the planned version | `git diff --stat cc04f8dd218f655f58569ad88e0c6347d682f5bd HEAD -- . ':!plans'` | no output |
 | Tools are installed | `cargo --version && python3 --version && ffmpeg -version \| head -1` | `cargo 1.100.0`, Python 3.x, an FFmpeg version line (without FFmpeg the Studio decoder tests skip themselves) |
-| Tests pass before any change | `TEST` (below) | @@TESTS@@ |
+| Tests pass before any change | `TEST` (below) | `passed 1103 failed 2 ignored 2`. The 2 failures come from the container and are explained in `docs/review/2026-12-26_0441-linux/03-linux-health.md`: `kill_tree_stops_grandchildren` (ended processes are not collected) and `a_creation_the_os_delivers_twice_is_reported_once` (`fs.inotify.max_user_instances` is 128). On a normal computer both may pass |
 | Gates pass before any change | `GATES` (below) | nine lines, each ends with `exit 0` |
 
 `TEST` is this command. The first build takes long; run it in the background.
@@ -450,7 +450,7 @@ cargo test --locked -p sx-http-codec -p sx-uploaders -p sx-feature-upload 2>&1 |
 **Check:**
 
 ```bash
-xvfb-run -a dbus-run-session -- cargo test --locked -p sx-platform -p sx-feature-tasks 2>&1 | grep -E '^test result|FAILED|takes_them|copy_image_puts_a_png'
+xvfb-run -a dbus-run-session -- cargo test --locked --no-fail-fast -p sx-platform -p sx-feature-tasks --features sx-platform/native-tests 2>&1 | grep -E '^test result|FAILED|takes_them|copy_image_puts_a_png'
 ```
 
 **Pass when:** `copy_image_hands_pixels_to_a_clipboard_that_takes_them ... ok` and `copy_image_puts_a_png_on_the_clipboard_and_pin_runs_its_hook ... ok` appear, and every `test result` line has no more failures than in section 5.
@@ -593,7 +593,7 @@ grep -c 'upload-peak.py\|CACHE_BYTES' docs/architect.md; grep -c 'mremap\|Arc<Ve
 | T4 | normal | R2 | none | `cargo test --locked -p sx-http-codec -p sx-uploaders -p sx-feature-upload` | every `test result` line says `ok`, `0 failed`; the output has `a_streamed_file_fills_to_the_same_bytes ... ok` and `the_body_reaches_the_client_without_a_copy ... ok` |
 | T5 | error | R1, R2 | none | `cargo test --locked -p sx-platform --features native-tests net_cancel -- --include-ignored --test-threads=1` | `0 failed`: a cancelled upload still stops and answers `Cancelled` (if `net_cancel_mid_upload_stops_the_body` alone fails, run it 3 more times; the project lists it as unstable, it must pass at least 2 of 3) |
 | T6 | normal | R3 | none | `cargo test --locked -p sx-feature-tasks --test image copy_image` | `2 passed; 0 failed` |
-| T7 | error | R3 | none | `cargo test --locked -p sx-platform --lib clipboard` | `0 failed`; a wrong length and a side of 0 are `Invalid` |
+| T7 | error | R3 | none | `cargo test --locked -p sx-platform --features native-tests --lib native::desktop::clipboard` (without the feature this file is not compiled and nothing is tested) | `0 failed`; a wrong length and a side of 0 are `Invalid` |
 | T8 | normal | R3 | a display: put `xvfb-run -a dbus-run-session --` before the command | `cargo test --locked -p sx-platform --features native-tests clipboard -- --test-threads=1` | `0 failed`: a picture written to the real clipboard is read back |
 | T9 | edge | R4 | none | `cargo test --locked -p sx-feature-studio --lib decode` | the 4 tests of S6 are `ok`, `0 failed` |
 | T10 | normal | R5 | none | the check of S7 | `0`, then `4 passed; 0 failed` |
