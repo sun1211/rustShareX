@@ -179,8 +179,8 @@ architect §5 and Appendix A.12 are the rules. Enforcement:
   `undocumented_unsafe_blocks` = deny); every other crate has `#![forbid(unsafe_code)]`.
 - **Global allocator** (plan v6 card L4): on macOS and Linux `apps/desktop` installs `sx_platform::native::memory::large::LargeAllocator`, which
   serves requests of 1 MiB or more (alignment up to 4 KiB) from `mmap` and returns them with `munmap` at the free, so the
-  footprint after a capture or an editor session does not depend on how long `malloc` keeps a freed block. Everything
-  else is `System`; there is no switch in a release build. On Linux `main` also calls
+  footprint after a capture or an editor session does not depend on how long `malloc` keeps a freed block. On Linux a mapped
+  block grows with `mremap`, without a copy. Everything else is `System`; there is no switch in a release build. On Linux `main` also calls
   `memory::relief::set_up_the_c_library` first (big blocks of the C++ libraries, two thread heaps) and the app returns freed
   pages a second after the UI stack went Down (`malloc` keeps them otherwise; plan v7 K7-02). The diagnostic build (`--features alloc-trace`) installs the
   tracer instead. A change to the threshold needs the imaging benches of `cargo xtask budget` before and after.
@@ -202,6 +202,8 @@ architect §5 and Appendix A.12 are the rules. Enforcement:
    `.to_vec()` (`no-large-vec-clone`).
 4. **No polling loops.** Code that runs while the app is idle blocks on its event; a constant wait under one second needs an
    allow-list entry with a reason (`idle-audit`).
+5. **A request body is shared.** It is one `Arc<Vec<u8>>` from the uploader to the socket; do not copy it with `.to_vec()` or by
+   cloning the bytes (PLAN-001; measured by `scripts/measure/upload-peak.py`, not by `resource-rules`).
 
 ### 7.1 Inline comments: explain the code where it happens
 

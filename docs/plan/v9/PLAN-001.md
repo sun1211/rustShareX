@@ -47,7 +47,7 @@ S1, S2, S5, S6, S7 and S8 do not depend on each other. One agent should still do
 | S6 | The Studio frame cache has a byte limit | none | R4 | done |
 | S7 | A full editor render moves its pixels | none | R5 | done |
 | S8 | Big blocks grow without a copy on Linux | none | R6 | done |
-| S9 | The documents say the new limits | S1, S4, S5, S6, S7, S8 | R7 | todo |
+| S9 | The documents say the new limits | S1, S4, S5, S6, S7, S8 | R7 | done |
 
 ## 0.1 Evaluation and refinements (2026-12-27, before the first step)
 
@@ -680,7 +680,14 @@ grep -c 'upload-peak.py\|CACHE_BYTES' docs/architect.md; grep -c 'mremap\|Arc<Ve
 
 **Undo:** `git revert` of the commit of this step
 
-**Evidence:** _not run yet_
+**Evidence:**
+
+```text
+2
+2
+```
+
+The row "Capture → clipboard" of `docs/architect.md` section 16 also names the way of S5; it said that a PNG is always made.
 
 ## 7. Tests
 
