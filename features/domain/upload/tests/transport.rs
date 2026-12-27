@@ -2,13 +2,14 @@
 //!
 //! Covers: [F-CU-12][S-DEST-01] the account and engine requests go through the platform client.
 
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use sx_feature_upload::transport::PlatformTransport;
 use sx_http_codec::{Body, HttpMethod, HttpRequest};
-use sx_platform::error::PlatformError;
+use sx_platform::error::{PlatformError, PlatformResult};
 use sx_platform::fake::{Exchange, ReplayHttpClient};
+use sx_platform::net::{HttpClient, HttpOptions, HttpRequest as WireRequest, HttpResponse};
 use sx_uploaders::request::{Transport, TransportError};
 
 /// A POST with a body and a header.
@@ -17,7 +18,7 @@ fn post(url: &str, body: &[u8]) -> HttpRequest {
         method: HttpMethod::Post,
         url: url.to_owned(),
         headers: vec![("X-Test".to_owned(), "1".to_owned())],
-        body: Body::Bytes(body.to_vec()),
+        body: Body::Bytes(body.to_vec().into()),
     }
 }
 
@@ -69,4 +70,35 @@ fn a_network_failure_is_a_failed_transport_without_the_url_query() {
     assert!(matches!(failed, Err(TransportError::Failed(text)) if text.contains("reset")));
     let cancelled = transport.send(&get("https://h.test/y"), &mut |_, _| {});
     assert!(matches!(cancelled, Err(TransportError::Cancelled)));
+}
+
+/// Stores where the body of the request lies in memory, and answers 200.
+struct AddressClient(Mutex<Vec<(usize, usize)>>);
+
+impl HttpClient for AddressClient {
+    fn request(&self, request: &WireRequest, _: &HttpOptions<'_>) -> PlatformResult<HttpResponse> {
+        self.0
+            .lock()
+            .unwrap()
+            .push((request.body.as_ptr() as usize, request.body.len()));
+        Ok(HttpResponse {
+            status: 200,
+            ..HttpResponse::default()
+        })
+    }
+}
+
+/// Covers: [F-UP-01] (PLAN-001 R1) the client reads the very buffer the uploader built.
+#[test]
+fn the_body_reaches_the_client_without_a_copy() {
+    let client = Arc::new(AddressClient(Mutex::new(Vec::new())));
+    let transport = PlatformTransport::new(client.clone());
+    let request = post("https://h.test/a", &vec![7; 1_000_000]);
+    let Body::Bytes(bytes) = &request.body else {
+        panic!("the request has a body");
+    };
+    let built = (bytes.as_ptr() as usize, 1_000_000);
+    transport.send(&request, &mut |_, _| {}).expect("sent");
+    // One request, and its body is the same memory
+    assert_eq!(*client.0.lock().unwrap(), [built]);
 }

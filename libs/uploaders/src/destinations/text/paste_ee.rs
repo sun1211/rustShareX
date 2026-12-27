@@ -31,7 +31,7 @@ pub fn upload(env: &Env<'_>, _file_name: &str, data: &[u8]) -> Uploaded {
         "sections": [{ "name": "", "syntax": "autodetect", "contents": text }],
     });
     let options = RequestOptions {
-        body: body.to_string().into_bytes(),
+        body: body.to_string().into_bytes().into(),
         content_type: CONTENT_TYPE_JSON.to_owned(),
         headers: vec![("X-Auth-Token".to_owned(), key.to_owned())],
         ..RequestOptions::default()

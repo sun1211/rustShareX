@@ -88,7 +88,7 @@ pub fn upload(env: &Env<'_>, file_name: &str, data: &[u8]) -> Uploaded {
     });
     let token = info.token.as_ref().map(|t| t.access_token.as_str()).unwrap_or("");
     let options = RequestOptions {
-        body: body.to_string().into_bytes(),
+        body: body.to_string().into_bytes().into(),
         content_type: CONTENT_TYPE_JSON.to_owned(),
         headers: vec![("Authorization".to_owned(), format!("token {token}"))],
         ..RequestOptions::default()

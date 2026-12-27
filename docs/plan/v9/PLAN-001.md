@@ -41,7 +41,7 @@ S1, S2, S5, S6, S7 and S8 do not depend on each other. One agent should still do
 |---|---|---|---|---|
 | S1 | The Linux benchmark script finds its helper | none | R7 | done |
 | S2 | A script measures the peak memory of an upload | none | R1 | done |
-| S3 | The request body is shared, not copied | S2 | R1, R2 | todo |
+| S3 | The request body is shared, not copied | S2 | R1, R2 | done |
 | S4 | The form body is built in one pass | S3 | R1, R2 | todo |
 | S5 | The clipboard takes pixels on Linux and Windows | none | R3 | todo |
 | S6 | The Studio frame cache has a byte limit | none | R4 | todo |
@@ -440,7 +440,18 @@ cargo check --workspace --all-targets 2>&1 | tail -1; cargo test --locked -p sx-
 
 **Undo:** `git revert` of the commit of this step
 
-**Evidence:** _not run yet_
+**Evidence:**
+
+The new test on the old code: `left: [(529174364160, 1000000)] right: [(529175379968, 1000000)]` (two buffers). After the change:
+
+```text
+Finished `dev` profile [unoptimized] target(s) in 4.36s        (cargo check --workspace --all-targets)
+test the_body_reaches_the_client_without_a_copy ... ok
+every test result line of the three crates: ok, 0 failed
+binary 100 MiB: peak 205 MiB, exit 0, server got [104857601], PASS
+```
+
+The tests changed in type only (`.into()`, `*`). A form upload was at 405 MiB here; S4 removes the rest.
 
 ### S4: Build the form body in one pass
 

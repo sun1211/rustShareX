@@ -95,7 +95,8 @@ pub fn create_link(
     let options = RequestOptions {
         body: json!({ "type": kind, "scope": "anonymous" })
             .to_string()
-            .into_bytes(),
+            .into_bytes()
+            .into(),
         content_type: "application/json".to_owned(),
         headers: bearer_headers(info),
         ..RequestOptions::default()
@@ -198,7 +199,8 @@ pub fn upload_with(env: &Env<'_>, file_name: &str, data: &[u8], segment: usize) 
     let session_options = RequestOptions {
         body: json!({ "item": { "@microsoft.graph.conflictBehavior": "replace" } })
             .to_string()
-            .into_bytes(),
+            .into_bytes()
+            .into(),
         content_type: "application/json".to_owned(),
         headers: bearer_headers(&account),
         ..RequestOptions::default()

@@ -98,7 +98,7 @@ pub fn upload(env: &Env<'_>, file_name: &str, data: &[u8]) -> Uploaded {
         }
     }
     let options = RequestOptions {
-        body: request.to_string().into_bytes(),
+        body: request.to_string().into_bytes().into(),
         content_type: "application/json".to_owned(),
         headers: vec![("X-PlikToken".to_owned(), api_key.to_owned())],
         ..RequestOptions::default()

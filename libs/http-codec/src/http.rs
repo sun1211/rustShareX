@@ -4,6 +4,7 @@
 
 use crate::error::CodecError;
 use crate::forms::{Encoding, build_form};
+use std::sync::Arc;
 
 /// An HTTP verb.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,8 +47,8 @@ pub enum Body {
     /// No body.
     #[default]
     Empty,
-    /// All bytes in memory.
-    Bytes(Vec<u8>),
+    /// All bytes in memory, shared from the uploader to the socket: a clone copies no bytes.
+    Bytes(Arc<Vec<u8>>),
 }
 
 /// A request ready for the platform `Network` trait.
@@ -139,7 +140,7 @@ impl HttpRequest {
                 "Content-Type".to_owned(),
                 "application/x-www-form-urlencoded".to_owned(),
             )],
-            body: Body::Bytes(build_form(args, &Encoding::Standard).into_bytes()),
+            body: Body::Bytes(build_form(args, &Encoding::Standard).into_bytes().into()),
         }
     }
 
@@ -188,7 +189,7 @@ mod tests {
     #[test]
     fn forms_and_responses() {
         let request = HttpRequest::form(HttpMethod::Post, "https://p/token", &[("a", "1 2")]);
-        assert_eq!(request.body, Body::Bytes(b"a=1%202".to_vec()));
+        assert_eq!(request.body, Body::Bytes(b"a=1%202".to_vec().into()));
         assert_eq!(
             request.header("content-type"),
             Some("application/x-www-form-urlencoded")

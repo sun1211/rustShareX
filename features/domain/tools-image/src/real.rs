@@ -295,7 +295,7 @@ impl AiHttp for PlatformAiHttp {
             },
             url: request.url.clone(),
             headers: request.headers.clone(),
-            body: request.body.clone().unwrap_or_default().into_bytes(),
+            body: request.body.clone().unwrap_or_default().into_bytes().into(),
             timeout_ms: Some(timeout_ms),
             follow_redirects: true,
         };

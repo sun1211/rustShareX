@@ -6,6 +6,7 @@
 //! reach an error message or a log line.
 
 use crate::error::PlatformResult;
+use std::sync::Arc;
 use sx_contracts::cancel::Cancel;
 
 /// An HTTP request. The body is in memory; streaming bodies arrive with the native client.
@@ -17,8 +18,8 @@ pub struct HttpRequest {
     pub url: String,
     /// Headers in send order.
     pub headers: Vec<(String, String)>,
-    /// Request body.
-    pub body: Vec<u8>,
+    /// Request body. It is shared: cloning a request copies no bytes.
+    pub body: Arc<Vec<u8>>,
     /// Timeout; `None` uses the client default.
     pub timeout_ms: Option<u64>,
     /// Follow redirects (default true in the native client).

@@ -22,7 +22,7 @@ pub fn upload(env: &Env<'_>, file_name: &str, data: &[u8]) -> Uploaded {
     }
     let domain = non_empty(env.config, "HastebinCustomDomain").unwrap_or("https://hastebin.com");
     let options = RequestOptions {
-        body: text.into_bytes(),
+        body: text.into_bytes().into(),
         ..RequestOptions::default()
     };
     let response = env

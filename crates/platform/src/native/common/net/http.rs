@@ -123,6 +123,7 @@ impl HttpClient for NativeHttpClient {
         let (done, result) = channel::<PlatformResult<HttpResponse>>();
         let job = Job {
             agent: self.agent.clone(),
+            // The body is shared with the caller, not copied: a cancelled caller leaves before this worker ends
             request: request.clone(),
             timeout: request
                 .timeout_ms

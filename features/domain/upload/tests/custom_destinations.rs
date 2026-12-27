@@ -79,7 +79,7 @@ impl Transport for Script {
     ) -> Result<Reply, TransportError> {
         // Only byte bodies exist in these fakes
         let bytes = match &request.body {
-            Body::Bytes(b) => b.clone(),
+            Body::Bytes(b) => (**b).clone(),
             Body::Empty => Vec::new(),
         };
         self.sent.lock().unwrap().push(Sent {

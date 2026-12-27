@@ -57,7 +57,7 @@ fn post_json(
         HttpMethod::Post,
         url,
         &RequestOptions {
-            body: body.to_string().into_bytes(),
+            body: body.to_string().into_bytes().into(),
             content_type: "application/json".to_owned(),
             headers,
             ..RequestOptions::default()

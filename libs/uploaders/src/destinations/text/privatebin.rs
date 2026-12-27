@@ -149,7 +149,7 @@ pub fn upload(env: &Env<'_>, _file_name: &str, data: &[u8]) -> Uploaded {
         headers.push(basic_auth_header(user, password));
     }
     let options = RequestOptions {
-        body: payload.to_string().into_bytes(),
+        body: payload.to_string().into_bytes().into(),
         content_type: CONTENT_TYPE_JSON.to_owned(),
         headers,
         ..RequestOptions::default()

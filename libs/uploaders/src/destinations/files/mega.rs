@@ -561,7 +561,7 @@ fn call_api(
     // Two attempts: the second one carries the solved proof of work
     for attempt in 0..2 {
         let mut options = RequestOptions {
-            body: body.clone(),
+            body: body.clone().into(),
             content_type: "application/json".to_owned(),
             allow_non_2xx: true,
             ..RequestOptions::default()
@@ -914,7 +914,7 @@ fn upload_steps(
             cipher.encrypt_chunk(&mut chunk);
         }
         let options = RequestOptions {
-            body: chunk,
+            body: chunk.into(),
             content_type: "application/octet-stream".to_owned(),
             ..RequestOptions::default()
         };

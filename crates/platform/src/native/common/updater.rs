@@ -82,7 +82,7 @@ impl NativeUpdater {
             method: "GET".to_owned(),
             url: url.to_owned(),
             headers: Vec::new(),
-            body: Vec::new(),
+            body: Vec::new().into(),
             timeout_ms: Some(DOWNLOAD_TIMEOUT_MS),
             follow_redirects: true,
         };

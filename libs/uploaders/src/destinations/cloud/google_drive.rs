@@ -87,7 +87,8 @@ pub fn set_permission(
             "allowFileDiscovery": if allow_file_discovery { "True" } else { "False" },
         })
         .to_string()
-        .into_bytes(),
+        .into_bytes()
+        .into(),
         content_type: "application/json".to_owned(),
         headers: bearer_headers(info),
         ..RequestOptions::default()

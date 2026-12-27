@@ -41,10 +41,10 @@ impl PlatformTransport {
     ) -> Result<Reply, TransportError> {
         // The body kind decides how it is sent
         let body = match &request.body {
-            // Bytes in memory go out as they are.
-            Body::Bytes(bytes) => bytes.clone(),
+            // Bytes in memory go out as they are, shared with the caller.
+            Body::Bytes(bytes) => Arc::clone(bytes),
             // No body is an empty one.
-            Body::Empty => Vec::new(),
+            Body::Empty => Arc::default(),
         };
         let wire = PlatformRequest {
             method: request.method.as_str().to_owned(),
