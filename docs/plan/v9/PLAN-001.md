@@ -46,7 +46,7 @@ S1, S2, S5, S6, S7 and S8 do not depend on each other. One agent should still do
 | S5 | The clipboard takes pixels on Linux and Windows | none | R3 | done |
 | S6 | The Studio frame cache has a byte limit | none | R4 | done |
 | S7 | A full editor render moves its pixels | none | R5 | done |
-| S8 | Big blocks grow without a copy on Linux | none | R6 | todo |
+| S8 | Big blocks grow without a copy on Linux | none | R6 | done |
 | S9 | The documents say the new limits | S1, S4, S5, S6, S7, S8 | R7 | todo |
 
 ## 0.1 Evaluation and refinements (2026-12-27, before the first step)
@@ -641,7 +641,16 @@ cargo test --locked -p sx-platform --test large_alloc 2>&1 | grep -E '^test '
 
 **Undo:** `git revert` of the commit of this step
 
-**Evidence:** _not run yet_
+**Evidence:**
+
+On Linux, the new test on the old allocator: `growing caused 16385 page faults`, FAILED. After the change:
+
+```text
+test a_mapped_block_grows_without_a_copy ... ok
+test realloc_keeps_the_bytes_of_a_mapped_block ... ok
+```
+
+The other 3 tests of `large_alloc` are `ok` too. On macOS the Linux-only test does not exist: 4 tests, all `ok`.
 
 ### S9: Write the new limits into the documents
 
