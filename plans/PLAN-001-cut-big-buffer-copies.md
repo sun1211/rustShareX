@@ -216,7 +216,7 @@ Run everything from the repository root on Linux. Install once: `apt-get install
 | Project is at the planned version | `git diff --stat cc04f8dd218f655f58569ad88e0c6347d682f5bd HEAD -- . ':!plans'` | no output |
 | Tools are installed | `cargo --version && python3 --version && ffmpeg -version \| head -1` | `cargo 1.100.0`, Python 3.x, an FFmpeg version line (without FFmpeg the Studio decoder tests skip themselves) |
 | Tests pass before any change | `TEST` (below) | @@TESTS@@ |
-| Gates pass before any change | `GATES` (below) | @@GATES@@ |
+| Gates pass before any change | `GATES` (below) | nine lines, each ends with `exit 0` |
 
 `TEST` is this command. The first build takes long; run it in the background.
 
@@ -227,10 +227,10 @@ xvfb-run -a -s "-screen 0 1280x800x24 -noreset" dbus-run-session -- ./scripts/ci
 `GATES` is this command. It prints one line per check.
 
 ```bash
-for g in layers boundaries contracts comments resource-rules duplicates; do cargo xtask $g > target/gate-$g.log 2>&1; echo "$g exit $?"; done
+for g in layers boundaries contracts duplicates comments ui-rule settings-readers resource-rules i18n; do cargo xtask $g > target/gate-$g.log 2>&1; echo "$g exit $?"; done
 ```
 
-`cargo xtask ci` as a whole is not used: @@CI_NOTE@@
+`cargo xtask ci` as a whole is not used: it stops at the first failure and its E2E suites take about two hours. `GATES`, `TEST` and T14 run the parts this plan can break. The CI of a pull request runs `cargo xtask ci` (with `--no-e2e` on Linux) on all three systems; that includes `cargo deny`, which needs a tool that may not be installed.
 
 ## 6. Steps
 
