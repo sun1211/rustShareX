@@ -1,7 +1,7 @@
 ---
 plan_id: PLAN-001
 title: Cut the copies of big buffers
-status: in_progress
+status: done
 size: M
 created: 2026-12-27
 base_version: cc04f8dd218f655f58569ad88e0c6347d682f5bd
@@ -242,6 +242,13 @@ Run everything from the repository root on Linux. Install once: `apt-get install
 | Tools are installed | `cargo --version && python3 --version && ffmpeg -version \| head -1` | `cargo 1.100.0`, Python 3.x, an FFmpeg version line (without FFmpeg the Studio decoder tests skip themselves) |
 | Tests pass before any change | `TEST` (below) | `passed 1103 failed 2 ignored 2`. The 2 failures come from the container and are explained in `docs/review/2026-12-26_0441-linux/03-linux-health.md`: `kill_tree_stops_grandchildren` (ended processes are not collected) and `a_creation_the_os_delivers_twice_is_reported_once` (`fs.inotify.max_user_instances` is 128). On a normal computer both may pass |
 | Gates pass before any change | `GATES` (below) | nine lines, each ends with `exit 0` |
+
+**The same baseline on the owner's computer** (base commit, 2026-12-27; `TEST` without `xvfb-run … linux-session.sh` on macOS):
+
+| System | Tests | Failed |
+|---|---|---|
+| macOS (Apple M1) | `passed 1117 failed 0 ignored 2` | none |
+| Linux (arm64 container, `--init`) | `passed 1103 failed 2 ignored 2` | `another_recording_is_put_into_the_timeline`, `playback_runs_in_real_time_and_stops_at_the_end`: time limits, while macOS built at the same time. Alone, both pass 3 of 3 |
 
 `TEST` is this command. The first build takes long; run it in the background.
 
@@ -733,23 +740,23 @@ xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" dbus-run-session -- ./scripts/c
 
 | Test | Real result | Pass or fail |
 |---|---|---|
-| T1 | _not run yet_ | |
-| T2 | _not run yet_ | |
-| T3 | _not run yet_ | |
-| T4 | _not run yet_ | |
-| T5 | _not run yet_ | |
-| T6 | _not run yet_ | |
-| T7 | _not run yet_ | |
-| T8 | _not run yet_ | |
-| T9 | _not run yet_ | |
-| T10 | _not run yet_ | |
-| T11 | _not run yet_ | |
-| T12 | _not run yet_ | |
-| T13 | _not run yet_ | |
-| T14 | _not run yet_ | |
-| T15 | _not run yet_ | |
-| T16 | _not run yet_ | |
-| T17 | _not run yet_ | |
+| T1 | macOS `multipart 100 MiB: peak 205 MiB … PASS` (before: 505). Linux `peak 219 MiB … PASS` (before: 518) | pass |
+| T2 | macOS `binary 100 MiB: peak 205 MiB … PASS` (before: 505). Linux `peak 219 MiB … PASS` (before: 519) | pass |
+| T3 | `multipart 0 MiB … server got [225], PASS`, `binary 0 MiB … server got [1], PASS` on both systems | pass |
+| T4 | macOS `passed 352 failed 0 ignored 0`, both named tests `ok` | pass |
+| T5 | Linux `6 passed; 0 failed`. macOS: not reliable, `net_cancel_mid_upload_stops_the_body` and `net_cancel_mid_download_returns_quickly` passed once under load and fail otherwise; at the base commit both fail 4 of 4 | pass on Linux; macOS NOT VERIFIED |
+| T6 | both tests `ok` on macOS and Linux | pass |
+| T7 | Linux `pixels_of_a_wrong_size_are_invalid ... ok`, `1 passed; 0 failed` | pass |
+| T8 | Linux `the_clipboard_passes_the_contract ... ok`, `3 passed; 0 failed`. Also the real release app: 10 captures, `10 of 10 clipboard pictures equal the saved file`; processor time per capture 2.28 s before, 1.93 s after (median, includes the toast, drawn by the processor); peak 78 and 71 MiB | pass |
+| T9 | the 4 tests `ok` | pass |
+| T10 | `0`; `4 passed; 0 failed` | pass |
+| T11 | Linux: 5 tests `ok`; on the old allocator `growing caused 16385 page faults` | pass |
+| T12 | path, `found`, `syntax-ok`; `2` and `2` | pass |
+| T13 | macOS `passed 1125 failed 0 ignored 2` (+8, all new tests of this plan). Linux `passed 1114 failed 0 ignored 2` (+11: 9 new tests, and the 2 with a time limit) | pass |
+| T14 | 9 gates `exit 0`, fmt `0`, clippy `0` (macOS, workspace); clippy of the changed crates on Linux: no warning | pass |
+| T15 | No gate goes from `ok` to `FAIL`. Linux, 30 starts of each, in turns: median 199.9 ms before, 199.7 after (the first 10 alone gave 198.2 and 205.5, on both sides of the 200 ms gate); idle memory 17.23 and 17.18 MB. macOS, 20 starts of each: 206.2 and 201.5 ms; idle 24.83 and 24.92 MB; program 37,593,680 and 37,610,192 bytes. Idle processor time 0.00 % everywhere. The macOS computer was in use in most of these runs, and the Linux build had no LTO, so its size is not judged | pass |
+| T16 | Studio, 70 seeks at 1920x1080: peak 545,932,080 bytes before, 79,053,304 after. Editor: 132,710 KB allocated per render before, 99,533 after. Equal pixels | pass |
+| T17 | macOS, 23 suites: 228 passed, 9 failed, 1 ignored. The 9 (`visual_editor` 8, `custom_uploader` 1) need a display wider than 1080 px and fail with the same messages at the base commit | pass (no new failure) |
 
 **Verdict rules**
 
@@ -761,9 +768,14 @@ Windows and macOS are not tested by this plan. Write them in the verdict as NOT 
 
 After the verdict, set the plan status: PASS is `done`, FAIL is `in_progress`, BLOCKED is `blocked`. For FAIL, also set the step to return to as `failed`, so the implementer starts there.
 
-**Verdict:** _not verified yet_
+**Verdict:** PASS on Linux and macOS, with these limits:
 
-**Verified by, date:** _not verified yet_
+- Windows: NOT VERIFIED. Command for the owner: `cargo test --locked -p sx-platform -p sx-feature-tasks -p sx-feature-upload`, and the paste check of A3. The CI of a pull request did not run.
+- T5 on macOS: NOT VERIFIED (see the table). The two tests are older than this plan.
+- The independent check ran T1 to T5, T9, T13 and T14 on macOS, read the changes of the tests, and broke the code in 9 ways. The implementer ran T6 to T8, T10 to T12, T15 to T17 and all Linux runs.
+- 8 of the 9 breaks were found by tests. A copy put back into `Requester::send` (`libs/uploaders/src/request.rs`) is found only by the probe of T2 (`peak 305 MiB`), not by a cargo test.
+
+**Verified by, date:** a separate Sonnet session in a clean clone at 6674cdf9, and claude-cli, 2026-12-27
 
 ## 9. Risks and full undo
 
@@ -787,3 +799,5 @@ After the verdict, set the plan status: PASS is `done`, FAIL is `in_progress`, B
 | 2026-12-27 | claude-cli | none | Refinements E1 to E8 (section 0.1). The plan moved to `docs/plan/v9/` | S1 |
 | 2026-12-27 | claude-cli | S3 | The check of the plan did not compile the tests behind the feature `native-tests`; they still held `Vec` bodies. Corrected with `.into()` in `crates/platform/src/native/common/net/{tests,tests_clients}.rs` (inside the file list), and the command of S3 now names the feature | S5 |
 | 2026-12-27 | claude-cli | S7 | The render allocates one picture less, but its highest memory use is the same (+66 MB before and after): that peak lies inside the render. The gain is the copy | S8 |
+| 2026-12-27 | claude-cli | T17 | `apps/desktop/tests/e2e/E2E-REPORT.md` changed: `xtask e2e` writes the results there, a rule of the project | verdict |
+| 2026-12-27 | verifier | none | One test (`a_panicking_sink_does_not_unwind_out_of_the_callback`) failed while the screen was locked, at the base commit too; it passes unlocked. Verdict written | Windows and CI |
