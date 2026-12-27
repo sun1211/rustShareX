@@ -92,7 +92,7 @@ fn net_methods_headers_and_body_roundtrip() {
     assert!(head.body.is_empty());
     // A body goes out byte for byte, including NUL and CRLF
     let mut post = req("POST", &format!("{}/echo", s.base));
-    post.body = vec![0, 13, 10, 255, 0, 7];
+    post.body = vec![0, 13, 10, 255, 0, 7].into();
     assert_eq!(send(&c, &post).unwrap().body, vec![0, 13, 10, 255, 0, 7]);
     // An empty POST is valid and answers
     let empty = send(&c, &req("POST", &format!("{}/echo", s.base))).unwrap();
@@ -217,7 +217,7 @@ fn net_cancel_mid_upload_stops_the_body() {
     let token = CancelToken::default();
     let total: u64 = 128 * 1024 * 1024;
     let mut r = req("POST", &format!("{}/upload", s.base));
-    r.body = vec![0xCD; usize::try_from(total).unwrap()];
+    r.body = vec![0xCD; usize::try_from(total).unwrap()].into();
     // Stop pressed after 2 MB went out
     let on_progress = |sent: u64, _total: u64| {
         // Cancel once enough bytes are away
@@ -321,7 +321,7 @@ fn net_upload_progress_is_monotonic_and_exact() {
     let total: usize = 5 * 1024 * 1024 + 123;
     let mut r = req("POST", &format!("{}/upload", s.base));
     // A constant fill is enough: the server counts bytes
-    r.body = vec![7u8; total];
+    r.body = vec![7u8; total].into();
     // Every callback is recorded for the checks below
     let seen = Mutex::new(Vec::<(u64, u64)>::new());
     let on_progress = |sent: u64, all: u64| seen.lock().unwrap().push((sent, all));
@@ -352,7 +352,7 @@ fn net_upload_chunk_size_limits_every_progress_step() {
     // 100 000 bytes in slices of 1 000: no HTTP library reads less than that at once, so only the option can make the steps small
     let total: usize = 100_000;
     let mut r = req("POST", &format!("{}/upload", s.base));
-    r.body = vec![9u8; total];
+    r.body = vec![9u8; total].into();
     let seen = Mutex::new(Vec::<u64>::new());
     let on_progress = |sent: u64, _all: u64| seen.lock().unwrap().push(sent);
     let got = client()
@@ -436,7 +436,7 @@ fn net_multipart_body_passes_through_intact() {
         "Content-Type".into(),
         format!("multipart/form-data; boundary={boundary}"),
     )];
-    r.body = body;
+    r.body = body.into();
     let got = send(&client(), &r).unwrap();
     // The server parsed two parts with the exact file length
     assert_eq!(
@@ -561,7 +561,7 @@ fn net_parallel_requests_share_one_client() {
             let (c, base, failures) = (&c, &s.base, &failures);
             scope.spawn(move || {
                 let mut r = req("POST", &format!("{base}/echo"));
-                r.body = vec![i; 100_000];
+                r.body = vec![i; 100_000].into();
                 // Each thread must get its own body back
                 let ok = send(c, &r).map(|g| g.body == vec![i; 100_000]).unwrap_or(false);
                 // A failed exchange flags the whole test

@@ -795,7 +795,7 @@ fn net_stats_lists_interfaces_and_sees_loopback_traffic() {
     let request = HttpRequest {
         method: "POST".into(),
         url: format!("{}/echo", server.base),
-        body: vec![9u8; 4 * 1024 * 1024],
+        body: vec![9u8; 4 * 1024 * 1024].into(),
         follow_redirects: true,
         ..HttpRequest::default()
     };

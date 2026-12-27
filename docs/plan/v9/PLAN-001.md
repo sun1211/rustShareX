@@ -424,7 +424,7 @@ Both are within 10 % of 527 MiB. With a limit below the peak the script answers 
 4. In `crates/platform/src/net.rs` change `HttpRequest::body` from `Vec<u8>` to `Arc<Vec<u8>>`. Update its comment: the body is shared, cloning a request copies no bytes.
 5. In `features/domain/upload/src/transport.rs` use `Arc::clone(bytes)` for `Body::Bytes`, and `Arc::default()` for `Body::Empty`. Do the same in `features/domain/upload/src/accounts.rs:93`.
 6. Leave `request: request.clone()` in `crates/platform/src/native/common/net/http.rs:126` as it is; it now copies a pointer. Add a comment that says so.
-7. Run `cargo check --workspace --all-targets` and correct each reported place. A `Vec` becomes a body with `.into()`. Do not add `.to_vec()` or `(*body).clone()` anywhere.
+7. Run `cargo check --workspace --all-targets`, and again with `--features sx-platform/native-tests,sharex-desktop/e2e` (without it the network tests are not compiled), and correct each reported place. A `Vec` becomes a body with `.into()`. Do not add `.to_vec()` or `(*body).clone()` anywhere.
 
 **Expected result:** from the finished body to the socket there is one buffer.
 
@@ -741,3 +741,5 @@ After the verdict, set the plan status: PASS is `done`, FAIL is `in_progress`, B
 | 2026-12-27 03:10 UTC | planner | none | Plan created. Measured in a cloud container (4 cores, no graphics card); no product code changed | Human approval |
 | 2026-12-27 | owner | none | Approved: evaluate, refine to this project, implement, test, verify | S1 |
 | 2026-12-27 | claude-cli | none | Refinements E1 to E8 (section 0.1). The plan moved to `docs/plan/v9/` | S1 |
+| 2026-12-27 | claude-cli | S3 | The check of the plan did not compile the tests behind the feature `native-tests`; they still held `Vec` bodies. Corrected with `.into()` in `crates/platform/src/native/common/net/{tests,tests_clients}.rs` (inside the file list), and the command of S3 now names the feature | S5 |
+| 2026-12-27 | claude-cli | S7 | The render allocates one picture less, but its highest memory use is the same (+66 MB before and after): that peak lies inside the render. The gain is the copy | S8 |
