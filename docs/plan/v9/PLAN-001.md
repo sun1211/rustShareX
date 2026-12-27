@@ -40,7 +40,7 @@ S1, S2, S5, S6, S7 and S8 do not depend on each other. One agent should still do
 | Step | Result | Depends on | Covers | Status |
 |---|---|---|---|---|
 | S1 | The Linux benchmark script finds its helper | none | R7 | done |
-| S2 | A script measures the peak memory of an upload | none | R1 | todo |
+| S2 | A script measures the peak memory of an upload | none | R1 | done |
 | S3 | The request body is shared, not copied | S2 | R1, R2 | todo |
 | S4 | The form body is built in one pass | S3 | R1, R2 | todo |
 | S5 | The clipboard takes pixels on Linux and Windows | none | R3 | todo |
@@ -396,7 +396,18 @@ cargo build --locked -p sharex-cli && for m in multipart binary; do python3 scri
 
 **Undo:** `rm scripts/measure/upload-peak.py`
 
-**Evidence:** _not run yet_
+**Evidence:**
+
+The base commit, before any change (2 runs each, all equal within 1 MiB):
+
+```text
+macOS   multipart 100 MiB: peak 505 MiB, exit 0, server got [104857825], PASS
+macOS   binary 100 MiB: peak 505 MiB, exit 0, server got [104857601], PASS
+Linux   multipart 100 MiB: peak 518 MiB, exit 0, server got [104857825], PASS
+Linux   binary 100 MiB: peak 519 MiB, exit 0, server got [104857601], PASS
+```
+
+Both are within 10 % of 527 MiB. With a limit below the peak the script answers `FAIL` and exit code 1.
 
 ### S3: Share the request body instead of copying it
 
