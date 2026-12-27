@@ -448,12 +448,15 @@ impl<'a> Requester<'a> {
         // Related uploads and form uploads build different bodies
         let (body, content_type) = if let Some(related) = &file.related_data {
             // Related uploads send the metadata JSON first, then the file
-            let mut body = format!(
+            let head = format!(
                 "--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{related}\r\n--{boundary}\r\nContent-Type: {mime}\r\n\r\n"
-            )
-            .into_bytes();
+            );
+            let tail = format!("\r\n--{boundary}--\r\n");
+            // The full size at once, so that the buffer never grows
+            let mut body = Vec::with_capacity(head.len() + data.len() + tail.len());
+            body.extend_from_slice(head.as_bytes());
             body.extend_from_slice(data);
-            body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+            body.extend_from_slice(tail.as_bytes());
             let media = file.content_type.as_deref().unwrap_or("multipart/related");
             (body, format!("{media}; boundary={boundary}"))
         } else {
@@ -474,7 +477,10 @@ impl<'a> Requester<'a> {
                 name: file_form_name.to_owned(),
                 file_name: file_name.to_owned(),
                 content_type: mime.to_owned(),
-                body: FileBody::Bytes(data.to_vec()),
+                // Only its length: `fill` puts the bytes into the body, without a copy in between
+                body: FileBody::Stream {
+                    length: u64::try_from(data.len()).ok(),
+                },
             }));
             let multipart = create_multipart(&parts, &boundary);
             // A custom media type replaces `multipart/form-data` and keeps the boundary
@@ -482,7 +488,7 @@ impl<'a> Requester<'a> {
                 Some(media) => multipart.content_type.replace("multipart/form-data", media),
                 None => multipart.content_type.clone(),
             };
-            (multipart.to_bytes().unwrap_or_default(), content_type)
+            (multipart.fill(data), content_type)
         };
         let options = RequestOptions {
             body: body.into(),

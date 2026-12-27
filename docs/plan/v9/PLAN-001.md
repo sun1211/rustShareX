@@ -42,7 +42,7 @@ S1, S2, S5, S6, S7 and S8 do not depend on each other. One agent should still do
 | S1 | The Linux benchmark script finds its helper | none | R7 | done |
 | S2 | A script measures the peak memory of an upload | none | R1 | done |
 | S3 | The request body is shared, not copied | S2 | R1, R2 | done |
-| S4 | The form body is built in one pass | S3 | R1, R2 | todo |
+| S4 | The form body is built in one pass | S3 | R1, R2 | done |
 | S5 | The clipboard takes pixels on Linux and Windows | none | R3 | todo |
 | S6 | The Studio frame cache has a byte limit | none | R4 | todo |
 | S7 | A full editor render moves its pixels | none | R5 | todo |
@@ -481,7 +481,16 @@ cargo test --locked -p sx-http-codec -p sx-uploaders -p sx-feature-upload 2>&1 |
 
 **Undo:** `git revert` of the commit of this step
 
-**Evidence:** _not run yet_
+**Evidence:**
+
+```text
+error[E0599]: no method named `fill` found for struct `Multipart`        (the test before the method)
+test multipart::tests::a_streamed_file_fills_to_the_same_bytes ... ok
+passed 352 failed 0 ignored 0                                            (sx-http-codec, sx-uploaders, sx-feature-upload)
+multipart 100 MiB: peak 205 MiB, exit 0, server got [104857825], PASS    (limit 260)
+```
+
+The test also compares both bodies with the text of the wire written out by hand.
 
 ### S5: Hand pixels to the clipboard on Linux and Windows
 

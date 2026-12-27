@@ -153,6 +153,24 @@ impl Multipart {
         }
         Some(out)
     }
+
+    /// The body of a form with one streamed file, whose bytes are `file`: one buffer of the final size, filled in one pass.
+    pub fn fill(&self, file: &[u8]) -> Vec<u8> {
+        // The exact size, so that the buffer never grows; an unknown one starts empty
+        let length = self
+            .content_length
+            .and_then(|length| usize::try_from(length).ok());
+        let mut out = Vec::with_capacity(length.unwrap_or(0));
+        // The segments in order
+        for segment in &self.segments {
+            // The file goes where its segment stands
+            match segment {
+                Segment::Bytes(bytes) => out.extend_from_slice(bytes),
+                Segment::Stream { .. } => out.extend_from_slice(file),
+            }
+        }
+        out
+    }
 }
 
 #[cfg(test)]
@@ -214,6 +232,37 @@ mod tests {
             .sum();
         assert_eq!(known.content_length, u64::try_from(fixed + 3).ok());
         assert!(known.segments.contains(&Segment::Stream { part: 0 }));
+    }
+
+    /// Covers: [F-UP-01] (PLAN-001 R1, R2)
+    #[test]
+    fn a_streamed_file_fills_to_the_same_bytes() {
+        let field = || {
+            Part::Field(Field {
+                name: "k".into(),
+                value: "v".into(),
+            })
+        };
+        // A file with bytes and an empty one, with the body as it goes over the wire
+        for (data, wire) in [
+            (
+                &b"abc"[..],
+                "--B\r\nContent-Disposition: form-data; name=\"k\"\r\n\r\nv\r\n--B\r\nContent-Disposition: form-data; name=\"f\"; filename=\"f\"\r\nContent-Type: x\r\n\r\nabc\r\n--B--\r\n",
+            ),
+            (
+                b"",
+                "--B\r\nContent-Disposition: form-data; name=\"k\"\r\n\r\nv\r\n--B\r\nContent-Disposition: form-data; name=\"f\"; filename=\"f\"\r\nContent-Type: x\r\n\r\n\r\n--B--\r\n",
+            ),
+        ] {
+            let copied = create_multipart(&[field(), file(FileBody::Bytes(data.to_vec()))], "B");
+            let length = u64::try_from(data.len()).ok();
+            let streamed = create_multipart(&[field(), file(FileBody::Stream { length })], "B");
+            let filled = streamed.fill(data);
+            assert_eq!(String::from_utf8_lossy(&filled), wire);
+            assert_eq!(copied.to_bytes().as_ref(), Some(&filled));
+            // The buffer was made in its final size, it never grew
+            assert_eq!(filled.capacity(), filled.len());
+        }
     }
 
     /// Covers: [F-UP-01]
