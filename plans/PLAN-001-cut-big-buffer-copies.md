@@ -14,7 +14,7 @@ base_version: cc04f8dd218f655f58569ad88e0c6347d682f5bd
 | | |
 |---|---|
 | **Goal** | Uploads, "copy image", the Studio preview and the editor stop holding or making extra copies of files and pictures. |
-| **Finished when** | A 100 MiB upload peaks at 260 MiB or less (today @@UP_MP@@ MiB), a copied picture is no longer encoded and decoded before the clipboard gets it (Linux, Windows), the Studio frame cache stays at 64 MiB or less per video, and no test that passes today fails. |
+| **Finished when** | A 100 MiB upload peaks at 260 MiB or less (today 527 MiB), a copied picture is no longer encoded and decoded before the clipboard gets it (Linux, Windows), the Studio frame cache stays at 64 MiB or less per video, and no test that passes today fails. |
 | **Main risk** | Step S3 changes the type of the request body in about 40 files; a wrong edit could change what is sent to an upload host. The existing request tests compare the bytes. |
 | **Human needed for** | Approval of this plan, and the answers to Q1 and Q2 (both have a default, neither blocks). |
 
@@ -93,8 +93,8 @@ Also not included: Wayland, a real graphics card, GIF conversion memory (596 MB 
 |---|---|---|
 | Copies of the file alive while a form upload is built | 4 | 2 |
 | Copies alive while it is sent (form or binary) | 5 | 2 |
-| Peak memory, 100 MiB form upload | @@UP_MP@@ MiB | 260 MiB or less |
-| Peak memory, 100 MiB binary upload | @@UP_BIN@@ MiB | 260 MiB or less |
+| Peak memory, 100 MiB form upload | 527 MiB | 260 MiB or less |
+| Peak memory, 100 MiB binary upload | 527 MiB | 260 MiB or less |
 | PNG work for "copy image" on Linux | encode, decode, encode again | one encode, inside the clipboard library |
 | Processor time of that extra work, 4K picture | @@CLIP4K@@ | 0 ms |
 | Studio frame cache | 64 pictures of any size: 127 MiB at 960x540, up to 2.0 GiB for a 4K recording cropped to a quarter of its width | 64 MiB |
@@ -359,7 +359,7 @@ sys.exit(0 if ok else 1)
 cargo build --locked -p sharex-cli && for m in multipart binary; do python3 scripts/measure/upload-peak.py target/debug/sharex-cli 100 $m; done
 ```
 
-**Pass when:** both lines end with `PASS`, and the peaks are within 10 % of @@UP_MP@@ MiB (multipart) and @@UP_BIN@@ MiB (binary).
+**Pass when:** both lines end with `PASS`, and the peaks are within 10 % of 527 MiB (multipart) and 527 MiB (binary).
 
 **If it fails:** a `FAIL` with exit 1 and an empty server list means the upload did not reach the server; look for a proxy variable whose name does not contain "proxy".
 
