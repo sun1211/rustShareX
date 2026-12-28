@@ -202,6 +202,17 @@ impl EditorWindow {
         });
     }
 
+    /// Finishes the open text when the user chose another tool; the text is not left selected, so the next press belongs to that tool.
+    pub(super) fn finish_text_of_other_tool(&mut self, ctx: &Context) {
+        let tool = self.state.core.active_tool();
+        // Nothing is open, or it belongs to the tool in use
+        if self.inline.as_ref().is_none_or(|edit| edit.tool == tool) {
+            return;
+        }
+        self.commit_inline(ctx);
+        self.state.core.deselect();
+    }
+
     /// Measures the text, wrapped at `wrap`, in the font the finished text is drawn with.
     fn measure(ctx: &Context, text: &str, style: &TextStyle, wrap: Option<f64>) -> (f64, f64) {
         // The renderer breaks the lines the same way, so the box holds exactly what is drawn

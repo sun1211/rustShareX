@@ -271,6 +271,42 @@ fn editing_a_wrapped_text_keeps_its_width() {
     assert_eq!((list[0].start_point.x, list[0].end_point.x), (100.0, 400.0));
 }
 
+/// Covers: [F-ED-05] owner review #3: choosing Step closes the text input at once, keeps the typed words, and the very first click
+/// places a step
+#[test]
+fn choosing_another_tool_ends_the_text_and_the_first_click_uses_that_tool() {
+    let mut h = editor(EditorTool::Text);
+    drag(&mut h, (100.0, 250.0), (100.0, 250.0));
+    type_text(&mut h, "note");
+    press_button(&mut h, "tb-Step");
+    assert!(
+        box_rect(&h).is_none(),
+        "the text input is still open after Step was chosen"
+    );
+    drag(&mut h, (500.0, 400.0), (500.0, 400.0));
+    let types: Vec<AnnotationType> = annotations(&mut h)
+        .iter()
+        .map(Annotation::annotation_type)
+        .collect();
+    assert_eq!(types, [AnnotationType::Text, AnnotationType::Number]);
+    assert!(box_rect(&h).is_none(), "the click with Step opened a text input");
+}
+
+/// Covers: [F-ED-05] owner review #3: an empty input leaves nothing behind when another tool is chosen
+#[test]
+fn choosing_another_tool_with_an_empty_text_adds_no_text() {
+    let mut h = editor(EditorTool::Text);
+    drag(&mut h, (100.0, 250.0), (100.0, 250.0));
+    press_button(&mut h, "tb-Step");
+    assert!(box_rect(&h).is_none());
+    drag(&mut h, (100.0, 250.0), (100.0, 250.0));
+    let types: Vec<AnnotationType> = annotations(&mut h)
+        .iter()
+        .map(Annotation::annotation_type)
+        .collect();
+    assert_eq!(types, [AnnotationType::Number]);
+}
+
 /// Covers: [F-ED-08] Escape in the text input finishes the text; it does not leave the editor
 #[test]
 fn escape_in_the_input_finishes_the_text_only() {
@@ -294,3 +330,18 @@ fn escape_in_the_input_finishes_the_text_only() {
     );
 }
 
+/// Covers: [F-ED-05] owner review #3: a press on a toolbar button belongs to the button: nothing is drawn on the picture behind it
+#[test]
+fn a_press_on_a_tool_button_draws_nothing_behind_the_toolbar() {
+    let mut h = editor(EditorTool::Step);
+    press_button(&mut h, "tb-Rectangle");
+    assert_eq!(
+        h.state_mut().window.state_mut().core.active_tool(),
+        EditorTool::Rectangle
+    );
+    assert_eq!(
+        annotations(&mut h),
+        [],
+        "the press on the toolbar placed a step under it"
+    );
+}

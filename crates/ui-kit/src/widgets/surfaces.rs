@@ -1366,14 +1366,21 @@ pub fn floating_bar(
             .sizing_pass()
             .invisible(),
     );
-    let width = capsule_frame(theme)
+    let size = capsule_frame(theme)
         .show(&mut measure, &mut add_contents)
         .response
         .rect
-        .width();
-    // 2. The visible pass, inside the parent's layer after the content below it, so the bar wins the pointer
-    let left = anchor.x - width / 2.0;
+        .size();
+    let left = anchor.x - size.x / 2.0;
     let area = Rect::from_min_size(Pos2::new(left, anchor.y), area.size());
+    // 2. The bar takes every press on it. Its buttons only sense clicks, so egui would give the drag of the same press to the
+    //    canvas below, which then draws a shape behind the bar
+    ui.interact(
+        Rect::from_min_size(area.min, size),
+        ui.make_persistent_id(("floating-bar", id)),
+        Sense::click_and_drag(),
+    );
+    // 3. The visible pass, inside the parent's layer after the content below it, so the bar wins the pointer
     ui.scope_builder(UiBuilder::new().max_rect(area), |ui| {
         capsule_frame(theme).show(ui, &mut add_contents).response.rect
     })

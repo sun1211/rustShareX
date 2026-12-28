@@ -377,6 +377,7 @@ impl WindowContent for EditorWindow {
         }
         self.apply(frame.actions, ui.ctx(), cx);
         self.apply_bars(frame.bar_actions, cx);
+        self.finish_text_of_other_tool(ui.ctx());
         self.show_inline_text(ui.ctx(), frame.canvas.as_ref().map(|(rect, _)| *rect));
         self.drain_host_events(ui.ctx(), cx);
         self.auto_copy_on_history();

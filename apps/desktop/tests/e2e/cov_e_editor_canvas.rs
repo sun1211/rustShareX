@@ -8,7 +8,7 @@ use std::time::Duration;
 use sx_e2e_client::editor::{
     annotations, blank, check, click_ed, click_image, double_click_image, drag_image, ids, key, node,
     nodes_with, nudge, num, probe, right_click_id, right_click_image, run, select_tool, set_setting,
-    text_origins, type_into, wait_id, wait_no_id, wait_probe,
+    text_origins, to_screen, type_into, wait_id, wait_no_id, wait_probe,
 };
 
 /// The app under test.
@@ -29,6 +29,47 @@ fn wait_box(s: &mut sx_e2e_client::Session, want: &str) -> Result<(), String> {
         std::thread::sleep(Duration::from_millis(150));
     }
     Err(format!("the text box holds {last:?}, wanted {want:?}"))
+}
+
+/// One step of a slow mouse: the button's state change and its frame are separate, as with a hand.
+fn hand(s: &mut sx_e2e_client::Session, action: &str, at: (f64, f64)) -> Result<(), String> {
+    let state = probe(&mut s.client)?;
+    let (x, y) = to_screen(&state, at.0, at.1)?;
+    s.client.call(
+        "ui.pointer",
+        json!({ "action": action, "x": x, "y": y, "viewport": "editor" }),
+    )?;
+    std::thread::sleep(Duration::from_millis(120));
+    Ok(())
+}
+
+/// Covers: [F-ED-08][F-ED-05] owner review 2026-12-28 #2 and #3: a held drag draws the text box, long text wraps in it, and
+/// choosing Step ends the text so the first click places a step
+#[test]
+fn a_held_drag_draws_the_text_box_long_text_wraps_and_choosing_step_ends_the_text() {
+    run(APP, |s| {
+        blank(s, 600, 400)?;
+        select_tool(&mut s.client, "Text")?;
+        // 1. Press, move and release in different frames: the box stays open and is as wide as drawn
+        hand(s, "move", (60.0, 120.0))?;
+        hand(s, "down", (60.0, 120.0))?;
+        hand(s, "move", (260.0, 180.0))?;
+        hand(s, "up", (260.0, 180.0))?;
+        wait_id(&mut s.client, "inline-text")?;
+        let words = "words that are too long for only one line";
+        s.client
+            .call("ui.text", json!({ "text": words, "viewport": "editor" }))?;
+        wait_box(s, words)?;
+        // 2. Choosing Step closes the input and keeps the text; the first click is a step
+        select_tool(&mut s.client, "Step")?;
+        wait_no_id(&mut s.client, "inline-text")?;
+        click_image(&mut s.client, (450.0, 300.0))?;
+        let state = wait_probe(&mut s.client, "a text and a step", |p| annotations(p).len() == 2)?;
+        let list = annotations(&state);
+        check(list[0]["text"] == words && list[1]["type"] == "Number", || {
+            format!("{list:?}")
+        })
+    });
 }
 
 /// Covers: [F-ED-08][F-ED-25] click A, type first, click B, type second, Ctrl+Enter → two Text annotations at the two points

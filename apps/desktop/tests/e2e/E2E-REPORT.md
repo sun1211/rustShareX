@@ -642,16 +642,17 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| a click just below a text being typed starts a third text instead of appending to the open box | | | pass | not run | pass | 2026-12-26 |
-| apply crop crops to the region cancel drops it and keeps the picture | | | pass | not run | pass | 2026-12-26 |
-| click a type first click b type second ctrl enter two text annotations at the two points | | | pass | not run | pass | 2026-12-26 |
-| delete removes the selection delete all clears every annotation both are disabled when they cannot act | | | pass | not run | pass | 2026-12-26 |
-| enter adds a line a click outside finishes the text which stays drawn at its place and can be moved and edited | | | pass | not run | pass | 2026-12-26 |
-| right click lists every command with its shortcut hint the scrim and a command close it | | | pass | not run | pass | 2026-12-26 |
-| right click on image effects lists the favourite effects choosing one applies it | | | pass | not run | pass | 2026-12-26 |
-| shows the zoom list and the standalone actions the zoom choice changes the canvas zoom | | | pass | not run | pass | 2026-12-26 |
-| speech balloon a drag or a plain click each start a new balloon with its own text | | | pass | not run | pass | 2026-12-26 |
-| the file menu lists new open save save as and exit exit closes the editor | | | pass | not run | pass | 2026-12-26 |
+| a held drag draws the text box long text wraps and choosing step ends the text | F-ED-08 F-ED-05 | owner review 2026-12-28 #2, #3 | pass | not run | not run | 2026-12-28 |
+| a click just below a text being typed starts a third text instead of appending to the open box | | | pass | not run | pass | 2026-12-28 |
+| apply crop crops to the region cancel drops it and keeps the picture | | | pass | not run | pass | 2026-12-28 |
+| click a type first click b type second ctrl enter two text annotations at the two points | | | pass | not run | pass | 2026-12-28 |
+| delete removes the selection delete all clears every annotation both are disabled when they cannot act | | | pass | not run | pass | 2026-12-28 |
+| enter adds a line a click outside finishes the text which stays drawn at its place and can be moved and edited | | | pass | not run | pass | 2026-12-28 |
+| right click lists every command with its shortcut hint the scrim and a command close it | | | pass | not run | pass | 2026-12-28 |
+| right click on image effects lists the favourite effects choosing one applies it | | | pass | not run | pass | 2026-12-28 |
+| shows the zoom list and the standalone actions the zoom choice changes the canvas zoom | | | pass | not run | pass | 2026-12-28 |
+| speech balloon a drag or a plain click each start a new balloon with its own text | | | pass | not run | pass | 2026-12-28 |
+| the file menu lists new open save save as and exit exit closes the editor | | | pass | not run | pass | 2026-12-28 |
 
 ## cov-e-editor-panels  (Rust: apps/desktop/tests/e2e/cov_e_editor_panels.rs · card R6-07 · $TS: apps/desktop/e2e/cov-e-editor-panels.test.ts)
 
