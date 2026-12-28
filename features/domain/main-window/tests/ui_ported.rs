@@ -16,7 +16,7 @@ use sx_feature_main_window::tiles::TileTask;
 use sx_feature_main_window::ui::Action;
 use sx_feature_main_window::ui::render::aid;
 use sx_feature_main_window::ui::visible::{combine_targets, near_range};
-use sx_menu_model::MenuAction;
+use sx_menu_model::{MenuAction, MenuContext, MenuNode};
 
 /// The task action commands as `(action, ids)`.
 fn task_commands(rig: &Rig) -> Vec<(String, serde_json::Value)> {
@@ -469,6 +469,99 @@ fn opening_a_sibling_or_hovering_a_plain_row_closes_the_open_popup_and_its_neste
     h.input_mut().focused = false;
     h.run();
     assert!(!has(&h, &aid(&["main", "menu", "b-item"])));
+}
+
+/// Moves the pointer from `from` to `to` in a straight line, as a hand does: a frame for every small step.
+fn glide(h: &mut egui_kittest::Harness<'static, Rig>, from: egui::Pos2, to: egui::Pos2) {
+    // Fifteen steps of 10 ms cross every row on the way
+    for step in 1..=15u8 {
+        h.hover_at(from.lerp(to, f32::from(step) / 15.0));
+        h.step();
+    }
+}
+
+/// The middle of the node `id`.
+fn middle(h: &egui_kittest::Harness<'static, Rig>, id: &str) -> egui::Pos2 {
+    h.get_by(|n| n.author_id() == Some(id)).rect().center()
+}
+
+/// The Destinations menu over two lists of uploaders, with plain entries below it as in the real navigation.
+fn destinations_menu() -> Vec<MenuNode> {
+    let entry = |kind, name: &str| sx_menu_model::CatalogEntry {
+        kind,
+        name: name.to_owned(),
+        label: name.to_owned(),
+    };
+    // Eight uploaders of each kind, so a row of the list is far below the row that opened it
+    let catalog: Vec<_> = (0..8)
+        .flat_map(|i| {
+            [
+                entry(sx_menu_model::DestinationKind::Image, &format!("Image{i}")),
+                entry(sx_menu_model::DestinationKind::Text, &format!("Text{i}")),
+            ]
+        })
+        .collect();
+    let mut context = MenuContext::new(
+        sx_menu_model::Platform::Macos,
+        sx_menu_model::Capabilities::default(),
+    );
+    context.destinations =
+        sx_menu_model::build_destination_lists(&catalog, &sx_menu_model::DestinationDefaults::default());
+    let mut menu = vec![sx_menu_model::build_destinations_menu(&context)];
+    menu.extend(nested_menu());
+    menu
+}
+
+/// Covers: [F-UI-06][F-UI-08] owner review 2026-12-28 #10: a slanted way to an uploader crosses the other lists' rows; the list that is
+/// open stays and the click picks the uploader under the pointer
+#[test]
+fn a_slanted_way_to_an_uploader_keeps_its_list_open_and_picks_it() {
+    let mut rig = Rig::new(Vec::new());
+    rig.data.menu = destinations_menu();
+    let mut h = harness(rig);
+    click(&mut h, "s-main-nav-destinations");
+    let images = aid(&["main", "menu", "destinations:image"]);
+    let wanted = aid(&["main", "menu", "destination:image:Image5"]);
+    hover(&mut h, &images);
+    // The straight line to the sixth uploader crosses the row of the text list
+    let (from, to) = (middle(&h, &images), middle(&h, &wanted));
+    glide(&mut h, from, to);
+    click(&mut h, &wanted);
+    assert!(
+        h.state().actions.iter().any(
+            |a| matches!(a, Action::Menu(MenuAction::Destination { category, id })
+            if category == "image" && id == "Image5")
+        ),
+        "{:?}",
+        h.state().actions
+    );
+}
+
+/// Covers: [F-UI-08] owner review 2026-12-28 #10: a slanted way from the navigation into its popup crosses the entries below; the popup
+/// stays open. A pointer that stops on another entry still switches to it
+#[test]
+fn a_slanted_way_into_a_popup_keeps_it_open_and_a_stop_on_another_entry_switches() {
+    let mut rig = Rig::new(Vec::new());
+    rig.data.menu = destinations_menu();
+    let mut h = harness(rig);
+    let texts = aid(&["main", "menu", "destinations:text"]);
+    click(&mut h, "s-main-nav-destinations");
+    let (nav, row) = (middle(&h, "s-main-nav-destinations"), middle(&h, &texts));
+    // 1. Straight to the second row, over the entries below Destinations
+    glide(&mut h, nav, row);
+    h.run();
+    assert!(has(&h, &aid(&["main", "menu", "destination:text:Text0"])));
+    // 2. The same way, but the pointer stops on the entry below: its popup opens
+    click(&mut h, "s-main-nav-destinations");
+    click(&mut h, "s-main-nav-destinations");
+    let below = middle(&h, "s-main-nav-a");
+    glide(&mut h, nav, below + egui::vec2(40.0, 0.0));
+    // The window draws only when it asked for a frame, so a missing request shows here; the pointer counts as moving for 0.1 s
+    for _ in 0..40 {
+        h.run_ok();
+    }
+    assert!(!has(&h, &texts));
+    assert!(has(&h, &aid(&["main", "menu", "a1"])));
 }
 
 /// Covers: [F-TASK-28][F-UI-08][PS-19]

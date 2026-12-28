@@ -788,3 +788,95 @@ fn a_capture_while_the_main_window_is_hidden_to_the_tray_saves_the_file_and_the_
     }
     assert!(problems.is_empty(), "{problems:#?}");
 }
+
+/// The middle of the node `id` of the main window, in points.
+fn middle_of(s: &mut Session, id: &str) -> Result<(f64, f64), String> {
+    let tree = s.client.inspect("main")?;
+    let node = node_in(&tree, id).ok_or_else(|| format!("no node {id}"))?;
+    let edge = |i: usize| node["bounds"][i].as_f64().unwrap_or(f64::NAN);
+    Ok((f64::midpoint(edge(0), edge(2)), f64::midpoint(edge(1), edge(3))))
+}
+
+/// One pointer event of the main window.
+fn pointer(s: &mut Session, action: &str, (x, y): (f64, f64)) -> Result<(), String> {
+    let params = json!({ "action": action, "x": x, "y": y, "viewport": "main" });
+    s.client.call("ui.pointer", params).map(|_| ())
+}
+
+/// Moves the pointer in a straight line from `from` to `to`, as a hand does.
+fn glide(s: &mut Session, from: (f64, f64), to: (f64, f64)) -> Result<(), String> {
+    // Twelve steps, so every row on the way is crossed
+    for step in 1..=12 {
+        let part = f64::from(step) / 12.0;
+        let at = (from.0 + (to.0 - from.0) * part, from.1 + (to.1 - from.1) * part);
+        pointer(s, "move", at)?;
+        // About the pace of a mouse
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    Ok(())
+}
+
+/// Covers: [S-SHELL-02][F-UI-06] owner review 2026-12-28 #10: every Destinations list is reached by a slanted mouse path, and the click
+/// saves the uploader under the pointer and no other
+#[test]
+fn a_mouse_path_across_the_menu_chooses_the_uploader_it_ends_on() {
+    run_test(
+        &APP,
+        &options(),
+        "shell_main_window",
+        "destinations by mouse",
+        |s| {
+            when_idle(&mut s.client)?;
+            // One uploader per list, some rows below the row that opens the list
+            for (kind, member, name) in [
+                ("image", "ImageDestination", "Chevereto"),
+                ("text", "TextDestination", "Hastebin"),
+                ("file", "FileDestination", "OwnCloud"),
+                ("shortener", "URLShortenerDestination", "VURL"),
+                ("sharing", "URLSharingServiceDestination", "LinkedIn"),
+            ] {
+                let personal = s.personal_folder.clone();
+                let saved = move || {
+                    let config = sx_e2e_client::harness::read_application_config(&personal).ok()??;
+                    Some(config["DefaultTaskSettings"].clone())
+                };
+                let before = saved().unwrap_or_default();
+                // 1. The menu opens by a click
+                let nav = middle_of(s, "s-main-nav-destinations")?;
+                pointer(s, "move", nav)?;
+                pointer(s, "down", nav)?;
+                pointer(s, "up", nav)?;
+                // 2. Straight to the list, over the navigation entries below
+                let list = middle_of(s, &format!("s-main-menu-destinations-{kind}"))?;
+                glide(s, nav, list)?;
+                // 3. The list opens once the pointer rests on its row, then straight to the uploader over the rows of the other lists
+                let uploader = format!("s-main-menu-destination-{kind}-{}", name.to_lowercase());
+                let row = wait_for(Duration::from_secs(5), &format!("the {kind} list"), || {
+                    middle_of(s, &uploader).ok()
+                })?;
+                glide(s, list, row)?;
+                pointer(s, "down", row)?;
+                pointer(s, "up", row)?;
+                // 4. That uploader is saved, and the other lists keep theirs
+                let now = wait_for(Duration::from_secs(10), &format!("{name} saved"), || {
+                    saved().filter(|c| c[member] == name)
+                })?;
+                // Every list but the chosen one, which has the new name
+                for other in [
+                    "ImageDestination",
+                    "TextDestination",
+                    "FileDestination",
+                    "URLShortenerDestination",
+                    "URLSharingServiceDestination",
+                ] {
+                    // A member that was not in the file yet has nothing to compare with
+                    if other != member && before[other].is_string() {
+                        assert_eq!(now[other], before[other], "{other} changed with {member}");
+                    }
+                }
+            }
+            Ok(())
+        },
+    )
+    .unwrap();
+}

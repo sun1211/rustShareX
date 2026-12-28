@@ -8,7 +8,7 @@ use super::events::{Action, shortcut_action, thumbnail_action};
 use super::grid::render_content;
 use super::model::{MainData, TaskMenuNode};
 use super::popup::PopupRow;
-use super::popups::render_popups;
+use super::popups::{follow_nav_hover, render_popups};
 use super::state::MainState;
 use crate::selection::ClickModifiers;
 use crate::shortcuts::{KeyInput, Shortcut, shortcut_for};
@@ -331,7 +331,7 @@ fn render_nav_item(
     let response = nav_button(ui, d, &item.id, &label, NavLook::plain(!item.disabled));
     // Hover over a plain entry closes an open popup
     if response.hovered() {
-        state.hover_nav(&item.id, false);
+        follow_nav_hover(ui.ctx(), state, &item.id, false);
     }
     // A click runs the entry's action and closes any popup
     if response.clicked() {
@@ -358,7 +358,7 @@ fn render_nav_submenu(
     }
     // Choose by the condition for render nav submenu
     if response.hovered() {
-        state.hover_nav(&sub.id, true);
+        follow_nav_hover(ui.ctx(), state, &sub.id, true);
     }
     // Only the capture popup asks for fresh lists
     out.extend(refresh_on_open(before.as_ref(), state.nav.as_ref()));

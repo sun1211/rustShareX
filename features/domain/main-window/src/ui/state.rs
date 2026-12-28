@@ -146,14 +146,30 @@ impl MainState {
         });
     }
 
-    /// The pointer entered or clicked a row of the open popup (navigation or context).
-    pub fn hover_row(&mut self, hover: &RowHover) {
+    /// Whether level `depth` of the open popup is shown (0 = the first).
+    pub fn is_level_open(&self, depth: usize) -> bool {
         // The navigation popup wins when both exist (they never do together)
-        if let Some(popup) = &mut self.nav {
-            popup.path = path_after_hover(&popup.path, hover);
-        } else if let Some(menu) = &mut self.context {
-            menu.path = path_after_hover(&menu.path, hover);
-        }
+        let path = match (&self.nav, &self.context) {
+            (Some(popup), _) => &popup.path,
+            (None, Some(menu)) => &menu.path,
+            (None, None) => return false,
+        };
+        depth <= path.len()
+    }
+
+    /// The pointer entered or clicked a row of the open popup (navigation or context). Returns whether the open path changed.
+    pub fn hover_row(&mut self, hover: &RowHover) -> bool {
+        // The navigation popup wins when both exist (they never do together)
+        let path = match (&mut self.nav, &mut self.context) {
+            (Some(popup), _) => &mut popup.path,
+            (None, Some(menu)) => &mut menu.path,
+            // Nothing is open, so nothing changes
+            (None, None) => return false,
+        };
+        let next = path_after_hover(path, hover);
+        let changed = *path != next;
+        *path = next;
+        changed
     }
 
     /// Closes every popup and menu.
