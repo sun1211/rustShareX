@@ -122,3 +122,42 @@ fn no_entry_of_the_main_or_tray_menu_is_dead() {
     }
     assert!(dead.is_empty(), "entries that do nothing: {dead:?}");
 }
+
+/// Covers: [F-UI-06][S-SHELL-04] owner review 2026-12-28 #8: the lists under Destinations have names, not translation keys, in every
+/// language the app ships
+#[test]
+fn the_destination_lists_have_names_in_every_language() {
+    let i18n_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("i18n");
+    let mut languages = 0;
+    for file in std::fs::read_dir(i18n_dir).unwrap() {
+        let path = file.unwrap().path();
+        let language = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let mut i18n = sx_kernel::i18n::I18n::new();
+        // Only this language's own file: a missing name must not hide behind the English one
+        i18n.add_resource("en", "main-window", &std::fs::read_to_string(&path).unwrap())
+            .unwrap();
+        let lists = sx_menu_model::build_destination_lists(&[], &sx_menu_model::DestinationDefaults::default());
+        assert_eq!(lists.len(), 5);
+        // Every list the menu shows
+        for list in lists {
+            let shown = sx_feature_main_window::ui::popup::label_text(&i18n, &list.label, false, None);
+            assert_ne!(shown, list.label, "{language}: the key is shown");
+            // English has the original's words
+            if language == "en" {
+                let want = match list.category.as_str() {
+                    "image" => "Image uploader",
+                    "text" => "Text uploader",
+                    "file" => "File uploader",
+                    "shortener" => "URL shortener",
+                    other => {
+                        assert_eq!(other, "sharing");
+                        "URL sharing service"
+                    }
+                };
+                assert_eq!(shown, want);
+            }
+        }
+        languages += 1;
+    }
+    assert_eq!(languages, 29);
+}
