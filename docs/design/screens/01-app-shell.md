@@ -177,7 +177,7 @@ Entry format: **Original** (files) · **Opens from** · **Window** (size, min si
 ## S-SHELL-08 · Toast notification
 
 - **Original:** `$ORIG/ShareX/Presentation/Notification/{NotificationWindow.cs,NotificationWindow.axaml,NotificationWindowConfig.cs,NotificationActionButton.cs}` · catalog [`NotificationWindow`](../catalog/NotificationWindow.md)
-- **Window:** borderless, transparent, topmost, no taskbar, auto-sized up to `ToastWindowSize` (default 400 × 300), placed by `ToastWindowPlacement` on the monitor **under the mouse cursor**.
+- **Window:** borderless, transparent, topmost, no taskbar, auto-sized up to `ToastWindowSize` (default 400 × 300; the message wraps and is never cut, a longer one scrolls), placed by `ToastWindowPlacement` on the monitor **under the mouse cursor**.
 - **Layout (card):** preview image (capture/file) or text content (icon, title, body); caption over the image (title, body); action button strip (`ToastWindowButtons`, button size `ToastWindowButtonSize`).
 - **Behaviour:** duration + fade; hover reveals the buttons and caption and cancels the fade; one toast at a time (a new one replaces the old); left/right/middle click actions; buttons hidden when their action is unavailable (Annotate/Copy image/Pin need an image file; file actions need a file); delete action asks "Do you really want to delete this file?".
 - **Variants:** task completed (image + URL), error (title from first error, 5 s), informational tips.

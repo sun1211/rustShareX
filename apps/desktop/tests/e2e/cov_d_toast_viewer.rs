@@ -213,3 +213,45 @@ fn the_toast_is_400_by_68_and_its_window_grows_by_the_button_row_while_hovered()
     )
     .unwrap();
 }
+
+/// Covers: [S-SHELL-08][UI-S-03-03] owner review 2026-12-28 #12: a long message is drawn whole: the real window grows with its lines and no
+/// text of it ends in an ellipsis; the next short toast is 400 x 68 again
+#[test]
+fn a_long_toast_message_is_shown_whole() {
+    run_test(
+        &TOAST_APP,
+        &SessionOptions {
+            app: APP.into(),
+            ..SessionOptions::default()
+        },
+        "cov_d_toast_viewer",
+        "long toast message",
+        |s| {
+            when_idle(&mut s.client)?;
+            // 1. The sentence of an upload without settings, about 100 characters: two lines
+            let text = "Dropbox configuration is invalid or missing. Please check Destination settings window to configure it.";
+            // The long one, then a short one in the same window
+            for (message, height) in [(text, 86.0), ("Done", 68.0)] {
+                trigger_job(
+                    &mut s.client,
+                    "notifications.show_tip",
+                    json!({
+                        "text": message,
+                        "settings": { "toastWindowDuration": 60.0, "toastWindowFadeDuration": 0.0 },
+                    }),
+                )?;
+                wait_for(Duration::from_secs(15), &format!("{height} points for `{message}`"), || {
+                    toast_window_size(&mut s.client)
+                        .filter(|(w, h)| (*w - 400.0).abs() < 1.0 && (*h - height).abs() < 1.0)
+                })?;
+                // 2. What is drawn is the message itself
+                let tree = s.client.inspect("toast")?;
+                let drawn = sx_e2e_client::screens::texts_in(&tree);
+                assert!(drawn.iter().any(|t| t == message), "{drawn:?}");
+                assert!(!drawn.iter().any(|t| t.ends_with('\u{2026}')), "{drawn:?}");
+            }
+            Ok(())
+        },
+    )
+    .unwrap();
+}
