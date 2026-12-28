@@ -10,10 +10,12 @@ use sx_feature_tools_screen::TOOLS_SCREEN_EN;
 use sx_feature_tools_screen::ruler::RulerService;
 use sx_feature_tools_screen::screen_picker::{FrozenShot, ScreenFreezer};
 use sx_feature_tools_screen::ui::ruler_model::{Followup, RulerState};
+use sx_feature_tools_screen::ui::widgets::Look;
 use sx_feature_tools_screen::ui::window::run_ruler_frame;
 use sx_kernel::i18n::{I18n, KERNEL_EN};
 use sx_platform::clipboard::Clipboard;
 use sx_platform::fake::RecordingClipboard;
+use sx_ui_kit::theme::{Accent, Mode, Theme};
 
 /// A 100 x 50 picture: columns 0..59 white, 60..99 black.
 struct Freezer;
@@ -61,7 +63,13 @@ fn ruler(width: f32) -> (Harness<'static, Rig>, RulerService, Arc<RecordingClipb
         .with_size(vec2(width, width / 2.0))
         .build_ui_state(
             |ui, r: &mut Rig| {
-                let next = run_ruler_frame(ui, &mut r.state, None, &i18n());
+                sx_ui_kit::icons::install(ui.ctx());
+                sx_ui_kit::fonts::install(ui.ctx());
+                let look = Look {
+                    theme: &Theme::new(Mode::Dark, Accent::default_accent()),
+                    i18n: &i18n(),
+                };
+                let next = run_ruler_frame(ui, &mut r.state, None, &look);
                 // Every close is kept for the test
                 if next != Followup::Stay {
                     r.followups.push(next);
@@ -189,8 +197,11 @@ fn each_key_maps_to_one_input_and_escape_closes() {
     assert_eq!(clip.read_text().unwrap().as_deref(), Some("60 px"));
     send(&mut h, key(egui::Key::Delete, Modifiers::NONE));
     assert!(service.view().unwrap().measurements.is_empty());
-    // Escape asks the window to close
+    // Escape asks first, Enter on the question closes the window
     send(&mut h, key(egui::Key::Escape, Modifiers::NONE));
+    h.run();
+    assert!(has(&h, "s-escape") && h.state().followups.is_empty());
+    send(&mut h, key(egui::Key::Enter, Modifiers::NONE));
     assert_eq!(h.state().followups, [Followup::Close]);
 }
 

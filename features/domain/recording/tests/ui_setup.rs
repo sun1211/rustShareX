@@ -113,8 +113,11 @@ fn cancel_and_escape_answer_no_and_an_unavailable_source_shows_the_error_and_dis
     );
     assert!(disabled(&h, "rec-setup-record"));
     click(&mut h, "rec-setup-cancel");
+    // Escape asks first
     h.key_press(Key::Escape);
     h.run();
+    assert_eq!(h.state().answers.len(), 1);
+    click(&mut h, "s-escape-yes");
     let records: Vec<bool> = h.state().answers.iter().map(|a| a.record).collect();
     assert_eq!(records, [false, false]);
 }

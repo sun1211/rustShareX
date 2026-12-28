@@ -2021,7 +2021,11 @@ impl crate::ui_host::App for DesktopApp {
             self.overlay_closing = false;
             // The windows exist once the app wired the capture; a bare app has none
             if let Some(overlay) = &mut self.overlay {
-                overlay.show(&ui.ctx().clone());
+                let look = sx_feature_capture::ui::overlay::Look {
+                    theme: self.shell.theme(),
+                    i18n: self.shell.i18n(),
+                };
+                overlay.show(&ui.ctx().clone(), &look);
             }
         }
     }

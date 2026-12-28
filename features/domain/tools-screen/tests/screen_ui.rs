@@ -12,7 +12,10 @@ use sx_feature_tools_screen::screen_picker::{
     ScreenPickerOptions,
 };
 use sx_feature_tools_screen::ui::screen_model::{Followup, ScreenState, preview_position};
+use sx_feature_tools_screen::ui::widgets::Look;
 use sx_feature_tools_screen::ui::window::run_screen_frame;
+use sx_kernel::i18n::I18n;
+use sx_ui_kit::theme::{Accent, Mode, Theme};
 
 /// A 200 x 100 picture where pixel (x, y) is (x, y, 7).
 struct Freezer;
@@ -75,7 +78,13 @@ fn overlay_sized(env: &Arc<Env>, size: egui::Vec2) -> (Harness<'static, Rig>, Sc
     assert!(picker.begin(PickMode::Copy));
     let mut h = Harness::builder().with_size(size).build_ui_state(
         |ui, r: &mut Rig| {
-            let next = run_screen_frame(ui, &mut r.state, None);
+            sx_ui_kit::icons::install(ui.ctx());
+            sx_ui_kit::fonts::install(ui.ctx());
+            let look = Look {
+                theme: &Theme::new(Mode::Dark, Accent::default_accent()),
+                i18n: &I18n::new(),
+            };
+            let next = run_screen_frame(ui, &mut r.state, None, &look);
             // Every close is kept for the test
             if next != Followup::Stay {
                 r.followups.push(next);
@@ -190,7 +199,7 @@ fn a_left_click_copies_the_pressed_pixel_and_ctrl_picks_the_other_format() {
     assert_eq!(env.copied.lock().unwrap().as_slice(), ["10, 20, 7"]);
 }
 
-/// Covers: [F-T-04][FS-15-07][S-CAP-02] right click and Esc cancel and close
+/// Covers: [F-T-04][FS-15-07][S-CAP-02] right click cancels and closes; Esc does after the question
 #[test]
 fn right_click_and_escape_cancel() {
     // Scenario: one cancel per route, nothing is copied
@@ -202,9 +211,16 @@ fn right_click_and_escape_cancel() {
     );
     assert_eq!(picker.outcome(), PickOutcome::Cancelled);
     assert_eq!(h.state().followups, vec![Followup::Close]);
-    let (mut h, picker) = overlay(&env);
+    let (mut h, picker) = overlay_sized(&env, vec2(600.0, 400.0));
     send(&mut h, key(egui::Key::Escape, Modifiers::NONE));
+    // Nothing is cancelled and nothing is picked while the question is open
+    assert_ne!(picker.outcome(), PickOutcome::Cancelled);
+    assert!(h.state().followups.is_empty());
+    h.run();
+    h.get_by(|n| n.author_id() == Some("s-escape-yes")).click();
+    h.run();
     assert_eq!(picker.outcome(), PickOutcome::Cancelled);
+    assert_eq!(h.state().followups, vec![Followup::Close]);
     assert!(env.copied.lock().unwrap().is_empty());
 }
 

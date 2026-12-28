@@ -14,6 +14,7 @@ use crate::viewport::{Size, is_smoothed};
 use egui::{ColorImage, TextureHandle, TextureOptions, Ui};
 use std::time::{Duration, Instant};
 use sx_editor_core::EditorEvent;
+use sx_shell::escape::{confirm_escape, is_escape_asked};
 use sx_shell::windows::{WindowContent, WindowCx};
 
 /// How the picture texture is sampled: smoothed while it is shrunk or near 100 %, crisp pixels when it is magnified.
@@ -251,12 +252,20 @@ impl EditorWindow {
     fn drive_input(&mut self, ui: &mut Ui, rect: egui::Rect, hovered: bool, cx: &mut WindowCx<'_>) {
         let now = ui.input(|i| i.time) * 1000.0;
         // An open text input has every key, also in the frame in which it is still waiting for the focus
-        let keys = !self.exit_dialog && self.inline.is_none() && !ui.ctx().egui_wants_keyboard_input();
+        let keys = !self.exit_dialog
+            && !is_escape_asked(ui.ctx())
+            && self.inline.is_none()
+            && !ui.ctx().egui_wants_keyboard_input();
         let events = ui.input(|i| canvas_events(&i.events, rect, hovered, keys, now));
         let is_escape = |e: &CanvasEvent| matches!(e, CanvasEvent::KeyDown { code, mods } if code == "Escape" && *mods == Mods::default());
-        let mut leave = false;
-        // An Escape the editor did not use (no crop or text to cancel) leaves the editor
+        let (mut leave, mut ask) = (false, false);
+        // An Escape the editor did not use (no selection to clear) leaves the editor
         for event in &events {
+            // An open crop is cancelled only after the question
+            if is_escape(event) && self.state.core.has_crop() {
+                ask = true;
+                continue;
+            }
             let used = self.state.handle(event, now);
             leave |= !used && is_escape(event);
             // A key the canvas did not use may be a window shortcut (copy, save, hide the toolbars)
@@ -264,9 +273,11 @@ impl EditorWindow {
                 self.window_key(code, *mods, cx);
             }
         }
-        // Escape asks when something is unsaved
-        if leave {
-            self.escape(cx);
+        // Escape always asks: unsaved changes have their own question, everything else the common one
+        ask |= leave && self.escape_asks_nothing();
+        // Yes cancels the crop, or leaves the editor
+        if confirm_escape(ui.ctx(), cx.theme, cx.i18n, ask) {
+            self.escape_confirmed(cx);
         }
         self.state.resize(Size {
             width: f64::from(rect.width()),
@@ -286,7 +297,25 @@ impl EditorWindow {
         }
     }
 
-    /// Escape leaves: at once, or after the confirmation when there are unsaved changes.
+    /// Opens the question about unsaved changes; true when there is nothing for it to ask.
+    fn escape_asks_nothing(&mut self) -> bool {
+        let step = self
+            .state
+            .session
+            .request_cancel(&self.state.core, self.show_exit_confirmation);
+        self.exit_dialog = step == CancelStep::AskExit;
+        !self.exit_dialog
+    }
+
+    /// The user confirmed Escape: an open crop ends, else the editor closes without the changes.
+    fn escape_confirmed(&mut self, cx: &mut WindowCx<'_>) {
+        // The crop is the current action while it is open
+        if !self.state.core.cancel_crop() {
+            self.leave(false, cx);
+        }
+    }
+
+    /// Cancel and Exit leave: at once, or after the confirmation when there are unsaved changes.
     pub(super) fn escape(&mut self, cx: &mut WindowCx<'_>) {
         // Cancel asks first only when something would be lost
         match self

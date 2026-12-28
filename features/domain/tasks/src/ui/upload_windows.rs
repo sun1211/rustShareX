@@ -14,6 +14,7 @@ use super::render::{Draw, render_heading};
 use egui::{Align, Key, Layout, Margin, Pos2, Rect, RichText, Ui, Vec2};
 use sx_contracts::message::MessageArg;
 use sx_name_pattern::is_supported_input_url;
+use sx_shell::escape::{confirm_escape, is_escape_pressed};
 use sx_shell::kinds::ViewportKind;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
@@ -50,6 +51,11 @@ fn wid(window: &str, parts: &[&str]) -> String {
 /// Cancel when Esc was pressed this frame.
 fn escape(ui: &Ui) -> bool {
     ui.input(|i| i.key_pressed(Key::Escape))
+}
+
+/// Cancel when the user pressed Esc and answered Yes to the question: for the windows that start an upload.
+fn confirmed_escape(ui: &Ui, draw: &Draw<'_>) -> bool {
+    confirm_escape(ui.ctx(), draw.theme, draw.i18n, is_escape_pressed(ui.ctx()))
 }
 
 /// Publishes the screen id (`s-upl-01`..) as the window's root, so a test can tell which window is on screen.
@@ -217,7 +223,7 @@ pub fn show_clipboard_upload(
         (cancel, upload)
     });
     // Esc is a cancel
-    let cancelled = cancel || escape(ui);
+    let cancelled = cancel || confirmed_escape(ui, draw);
     let answer = |upload: bool| ClipboardAnswer {
         upload,
         dont_show_again: *dont_show,
@@ -378,7 +384,7 @@ pub fn show_url_upload(
     // A submit wins over a cancel of the same frame
     (submit || entered)
         .then_some(UrlAnswer::Submit(url))
-        .or_else(|| (cancel || escape(ui)).then_some(UrlAnswer::Cancel))
+        .or_else(|| (cancel || confirmed_escape(ui, draw)).then_some(UrlAnswer::Cancel))
 }
 
 /// The URL field with its "URL" label above it; returns whether Enter submitted a supported URL (it does nothing for an unsupported one).
@@ -546,7 +552,7 @@ pub fn show_text_upload(ui: &mut Ui, draw: &Draw<'_>, text: &mut String) -> Opti
     render_in(ui, area, "text-area", |ui| render_text_area(ui, draw, text, area));
     render_in(ui, count, "text-count", |ui| render_text_count(ui, draw, text));
     let answer = render_text_foot(ui, draw, text, bar);
-    answer.or_else(|| escape(ui).then_some(TextAnswer::Cancel))
+    answer.or_else(|| confirmed_escape(ui, draw).then_some(TextAnswer::Cancel))
 }
 
 // ---------------------------------------------------------------- response window (S-DEST-05)

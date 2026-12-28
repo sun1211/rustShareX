@@ -5,9 +5,9 @@ use super::color_model::{ColorState, Followup as ColorFollowup};
 use super::color_render::{Draw as ColorDraw, show_color};
 use super::highlighter_model::{HighlighterAction, HighlighterWindowState, OverlayState};
 use super::highlighter_render::{show_highlighter, show_overlay};
-use super::ruler_model::{Followup as RulerFollowup, RulerState};
+use super::ruler_model::{Followup as RulerFollowup, RulerAction, RulerState};
 use super::ruler_render::{Draw as RulerDraw, show_ruler};
-use super::screen_model::{Followup as ScreenFollowup, ScreenState};
+use super::screen_model::{Followup as ScreenFollowup, ScreenAction, ScreenState};
 use super::screen_render::{Draw as ScreenDraw, show_screen};
 use super::widgets::Look;
 use crate::host::ScreenToolsHost;
@@ -18,6 +18,7 @@ use sx_contracts::message::MessageArg;
 use sx_contracts::origin::Origin;
 use sx_kernel::i18n::I18n;
 use sx_kernel::{ReadView, Request};
+use sx_shell::escape::ask_before_escape;
 use sx_shell::intents::Intent;
 use sx_shell::windows::{WindowContent, WindowCx};
 use sx_ui_kit::theme::Theme;
@@ -104,6 +105,7 @@ pub fn run_screen_frame(
     ui: &mut Ui,
     state: &mut ScreenState,
     texture: Option<&TextureHandle>,
+    look: &Look<'_>,
 ) -> ScreenFollowup {
     // The overlay owns the whole window, margins included
     let size = ui.ctx().content_rect().size();
@@ -114,8 +116,11 @@ pub fn run_screen_frame(
         texture,
     };
     let mut followup = ScreenFollowup::Stay;
+    // Esc is asked about first
+    let actions = show_screen(ui, &draw);
+    let actions = ask_before_escape(ui.ctx(), look.theme, look.i18n, actions, ScreenAction::Cancel);
     // A close decides the follow-up
-    for action in show_screen(ui, &draw) {
+    for action in actions {
         let next = state.apply(action);
         // Only a close replaces the default
         if next != ScreenFollowup::Stay {
@@ -189,7 +194,12 @@ impl WindowContent for ScreenPickerWindow {
         self.state.sync((size.x, size.y));
         self.frozen.sync(&ctx, &self.state);
         // A finished pick closes the window by ending the pick
-        if run_screen_frame(ui, &mut self.state, self.frozen.texture.as_ref()) == ScreenFollowup::Close {
+        let look = Look {
+            theme: cx.theme,
+            i18n: cx.i18n,
+        };
+        if run_screen_frame(ui, &mut self.state, self.frozen.texture.as_ref(), &look) == ScreenFollowup::Close
+        {
             sx_ui_kit::repaint::for_change(&ctx);
         }
     }
@@ -208,14 +218,14 @@ pub fn run_ruler_frame(
     ui: &mut Ui,
     state: &mut RulerState,
     texture: Option<&TextureHandle>,
-    i18n: &I18n,
+    look: &Look<'_>,
 ) -> RulerFollowup {
     // The window owns the whole display, margins included
     let size = ui.ctx().content_rect().size();
     state.sync((size.x, size.y));
     let now = Instant::now();
     let pill = state.pill(now, |percent| {
-        i18n.tr_args(
+        look.i18n.tr_args(
             "ruler-tolerance",
             &[("percent", MessageArg::Int(i64::from(percent)))],
             None,
@@ -228,7 +238,9 @@ pub fn run_ruler_frame(
         pill: pill.as_deref(),
         pointer: state.pointer(),
     };
+    // Esc is asked about first
     let actions = show_ruler(ui, &draw);
+    let actions = ask_before_escape(ui.ctx(), look.theme, look.i18n, actions, RulerAction::Escape);
     let mut followup = RulerFollowup::Stay;
     // A close decides the follow-up
     for action in actions {
@@ -309,8 +321,11 @@ impl WindowContent for RulerWindow {
         self.state.sync((size.x, size.y));
         self.frozen.sync(&ctx, &self.state);
         // Esc or an empty right click ends the session, which closes the window
-        if run_ruler_frame(ui, &mut self.state, self.frozen.texture.as_ref(), cx.i18n) == RulerFollowup::Close
-        {
+        let look = Look {
+            theme: cx.theme,
+            i18n: cx.i18n,
+        };
+        if run_ruler_frame(ui, &mut self.state, self.frozen.texture.as_ref(), &look) == RulerFollowup::Close {
             push_run(&ctx, cx, "tools_screen.ruler.close", json!({}));
         }
     }

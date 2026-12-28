@@ -6894,6 +6894,7 @@ dependencies = [
  "sx-pipeline-plan",
  "sx-platform",
  "sx-raster",
+ "sx-shell",
  "sx-tokens",
  "sx-ui-kit",
 ]

@@ -174,9 +174,7 @@ fn s_cap_01_region_capture_overlay() {
             }
         }
         // Close the overlay so the next test starts clean
-        let _ = s
-            .client
-            .call("ui.key", json!({ "key": "Escape", "viewport": OVERLAY }));
+        let _ = s.client.escape_and_confirm(OVERLAY);
         // Fail with every difference at once
         if failures.is_empty() {
             Ok(())

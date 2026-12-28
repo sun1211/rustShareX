@@ -23,6 +23,7 @@ use egui::{Align, Key, Layout, Pos2, Rect, RichText, Ui, UiBuilder, Vec2};
 use sx_contracts::flags::{AFTER_CAPTURE_NAMES, AFTER_UPLOAD_NAMES};
 use sx_contracts::message::MessageArg;
 use sx_kernel::i18n::I18n;
+use sx_shell::escape::{ESCAPE_QUESTION_HEIGHT, confirm_escape, is_escape_asked, is_escape_pressed};
 use sx_shell::kinds::ViewportKind;
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
@@ -54,6 +55,12 @@ fn wid(dialog: &str, parts: &[&str]) -> String {
 /// Cancel when Esc was pressed this frame.
 fn escape_answer(ui: &Ui) -> Option<Answer> {
     ui.input(|i| i.key_pressed(Key::Escape)).then_some(Answer::Cancel)
+}
+
+/// Cancel when the user pressed Esc and answered Yes to the question: for the windows where the user picks what to run.
+fn confirmed_escape(ui: &Ui, draw: &Draw<'_>) -> Option<Answer> {
+    let pressed = is_escape_pressed(ui.ctx());
+    confirm_escape(ui.ctx(), draw.theme, draw.i18n, pressed).then_some(Answer::Cancel)
 }
 
 /// Whether Enter ended the edit of `field` this frame.
@@ -232,14 +239,20 @@ fn render_fit_height(ui: &Ui, height: f32) {
 /// Draws the quick task menu: Continue, a row per preset (a divider for a separator) and Cancel, in a menu card.
 pub fn show_quick_task(ui: &mut Ui, draw: &Draw<'_>, presets: &[QuickPreset]) -> Option<Answer> {
     // Escape cancels; then the card's rows, the first answer wins
-    let escape = escape_answer(ui);
+    let escape = confirmed_escape(ui, draw);
     let entries = get_quick_entries(draw, presets);
     let menu = get_quick_menu(&entries);
     let width = get_quick_width(ui, &entries);
     let card = menu_card(ui, draw.theme, width, |ui| {
         menu_list(ui, draw.theme, &wid("quick", &["menu"]), &menu)
     });
-    render_fit_height(ui, card.response.rect.height());
+    // The question needs more room than a short menu has
+    let room = if is_escape_asked(ui.ctx()) {
+        ESCAPE_QUESTION_HEIGHT
+    } else {
+        0.0
+    };
+    render_fit_height(ui, card.response.rect.height().max(room));
     // The picked entry's answer, when it is a row
     let picked = card.inner.and_then(|i| get_quick_answer(&entries, i));
     first_answer(vec![escape, picked])
@@ -382,7 +395,7 @@ pub fn show_after_capture(
 ) -> Option<Answer> {
     // The panes are placed in the window's rectangle; the first answer wins
     let panes = get_panes(ui.max_rect(), AFTER_SIDE_WIDTH);
-    let mut answers = vec![escape_answer(ui)];
+    let mut answers = vec![confirmed_escape(ui, draw)];
     answers.extend(render_after_side(ui, draw, view, state, &panes));
     render_divider(ui, draw, panes.divider);
     answers.push(render_after_preview(ui, draw, view, panes.preview));
@@ -981,7 +994,7 @@ pub fn show_effects_choice(
     state: &mut EffectsState,
 ) -> Option<Answer> {
     // Steps: build the widgets in order and collect their answers
-    let escape = escape_answer(ui);
+    let escape = confirmed_escape(ui, draw);
     render_heading(ui, draw, &draw.i18n.tr("pipe.effects.heading"), "");
     render_effects_list(ui, draw, view, state);
     let go = render_answer_button(
@@ -1084,7 +1097,7 @@ pub fn show_before_upload(
         ViewportKind::BeforeUpload.root_a11y_id(),
     );
     let panes = get_panes(ui.max_rect(), BEFORE_SIDE_WIDTH);
-    let mut answers = vec![escape_answer(ui)];
+    let mut answers = vec![confirmed_escape(ui, draw)];
     answers.extend(render_before_side(ui, draw, view, state, &panes));
     render_divider(ui, draw, panes.divider);
     answers.push(render_before_preview(ui, draw, view, panes.preview));

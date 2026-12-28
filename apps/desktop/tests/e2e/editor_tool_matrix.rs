@@ -313,11 +313,11 @@ fn crop_with_quick_crop_off_esc_drops_the_region_enter_applies_it_after_the_corn
             json!(false),
         )?;
         blank(s, 600, 400)?;
-        // 1. The region starts on the first press and waits for Enter / Esc; Esc drops it
+        // 1. The region starts on the first press and waits for Enter / Esc; Esc asks and Yes drops it
         select_tool(&mut s.client, "Crop")?;
         click_image(&mut s.client, (300.0, 200.0))?;
         wait_id(&mut s.client, "crop-cancel")?;
-        key(&mut s.client, "Escape", &[])?;
+        s.client.escape_and_confirm("editor")?;
         wait_no_id(&mut s.client, "crop-cancel")?;
         let kept = probe(&mut s.client)?;
         check(
@@ -412,8 +412,8 @@ fn window_keys_ctrl_c_copies_ctrl_s_saves_ctrl_shift_s_saves_as_ctrl_n_new_ctrl_
             num(&kept, "width") == 600.0 && num(&kept, "height") == 400.0,
             || format!("{kept}"),
         )?;
-        // 8. Esc on a clean editor closes it
-        key(&mut s.client, "Escape", &[])?;
+        // 8. Esc on a clean editor asks, Yes closes it
+        s.client.escape_and_confirm("editor")?;
         wait_closed(&mut s.client)?;
         // 9. Ctrl+V on an open picture inserts the clipboard picture after the placement dialog (a fresh editor)
         blank(s, 600, 400)?;

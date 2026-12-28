@@ -1104,10 +1104,11 @@ fn the_keys_drive_the_window() {
     h.key_press(egui::Key::Space);
     settle(&mut h);
     assert!(has(&h, "mt-panel"));
-    // The window stays open until Esc
-    assert!(!h.state().closed);
+    // The window stays open until Esc and Yes on its question
     h.key_press(egui::Key::Escape);
     settle(&mut h);
+    assert!(!h.state().closed);
+    click(&mut h, "s-escape-yes");
     assert!(h.state().closed);
 }
 

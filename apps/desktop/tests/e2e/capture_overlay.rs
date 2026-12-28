@@ -259,8 +259,7 @@ fn the_overlay_appears_within_150_ms_of_the_request() {
             best = best.min(took);
             // Close it again with Escape (after the 500 ms input delay)
             std::thread::sleep(Duration::from_millis(700));
-            s.client
-                .call("ui.key", json!({ "key": "Escape", "viewport": window("2") }))?;
+            s.client.escape_and_confirm(&window("2"))?;
             wait_for(Duration::from_secs(5), "the overlay to close", || {
                 overlay_state(s, "2").is_none().then_some(())
             })?;
@@ -291,10 +290,8 @@ fn open2(s: &mut Session, extra: Value) -> Result<(), String> {
 
 /// Cancels whatever a failed test left open, then waits until the app is idle.
 fn settle(s: &mut Session) -> Result<(), String> {
-    // A leftover overlay would keep its job busy for ever
-    for _ in 0..2 {
-        let _ = key(s, "Escape", &[]);
-    }
+    // A leftover overlay would keep its job busy for ever; without one this fails and is fine
+    let _ = s.client.escape_and_confirm(&window("2"));
     when_idle(&mut s.client)
 }
 
@@ -389,12 +386,10 @@ fn result(s: &mut Session, count: usize) -> Result<(u32, u32, Vec<u8>), String> 
         .ok_or_else(|| "no saved picture".to_owned())
 }
 
-/// Closes the overlay without a capture (Esc clears a selection first, so it is pressed twice).
+/// Closes the overlay without a capture: Esc and Yes.
 fn cancel(s: &mut Session) -> Result<(), String> {
-    // A press after the overlay closed fails and is fine
-    for _ in 0..2 {
-        let _ = key(s, "Escape", &[]);
-    }
+    // An overlay that closed already fails this and is fine
+    let _ = s.client.escape_and_confirm(&window("2"));
     when_idle(&mut s.client)
 }
 
@@ -577,21 +572,36 @@ fn arrow_keys_warp_the_cursor() {
     .unwrap();
 }
 
-/// Covers: [F-RGN-09][FS-05-03] Delete clears the selection; Esc clears it first and cancels on the second press
+/// Covers: [F-RGN-09][FS-05-03] Delete clears the selection; Esc asks: No keeps the overlay and its selection, Yes cancels
 #[test]
-fn delete_and_escape_clear_then_cancel() {
+fn delete_clears_and_escape_asks_before_it_cancels() {
     run_test(&APP, &options(), "capture_overlay", "delete", |s| {
         open2(s, json!({ "QuickCapture": false }))?;
         // 1. Delete removes the selection
         drag(s, (50.0, 40.0), (150.0, 120.0), &[])?;
         key(s, "Delete", &[])?;
         field_is(s, "selection", "none")?;
-        // 2. With a selection, the first Esc only clears it
+        // 2. With a selection, Esc asks; No keeps the selection
         drag(s, (50.0, 40.0), (150.0, 120.0), &[])?;
+        let kept = field(s, "2", "selection");
         key(s, "Escape", &[])?;
-        field_is(s, "selection", "none")?;
-        // 3. The second Esc cancels the capture: no file, job over
-        key(s, "Escape", &[])?;
+        wait_for(Duration::from_secs(5), "the question", || {
+            s.client
+                .call(
+                    "ui.clickId",
+                    json!({ "id": "s-escape-no", "viewport": window("2") }),
+                )
+                .ok()
+        })?;
+        wait_for(Duration::from_secs(5), "the question gone", || {
+            let tree = s.client.inspect(&window("2")).ok()?;
+            let asked = sx_e2e_client::screens::test_ids_in(&tree).iter().any(|id| id == "s-escape");
+            (!asked).then_some(())
+        })?;
+        assert_eq!(field(s, "2", "selection"), kept);
+        assert!(kept.is_some_and(|k| k != "none"));
+        // 3. Esc and Yes cancel the capture: no file, job over
+        s.client.escape_and_confirm(&window("2"))?;
         when_idle(&mut s.client)?;
         assert!(nothing_saved(s));
         Ok(())

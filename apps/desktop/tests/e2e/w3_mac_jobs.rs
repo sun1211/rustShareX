@@ -278,10 +278,7 @@ fn overlay_cancelled(s: &mut Session, job: &str) -> Result<(), String> {
     wait_for(Duration::from_secs(15), "the overlay", || overlay_state(s))?;
     // 2. Its keys are ignored for the first 500 ms
     std::thread::sleep(Duration::from_millis(700));
-    s.client.call(
-        "ui.key",
-        json!({ "key": "Escape", "viewport": "region-overlay-1" }),
-    )?;
+    s.client.escape_and_confirm("region-overlay-1")?;
     // 3. Escape closes it and nothing is captured
     wait_for(Duration::from_secs(10), "the overlay gone", || {
         overlay_state(s).is_none().then_some(())
@@ -885,10 +882,7 @@ fn the_ocr_region_job_keeps_the_app_answering_until_the_user_decides() {
             }
             assert!(probes >= 10, "only {probes} probes were answered in two seconds");
             // 2. Escape cancels: the overlay goes, no OCR window opens and nothing was refused
-            s.client.call(
-                "ui.key",
-                json!({ "key": "Escape", "viewport": "region-overlay-1" }),
-            )?;
+            s.client.escape_and_confirm("region-overlay-1")?;
             wait_overlay_gone(s)?;
             assert!(!drawn(s, "ocr"), "a cancelled region opened the OCR window");
             let state = slice(s, OCR);
@@ -901,10 +895,7 @@ fn the_ocr_region_job_keeps_the_app_answering_until_the_user_decides() {
             fire(s, "OCR", None)?;
             wait_for(Duration::from_secs(15), "the second overlay", || overlay_state(s))?;
             std::thread::sleep(Duration::from_millis(700));
-            s.client.call(
-                "ui.key",
-                json!({ "key": "Escape", "viewport": "region-overlay-1" }),
-            )?;
+            s.client.escape_and_confirm("region-overlay-1")?;
             wait_overlay_gone(s)?;
             assert!(!drawn(s, "ocr"));
             Ok(())

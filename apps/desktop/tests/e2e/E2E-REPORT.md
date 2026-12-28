@@ -262,7 +262,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 | adjust mode moves the selection and enter saves it | | | pass | not run | pass | 2026-12-26 |
 | arrow keys warp the cursor | | | pass | not run | pass | 2026-12-26 |
 | ctrl moves the selection while it is created | | | pass | not run | pass | 2026-12-26 |
-| delete and escape clear then cancel | | | pass | not run | pass | 2026-12-26 |
+| delete clears and escape asks before it cancels | F-RGN-09 | owner review 2026-12-28 #6: No keeps the overlay and its selection, Yes cancels | pass | not run | not run | 2026-12-28 |
 | dragging a resize node changes the size | | | pass | not run | pass | 2026-12-26 |
 | keys in the first 500 ms are ignored | | | pass | not run | pass | 2026-12-26 |
 | last region repeats the last rectangle | | | pass | not run | pass | 2026-12-26 |
@@ -916,7 +916,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| crop with quick crop off esc drops the region enter applies it after the corners were dragged in | | | pass | not run | pass | 2026-12-26 |
+| crop with quick crop off esc drops the region enter applies it after the corners were dragged in | | Esc asks first (owner review 2026-12-28 #6) | pass | not run | pass | 2026-12-26 |
 | each parameter kind renders its control cancel leaves the picture apply changes it | | | pass | not run | pass | 2026-12-26 |
 | editing keys undo redo duplicate delete delete all nudging z order annotation cut copy paste flatten crop enter esc | | | pass | not run | pass | 2026-12-26 |
 | every command of the menu undo redo delete delete all flatten cut copy paste duplicate z order hide show toolbars | | | pass | not run | pass | 2026-12-26 |
@@ -970,6 +970,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
+| a file that is no picture inside has no preview | F-HIST-03 F-HIST-05 | owner review 2026-12-28 #7: the preview reads the file itself | pass | not run | not run | 2026-12-28 |
 | an existing picture shows in the preview and a click opens the viewer | F-HIST-03 F-HIST-05 | an existing picture shows in the preview and a click on it opens the viewer | pass | not run | pass | 2026-12-26 |
 | click shift and ctrl select rows | F-HIST-03 F-HIST-05 | a plain click selects one row, Shift takes a range, Ctrl takes one out | pass | not run | pass | 2026-12-26 |
 | copy file puts the file on the clipboard | F-HIST-05 FS-17-10 | Copy file puts the file itself on the clipboard | pass | not run | pass | 2026-12-26 |

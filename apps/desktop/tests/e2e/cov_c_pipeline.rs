@@ -146,8 +146,7 @@ fn a_picture_capture_shows_the_image_preview_surface_with_its_size_badge() {
             );
             // 4. The question is ended with Esc (`$TS` clicks Cancel, which lies below the window's bottom edge here; that is the
             //    subject of the before-upload cases of `pipeline_dialogs`)
-            s.client
-                .call("ui.key", json!({ "viewport": "before-upload", "key": "Escape" }))?;
+            s.client.escape_and_confirm("before-upload")?;
             when_idle(&mut s.client)?;
             checks.finish();
             Ok(())

@@ -182,7 +182,7 @@ color = black / alpha) and trim the transparent border (keeping the shadow when 
   background dim (`BackgroundDimStrength` %).
 - **Rebuild additions in the key handler** (`ui-dom/src/capture/region-overlay/state.ts` `reduceKey`): the digit keys
   1–9 and 0 capture the 1st–10th monitor, **Insert** acts as the left button at the crosshair, `` ` `` is accepted like
-  `~`, Esc acts on key-up, and arrow targets are clamped to the display. The 500 ms input delay applies to keys.
+  `~`, Esc asks before it cancels (deviation X20), and arrow targets are clamped to the display. The 500 ms input delay applies to keys.
 - **Annotation tools** in the overlay toolbar (same tools as the editor, S-ED-01) when annotations are enabled;
   result is flattened into the crop.
 - **Fine rules** (`RegionCaptureWindow.axaml.cs`, `RegionCaptureOptions.cs`):

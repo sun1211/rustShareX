@@ -353,7 +353,7 @@ fn an_empty_clipboard_says_so_and_upload_is_disabled_and_cancel_and_esc_upload_n
             CLIP,
             "s-upl-clipboard-upload",
         )?;
-        press(s, CLIP, "Escape")?;
+        s.client.escape_and_confirm(CLIP)?;
         when_idle(&mut s.client)?;
         checks.eq("uploads", uploads_of(&s.server).len(), 0);
         checks.finish();
@@ -517,7 +517,7 @@ fn a_typed_text_that_is_no_http_or_ftp_url_disables_upload_with_the_message_and_
             Some(true),
         );
         // 4. Esc cancels: nothing is downloaded or uploaded
-        press(s, URL, "Escape")?;
+        s.client.escape_and_confirm(URL)?;
         when_idle(&mut s.client)?;
         checks.eq("requests at the host", s.server.received().len(), 0);
         checks.finish();
@@ -684,7 +684,7 @@ fn empty_text_disables_upload_and_cancel_and_esc_send_nothing() {
         wait_closed(s, TEXT, "s-upl-text-input")?;
         job_dialog(&mut s.client, "UploadText", TEXT, "s-upl-text-input")?;
         fill(&mut s.client, TEXT, "s-upl-text-input", "typed")?;
-        press(s, TEXT, "Escape")?;
+        s.client.escape_and_confirm(TEXT)?;
         when_idle(&mut s.client)?;
         checks.eq("uploads", uploads_of(&s.server).len(), 0);
         checks.finish();
