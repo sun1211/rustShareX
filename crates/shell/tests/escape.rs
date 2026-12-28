@@ -13,6 +13,7 @@ fn screen() -> Harness<'static, u32> {
     let mut i18n = I18n::new();
     i18n.add_resource("en", "shell", sx_shell::SHELL_EN).unwrap();
     let theme = Theme::new(Mode::Dark, Accent::default_accent());
+    // The screen shows nothing of its own: only the question
     let mut h = Harness::builder().build_ui_state(
         move |ui, left: &mut u32| {
             sx_ui_kit::icons::install(ui.ctx());
@@ -66,6 +67,7 @@ fn yes_or_enter_leaves_once() {
     h.get_by(|n| n.author_id() == Some("s-escape-yes")).click();
     h.run();
     assert_eq!((*h.state(), has(&h, "s-escape")), (1, false));
+    // The second time by keyboard: Yes has the focus
     escape(&mut h);
     h.key_press(Key::Enter);
     h.run();

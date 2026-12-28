@@ -1025,6 +1025,7 @@ fn every_segment_records_the_microphone() {
     let r = rig();
     let heard = heard(&r);
     let done = start(&r, StartMethod::Region, with_microphone());
+    // A pause and a resume make a second segment
     r.recorder.pause();
     until(|| r.recorder.state() == RecorderState::Paused);
     r.recorder.resume();
@@ -1048,6 +1049,7 @@ fn every_segment_records_the_microphone() {
 fn a_microphone_that_fails_leaves_the_video_and_a_message() {
     let r = rig();
     let heard = heard(&r);
+    // FFmpeg ends at once when it is asked for this microphone
     *r.runner.dies_with.lock().unwrap() = Some("mic0".to_owned());
     let done = start(&r, StartMethod::Region, with_microphone());
     r.recorder.stop();

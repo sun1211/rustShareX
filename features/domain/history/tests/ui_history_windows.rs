@@ -469,7 +469,9 @@ fn seed_picture(rig: &Rig, path: &str, (width, height): (u32, u32), colour: [u8;
 fn drawn_picture(h: &Harness<'_, Rig>) -> Option<egui::Rect> {
     let card = h.get_by(|n| n.author_id() == Some("s-hist-preview")).rect();
     h.output().shapes.iter().find_map(|s| {
+        // Only rectangles carry a picture
         let egui::Shape::Rect(r) = &s.shape else {
+            // Lines, texts and meshes
             return None;
         };
         // A textured rectangle that is not a glyph of the icon atlas: the icons here are 36 px

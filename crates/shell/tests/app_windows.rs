@@ -484,6 +484,7 @@ fn the_brand_column_has_the_mark_the_versions_the_update_card_and_the_pinned_cop
 fn the_smallest_window_holds_everything() {
     let (width, height) = sx_shell::ViewportKind::About.spec().min_size.unwrap();
     let h = about_sized(AboutUpdateState::UpToDate, width as f32, height as f32);
+    // The two blocks that meet when the window shrinks
     let (card, copy) = (rect_of(&h, "s-about-update"), rect_of(&h, "s-about-copyright"));
     assert!(card.max.y < copy.min.y, "card {card:?}, copyright {copy:?}");
     assert!(card.max.x <= width as f32 && copy.max.y <= height as f32);

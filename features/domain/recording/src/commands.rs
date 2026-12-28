@@ -362,6 +362,7 @@ impl RecordingDeps {
                 sound: self.sound(output, &wanted, config.ffmpeg.as_deref()),
                 ..config.clone()
             };
+            // The classic recorder writes one finished file
             return self.recorder.start(method, output, &config);
         };
         // The devices are only asked for when one is wanted

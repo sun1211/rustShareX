@@ -858,6 +858,7 @@ impl Recorder {
                     Self::go(&mut s, RecorderEvent::Started);
                     // Said once the recording runs, so that nobody talks into a microphone that is not recorded
                     let missing = std::mem::take(&mut sound.left_out);
+                    // Nothing is said when everything is recorded
                     if missing.any() {
                         Self::tell(&s, Note::LeftOut(missing));
                     }

@@ -33,12 +33,14 @@ struct Rig {
 
 /// The editor window with a white picture and the tool `tool`.
 fn editor(tool: EditorTool) -> Harness<'static, Rig> {
+    // 1. A window with the picture and the tool
     let mut window = EditorWindow::new(false);
     let (w, h) = PICTURE;
     window
         .state_mut()
         .load_picture(RgbaImage::new(w, h, vec![255; (w * h * 4) as usize]).unwrap());
     window.state_mut().core.set_active_tool(tool);
+    // 2. The strings, then the harness around the window
     let mut i18n = I18n::new();
     i18n.add_resource("en", "kernel", KERNEL_EN).unwrap();
     i18n.add_resource("en", "editor", sx_feature_editor::EDITOR_EN)
@@ -192,6 +194,7 @@ fn the_box_shows_while_it_is_drawn() {
 fn a_box_can_be_drawn_backwards() {
     let mut h = editor(EditorTool::Text);
     let corner = on_screen(&mut h, 100.0, 200.0);
+    // From the bottom right to the top left
     drag(&mut h, (400.0, 320.0), (100.0, 200.0));
     let shown = box_rect(&h).expect("the drawn box is open");
     assert!(
@@ -248,6 +251,7 @@ fn font_size(a: &Annotation) -> f64 {
 #[test]
 fn editing_a_wrapped_text_keeps_its_width() {
     let mut h = editor(EditorTool::Text);
+    // A box too narrow for the words, so they wrap
     drag(&mut h, (100.0, 200.0), (400.0, 260.0));
     type_text(&mut h, "one two three four five six seven eight nine ten");
     h.key_press_modifiers(Modifiers::CTRL, Key::Enter);
@@ -275,6 +279,7 @@ fn choosing_another_tool_ends_the_text_and_the_first_click_uses_that_tool() {
     let mut h = editor(EditorTool::Text);
     drag(&mut h, (100.0, 250.0), (100.0, 250.0));
     type_text(&mut h, "note");
+    // Step is chosen while the input is open
     press_button(&mut h, "tb-Step");
     assert!(
         box_rect(&h).is_none(),
@@ -294,6 +299,7 @@ fn choosing_another_tool_ends_the_text_and_the_first_click_uses_that_tool() {
 fn choosing_another_tool_with_an_empty_text_adds_no_text() {
     let mut h = editor(EditorTool::Text);
     drag(&mut h, (100.0, 250.0), (100.0, 250.0));
+    // Nothing was typed when Step is chosen
     press_button(&mut h, "tb-Step");
     assert!(box_rect(&h).is_none());
     drag(&mut h, (100.0, 250.0), (100.0, 250.0));
@@ -310,6 +316,7 @@ fn escape_in_the_input_finishes_the_text_only() {
     let mut h = editor(EditorTool::Text);
     drag(&mut h, (100.0, 250.0), (100.0, 250.0));
     type_text(&mut h, "kept");
+    // Escape belongs to the input
     h.key_press(Key::Escape);
     h.run_steps(2);
     assert!(box_rect(&h).is_none());

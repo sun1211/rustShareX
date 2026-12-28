@@ -39,6 +39,7 @@ fn hand(s: &mut sx_e2e_client::Session, action: &str, at: (f64, f64)) -> Result<
         "ui.pointer",
         json!({ "action": action, "x": x, "y": y, "viewport": "editor" }),
     )?;
+    // The app draws a few frames before the next step
     std::thread::sleep(Duration::from_millis(120));
     Ok(())
 }

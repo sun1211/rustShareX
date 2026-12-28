@@ -112,6 +112,7 @@ fn confirm_escape(h: &mut Harness<'_, Rig>) {
     let before = h.state().answers.len();
     h.key_press(egui::Key::Escape);
     h.run();
+    // The press alone answers nothing
     assert_eq!(h.state().answers.len(), before);
     by_id!(h, "s-escape-yes").click();
     h.run();

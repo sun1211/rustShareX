@@ -262,8 +262,10 @@ impl EditorWindow {
         // An Escape the editor did not use (no selection to clear) leaves the editor
         for event in &events {
             // An open crop is cancelled only after the question
-            if is_escape(event) && self.state.core.has_crop() {
-                ask = true;
+            let ends_crop = is_escape(event) && self.state.core.has_crop();
+            ask |= ends_crop;
+            // The canvas does not see that key
+            if ends_crop {
                 continue;
             }
             let used = self.state.handle(event, now);

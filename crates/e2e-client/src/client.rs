@@ -85,6 +85,7 @@ impl Client {
     /// Presses Escape in `viewport` and answers Yes to the question it opens (owner review 2026-12-28 #6).
     pub fn escape_and_confirm(&mut self, viewport: &str) -> Result<(), String> {
         self.call("ui.key", json!({ "key": "Escape", "viewport": viewport }))?;
+        // Wait for the question, then answer it
         crate::harness::wait_for(Duration::from_secs(5), "the question of Escape", || {
             self.inspect(viewport).ok().filter(|tree| {
                 crate::screens::test_ids_in(tree)

@@ -423,10 +423,11 @@ fn run_frame(ui: &mut egui::Ui, look: &Look<'_>, window: &mut DisplayWindow, now
     let spec = window.view.spec.clone();
     let raw = ui.input(|i| i.events.clone());
     let asked = is_escape_asked(ui.ctx());
+    let is_busy = asked || window.text.is_some();
     // The question, the open text box and the toolbar own the events that are meant for them
     let kept = events_for_overlay(
         &raw,
-        asked || window.text.is_some(),
+        is_busy,
         get_blocking_toolbar(window.state.mode, window.toolbar_rect),
     );
     let events = map_events(
@@ -440,7 +441,7 @@ fn run_frame(ui: &mut egui::Ui, look: &Look<'_>, window: &mut DisplayWindow, now
     let mut all = events;
     // A double click carries its own position (not over the toolbar)
     if let (true, Some(p)) = (
-        double && !asked && window.text.is_none(),
+        double && !is_busy,
         at.filter(|p| !over_toolbar(window.toolbar_rect, *p)),
     ) {
         all.push(Event::DoubleClick {

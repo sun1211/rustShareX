@@ -281,6 +281,7 @@ fn every_new_canvas_size_fits_the_picture_again() {
             release(s, 220.0, 130.0, PointerButton::Middle);
         }),
     ];
+    // Each way starts from a freshly opened picture
     for (name, change) in by_hand {
         let mut state = EditorState::new(false, 1.0, false);
         state.resize(size(1000.0, 800.0));

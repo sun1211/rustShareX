@@ -84,13 +84,20 @@ struct PreviewCard {
 }
 
 impl PreviewCard {
+    /// Asks for the picture of a file and remembers that it did.
+    fn ask(&mut self, wanted: (String, u64), cx: &mut WindowCx<'_>) {
+        cx.intents
+            .push(run("history.preview", json!({ "path": wanted.0 })));
+        self.asked = Some(wanted);
+    }
+
     /// Asks for the picture of `path` when the card does not wait for it already, and gives a new answer to the graphics card.
     fn follow(&mut self, ctx: &egui::Context, path: &str, snap: &Snapshot, cx: &mut WindowCx<'_>) {
         // A stored change can mean a changed file, so it is read again then
         let wanted = (path.to_owned(), snap.changes);
+        // Each file is asked for once
         if self.asked.as_ref() != Some(&wanted) {
-            self.asked = Some(wanted);
-            cx.intents.push(run("history.preview", json!({ "path": path })));
+            self.ask(wanted, cx);
         }
         let made = snap.preview.as_ref().filter(|p| p.path == path);
         // Nothing yet, or no picture in the file
@@ -104,6 +111,7 @@ impl PreviewCard {
             .as_ref()
             .is_some_and(|t| Arc::ptr_eq(&t.made_from, picture))
         {
+            // It is on the graphics card already
             return;
         }
         let size = [picture.width() as usize, picture.height() as usize];

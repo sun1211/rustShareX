@@ -198,6 +198,7 @@ impl WindowContent for ScreenPickerWindow {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // A finished or cancelled pick closes the window
         if run_screen_frame(ui, &mut self.state, self.frozen.texture.as_ref(), &look) == ScreenFollowup::Close
         {
             sx_ui_kit::repaint::for_change(&ctx);
@@ -325,6 +326,7 @@ impl WindowContent for RulerWindow {
             theme: cx.theme,
             i18n: cx.i18n,
         };
+        // A confirmed Esc or an empty right click ends the session
         if run_ruler_frame(ui, &mut self.state, self.frozen.texture.as_ref(), &look) == RulerFollowup::Close {
             push_run(&ctx, cx, "tools_screen.ruler.close", json!({}));
         }

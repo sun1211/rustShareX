@@ -59,6 +59,7 @@ fn ruler(width: f32) -> (Harness<'static, Rig>, RulerService, Arc<RecordingClipb
     let clipboard = Arc::new(RecordingClipboard::default());
     let service = RulerService::new(Arc::new(Freezer), clipboard.clone());
     assert!(service.begin());
+    // The window over the frozen picture
     let mut h = Harness::builder()
         .with_size(vec2(width, width / 2.0))
         .build_ui_state(

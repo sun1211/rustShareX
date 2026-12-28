@@ -124,7 +124,25 @@ fn drawn_font(style: &TextStyle) -> Option<sx_raster::Font> {
     sx_raster::Font::new(&face, style.font_size.max(1.0)).ok()
 }
 
+/// The size of the drawn text, wrapped at `wrap`, in whole pixels.
+fn drawn_size(text: &str, font: &sx_raster::Font, wrap: Option<f64>) -> (f64, f64) {
+    let layout = layout_text(text, font, wrap.unwrap_or(0.0));
+    (layout.width.ceil(), layout.height.ceil())
+}
+
+/// Where the text of a drawn box starts and the room it has there: at least one character wide.
+fn drawn_area(draft: &Annotation, style: &TextStyle, inset: f64) -> (Pt, f64, f64) {
+    let (width, height) = inner_size(draft, inset);
+    (text_origin_of(draft), width.max(style.font_size), height.max(0.0))
+}
+
 impl EditorWindow {
+    /// The room a text at a clicked point has: up to the right edge of the picture, and never too little to type in.
+    fn click_width(&self, point: Pt, style: &TextStyle, inset: f64) -> f64 {
+        let to_edge = f64::from(self.state.core.canvas_size().0) - point.x - inset;
+        to_edge.max(style.font_size * CLICK_WIDTH_EM)
+    }
+
     /// Opens the box for a new text the Text tool asked for: in the drawn box, or from a clicked point to the picture's right edge.
     pub(super) fn open_text_creation(&mut self, ctx: &Context, mut draft: Annotation, point: Pt) {
         // A draft without a font cannot be typed into
@@ -137,15 +155,9 @@ impl EditorWindow {
         let keeps_width = draft.end_point != draft.start_point;
         // The text of a drawn box starts inside its padding, that of a click at the click
         let (origin, width, height) = if keeps_width {
-            let (width, height) = inner_size(&draft, inset);
-            (
-                text_origin_of(&draft),
-                width.max(style.font_size),
-                height.max(0.0),
-            )
+            drawn_area(&draft, &style, inset)
         } else {
-            let to_edge = f64::from(self.state.core.canvas_size().0) - point.x - inset;
-            (point, to_edge.max(style.font_size * CLICK_WIDTH_EM), 0.0)
+            (point, self.click_width(point, &style, inset), 0.0)
         };
         // The core puts the finished box around the point where the glyphs start
         draft.start_point = pt(origin.x, origin.y);
@@ -172,6 +184,7 @@ impl EditorWindow {
         // A text that is still open is kept, not replaced
         self.commit_inline(ctx);
         let balloon = matches!(annotation.kind, Kind::SpeechBalloon { .. });
+        // A balloon has its own padding
         let inset = if balloon {
             BALLOON_TEXT_PADDING
         } else {
@@ -183,6 +196,7 @@ impl EditorWindow {
         let natural = Self::measure(ctx, &text, &style, None).0;
         let keeps_width = balloon || (inner - natural).abs() > 1.0;
         let to_edge = f64::from(self.state.core.canvas_size().0) - origin.x - inset;
+        // A text without a width of its own may grow to the edge of the picture
         let width = if keeps_width {
             inner
         } else {
@@ -217,8 +231,7 @@ impl EditorWindow {
     fn measure(ctx: &Context, text: &str, style: &TextStyle, wrap: Option<f64>) -> (f64, f64) {
         // The renderer breaks the lines the same way, so the box holds exactly what is drawn
         if let Some(font) = drawn_font(style) {
-            let layout = layout_text(text, &font, wrap.unwrap_or(0.0));
-            return (layout.width.ceil(), layout.height.ceil());
+            return drawn_size(text, &font, wrap);
         }
         // egui lays out each line in the box's own face so the commit size matches what was shown
         let measure = |line: &str, _font: &str| {
