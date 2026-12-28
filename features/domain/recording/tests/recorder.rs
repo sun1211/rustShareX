@@ -270,6 +270,7 @@ fn config() -> RecorderConfig {
         platform: Os::Linux,
         output_path: "/out/rec.mp4".to_owned(),
         confirm_abort: false,
+        sound: sx_feature_recording::recorder::Sound::default(),
         after_capture_window: false,
         client_area: false,
         encoders: None,
@@ -998,4 +999,62 @@ fn recording_move_region_while_waiting_or_paused_is_clamped_to_the_screens() {
     assert!(matches!(done.join().unwrap(), Outcome::Done { .. }));
     // Nothing records any more: moving is refused
     assert!(!r.recorder.move_region(1.0, 1.0));
+}
+
+/// A configuration with a microphone, on Linux names.
+fn with_microphone() -> RecorderConfig {
+    let mut cfg = config();
+    let microphone = sx_recording_model::extras::LeftOut {
+        microphone: true,
+        ..Default::default()
+    };
+    cfg.sound = sx_feature_recording::recorder::Sound {
+        inputs: vec![sx_ffmpeg::mix::ExtraAudioInput {
+            input_args: ["-f", "pulse", "-i", "mic0"].map(String::from).to_vec(),
+            gain: 1.0,
+        }],
+        recorded: microphone,
+        left_out: Default::default(),
+    };
+    cfg
+}
+
+/// Covers: [F-REC-18] owner review 2026-12-28 #5: every segment of a video recording has the microphone, also after a pause
+#[test]
+fn every_segment_records_the_microphone() {
+    let r = rig();
+    let heard = heard(&r);
+    let done = start(&r, StartMethod::Region, with_microphone());
+    // A pause and a resume make a second segment
+    r.recorder.pause();
+    until(|| r.recorder.state() == RecorderState::Paused);
+    r.recorder.resume();
+    until(|| r.recorder.state() == RecorderState::Recording && argvs(&r).len() == 2);
+    r.recorder.stop();
+    assert!(matches!(done.join().unwrap(), Outcome::Done { .. }));
+    // Both segments open the device and write its sound into the file
+    for args in &argvs(&r)[..2] {
+        let line = args.join(" ");
+        assert!(
+            line.contains("-f pulse -i mic0") && line.contains("-map [aout]"),
+            "{line}"
+        );
+    }
+    assert!(!heard.lock().unwrap().contains(&"left-out".to_owned()));
+}
+
+/// Covers: [F-REC-18] owner review 2026-12-28 #5: a microphone that cannot be opened (no permission) does not cost the recording:
+/// it goes on without sound and the user is told once
+#[test]
+fn a_microphone_that_fails_leaves_the_video_and_a_message() {
+    let r = rig();
+    let heard = heard(&r);
+    // FFmpeg ends at once when it is asked for this microphone
+    *r.runner.dies_with.lock().unwrap() = Some("mic0".to_owned());
+    let done = start(&r, StartMethod::Region, with_microphone());
+    r.recorder.stop();
+    assert!(matches!(done.join().unwrap(), Outcome::Done { .. }));
+    assert!(!argvs(&r)[1].join(" ").contains("mic0"));
+    let told = heard.lock().unwrap().iter().filter(|t| *t == "left-out").count();
+    assert_eq!(told, 1);
 }

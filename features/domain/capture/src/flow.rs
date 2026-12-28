@@ -245,12 +245,24 @@ impl CaptureFlow {
                 task_settings: None,
             };
         }
+        self.tell(Message::CaptureFailed);
         Outcome {
             shot: None,
             error: Some(ERROR_CAPTURE),
             // The job that ran the flow attaches the run's settings
             task_settings: None,
         }
+    }
+
+    /// Tells the user something about the capture.
+    pub fn tell(&self, message: Message) {
+        self.adapters.shell.show_message(message);
+    }
+
+    /// Ends a capture that has nothing to capture, and says why.
+    fn nothing(&self, why: Message) -> PlatformResult<Option<Executed>> {
+        self.tell(why);
+        Ok(None)
     }
 
     /// Hides the desktop icons; true when they were hidden here and must be shown again.
@@ -422,7 +434,7 @@ impl CaptureFlow {
             CaptureKind::Monitor => {
                 // The menu lists the monitors it just read; a stale index finds nothing.
                 let Some(display) = options.monitor_index.and_then(|i| displays.get(i)) else {
-                    return Ok(None);
+                    return self.nothing(Message::TargetGone);
                 };
                 let shot = self.grab(Some(vec![display.id.clone()]), s.show_cursor, cancel)?;
                 Ok(Some(whole(shot, display.bounds)))
@@ -436,7 +448,9 @@ impl CaptureFlow {
                     .or_else(|| displays.iter().find(|d| d.is_primary))
                     .or(displays.first());
                 // No such monitor: nothing to capture.
-                let Some(display) = display else { return Ok(None) };
+                let Some(display) = display else {
+                    return self.nothing(Message::TargetGone);
+                };
                 let shot = self.grab(Some(vec![display.id.clone()]), s.show_cursor, cancel)?;
                 Ok(Some(whole(shot, display.bounds)))
             }
@@ -444,13 +458,13 @@ impl CaptureFlow {
             CaptureKind::Window => match &options.window {
                 // The window was picked from the menu list.
                 Some(window) => self.window_shot(window, s, cancel).map(Some),
-                None => Ok(None),
+                None => self.nothing(Message::TargetGone),
             },
             // The foreground window, if there is one.
             CaptureKind::ActiveWindow => match self.windows.active_window()? {
                 Some(window) => self.window_shot(&window, s, cancel).map(Some),
                 // Nothing in front.
-                None => Ok(None),
+                None => self.nothing(Message::TargetGone),
             },
             CaptureKind::CustomWindow => {
                 // An empty title never matches a window.
@@ -472,17 +486,17 @@ impl CaptureFlow {
             CaptureKind::CustomRegion => {
                 // No configured region, or one entirely outside the screen.
                 let Some(region) = s.custom_region else {
-                    return Ok(None);
+                    return self.nothing(Message::RegionNotSet);
                 };
                 // Without displays there is no virtual screen to clip to.
                 let Some(virtual_screen) = union_of(displays.iter().map(|d| d.bounds)) else {
                     // No displays: nothing to capture.
-                    return Ok(None);
+                    return self.nothing(Message::RegionNotSet);
                 };
                 // The rectangle must touch the virtual screen.
                 let Some(clipped) = clamp_to_virtual_screen(region, virtual_screen) else {
                     // Off screen: nothing to capture.
-                    return Ok(None);
+                    return self.nothing(Message::RegionNotSet);
                 };
                 let shot = self.grab_rect(&displays, clipped, s.show_cursor, cancel)?;
                 Ok(Some(whole(shot, clipped)))
@@ -496,7 +510,9 @@ impl CaptureFlow {
                 let clipped = union_of(displays.iter().map(|d| d.bounds))
                     .and_then(|v| clamp_to_virtual_screen(last, v));
                 // The last region lies off screen now: nothing to capture.
-                let Some(clipped) = clipped else { return Ok(None) };
+                let Some(clipped) = clipped else {
+                    return self.nothing(Message::TargetGone);
+                };
                 let (image, bounds) = self.grab_rect(&displays, clipped, false, cancel)?;
                 Ok(Some(Executed {
                     image,

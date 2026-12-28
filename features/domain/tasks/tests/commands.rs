@@ -1020,3 +1020,32 @@ fn the_drop_window_is_asked_for_by_the_job_and_taken_back_by_a_close() {
     assert!(r.run("tasks.show_drop_window", json!({ "open": "yes" })).is_err());
     assert!(!r.state().ui.drop_window);
 }
+
+/// Covers: [F-TASK-24] owner review 2026-12-28 #14: an action that cannot work on the task (its file is gone, or it has none) says so;
+/// one that works, or that the user gave up, does not
+#[test]
+fn an_action_that_does_not_apply_tells_the_user() {
+    let mut r = rig();
+    exec(&r.reg, "no-file", |_, _| StepReport::done());
+    let id = r.add(&["no-file"]);
+    r.k.settle().unwrap();
+    // The commands that one action queues
+    let mut queued = |action: &str, confirmed: bool| -> Vec<String> {
+        r.k.dispatch_as(
+            Origin::Ui,
+            "tasks.action",
+            json!({ "action": action, "ids": [id], "confirmed": confirmed }),
+        )
+        .unwrap()
+        .follow_ups
+        .into_iter()
+        .map(|f| f.id)
+        .collect()
+    };
+    // Nothing to work on: the file is missing
+    for action in ["edit-image", "copy-image-dimensions", "pin", "delete-file"] {
+        assert_eq!(queued(action, true), ["notifications.show_tip"], "{action}");
+    }
+    // The question was answered with No
+    assert!(queued("delete-file", false).is_empty());
+}

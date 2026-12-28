@@ -689,13 +689,14 @@ fn a_manual_check_that_finds_nothing_tells_the_user_the_app_is_up_to_date_every_
     run.check_by_hand();
     assert_eq!(run.requests(), [FEED_URL]);
     run.assert_user_sees_tip(UP_TO_DATE);
-    assert_eq!(run.toasts_shown(), 1);
+    // "Checking for updates…" while it asked, then the answer (deviation X24, owner review 2026-12-28 #14)
+    assert_eq!(run.toasts_shown(), 2);
     assert_eq!(run.state().question, None);
     // 2. The same answer a second time is shown again, not swallowed because it equals the last one
     run.check_by_hand();
     assert_eq!(run.requests(), [FEED_URL, FEED_URL]);
     run.assert_user_sees_tip(UP_TO_DATE);
-    assert_eq!(run.toasts_shown(), 2, "the second manual check was not answered");
+    assert_eq!(run.toasts_shown(), 4, "the second manual check was not answered");
 }
 
 /// Covers: [F-UPD-01][FS-01-06][X12]

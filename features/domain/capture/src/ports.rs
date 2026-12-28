@@ -22,6 +22,12 @@ pub enum Message {
     WindowNotFound,
     /// A missing permission; a click opens the Checklist, where it is granted.
     PermissionNeeded(String),
+    /// The screen could not be captured for another reason.
+    CaptureFailed,
+    /// `CustomRegion` has no region set, or one outside the screen.
+    RegionNotSet,
+    /// The window or monitor to capture is not there any more.
+    TargetGone,
 }
 
 /// Brings the main window back after a capture.

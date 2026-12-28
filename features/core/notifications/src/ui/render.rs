@@ -4,7 +4,7 @@
 //! one `render_*` call.
 
 use super::events::Action;
-use super::logic::{ClickButton, action_for_click, button_share, closes_toast};
+use super::logic::{ACTIONS_H, ClickButton, action_for_click, button_share, closes_toast};
 use crate::rules::TOAST_ACTIONS;
 use crate::settings::ToastButton;
 use crate::state::Toast;
@@ -112,6 +112,8 @@ fn click_actions(name: &str, dismiss: bool) -> Vec<Action> {
 
 /// The side of the picture or the info tile (the old toast's `Tile` is 32 px).
 const TILE_SIDE: f32 = 32.0;
+/// The space between the tile and the lines.
+const TILE_GAP: f32 = 10.0;
 /// The padding of the card: 12 px above and below, 14 px at the sides (`.toast .body { padding: 12px 14px }`).
 const CARD_PAD: egui::Margin = egui::Margin {
     left: 14,
@@ -154,7 +156,7 @@ fn render_body(ui: &mut Ui, draw: &Draw<'_>) {
     egui::Frame::new().inner_margin(CARD_PAD).show(ui, |ui| {
         // The body spans the card so the button row under it does too
         ui.set_width(ui.available_width());
-        ui.spacing_mut().item_spacing = egui::vec2(10.0, 0.0);
+        ui.spacing_mut().item_spacing = egui::vec2(TILE_GAP, 0.0);
         ui.horizontal_top(|ui| {
             render_picture(ui, draw);
             render_lines(ui, draw);
@@ -184,29 +186,67 @@ fn render_info_tile(ui: &mut Ui, draw: &Draw<'_>) {
     icon_tile(ui, draw.theme, Icon::Info, TILE_SIDE);
 }
 
-/// The title (13 px / 500) over one grey line (12 px, secondary colour) that is cut where the card ends.
+/// The title: 13 px / 500 in the text colour.
+fn title_text(theme: &Theme, toast: &Toast) -> egui::RichText {
+    egui::RichText::new(&toast.title)
+        .size(13.0)
+        .family(sx_ui_kit::fonts::weight_family(500))
+        .line_height(Some(TITLE_LINE))
+        .color(theme.palette().text)
+}
+
+/// The message: 12 px in the secondary colour.
+fn message_text(theme: &Theme, toast: &Toast) -> egui::RichText {
+    egui::RichText::new(&toast.text)
+        .size(TEXT_SIZE)
+        .line_height(Some(TEXT_LINE))
+        .color(theme.palette().text_secondary)
+}
+
+/// The height of the title and the whole message in a toast `width` points wide, wrapped as [`render_lines`] draws them.
+pub fn get_lines_height(ui: &Ui, theme: &Theme, toast: &Toast, width: f32) -> f32 {
+    // What the border, the padding, the tile and its gap leave for the lines
+    let room = width - 2.0 - CARD_PAD.sum().x - TILE_SIDE - TILE_GAP;
+    let height = |text: egui::RichText| {
+        egui::WidgetText::from(text)
+            .into_galley(ui, Some(egui::TextWrapMode::Wrap), room, egui::TextStyle::Body)
+            .size()
+            .y
+    };
+    // Whole points, so rounding never leaves the last row a fraction short
+    (height(title_text(theme, toast)) + LINES_GAP + height(message_text(theme, toast))).ceil()
+}
+
+/// The title over the message, both whole: they wrap, and lines beyond the highest card are reached by scrolling.
 fn render_lines(ui: &mut Ui, draw: &Draw<'_>) {
-    let p = draw.theme.palette();
-    ui.vertical(|ui| {
-        // The two lines are apart by the margin of the message, not by egui's row spacing
-        ui.spacing_mut().item_spacing.y = LINES_GAP;
-        ui.label(
-            egui::RichText::new(&draw.toast.title)
-                .size(13.0)
-                .family(sx_ui_kit::fonts::weight_family(500))
-                .line_height(Some(TITLE_LINE))
-                .color(p.text),
-        );
-        ui.add(
-            egui::Label::new(
-                egui::RichText::new(&draw.toast.text)
-                    .size(TEXT_SIZE)
-                    .line_height(Some(TEXT_LINE))
-                    .color(p.text_secondary),
-            )
-            .truncate(),
-        );
-    });
+    // The room of the lines ends above the padding of the card and, while hovered, above the button row
+    let room = ui.max_rect().height() - f32::from(CARD_PAD.bottom) - get_buttons_height(draw);
+    egui::ScrollArea::vertical()
+        .id_salt(("toast-lines", draw.toast.id))
+        // Only the wheel and the bar scroll: a press belongs to the click action of the toast
+        .scroll_source(
+            egui::scroll_area::ScrollSource::SCROLL_BAR | egui::scroll_area::ScrollSource::MOUSE_WHEEL,
+        )
+        .max_height(room)
+        .show(ui, |ui| {
+            // A column of its own: the scroll area would go on with the row of the tile
+            ui.vertical(|ui| {
+                // The two texts are apart by the margin of the message, not by egui's row spacing
+                ui.spacing_mut().item_spacing.y = LINES_GAP;
+                ui.add(egui::Label::new(title_text(draw.theme, draw.toast)).wrap());
+                ui.add(egui::Label::new(message_text(draw.theme, draw.toast)).wrap());
+            });
+        });
+}
+
+/// The height the button row takes now.
+fn get_buttons_height(draw: &Draw<'_>) -> f32 {
+    // The row shows only while hovered, and only when there are buttons
+    if draw.hovered && !draw.toast.buttons.is_empty() {
+        ACTIONS_H
+    } else {
+        0.0
+    }
 }
 
 /// The button row, drawn only while hovered: the buttons sit side by side and share the width of the toast equally, so

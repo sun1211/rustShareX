@@ -291,6 +291,8 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<query::StatisticsReady>()?;
     ins.command::<query::Thumbnail>()?;
     ins.command::<query::ThumbnailReady>()?;
+    ins.command::<query::MakePreview>()?;
+    ins.command::<query::PreviewReady>()?;
     // The shared outcome of every mutation, then the mutations themselves.
     ins.command::<Mutated>()?;
     // The window wishes.

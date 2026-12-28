@@ -74,7 +74,13 @@ struct ActionsRun {
     process: Arc<dyn ProcessRunner>,
     // Weak: the pipeline owns these hooks, so a strong handle would keep both alive for ever
     pipeline: Weak<Pipeline>,
+    // Says that a program did not run
+    say: Box<dyn Fn(&str) + Send + Sync>,
 }
+
+/// What the user is told when programs of the "Perform actions" step did not run.
+const ACTIONS_FAILED: &str =
+    "A program of your actions was not found or could not be started. Check it in Task settings.";
 
 impl ActionsRun {
     /// Runs the active programs of the settings on `path`; the file the task continues with, `None` when the programs left
@@ -103,6 +109,10 @@ impl ActionsRun {
         };
         // A missing program, one that cannot start or one that writes nothing leaves the file as it is (never an error)
         let run = run_all(&env, &programs, path);
+        // The task goes on without them, but the user set them up and has to know
+        if run.failed > 0 {
+            (self.say)(ACTIONS_FAILED);
+        }
         // The programs made a different file and it is not there: nothing is left to go on with
         if run.changed && self.fs.stat(Path::new(&run.file_path)).is_err() {
             return Ok(None);
@@ -140,11 +150,13 @@ impl PinHooks {
         fs: Arc<dyn FileSystem>,
         process: Arc<dyn ProcessRunner>,
         pipeline: &Arc<Pipeline>,
+        say: Box<dyn Fn(&str) + Send + Sync>,
     ) -> Self {
         self.actions = Some(ActionsRun {
             fs,
             process,
             pipeline: Arc::downgrade(pipeline),
+            say,
         });
         self
     }

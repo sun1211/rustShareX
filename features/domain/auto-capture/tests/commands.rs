@@ -366,3 +366,21 @@ fn a_region_off_screen_fails_the_shot_instead_of_sending_nothing() {
     assert!(!r.state().running);
     assert!(r.shots().is_empty());
 }
+
+/// Covers: [F-AUTO-01] owner review 2026-12-28 #14: a run that ends by itself after a failed shot says so
+#[test]
+fn a_run_that_a_failed_shot_ended_tells_the_user() {
+    // The answer of the shot is given by hand: it failed
+    let mut r = Rig::new();
+    r.ui("auto_capture.start", json!({}));
+    let generation = r.state().generation;
+    let done =
+        r.k.dispatch_as(
+            Origin::Job,
+            "auto_capture.shot_done",
+            json!({ "generation": generation, "ok": false, "error": "error.capture" }),
+        )
+        .unwrap();
+    assert!(!r.state().running);
+    assert!(done.follow_ups.iter().any(|f| f.id == "notifications.show_tip"));
+}

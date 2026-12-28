@@ -289,8 +289,8 @@ fn the_ruler_measures_the_stripe_and_the_box() {
         key(s, "Space", &[])?;
         click_at(s, 131.0, 121.0, "left")?;
         assert_eq!(copied(s)?, "40 px");
-        // 7. Escape closes the ruler
-        key(s, "Escape", &[])?;
+        // 7. Escape asks, Yes closes the ruler
+        s.client.escape_and_confirm(RULER)?;
         wait_gone(s, RULER, "s-tool-24")
     });
 }

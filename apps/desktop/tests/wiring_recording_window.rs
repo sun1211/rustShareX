@@ -195,6 +195,7 @@ fn config(client_area: bool) -> RecorderConfig {
         platform: Os::Windows,
         output_path: OUT.to_owned(),
         confirm_abort: false,
+        sound: sx_feature_recording::recorder::Sound::default(),
         encoders: None,
         after_capture_window: false,
         client_area,

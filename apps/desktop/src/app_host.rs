@@ -14,7 +14,7 @@ use sx_kernel::inbox::{InboxItem, InboxSender};
 use sx_kernel::{CommandRequest, ReadView};
 use sx_platform::integration::{Integration, IntegrationKind};
 use sx_platform::launcher::Launcher;
-use sx_shell::host::{AboutLink, AppHost, AppInfo, HostOs, StartupState};
+use sx_shell::host::{AppHost, AppInfo, HostOs, StartupState};
 
 /// The build's commit, set by the release pipeline; a local build says so.
 const COMMIT: &str = match option_env!("SHAREX_COMMIT") {
@@ -48,38 +48,21 @@ impl DesktopHost {
     }
 }
 
-/// The address a link opens.
-pub fn link_url(link: AboutLink) -> &'static str {
-    // One address per link
-    match link {
-        AboutLink::Website => "https://getsharex.com",
-        AboutLink::Github => "https://github.com/ShareX/ShareX",
-        AboutLink::Changelog => "https://getsharex.com/changelog",
-        AboutLink::Privacy => "https://getsharex.com/privacy-policy",
-        AboutLink::Donate => "https://getsharex.com/donate",
-        AboutLink::X => "https://x.com/ShareX",
-        AboutLink::Discord => "https://discord.gg/ShareX",
-        AboutLink::Reddit => "https://www.reddit.com/r/ShareX",
-        AboutLink::Jaex => "https://github.com/Jaex",
-        AboutLink::McoreD => "https://github.com/McoreD",
-    }
-}
-
 /// The address a menu link opens (the macOS Help menu and the links of the main window's menu).
 pub fn external_url(link: sx_menu_model::ExternalLink) -> &'static str {
     use sx_menu_model::ExternalLink;
-    // One address per link; the ones the About window also has share its table
+    // One address per link
     match link {
-        ExternalLink::Website => link_url(AboutLink::Website),
-        ExternalLink::Github => link_url(AboutLink::Github),
-        ExternalLink::Changelog => link_url(AboutLink::Changelog),
-        ExternalLink::Privacy => link_url(AboutLink::Privacy),
-        ExternalLink::Donate => link_url(AboutLink::Donate),
-        ExternalLink::X => link_url(AboutLink::X),
-        ExternalLink::Discord => link_url(AboutLink::Discord),
-        ExternalLink::Reddit => link_url(AboutLink::Reddit),
-        ExternalLink::Jaex => link_url(AboutLink::Jaex),
-        ExternalLink::Mcored => link_url(AboutLink::McoreD),
+        ExternalLink::Website => "https://getsharex.com",
+        ExternalLink::Github => "https://github.com/ShareX/ShareX",
+        ExternalLink::Changelog => "https://getsharex.com/changelog",
+        ExternalLink::Privacy => "https://getsharex.com/privacy-policy",
+        ExternalLink::Donate => "https://getsharex.com/donate",
+        ExternalLink::X => "https://x.com/ShareX",
+        ExternalLink::Discord => "https://discord.gg/ShareX",
+        ExternalLink::Reddit => "https://www.reddit.com/r/ShareX",
+        ExternalLink::Jaex => "https://github.com/Jaex",
+        ExternalLink::Mcored => "https://github.com/McoreD",
         // The old name of X
         ExternalLink::Twitter => "https://twitter.com/ShareX",
         ExternalLink::Docs => "https://getsharex.com/docs",
@@ -143,11 +126,6 @@ impl AppHost for DesktopHost {
     fn set_startup(&self, on: bool) {
         // A refusal leaves the switch as the OS reports it on the next frame
         let _ = self.integration.set_enabled(IntegrationKind::RunAtLogin, on);
-    }
-
-    fn open_link(&self, link: AboutLink) {
-        // A launcher failure has nowhere to be shown
-        let _ = self.launcher.open_url(link_url(link));
     }
 
     fn open_log_file(&self) {

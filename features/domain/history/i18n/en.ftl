@@ -18,6 +18,8 @@ cmd-history-statistics = History statistics
 cmd-history-statistics_ready = History statistics ready
 cmd-history-thumbnail = Check thumbnail source
 cmd-history-thumbnail_ready = Thumbnail source checked
+cmd-history-preview = Make preview picture
+cmd-history-preview_ready = Preview picture made
 history-disabled = History is off because there is no personal folder.
 
 # The history windows (S-HIST-01, S-HIST-02).

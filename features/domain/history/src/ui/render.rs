@@ -27,7 +27,7 @@ use sx_ui_kit::widgets::{
     AutoCompleteSpec, ButtonSpec, ButtonVariant, IconButtonSpec, MenuEntry, MenuItem, MenuKind,
     OverlayCardSpec, SelectOption, SelectSpec, TextFieldSpec, TextKind, TileTone, ToggleKind,
     autocomplete_icon, button, button_ex, icon_button_sized, measure_button_ex, overlay_card, select,
-    text_field, toggle,
+    skeleton_at, text_field, toggle,
 };
 
 /// Height of the toolbar band: 46 px of toolbar colour and the 1 px line under it (`.toolbar`: 6 px padding, a 34 px box).
@@ -1021,11 +1021,39 @@ fn container_id(image: bool) -> String {
     wid(&[if image { "grid" } else { "list" }])
 }
 
-/// The loading text (`.p16`).
+/// The loading text (`.p16`) over the grey shapes of the rows or tiles that are on their way.
 pub fn render_loading(ui: &mut Ui, draw: &Draw<'_>) {
     egui::Frame::new().inner_margin(Margin::same(16)).show(ui, |ui| {
         ui.label(RichText::new(draw.i18n.tr("hist.loading")).color(draw.theme.palette().text_secondary));
     });
+    // Each shape that fits the area
+    for shape in get_loading_shapes(ui.available_rect_before_wrap(), draw.image) {
+        skeleton_at(ui, draw.theme, shape, RADIUS_MD);
+    }
+}
+
+/// Where the grey shapes stand while the list loads: tiles for the image window, rows for the list, as many as fit whole in `area`.
+pub fn get_loading_shapes(area: Rect, image: bool) -> Vec<Rect> {
+    let inner = area.shrink2(Vec2::new(16.0, 0.0));
+    // The image window has tiles, the list window rows of the whole width
+    let size = if image {
+        Vec2::new(180.0, 140.0)
+    } else {
+        Vec2::new(inner.width(), 28.0)
+    };
+    let step = size + Vec2::splat(12.0);
+    // How many whole shapes stand along `length`
+    let fits = |length: f32, step: f32| ((length + 12.0) / step).floor().max(0.0) as usize;
+    let (columns, rows) = (fits(inner.width(), step.x), fits(inner.height(), step.y));
+    (0..rows)
+        .flat_map(|row| (0..columns).map(move |column| (row, column)))
+        .map(|(row, column)| {
+            Rect::from_min_size(
+                inner.min + Vec2::new(column as f32 * step.x, row as f32 * step.y),
+                size,
+            )
+        })
+        .collect()
 }
 
 /// What the preview card of the side column shows of the selected row.
@@ -1034,26 +1062,28 @@ pub struct PreviewSpec<'a> {
     pub row: Option<&'a RowDto>,
     /// The row's file is a picture that exists (so it has a preview).
     pub picture: bool,
+    /// The small copy of that picture, once it was made.
+    pub texture: Option<&'a egui::TextureHandle>,
 }
 
 /// What the preview card holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PreviewContent {
+#[derive(Clone, Copy)]
+enum PreviewContent<'a> {
     /// No row is selected.
     Nothing,
     /// The row has no picture to show.
     NoImage,
-    /// The picture of the row.
-    Picture,
+    /// The picture of the row; without a texture it is still being read.
+    Picture(Option<&'a egui::TextureHandle>),
 }
 
 /// What the card shows for this selection.
-fn get_preview_content(preview: &PreviewSpec<'_>) -> PreviewContent {
+fn get_preview_content<'a>(preview: &PreviewSpec<'a>) -> PreviewContent<'a> {
     // Nothing selected, a row without a picture, or a picture
     match (preview.row.is_some(), preview.picture) {
         (false, _) => PreviewContent::Nothing,
         (true, false) => PreviewContent::NoImage,
-        (true, true) => PreviewContent::Picture,
+        (true, true) => PreviewContent::Picture(preview.texture),
     }
 }
 
@@ -1161,7 +1191,7 @@ pub fn render_preview(ui: &mut Ui, draw: &Draw<'_>, preview: &PreviewSpec<'_>, h
 }
 
 /// Draws what the card holds; true when the picture was clicked.
-fn render_preview_content(ui: &mut Ui, draw: &Draw<'_>, card: Rect, content: PreviewContent) -> bool {
+fn render_preview_content(ui: &mut Ui, draw: &Draw<'_>, card: Rect, content: PreviewContent<'_>) -> bool {
     // One call per case
     match content {
         PreviewContent::Nothing => {
@@ -1170,7 +1200,7 @@ fn render_preview_content(ui: &mut Ui, draw: &Draw<'_>, card: Rect, content: Pre
         PreviewContent::NoImage => {
             render_preview_note(ui, draw, card, Icon::FileText, "hist.preview.noimage")
         }
-        PreviewContent::Picture => render_preview_picture(ui, draw, card),
+        PreviewContent::Picture(texture) => render_preview_picture(ui, draw, card, texture),
     }
 }
 
@@ -1201,20 +1231,29 @@ fn render_preview_note(ui: &mut Ui, draw: &Draw<'_>, card: Rect, icon: Icon, key
 }
 
 /// The picture frame of the preview; true when it was clicked.
-fn render_preview_picture(ui: &mut Ui, draw: &Draw<'_>, card: Rect) -> bool {
+fn render_preview_picture(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    card: Rect,
+    texture: Option<&egui::TextureHandle>,
+) -> bool {
     let response = ui.interact(card, Id::unique("hist-preview-image"), Sense::click());
     let label = draw.i18n.tr("hist.preview.image");
     response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Image, true, &label));
     a11y::annotate(ui.ctx(), &response, &wid(&["preview", "image"]));
-    // The frame carries the picture glyph until the decoded thumbnail arrives with the image library
-    Icon::Image
-        .image(EMPTY_GLYPH)
-        .tint(draw.theme.palette().text_tertiary)
-        .paint_at(
-            ui,
-            Rect::from_center_size(card.center(), Vec2::splat(EMPTY_GLYPH)),
-        );
+    // The picture, or its grey shape until it was read
+    match texture {
+        Some(texture) => render_fitted_picture(ui, card.shrink(1.0), texture),
+        None => skeleton_at(ui, draw.theme, card.shrink(12.0), RADIUS_MD),
+    }
     response.clicked()
+}
+
+/// The whole picture in the middle of `area`, in its proportions and never enlarged (`object-fit: scale-down`).
+fn render_fitted_picture(ui: &Ui, area: Rect, texture: &egui::TextureHandle) {
+    let size = texture.size_vec2();
+    let scale = (area.width() / size.x).min(area.height() / size.y).min(1.0);
+    egui::Image::new(texture).paint_at(ui, Rect::from_center_size(area.center(), size * scale));
 }
 
 /// How the tiles look: the settings of the image window.

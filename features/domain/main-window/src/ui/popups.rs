@@ -7,7 +7,7 @@ use super::events::{Action, menu_action_of, task_action};
 use super::popup::{PopupRow, RowHover, opening_after, rows_at, rows_of_menu};
 use super::render::{Draw, aid, task_menu_rows};
 use super::state::{ContextMenu, MainState, NavPopup};
-use super::tools::{EDGE, render_tools_flyout};
+use super::tools::{EDGE, FLYOUT_AREA, render_tools_flyout};
 use egui::{
     Align2, Area, Color32, Context, CornerRadius, FontId, Frame, Id, Margin, Order, Pos2, Rect, ScrollArea,
     Sense, Ui, UiBuilder, Vec2, WidgetInfo, accesskit,
@@ -34,6 +34,11 @@ const MENU_PAD: i8 = 4;
 /// The corner of a row (`.menu .mi { border-radius: 5px }`).
 const ROW_RADIUS: f32 = 5.0;
 
+/// The id of the navigation popups' levels.
+const NAV_ROOT: &str = "s-main-nav-popup";
+/// The id of the context menu's levels.
+const TASK_ROOT: &str = "s-main-task-menu";
+
 /// What one row reported this frame.
 struct RowOut {
     id: String,
@@ -49,6 +54,8 @@ struct RowOut {
 struct PopupResult {
     picked: Option<String>,
     hover: Option<RowHover>,
+    /// `hover` comes from a click, which counts wherever the pointer is going.
+    clicked: bool,
     rects: Vec<Rect>,
 }
 
@@ -110,12 +117,12 @@ fn render_nav_list(
     out: &mut Vec<Action>,
 ) -> Vec<Rect> {
     let rows = rows_of_menu(&sub.items, d.i18n);
-    let result = render_levels(ctx, d, "s-main-nav-popup", anchor, &rows, &popup.path);
+    let result = render_levels(ctx, d, NAV_ROOT, anchor, &rows, &popup.path);
     // A pick runs the item's action and closes everything
     if let Some(id) = &result.picked {
         pick_menu(state, out, menu_action_of(&d.data.menu, id));
     }
-    apply_hover(state, result.hover.as_ref());
+    apply_hover(ctx, state, NAV_ROOT, &result);
     result.rects
 }
 
@@ -132,7 +139,7 @@ fn render_context_popup(
     let result = render_levels(
         ctx,
         d,
-        "s-main-task-menu",
+        TASK_ROOT,
         Pos2::new(menu.pos.0, menu.pos.1),
         &rows,
         &menu.path,
@@ -141,7 +148,7 @@ fn render_context_popup(
     if let Some(id) = &result.picked {
         pick_task(state, out, id, &menu.ids);
     }
-    apply_hover(state, result.hover.as_ref());
+    apply_hover(ctx, state, TASK_ROOT, &result);
     result.rects
 }
 
@@ -412,6 +419,7 @@ fn fold_level(result: &mut PopupResult, depth: usize, outs: &[RowOut], area: Rec
                 id: row.id.clone(),
                 submenu: row.submenu && row.enabled,
             });
+            result.clicked = row.clicked;
         }
         // A click on an enabled plain row picks it
         if row.clicked && row.enabled && !row.submenu {
@@ -420,12 +428,65 @@ fn fold_level(result: &mut PopupResult, depth: usize, outs: &[RowOut], area: Rec
     }
 }
 
-/// Applies a hover to the state.
-fn apply_hover(state: &mut MainState, hover: Option<&RowHover>) {
+/// Applies the hover of the popup `root` to the state. A row the pointer only crosses on its way into the open deeper
+/// level changes nothing: otherwise a slanted way to an entry would swap the list under the pointer.
+fn apply_hover(ctx: &Context, state: &mut MainState, root: &str, result: &PopupResult) {
     // No hover, no change
-    if let Some(hover) = hover {
-        state.hover_row(hover);
+    let Some(hover) = &result.hover else {
+        return;
+    };
+    let deeper = Id::unique((root, hover.depth + 1));
+    let is_crossing =
+        !result.clicked && state.is_level_open(hover.depth + 1) && is_heading_for_area(ctx, deeper);
+    // A click, or a pointer that is not on its way to the deeper level
+    if !is_crossing {
+        follow_row_hover(ctx, state, hover);
     }
+}
+
+/// The open path follows `hover`. The levels of this frame are drawn already, and a pointer that stands still brings no
+/// next frame, so a new path asks for one.
+fn follow_row_hover(ctx: &Context, state: &mut MainState, hover: &RowHover) {
+    // The same row again changes nothing
+    if state.hover_row(hover) {
+        sx_ui_kit::repaint::for_change(ctx);
+    }
+}
+
+/// The pointer is over the navigation entry `nav`: the open popup follows it, unless the pointer only crosses the entry
+/// on its way into that popup.
+pub(super) fn follow_nav_hover(ctx: &Context, state: &mut MainState, nav: &str, has_popup: bool) {
+    let area = state.nav.as_ref().map(|popup| nav_area(&popup.nav));
+    // Without an open popup there is nothing to head for
+    if !area.is_some_and(|area| is_heading_for_area(ctx, area)) {
+        state.hover_nav(nav, has_popup);
+    }
+}
+
+/// The area the popup of navigation entry `nav` is drawn in.
+fn nav_area(nav: &str) -> Id {
+    // The tools entry is a grid flyout, every other entry a list
+    if nav == "tools" {
+        Id::unique(FLYOUT_AREA)
+    } else {
+        Id::unique((NAV_ROOT, 0usize))
+    }
+}
+
+/// Whether the pointer is moving towards the area `area`, the rule of egui's own menus. While it is, the next frame is
+/// asked for: a pointer that stops sends no event, and from then on the row under it counts.
+fn is_heading_for_area(ctx: &Context, area: Id) -> bool {
+    let rect = ctx.memory(|memory| memory.area_rect(area));
+    // The levels open beside each other, so a move straight up or down leads into none of them; egui's check says it does,
+    // because it leaves out the sides of the area for such a move
+    let heading = rect.is_some_and(|rect| {
+        ctx.input(|i| i.pointer.direction().x != 0.0 && i.pointer.is_moving_towards_rect(&rect))
+    });
+    // Only for the moment the pointer is on its way
+    if heading {
+        sx_ui_kit::repaint::animate(ctx, sx_ui_kit::repaint::MOTION_PERIOD);
+    }
+    heading
 }
 
 /// A picked navigation item: its action runs and the popups close.

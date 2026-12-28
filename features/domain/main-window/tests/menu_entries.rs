@@ -122,3 +122,73 @@ fn no_entry_of_the_main_or_tray_menu_is_dead() {
     }
     assert!(dead.is_empty(), "entries that do nothing: {dead:?}");
 }
+
+/// Covers: [F-UI-06][S-SHELL-04] owner review 2026-12-28 #8: the lists under Destinations have names, not translation keys (every other
+/// language falls back to these)
+#[test]
+fn the_destination_lists_have_names() {
+    let mut i18n = sx_kernel::i18n::I18n::new();
+    i18n.add_resource("en", "main-window", sx_feature_main_window::MAIN_WINDOW_EN)
+        .unwrap();
+    let shown: Vec<String> =
+        sx_menu_model::build_destination_lists(&[], &sx_menu_model::DestinationDefaults::default())
+            .iter()
+            .map(|list| sx_feature_main_window::ui::popup::label_text(&i18n, &list.label, false, None))
+            .collect();
+    assert_eq!(
+        shown,
+        [
+            "Image uploader",
+            "Text uploader",
+            "File uploader",
+            "URL shortener",
+            "URL sharing service"
+        ]
+    );
+}
+
+/// Covers: [F-UI-06] owner review 2026-12-28 #11: a chosen destination is stored, then checked; choosing the current one again is checked
+/// too. "File uploader" checks the host behind it
+#[test]
+fn a_chosen_destination_is_stored_and_checked() {
+    let catalog = ["Imgur", "FileUploader"].map(|name| sx_menu_model::CatalogEntry {
+        kind: sx_menu_model::DestinationKind::Image,
+        name: name.to_owned(),
+        label: name.to_owned(),
+    });
+    let settings = serde_json::json!({ "DefaultTaskSettings": {
+        "ImageDestination": "Imgur", "ImageFileDestination": "Box"
+    } });
+    // The commands of a choice with the id each one names
+    let run = |id: &str| -> Vec<(String, serde_json::Value)> {
+        let action = MenuAction::Destination {
+            category: "image".to_owned(),
+            id: id.to_owned(),
+        };
+        sx_feature_main_window::ui::menu_intents_with(&action, &settings, &catalog)
+            .iter()
+            .filter_map(|intent| {
+                // Only commands are expected; anything else is missing from the list
+                let Intent::Run(request) = intent else {
+                    return None;
+                };
+                let params = &request.params;
+                Some((
+                    request.id.clone(),
+                    params.get("value").or(params.get("id"))?.clone(),
+                ))
+            })
+            .collect()
+    };
+    assert_eq!(
+        run("FileUploader"),
+        [
+            ("settings.set".to_owned(), "FileUploader".into()),
+            ("upload.dest.check".to_owned(), "file:Box".into())
+        ]
+    );
+    assert_eq!(
+        run("Imgur"),
+        [("upload.dest.check".to_owned(), "image:Imgur".into())]
+    );
+}

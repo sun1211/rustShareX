@@ -554,8 +554,7 @@ impl Command for RunTest {
             },
             // A panicking test ends as a failed one
             json!({ "status": "failed" }),
-        );
-        Ok(())
+        )
     }
 }
 
@@ -579,6 +578,7 @@ impl Command for Tested {
     }
 
     fn run(ctx: &mut Ctx, p: TestedParams) -> Result<(), CommandError> {
+        ctx.write::<UploadState, _>(UploadState::step_ended)?;
         record_outcome(ctx, "test", &p.status, 0)
     }
 }

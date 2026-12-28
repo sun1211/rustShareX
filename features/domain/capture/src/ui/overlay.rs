@@ -24,7 +24,10 @@ use egui::{
 use std::sync::Arc;
 use std::time::Instant;
 use sx_geometry::Rect;
+use sx_kernel::i18n::I18n;
+use sx_shell::escape::{confirm_escape, is_escape_asked};
 use sx_ui_kit::a11y;
+use sx_ui_kit::theme::Theme;
 use sx_ui_kit::viewport::create_hidden;
 
 /// The a11y id of an overlay window's root (`$TS` `data-testid="s-cap-01"`).
@@ -33,6 +36,14 @@ pub const OVERLAY_ROOT_ID: &str = "s-cap-01";
 /// The control-protocol name of a display's overlay window.
 pub fn window_name(display_id: &str) -> String {
     format!("region-overlay-{display_id}")
+}
+
+/// How the question in front of a cancel is drawn.
+pub struct Look<'a> {
+    /// The theme.
+    pub theme: &'a Theme,
+    /// Translations.
+    pub i18n: &'a I18n,
 }
 
 /// One display's window while a request is on screen.
@@ -110,7 +121,7 @@ impl OverlayWindows {
 
     /// Draws the windows of the current request; call once per frame from the root window while they are wanted, and once more
     /// when they no longer are, so the last ones close.
-    pub fn show(&mut self, ctx: &Context) {
+    pub fn show(&mut self, ctx: &Context, look: &Look<'_>) {
         // 1. No request: nothing is drawn and the frames' textures are released; a grab that has started only asks for windows
         let Some(session) = self.hub.session() else {
             return self.render_pending(ctx);
@@ -120,7 +131,7 @@ impl OverlayWindows {
             self.render_open(ctx, &session);
         }
         // 3. Every display's window, then the first answer wins
-        let answer = self.render_windows(ctx);
+        let answer = self.render_windows(ctx, look);
         // The first pass that drew a window's content is the overlay's first frame
         self.announce_drawn();
         // The hub ignores a late or duplicate answer
@@ -167,11 +178,11 @@ impl OverlayWindows {
     }
 
     /// Draws every display's window; the first answer of the frame wins.
-    fn render_windows(&mut self, ctx: &Context) -> Option<Option<Selection>> {
+    fn render_windows(&mut self, ctx: &Context, look: &Look<'_>) -> Option<Option<Selection>> {
         let mut answer: Option<Option<Selection>> = None;
         // Drawing continues only while a request is shown
         if let Some(shown) = self.shown.as_mut() {
-            answer = render_shown(ctx, shown, &self.hub);
+            answer = render_shown(ctx, look, shown, &self.hub);
         }
         answer
     }
@@ -222,7 +233,7 @@ fn answer_of(effects: &[Effect]) -> Option<Option<Selection>> {
             annotated: None,
         })),
         Effect::Cancel => Some(None),
-        Effect::WarpCursor(_) => None,
+        Effect::WarpCursor(_) | Effect::AskCancel => None,
     })
 }
 
@@ -235,13 +246,18 @@ fn render_warp(hub: &OverlayHub, effect: &Effect) {
 }
 
 /// Draws each display's window of the request; the first answer wins.
-fn render_shown(ctx: &Context, shown: &mut Shown, hub: &OverlayHub) -> Option<Option<Selection>> {
+fn render_shown(
+    ctx: &Context,
+    look: &Look<'_>,
+    shown: &mut Shown,
+    hub: &OverlayHub,
+) -> Option<Option<Selection>> {
     let now = shown.started.elapsed().as_secs_f64() * 1000.0;
     let mut answer = None;
     // Each display has its own window
     for window in &mut shown.windows {
         window.warps = hub.warps();
-        let effects = show_display(ctx, window, &shown.session, now);
+        let effects = show_display(ctx, look, window, &shown.session, now);
         // A warp effect moves the OS cursor; the next pointer event updates the selector
         for effect in &effects {
             render_warp(hub, effect);
@@ -370,14 +386,20 @@ fn viewport_builder(name: &str, spec: &OverlaySpec, primary: f64) -> ViewportBui
 }
 
 /// Places, feeds and paints one display's window; returns what its input asked for.
-fn show_display(ctx: &Context, window: &mut DisplayWindow, session: &Session, now: f64) -> Vec<Effect> {
+fn show_display(
+    ctx: &Context,
+    look: &Look<'_>,
+    window: &mut DisplayWindow,
+    session: &Session,
+    now: f64,
+) -> Vec<Effect> {
     let primary = primary_scale(session.displays.iter().map(|d| &d.spec));
     let builder = viewport_builder(&window.name, &window.view.spec, primary);
     let id = ViewportId::from_hash_of(window.name.as_str());
     let mut effects = Vec::new();
     // Created through `show_immediate`: the overlay opens while the main window is hidden (a capture from the tray)
     sx_ui_kit::viewport::show_immediate(ctx, id, builder, |ui, _class| {
-        effects = run_frame(ui, window, now);
+        effects = run_frame(ui, look, window, now);
         // The content of this window is on its way to the screen: the creation pass never gets here
         window.drawn = true;
     });
@@ -396,14 +418,16 @@ fn render_focus(ctx: &Context, id: ViewportId, window: &mut DisplayWindow) {
 }
 
 /// One frame of one window: input, state, annotations, picture.
-fn run_frame(ui: &mut egui::Ui, window: &mut DisplayWindow, now: f64) -> Vec<Effect> {
+fn run_frame(ui: &mut egui::Ui, look: &Look<'_>, window: &mut DisplayWindow, now: f64) -> Vec<Effect> {
     let origin = ui.max_rect().min;
     let spec = window.view.spec.clone();
     let raw = ui.input(|i| i.events.clone());
-    // The open text box and the toolbar own the events that are meant for them
+    let asked = is_escape_asked(ui.ctx());
+    let is_busy = asked || window.text.is_some();
+    // The question, the open text box and the toolbar own the events that are meant for them
     let kept = events_for_overlay(
         &raw,
-        window.text.is_some(),
+        is_busy,
         get_blocking_toolbar(window.state.mode, window.toolbar_rect),
     );
     let events = map_events(
@@ -417,7 +441,7 @@ fn run_frame(ui: &mut egui::Ui, window: &mut DisplayWindow, now: f64) -> Vec<Eff
     let mut all = events;
     // A double click carries its own position (not over the toolbar)
     if let (true, Some(p)) = (
-        double && window.text.is_none(),
+        double && !is_busy,
         at.filter(|p| !over_toolbar(window.toolbar_rect, *p)),
     ) {
         all.push(Event::DoubleClick {
@@ -428,6 +452,12 @@ fn run_frame(ui: &mut egui::Ui, window: &mut DisplayWindow, now: f64) -> Vec<Eff
     effects.extend(render_annotation_ui(ui, window));
     refresh_frame(ui.ctx(), window);
     paint_window(ui, window, origin);
+    // Escape asks in the window that has the keyboard, over its picture
+    let ask = effects.contains(&Effect::AskCancel);
+    // Yes ends the request
+    if confirm_escape(ui.ctx(), look.theme, look.i18n, ask) {
+        effects.push(Effect::Cancel);
+    }
     effects
 }
 
@@ -446,7 +476,7 @@ fn get_blocking_toolbar(mode: Mode, toolbar: Option<egui::Rect>) -> Option<egui:
     toolbar
 }
 
-/// The events the overlay itself sees: none while the text box is open, and no pointer button over the toolbar.
+/// The events the overlay itself sees: none while the text box or the question is open, and no pointer button over the toolbar.
 fn events_for_overlay(raw: &[egui::Event], text_open: bool, toolbar: Option<egui::Rect>) -> Vec<egui::Event> {
     // The inline box owns the keyboard and the pointer while it is open
     if text_open {
@@ -574,14 +604,14 @@ fn annotate_drag(window: &mut DisplayWindow, local: sx_annotations::Pt, shift: b
     false
 }
 
-/// Ctrl+Z undoes the last annotation; the Escape release first ends a shape in progress.
+/// Ctrl+Z undoes the last annotation; Escape first ends a shape in progress.
 fn annotate_key(window: &mut DisplayWindow, key: &str, phase: Phase, ctrl: bool) -> bool {
     // no annotator: key is not ours
     let Some(a) = window.annotator.as_mut() else {
         return false; // let the overlay handle it
     };
     let undo = ctrl && phase == Phase::Down && key == "z";
-    let cancel = key == "Escape" && phase == Phase::Up && a.cancel_interaction();
+    let cancel = key == "Escape" && phase == Phase::Down && a.cancel_interaction();
     // Undo changes the list
     if undo {
         a.undo();
@@ -832,7 +862,10 @@ fn paint_window(ui: &mut egui::Ui, window: &mut DisplayWindow, origin: Pos2) {
             | Op::Magnifier { .. } => None,
         })
         .collect();
-    ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+    // The question has the normal pointer
+    if !is_escape_asked(ui.ctx()) {
+        ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+    }
     let root = ui.allocate_rect(ui.max_rect(), Sense::hover());
     a11y::annotate(ui.ctx(), &root, OVERLAY_ROOT_ID);
     a11y::set_value(ui.ctx(), &root, &window_summary(window));

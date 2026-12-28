@@ -8,6 +8,7 @@
 pub mod app_windows;
 pub mod areas_view;
 pub mod determinism;
+pub mod escape;
 pub mod menus;
 pub mod menus_view;
 pub mod panels;
@@ -256,6 +257,11 @@ impl Shell {
     /// Progress of running tasks (cheap handles for worker threads).
     pub fn progress(&self) -> &ProgressTracker {
         self.core.progress()
+    }
+
+    /// The theme the windows are drawn with.
+    pub fn theme(&self) -> &Theme {
+        &self.theme
     }
 
     /// The translator.

@@ -424,6 +424,28 @@ fn an_existing_picture_shows_in_the_preview_and_a_click_opens_the_viewer() {
     .unwrap();
 }
 
+/// Covers: [F-HIST-03][F-HIST-05] the preview reads the file itself: a file named like a picture that holds none has no preview
+#[test]
+fn a_file_that_is_no_picture_inside_has_no_preview() {
+    run_test(&APP, &options(), "history_actions", "preview_broken", |s| {
+        open_seeded(s)?;
+        // 1. The picture's file gets other content before its row is selected
+        std::fs::write(file(s, "fav.png"), b"not a picture").map_err(|e| e.to_string())?;
+        let broken = row(s, "fav.png")?;
+        press(s, "history", &broken)?;
+        // 2. The card says so
+        let limit = std::time::Duration::from_secs(10);
+        sx_e2e_client::harness::wait_for(limit, "the note of the broken picture", || {
+            s.client
+                .inspect("history")
+                .ok()
+                .filter(|tree| texts(tree).contains(&"No image preview".to_owned()))
+        })?;
+        Ok(())
+    })
+    .unwrap();
+}
+
 /// Covers: [F-HIST-05][FS-17-10] every Open entry opens its URL, file or folder
 #[test]
 fn every_open_entry_opens_its_url_file_or_folder() {

@@ -222,3 +222,22 @@ fn the_custom_uploader_test_runs_through_the_engine_and_reports_when_there_is_no
     );
     assert_eq!(out["status"], json!("Failed"), "{out}");
 }
+
+/// Covers: [F-CU-12][S-DEST-01] owner review 2026-12-28 #14: while a sign-in step or a listing talks to the server the window knows it, and
+/// it ends with the answer, also with a failed one
+#[test]
+fn a_step_that_talks_to_the_server_is_counted_until_it_ends() {
+    // Nothing runs before the step, one while it waits, none after its answer
+    let (mut k, _s, _h) = rig(vec![], |u| u);
+    let running = |k: &TestKernel| k.view().get::<UploadState>().unwrap().running;
+    assert_eq!(running(&k), 0);
+    k.dispatch_as(
+        Origin::Ui,
+        "upload.account.start",
+        json!({"member": "DropboxOAuth2Info"}),
+    )
+    .unwrap();
+    assert_eq!(running(&k), 1);
+    k.settle().unwrap();
+    assert_eq!(running(&k), 0);
+}

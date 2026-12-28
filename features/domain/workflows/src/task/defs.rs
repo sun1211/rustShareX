@@ -938,10 +938,6 @@ pub fn defs() -> Vec<Def> {
                             "t-showExitConfirmation",
                             "ToolsSettings.ImageEditorOptions.ShowExitConfirmation",
                         ),
-                        check(
-                            "t-zoomToFitOnOpen",
-                            "ToolsSettings.ImageEditorOptions.ZoomToFitOnOpen",
-                        ),
                         check("t-quickCrop", "ToolsSettings.ImageEditorOptions.QuickCrop"),
                         check(
                             "t-autoCloseEditorOnTask",

@@ -643,8 +643,7 @@ fn a_region_capture_from_down_shows_the_overlay_and_returns_to_down() {
         }
         // 3. Keys are ignored for 500 ms after the overlay appears; Escape then cancels it
         std::thread::sleep(Duration::from_millis(700));
-        s.client
-            .call("ui.key", serde_json::json!({ "key": "Escape", "viewport": "region-overlay-1" }))?;
+        s.client.escape_and_confirm("region-overlay-1")?;
         // 4. Nothing wants a window any more: the stack goes through the linger to Down and holds nothing
         wait_state(s, "down", Duration::from_secs(15))?;
         // The gauge is read at the next logic pass after Down, so it gets three seconds to show that the overlay window is gone

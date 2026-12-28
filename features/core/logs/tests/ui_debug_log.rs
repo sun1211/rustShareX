@@ -13,7 +13,7 @@ use sx_feature_logs::ui::window::DebugLogWindow;
 use sx_kernel::ReadView;
 use sx_kernel::i18n::{I18n, KERNEL_EN};
 use sx_shell::SHELL_EN;
-use sx_shell::host::{AboutLink, AppHost, AppInfo, HostOs, StartupState};
+use sx_shell::host::{AppHost, AppInfo, HostOs, StartupState};
 use sx_shell::intents::{Intent, Intents};
 use sx_ui_kit::theme::{Accent, Mode, Theme};
 
@@ -42,7 +42,6 @@ impl AppHost for FakeHost {
         StartupState::Unknown
     }
     fn set_startup(&self, _: bool) {}
-    fn open_link(&self, _: AboutLink) {}
     fn open_log_file(&self) {
         self.calls.lock().unwrap().push("open-log".to_owned());
     }

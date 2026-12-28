@@ -4,6 +4,7 @@
 //! in the secure store, ADR 0010), writes go through the page members so only fields of a destination page can change, and a masked
 //! value coming back means "unchanged".
 
+use crate::engine::{Setup, UploadServices};
 use crate::pages::{PAGES, is_page_member};
 use std::sync::{Arc, Mutex};
 use sx_config::{Class, Ty, class, enum_def};
@@ -458,6 +459,17 @@ impl UploaderConfig {
         }
         out.insert("$status", Value::Object(status));
         Value::Object(out)
+    }
+
+    /// What the destination `id` (`kind:Name`) still needs, under the stored settings: the engine knows, else the validator.
+    pub fn setup_of(&self, id: &str, engine: Option<&UploadServices>) -> Setup {
+        let doc = self.store.get();
+        // The feature has no engine before it has a platform
+        match engine {
+            Some(engine) => engine.setup_of(id, &doc),
+            None if (self.is_configured)(id, &doc) => Setup::Ready,
+            None => Setup::Missing,
+        }
     }
 
     /// Writes a field of a destination page.

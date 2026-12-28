@@ -88,6 +88,17 @@ fn f_ui_14_f_ui_02_f_ui_03_f_ui_06_f_hk_11_s_shell_04_o1_s_shell_04_n1_s_shell_0
                 "Exit",
             ]
         );
+        // The lists under Destinations carry names, never translation keys (owner review 2026-12-28 #8)
+        assert_eq!(
+            labels(&row(items, "Destinations")["children"]),
+            [
+                "Image uploader",
+                "Text uploader",
+                "File uploader",
+                "URL shortener",
+                "URL sharing service"
+            ]
+        );
         // 2. Capture ▸ ends with the cursor toggle (checked: the original shows the cursor by default) and the delay radio list
         let capture = &row(items, "Capture")["children"];
         let names = labels(capture);

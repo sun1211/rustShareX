@@ -150,3 +150,26 @@ fn the_picker_button_spans_the_card_and_the_account_buttons_have_glyphs() {
         assert!(inset > 28.0, "{text}: words start {inset} px into the button");
     }
 }
+
+/// Covers: [S-DEST-01] owner review 2026-12-28 #14: while a server is asked the title line says so, and nothing on the page moves
+#[test]
+fn the_page_says_that_the_service_is_being_asked() {
+    let mut h = harness();
+    let line = "Contacting the service…";
+    // Where every text of the page stands, without the line itself
+    let places = |h: &Harness<'static, Rig>| -> Vec<(String, Pos2)> {
+        get_texts(h)
+            .into_iter()
+            .filter(|t| t.text != line)
+            .map(|t| (t.text, t.pos))
+            .collect()
+    };
+    // A spinner asks for frames for ever, so the frames are counted
+    h.run_steps(3);
+    assert!(!get_texts(&h).iter().any(|t| t.text == line));
+    let before = places(&h);
+    h.state_mut().local.busy = true;
+    h.run_steps(3);
+    assert!(get_texts(&h).iter().any(|t| t.text == line));
+    assert_eq!(places(&h), before);
+}

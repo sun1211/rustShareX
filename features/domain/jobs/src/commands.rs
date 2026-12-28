@@ -111,6 +111,14 @@ impl Command for Run {
         {
             ctx.write::<JobsState, _>(|s| s.rejected += 1)?;
             ctx.emit(JobRejected { job, feature });
+            // The user asked for a function that cannot run here, and nothing else would say so
+            ctx.enqueue(CommandRequest {
+                id: "notifications.show_tip".into(),
+                params: json!({
+                    "title": sx_menu_model::job_title(job.row().name),
+                    "text": "This function is not supported on this system.",
+                }),
+            });
             // The refusal is a result, so the rejected event survives.
             return Ok(RunOutput {
                 status: "rejected",

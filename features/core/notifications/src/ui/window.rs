@@ -4,7 +4,7 @@
 
 use super::events::{Action, apply_actions};
 use super::logic::{ToastClock, ToastPhase, toast_height, toast_position};
-use super::render::{Draw, show_toast};
+use super::render::{Draw, get_lines_height, show_toast};
 use crate::state::{NotificationsState, Toast};
 use sx_kernel::ReadView;
 use sx_shell::kinds::ViewportKind;
@@ -99,7 +99,13 @@ impl WindowContent for ToastWindow {
         let now = ui.input(|i| i.time);
         let hovered = ui.rect_contains_pointer(ui.max_rect());
         // A new toast, or a change of the window's height, moves the window to its place
-        self.place(ui.ctx(), &toast, toast_height(!toast.buttons.is_empty(), hovered));
+        let width = ViewportKind::Toast.default_size().0 as f32;
+        let lines = get_lines_height(ui, cx.theme, &toast, width);
+        self.place(
+            ui.ctx(),
+            &toast,
+            toast_height(lines, !toast.buttons.is_empty(), hovered),
+        );
         let was_hovered = self.hovered;
         self.hovered = hovered;
         // A new toast starts its clock, and its first frame has no earlier frame to measure from
@@ -133,6 +139,7 @@ impl WindowContent for ToastWindow {
 
     /// The window `$TS` `notifications.ts:25` opens: no frame (a title bar would also make the OS keep the window below
     /// the menu bar, so a top placement would miss its place), fixed size, above other windows, no taskbar entry, no shadow.
+    /// It is see-through, so only the card with its round corners shows and nothing opaque stays behind it while it fades.
     fn configure(&self, builder: egui::ViewportBuilder) -> egui::ViewportBuilder {
         builder
             .with_decorations(false)
@@ -140,5 +147,6 @@ impl WindowContent for ToastWindow {
             .with_always_on_top()
             .with_taskbar(false)
             .with_has_shadow(false)
+            .with_transparent(true)
     }
 }

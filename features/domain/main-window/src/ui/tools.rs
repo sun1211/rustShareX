@@ -24,6 +24,8 @@ const FLYOUT_MAX_HEIGHT: f32 = 0.8;
 const TOOL_ROW_H: f32 = 34.0;
 /// Space between two tool rows (`gap: 2px`), so the rows are 36 px apart.
 const TOOL_ROW_GAP: f32 = 2.0;
+/// The area the flyout is drawn in.
+pub(super) const FLYOUT_AREA: &str = "main-tools-flyout";
 /// Space between the flyout and the window edges.
 pub(super) const EDGE: f32 = 8.0;
 /// Left space of a tool row before its icon (`.tool-btn`: a 1 px border and 10 px of padding).
@@ -122,7 +124,7 @@ pub fn render_tools_flyout(
     let mut picked: Option<String> = None;
     let (pos, max_height) = flyout_place(anchor, ctx.content_rect());
     let p = d.theme.palette();
-    let response = Area::new(Id::unique("main-tools-flyout"))
+    let response = Area::new(Id::unique(FLYOUT_AREA))
         .order(Order::Foreground)
         .fixed_pos(pos)
         .show(ctx, |ui| {

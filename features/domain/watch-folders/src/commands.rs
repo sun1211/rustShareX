@@ -395,6 +395,9 @@ impl Command for Created {
     }
 }
 
+/// What the user is told when a new file of a watched folder was given up.
+const NOT_UPLOADED: &str = "A new file in a watched folder was not uploaded. It could not be read or moved.";
+
 /// Params of `watch_folders.ready`.
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -436,6 +439,13 @@ impl Command for Ready {
             .iter()
             .find(|o| o.owner == p.owner)
             .map(|o| o.settings.clone());
+        // A file that could not be read or moved is told; a skipped one is what the option asks for
+        if matches!(p.outcome.as_str(), "gaveUp" | "failed") {
+            ctx.enqueue(CommandRequest {
+                id: "notifications.show_tip".into(),
+                params: json!({ "text": NOT_UPLOADED }),
+            });
+        }
         // A file that did not settle, or whose owner is gone, is not uploaded
         let (true, Some(settings)) = (p.outcome == "ready", settings) else {
             ctx.write::<WatchState, _>(|s| s.dropped += 1)?;

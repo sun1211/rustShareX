@@ -107,6 +107,17 @@ fn has(h: &Harness<'_, Rig>, id: &str) -> bool {
     h.query_by(|n| n.author_id() == Some(id)).is_some()
 }
 
+/// Presses Escape, then answers Yes; the press alone answers nothing (owner review 2026-12-28 #6).
+fn confirm_escape(h: &mut Harness<'_, Rig>) {
+    let before = h.state().answers.len();
+    h.key_press(egui::Key::Escape);
+    h.run();
+    // The press alone answers nothing
+    assert_eq!(h.state().answers.len(), before);
+    by_id!(h, "s-escape-yes").click();
+    h.run();
+}
+
 fn presets() -> Vec<QuickPreset> {
     vec![
         QuickPreset::new("Save", "SaveImageToFile", "None"),
@@ -208,8 +219,7 @@ fn quick_task_menu_answers() {
     h.run();
     by_id!(h, "s-pipe-quick-cancel").click();
     h.run();
-    h.key_press(egui::Key::Escape);
-    h.run();
+    confirm_escape(&mut h);
     assert_eq!(
         h.state().answers,
         vec![
@@ -337,9 +347,8 @@ fn after_capture_copy_cancel_escape_enter() {
     h.run();
     by_id!(h, "s-pipe-after-cancel").click();
     h.run();
-    // Escape cancels; Enter in the name field continues
-    h.key_press(egui::Key::Escape);
-    h.run();
+    // Escape cancels after its question; Enter in the name field continues
+    confirm_escape(&mut h);
     by_id!(h, "s-pipe-after-name").focus();
     h.run();
     h.key_press(egui::Key::Enter);

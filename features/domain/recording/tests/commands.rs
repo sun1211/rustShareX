@@ -82,6 +82,33 @@ impl Process for Fake {
 /// Runs the double and writes the output file the way FFmpeg would.
 struct Runner {
     fs: Arc<MemoryFileSystem>,
+    /// The arguments of every run that is not a probe.
+    argvs: Argvs,
+}
+
+/// The arguments of the FFmpeg runs, in order.
+type Argvs = Arc<Mutex<Vec<Vec<String>>>>;
+
+/// What `-list_devices` prints on a Mac with one microphone.
+struct Listing;
+
+impl sx_feature_recording::devices::DeviceListingSource for Listing {
+    fn listings(&self) -> PlatformResult<sx_recording_model::devices::DeviceListings> {
+        let line = |text: &str| format!("[AVFoundation indev @ 0x1] {text}\n");
+        Ok(sx_recording_model::devices::DeviceListings {
+            avfoundation: Some(
+                [
+                    "AVFoundation video devices:",
+                    "[0] USB Camera",
+                    "AVFoundation audio devices:",
+                    "[0] Desk Mic",
+                ]
+                .map(line)
+                .concat(),
+            ),
+            ..Default::default()
+        })
+    }
 }
 
 impl ProcessRunner for Runner {
@@ -90,6 +117,7 @@ impl ProcessRunner for Runner {
         let mut lines = VecDeque::new();
         // A capture writes its file and prints its first frame; a concat finishes by itself
         if !probe {
+            self.argvs.lock().unwrap().push(request.args.clone());
             let out = request.args.last().cloned().unwrap_or_default();
             self.fs.seed(Path::new(&out), b"video");
             let concat = request.args.iter().any(|a| a == "concat");
@@ -323,6 +351,7 @@ struct Rig {
     files: Files,
     host: Arc<Host>,
     recorder: Arc<Recorder>,
+    argvs: Argvs,
 }
 
 /// A kernel with the recording feature over the double; `ffmpeg` = the program exists.
@@ -335,7 +364,11 @@ fn rig(region: Option<Rect<Physical>>, ffmpeg: bool) -> Rig {
     }
     let mut platform = fake_platform();
     platform.fs = Arc::clone(&fs) as Arc<dyn FileSystem>;
-    platform.process = Arc::new(Runner { fs: Arc::clone(&fs) });
+    let argvs = Argvs::default();
+    platform.process = Arc::new(Runner {
+        fs: Arc::clone(&fs),
+        argvs: Arc::clone(&argvs),
+    });
     let host = Arc::new(Host {
         region,
         files: Mutex::default(),
@@ -347,7 +380,8 @@ fn rig(region: Option<Rect<Physical>>, ffmpeg: bool) -> Rig {
         Arch::Arm64,
         String::new(),
         Arc::clone(&host) as Arc<dyn RecorderHost>,
-    );
+    )
+    .with_listing_source(Arc::new(Listing));
     let recorder = recording.recorder();
     let files = Files::default();
     let k = TestKernel::with(
@@ -366,6 +400,7 @@ fn rig(region: Option<Rect<Physical>>, ffmpeg: bool) -> Rig {
         files,
         host,
         recorder,
+        argvs,
     }
 }
 
@@ -815,4 +850,53 @@ fn a_new_recording_does_not_take_the_number_of_a_kept_segment() {
     record_once(&mut r, "recording.screen", settings());
     let second = r.files.0.lock().unwrap()[1].1.clone();
     assert!(second.ends_with("/ScreenRecording-3.mp4"), "{second}");
+}
+
+/// Records once with these capture settings and returns the arguments of the capture.
+fn capture_args(job: &str, extra: serde_json::Value) -> String {
+    let mut r = rig(region(), true);
+    let mut settings = settings();
+    let capture = settings["CaptureSettings"].as_object_mut().unwrap();
+    capture.extend(extra.as_object().unwrap().clone());
+    record_once(&mut r, job, settings);
+    // The first run that writes a file; the listing of the encoders comes before it
+    let runs = r.argvs.lock().unwrap().clone();
+    runs.iter()
+        .find(|args| args.iter().any(|a| a == "-y"))
+        .unwrap()
+        .join(" ")
+}
+
+/// Covers: [F-REC-18] owner review 2026-12-28 #5: a screen recording with the microphone on records it, a stored device by its
+/// name and the default as the first one; the camera is not part of it. Off, or for a GIF, there is no sound.
+#[test]
+fn a_screen_recording_records_the_microphone_of_the_settings() {
+    let on = json!({ "ScreenRecordSystemAudio": false, "ScreenRecordMicrophone": true, "ScreenRecordMicrophoneGain": 0.5,
+        "ScreenRecordCamera": true });
+    let args = capture_args("recording.screen", on.clone());
+    assert!(args.contains("-f avfoundation -i none:Desk Mic"), "{args}");
+    assert!(
+        args.contains("volume=0.5") && args.contains("-map [aout]"),
+        "{args}"
+    );
+    assert!(!args.contains("overlay"), "{args}");
+    // Off
+    let off = json!({ "ScreenRecordSystemAudio": false, "ScreenRecordMicrophone": false });
+    assert!(!capture_args("recording.screen", off).contains("Desk Mic"));
+    // An animated picture carries no sound
+    assert!(!capture_args("recording.gif", on).contains("Desk Mic"));
+}
+
+/// Covers: [F-REC-08] owner review 2026-12-28 #14: the stop and pause hotkeys say that nothing is being recorded instead of doing nothing
+#[test]
+fn stop_and_pause_without_a_recording_are_refused_with_a_reason() {
+    let mut r = rig(region(), true);
+    // Neither has anything to act on
+    for command in ["recording.stop", "recording.pause"] {
+        let refused = r.k.dispatch_as(Origin::Ui, command, json!({})).unwrap_err();
+        assert!(
+            matches!(&refused, sx_kernel::CommandError::Disabled(m) if m.key == "recorder.not_recording"),
+            "{command}: {refused:?}"
+        );
+    }
 }

@@ -1,4 +1,4 @@
-//! Read-only commands: the filtered list (with image-history paging), statistics and thumbnail sources.
+//! Read-only commands: the filtered list (with image-history paging), statistics, thumbnail sources and the preview picture.
 //! Original: `HistoryForm`, `ImageHistoryWindow`. Ported from: `$TS packages/core/src/features/history/history-service.ts`
 //! (`query`, `statistics`) and `window-model.ts` (image history rows).
 
@@ -6,18 +6,22 @@ use super::meta;
 use super::meta_job;
 use crate::jobs::{STORAGE_ERROR, enabled};
 use crate::model::{FilterParams, ImagePaging, RowDto};
-use crate::state::{HistoryDeps, HistoryState, THUMBNAIL_CACHE_LIMIT, ThumbStatus};
+use crate::state::{HistoryDeps, HistoryState, Preview, THUMBNAIL_CACHE_LIMIT, ThumbStatus};
 use crate::stats::statistics;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::HashSet;
 use std::path::Path;
+use std::sync::{Arc, PoisonError};
+use sx_beautify::{TileBox, scale_to_fit};
+use sx_codecs::decode_image;
 use sx_contracts::ids::JobKey;
 use sx_history_format::{ImageHistoryOptions, image_history_rows, image_history_visible_count};
 use sx_kernel::jobs::{JobSpec, Pool};
 use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx};
 use sx_platform::error::PlatformResult;
 use sx_platform::history_db::{HistoryDb, HistoryFilter, HistoryRecord};
+use sx_raster::RgbaImage;
 
 /// What to list.
 #[derive(Deserialize, Serialize)]
@@ -360,5 +364,87 @@ impl Command for ThumbnailReady {
             };
             s.thumbnails.insert(p.path, status);
         })
+    }
+}
+
+/// The long side of the preview picture, in pixels: enough for the card on a 2x display.
+const PREVIEW_EDGE: u32 = 1024;
+
+/// The small copy of the picture file at `path`; `None` when it cannot be read as a picture.
+fn small_picture(deps: &HistoryDeps, path: &str) -> Option<Arc<RgbaImage>> {
+    let whole = decode_image(&deps.fs.read(Path::new(path)).ok()?, true).ok()?;
+    let edge = TileBox {
+        width: PREVIEW_EDGE,
+        height: PREVIEW_EDGE,
+    };
+    Some(Arc::new(scale_to_fit(&whole, edge).into_owned()))
+}
+
+/// Makes the picture of the preview card from the file of the selected row.
+pub struct MakePreview;
+
+impl Command for MakePreview {
+    const ID: &'static str = "history.preview";
+    type Params = ThumbParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        meta("cmd.history.preview")
+    }
+
+    fn run(ctx: &mut Ctx, p: ThumbParams) -> Result<(), CommandError> {
+        // A blank path has no picture.
+        if p.path.trim().is_empty() {
+            return Err(CommandError::InvalidParams("path must not be empty".to_owned()));
+        }
+        let (deps, _db) = enabled(ctx)?;
+        let ready = || CommandRequest {
+            id: "history.preview_ready".into(),
+            params: json!({}),
+        };
+        ctx.request_job(JobSpec {
+            pool: Pool::Io,
+            // One card, one job: a newer selection replaces the older one.
+            key: Some(JobKey("history.preview".to_owned())),
+            group: None,
+            name: "history.preview",
+            run: Box::new(move |_env| {
+                let preview = Preview {
+                    picture: small_picture(&deps, &p.path),
+                    path: p.path,
+                };
+                *deps.made_preview.lock().unwrap_or_else(PoisonError::into_inner) = Some(preview);
+                ready()
+            }),
+            failure: ready(),
+        });
+        Ok(())
+    }
+}
+
+/// Puts the preview the job made into the state.
+pub struct PreviewReady;
+
+impl Command for PreviewReady {
+    const ID: &'static str = "history.preview_ready";
+    type Params = NoParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        meta_job("cmd.history.preview_ready")
+    }
+
+    fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
+        let (deps, _db) = enabled(ctx)?;
+        let made = deps
+            .made_preview
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        // A job that made nothing leaves the card as it is
+        let Some(made) = made else {
+            return Ok(());
+        };
+        ctx.write::<HistoryState, _>(|s| s.preview = Some(made))
     }
 }

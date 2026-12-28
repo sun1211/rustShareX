@@ -1309,3 +1309,21 @@ fn row_kind_and_window_title_follow_the_original() {
         "ShareX - History (12 items)"
     );
 }
+
+/// Covers: [S-HIST-01] owner review 2026-12-28 #14: the grey shapes of a list that loads stay inside its area, rows for the list and tiles
+/// for the image window; an area too small for one has none
+#[test]
+fn the_loading_shapes_fit_the_area() {
+    let area = egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(800.0, 400.0));
+    // (image window, shapes: 10 rows of 28 + 12; 4 x 2 tiles of 192 x 152)
+    for (image, count) in [(false, 10), (true, 8)] {
+        let shapes = sx_feature_history::ui::render::get_loading_shapes(area, image);
+        assert_eq!(shapes.len(), count, "image: {image}");
+        assert!(
+            shapes.iter().all(|shape| area.contains_rect(*shape)),
+            "{shapes:?}"
+        );
+    }
+    let small = egui::Rect::from_min_size(area.min, egui::vec2(40.0, 10.0));
+    assert!(sx_feature_history::ui::render::get_loading_shapes(small, true).is_empty());
+}

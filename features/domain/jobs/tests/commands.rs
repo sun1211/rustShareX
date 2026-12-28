@@ -181,6 +181,13 @@ fn platform_gate_rejects_missing_features() {
     assert_eq!(out["status"], "rejected");
     assert_eq!(out["missing"], "capture.displays");
     assert_eq!(r.rejected.lock().unwrap().len(), 1);
+    // The user is told which function it is (owner review 2026-12-28 #14)
+    let told =
+        r.k.dispatch_as(Origin::Ui, "jobs.run", json!({ "job": "PrintScreen" }))
+            .unwrap()
+            .follow_ups;
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(told[0].id, "notifications.show_tip");
     // A job with no requirement still runs.
     assert_eq!(
         r.run("jobs.run", json!({ "job": "MonitorTest" })).unwrap()["status"],

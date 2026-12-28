@@ -281,7 +281,8 @@ fn controls_argv_pause_resume_and_a_joined_file() {
         let first = ffmpeg_runs(&personal)
             .into_iter()
             .skip(before)
-            .find(|a| a.iter().any(|x| x == "-i"))
+            // The listing of the sound devices reads an (empty) input too
+            .find(|a| a.iter().any(|x| x == "-i") && !a.iter().any(|x| x == "-list_devices"))
             .unwrap_or_default()
             .join(" ");
         // One form per screen device

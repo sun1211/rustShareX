@@ -21,7 +21,8 @@ pub enum EditorEvent {
     HistoryChanged,
     /// The host should open the text box of this annotation.
     EditAnnotation(Annotation),
-    /// The text tool was pressed: the host shows an editor and calls `commit_text_creation` with the draft.
+    /// The text tool was released: the host shows an editor and calls `commit_text_creation` with the draft. A drag gives the
+    /// draft the box that was drawn; after a click its start and end are both `point`.
     TextCreationRequested { draft: Annotation, point: Pt },
     /// The image tool was pressed: the host picks a picture.
     ImageRequested { point: Pt },

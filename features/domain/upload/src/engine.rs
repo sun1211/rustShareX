@@ -10,6 +10,8 @@ use crate::choices::{CustomUploaders, DataKind, DestinationChoice, Overrides, de
 use crate::config::UploadersStore;
 use crate::custom::{EngineResult, UploadEngine, UploadRequest as CustomRequest};
 use crate::custom_destinations;
+use crate::doc::{read_oauth1, read_oauth2};
+use crate::pages::page_of_uploader;
 use crate::platform_mega::{SystemEntropy, unit_float};
 use crate::prompts::{DialogHost, UploaderPrompts};
 use crate::remote::PlatformRemote;
@@ -17,6 +19,7 @@ use crate::transport::{PlatformTransport, StoppableTransport};
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use sx_contracts::cancel::Cancel;
+use sx_http_codec::registrations::{CLIENT_REGISTRATIONS, registration_for};
 use sx_platform::fs::FileSystem;
 use sx_platform::launcher::Launcher;
 use sx_platform::net::{
@@ -146,6 +149,29 @@ pub struct UploadServices {
     dialogs: OnceLock<Arc<dyn DialogHost + Send + Sync>>,
 }
 
+/// Whether an upload to a destination can work.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Setup {
+    /// It has all it needs.
+    Ready,
+    /// The user has not set it up.
+    Missing,
+    /// It needs an application key this build does not have.
+    NoAppKey,
+}
+
+/// The client id the account `member` signs in with: the user's own, else the registration of the build.
+fn client_id_of(document: &Value, member: &str) -> String {
+    let (two, one) = (read_oauth2(document, member), read_oauth1(document, member));
+    // An account is of one of the two kinds, and the other reads as blank
+    let own = if two.client_id.is_empty() {
+        one.consumer_key
+    } else {
+        two.client_id
+    };
+    registration_for(member, Some(&own), None).client_id
+}
+
 impl UploadServices {
     /// An engine sending through `http`, reading settings from `store`.
     pub fn new(http: Arc<dyn HttpClient>, store: Arc<dyn UploadersStore>, clock: Arc<dyn Clock>) -> Self {
@@ -218,6 +244,53 @@ impl UploadServices {
     /// `$TS validateDestination`): the same check the upload runs, over the same flat settings map.
     pub fn is_configured(&self, id: &str, document: &Value) -> bool {
         self.ready(id, &config_of(document, &[]))
+    }
+
+    /// What the destination `id` still needs before an upload can work, under the settings of `document`.
+    pub fn setup_of(&self, id: &str, document: &Value) -> Setup {
+        // A service that cannot work in this build comes first: setting it up would lead nowhere
+        if self.is_missing_app_key(id, document) {
+            return Setup::NoAppKey;
+        }
+        // Paste.ee has no check of its own, but refuses an upload with neither the user's key nor the application's
+        let has_key = id != "text:Paste_ee"
+            || !self.keys.paste_ee_application_key.is_empty()
+            || document
+                .as_object()
+                .and_then(|o| o.get("Paste_eeUserKey"))
+                .and_then(Value::as_str)
+                .is_some_and(|key| !key.is_empty());
+        // Everything else is the check of an upload
+        if has_key && self.is_configured(id, document) {
+            Setup::Ready
+        } else {
+            Setup::Missing
+        }
+    }
+
+    /// Whether the destination `id` needs an application key of ShareX that this build does not have, so that no upload and no
+    /// sign-in can work whatever the user sets up. A client id of the user's own in the settings stands in for the key.
+    fn is_missing_app_key(&self, id: &str, document: &Value) -> bool {
+        // Services whose own protocol sends the key with every request
+        let sent = match id {
+            "text:Pastebin" => Some(&self.keys.pastebin_key),
+            "file:SendSpace" => Some(&self.keys.send_space_key),
+            "image:ImageShack" => Some(&self.keys.image_shack_key),
+            "file:MediaFire" => Some(&self.keys.media_fire_api_key),
+            // Imgur sends its client id, also for an anonymous upload
+            "image:Imgur" => Some(&self.keys.imgur_client_id),
+            _ => None,
+        };
+        // The account of the service's settings page, when it is one that signs in with a registered application
+        let client = page_of_uploader(id)
+            .into_iter()
+            .flat_map(|page| page.members)
+            .find(|member| CLIENT_REGISTRATIONS.iter().any(|(name, _)| name == *member))
+            .map(|member| client_id_of(document, member));
+        // Either of the two is enough; a service that needs neither has no key to miss
+        (sent.is_some() || client.is_some())
+            && sent.is_none_or(String::is_empty)
+            && client.is_none_or(|id| id.is_empty())
     }
 
     /// [`Self::is_configured`] over settings that were flattened already.

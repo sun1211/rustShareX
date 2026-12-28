@@ -313,11 +313,11 @@ fn crop_with_quick_crop_off_esc_drops_the_region_enter_applies_it_after_the_corn
             json!(false),
         )?;
         blank(s, 600, 400)?;
-        // 1. The region starts on the first press and waits for Enter / Esc; Esc drops it
+        // 1. The region starts on the first press and waits for Enter / Esc; Esc asks and Yes drops it
         select_tool(&mut s.client, "Crop")?;
         click_image(&mut s.client, (300.0, 200.0))?;
         wait_id(&mut s.client, "crop-cancel")?;
-        key(&mut s.client, "Escape", &[])?;
+        s.client.escape_and_confirm("editor")?;
         wait_no_id(&mut s.client, "crop-cancel")?;
         let kept = probe(&mut s.client)?;
         check(
@@ -412,8 +412,8 @@ fn window_keys_ctrl_c_copies_ctrl_s_saves_ctrl_shift_s_saves_as_ctrl_n_new_ctrl_
             num(&kept, "width") == 600.0 && num(&kept, "height") == 400.0,
             || format!("{kept}"),
         )?;
-        // 8. Esc on a clean editor closes it
-        key(&mut s.client, "Escape", &[])?;
+        // 8. Esc on a clean editor asks, Yes closes it
+        s.client.escape_and_confirm("editor")?;
         wait_closed(&mut s.client)?;
         // 9. Ctrl+V on an open picture inserts the clipboard picture after the placement dialog (a fresh editor)
         blank(s, 600, 400)?;
@@ -558,37 +558,37 @@ fn option_path(name: &str) -> String {
     format!("DefaultTaskSettings.ToolsSettings.ImageEditorOptions.{name}")
 }
 
-/// The zoom a white `width` x `height` picture opens with in an editor of its own, with ZoomToFitOnOpen as `fit_on_open`.
-fn open_zoom(fit_on_open: bool, width: u32, height: u32) -> f64 {
-    let zoom = std::cell::Cell::new(f64::NAN);
-    // A second open into a live session does not load a new picture, so each case starts its own app
-    run(APP, |s| {
-        set_setting(&mut s.client, &option_path("ZoomToFitOnOpen"), json!(fit_on_open))?;
-        open_editor(s, "picture.png", width, height, [255, 255, 255, 255])?;
-        zoom.set(num(&probe(&mut s.client)?, "zoom"));
-        Ok(())
-    });
-    zoom.get()
-}
-
-/// Covers: [F-ED-01][S-SET-01] ZoomToFitOnOpen decides how a picture opens: off (the default), 100% centred; on, fitted to the view
-/// Ported: `$TS` `editor-canvas.tsx` (`zoomToFitOnOpen ? fitViewport : actualSize`). A picture that fits opens the same either way.
+/// Covers: [F-ED-01] owner review 2026-12-28 #4: with untouched settings a picture larger than the window opens exactly as *Zoom to
+/// Fit* shows it, and a new window size fits it again after the user zoomed by hand
 #[test]
-fn the_zoom_to_fit_on_open_setting_decides_how_a_picture_opens() {
-    // 1. A small picture opens at 100% in both modes: this is the zoom of one picture pixel per device pixel
-    let native = open_zoom(false, 200, 100);
-    // 2. Off: a picture bigger than the view opens at 100% too
-    let off = open_zoom(false, 3000, 2000);
-    assert!((off - native).abs() < 1e-9, "off: zoom {off}, 100% is {native}");
-    // 3. On: the same picture opens fitted, smaller than 100%
-    let on = open_zoom(true, 3000, 2000);
-    assert!(on < native * 0.9, "on: zoom {on}, 100% is {native}");
-    // 4. Boundary: on, a small picture still opens at 100% (a fit never enlarges)
-    let small = open_zoom(true, 200, 100);
-    assert!(
-        (small - native).abs() < 1e-9,
-        "small on: zoom {small}, 100% is {native}"
-    );
+fn a_picture_opens_fitted_and_a_resized_window_fits_it_again() {
+    run(APP, |s| {
+        open_editor(s, "picture.png", 3000, 2000, [255, 255, 255, 255])?;
+        let view = |p: &serde_json::Value| (num(p, "zoom"), num(p, "offsetX"), num(p, "offsetY"));
+        let fit = json!(["alt", "ctrl"]);
+        // Zoom to Fit after opening changes nothing: the picture already opened that way
+        let fitted = |s: &mut sx_e2e_client::Session, when: &str| {
+            let before = view(&probe(&mut s.client)?);
+            s.client.call(
+                "ui.key",
+                json!({ "key": "0", "modifiers": fit, "viewport": "editor" }),
+            )?;
+            let after = view(&probe(&mut s.client)?);
+            check(before == after && before.0 < 1.0, || {
+                format!("{when}: shown {before:?}, fitted {after:?}")
+            })
+        };
+        fitted(s, "on open")?;
+        // 100% by hand, then another window size
+        key(&mut s.client, "1", &["ctrl"])?;
+        wait_probe(&mut s.client, "100%", |p| num(p, "zoom") >= 1.0)?;
+        s.client.call(
+            "ui.resize",
+            json!({ "viewport": "editor", "width": 1000, "height": 700 }),
+        )?;
+        wait_probe(&mut s.client, "the new size", |p| num(p, "zoom") < 1.0)?;
+        fitted(s, "after a resize")
+    });
 }
 
 /// Covers: [F-ED-01][S-SET-01] ShowNotifications off: the editor says nothing after it saved; on (the default), it says so

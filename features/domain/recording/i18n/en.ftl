@@ -158,3 +158,4 @@ fo-reset-options = Reset options
 fo-reset-ask = Reset all options?
 fo-reset-cancel = Cancel
 fo-reset = Reset
+recorder-not_recording = Nothing is being recorded.

@@ -32,6 +32,7 @@ cmd-upload-dest-select = Pick an album or device
 cmd-upload-dest-link = Open a link of a destination page
 cmd-upload-dest-done = A destination page step ended
 cmd-upload-dest-open = Open the destination settings
+cmd-upload-dest-check = Check that a destination is set up
 
 # Destination settings window (S-DEST-01)
 dest-nav = Destinations
@@ -224,3 +225,5 @@ cu-result-link = URL
 cu-result-text = Response text
 cu-result-copy = Copy URL
 cu-result-open = Open URL
+upload-no_accounts = Accounts cannot be connected in this build.
+dest-busy = Contacting the service…

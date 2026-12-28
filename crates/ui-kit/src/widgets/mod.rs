@@ -459,6 +459,16 @@ pub fn progress_bar(ui: &mut Ui, theme: &Theme, id: &str, fraction: Option<f32>,
     response
 }
 
+/// Paints a skeleton block over `rect`: the grey shape of content that is still loading. It breathes slowly, at 20 frames a second,
+/// and only while it is drawn, so a window with everything loaded stays idle.
+pub fn skeleton_at(ui: &Ui, theme: &Theme, rect: Rect, corners: impl Into<egui::CornerRadius>) {
+    let strength = look::get_skeleton_strength(ui.input(|i| i.time));
+    let fill = theme.palette().control_pressed.gamma_multiply(strength);
+    ui.painter().rect_filled(rect, corners, fill);
+    ui.ctx()
+        .request_repaint_after(std::time::Duration::from_millis(50));
+}
+
 /// Seconds until the next repaint: the indeterminate sweep animates, a determinate bar asks for nothing.
 fn get_repaint_delay(fraction: Option<f32>) -> Option<f32> {
     // Determinate bars only change when the value does

@@ -9,21 +9,27 @@ use crate::state::Toast;
 /// Gap between the toast and the edge of the work area.
 pub const MARGIN: f32 = 10.0;
 
-/// The height of the card without buttons (`$TS` `.toast .body { padding: 12px 14px }` around 42 px of title and text, inside
-/// the 1 px border: `1 + 12 + 42 + 12 + 1`).
-pub const CARD_H: f32 = 68.0;
+/// The height of the card around its lines (`$TS` `.toast .body { padding: 12px 14px }` inside the 1 px border: `1 + 12 + 12 + 1`).
+const CARD_EDGES: f32 = 26.0;
+
+/// The height of the title and one line of text, and the least the lines get: the card is then the 68 points of the old picture.
+const LINES_MIN: f32 = 42.0;
+
+/// The highest card: the height of the original's `ToastWindowSize` (400 x 300). A longer message scrolls inside it.
+const CARD_MAX: f32 = 300.0;
 
 /// The height of the button row under the card (the 1 px line and one control).
 pub const ACTIONS_H: f32 = 1.0 + sx_ui_kit::theme::generated::H_MD;
 
-/// The height the toast window needs: the card alone, or the card with its button row while the pointer is over a toast
-/// that has buttons (`$TS` `.toast .actions` is drawn only on hover).
-pub fn toast_height(has_buttons: bool, hovered: bool) -> f32 {
+/// The height the toast window needs: the card around its `lines` (the height of the title and the whole message), and the
+/// button row while the pointer is over a toast that has buttons (`$TS` `.toast .actions` is drawn only on hover).
+pub fn toast_height(lines: f32, has_buttons: bool, hovered: bool) -> f32 {
+    let card = (lines.max(LINES_MIN) + CARD_EDGES).min(CARD_MAX);
     // Buttons add their row only while hovered
     if has_buttons && hovered {
-        CARD_H + ACTIONS_H
+        card + ACTIONS_H
     } else {
-        CARD_H
+        card
     }
 }
 

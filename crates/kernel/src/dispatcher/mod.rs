@@ -81,6 +81,8 @@ impl Request {
 pub struct FollowUp {
     /// Command id.
     pub id: String,
+    /// Who asked for it: the origin of the first request, or [`Origin::Event`] for what an event handler queued.
+    pub origin: Origin,
     /// Its output or error. A failing follow-up never undoes the command that queued it.
     pub result: Result<serde_json::Value, CommandError>,
 }
@@ -325,6 +327,7 @@ impl Dispatcher {
                 tracing::error!(target: "sx::command", command = %next.id, depth, "follow-up chain cut off");
                 follow_ups.push(FollowUp {
                     id: next.id.into_owned(),
+                    origin,
                     result: Err(CommandError::Failed {
                         key: "error.unknown".to_owned(),
                         detail: "follow-up limit reached".to_owned(),
@@ -349,7 +352,11 @@ impl Dispatcher {
                 }
                 Err(e) => Err(e),
             };
-            follow_ups.push(FollowUp { id: sub.id, result });
+            follow_ups.push(FollowUp {
+                id: sub.id,
+                origin,
+                result,
+            });
         }
         Ok(Dispatch {
             output: root.output,

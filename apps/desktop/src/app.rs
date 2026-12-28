@@ -876,6 +876,8 @@ pub struct DesktopApp {
     tray_shown: Option<TraySnapshot>,
     // How many second launches without arguments put the icon back (the snapshot carries it)
     tray_refreshes: u32,
+    // The newest message that was looked at for the desktop toast
+    last_message: Option<u64>,
     observer: TrayObserver,
     // The command lines (this launch's and forwarded ones) that the next frame runs
     launches: LaunchQueue,
@@ -948,6 +950,7 @@ impl DesktopApp {
             tray_recent: Vec::new(),
             tray_shown: None,
             tray_refreshes: 0,
+            last_message: None,
             observer: TrayObserver::default(),
             launches,
             opened: Vec::new(),
@@ -1325,6 +1328,33 @@ impl DesktopApp {
                 .notify(toast_message(message), sx_shell::toasts::ToastKind::Warning);
         }
         any
+    }
+
+    /// Shows the newest message of the shell as a desktop toast when the main window is not in front: the shell draws its messages
+    /// inside that window, where nobody sees them while it is in the tray or behind another one.
+    fn raise_unseen_message(&mut self, ctx: &Context) {
+        // Nothing new since the last frame
+        let Some(newest) = self
+            .shell
+            .toasts()
+            .items()
+            .last()
+            .filter(|toast| self.last_message.is_none_or(|seen| toast.id.0 > seen))
+        else {
+            // Every message was handled before
+            return;
+        };
+        let text = self.shell.i18n().message(&newest.message);
+        self.last_message = Some(newest.id.0);
+        let in_front =
+            self.core.show_intent().is_visible() && ctx.input(|i| i.viewport().focused) == Some(true);
+        // The user looks at the main window and reads it there
+        if !in_front {
+            self.shell.push_intent(run_intent(
+                "notifications.show_tip",
+                &serde_json::json!({ "text": text }),
+            ));
+        }
     }
 
     /// Gives the app the region overlay: its windows draw while the hub holds a request, and the hub repaints `ctx` when one arrives.
@@ -1981,6 +2011,8 @@ impl crate::ui_host::App for DesktopApp {
         if self.run_capture_requests(ctx) {
             self.refresh_tray_menu();
         }
+        // What failed is told where the user can see it
+        self.raise_unseen_message(ctx);
         // A second launch, a tray click or "Show ShareX": the core asks for the window, this shows it
         self.run_requests(ctx);
         // The close button hides to the tray (S-SHELL-01) unless the app is quitting or has no tray
@@ -2021,7 +2053,11 @@ impl crate::ui_host::App for DesktopApp {
             self.overlay_closing = false;
             // The windows exist once the app wired the capture; a bare app has none
             if let Some(overlay) = &mut self.overlay {
-                overlay.show(&ui.ctx().clone());
+                let look = sx_feature_capture::ui::overlay::Look {
+                    theme: self.shell.theme(),
+                    i18n: self.shell.i18n(),
+                };
+                overlay.show(&ui.ctx().clone(), &look);
             }
         }
     }

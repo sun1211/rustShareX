@@ -23,7 +23,7 @@ fn options(env: &[(&str, &str)]) -> SessionOptions {
 
 /// Covers: [S-SHELL-06][S-SHELL-07][S-SHELL-05] About opens from the navigation with the versions and links
 #[test]
-fn about_opens_from_the_navigation_with_the_versions_and_links() {
+fn about_opens_from_the_navigation_with_the_versions_and_the_copyright() {
     let mut s = Session::start(&options(&[])).unwrap();
     let outcome = (|| -> Result<(), String> {
         // 1. The main window is drawn first (a click before its tree exists fails with "no tree yet"), then its About entry opens the window
@@ -40,10 +40,10 @@ fn about_opens_from_the_navigation_with_the_versions_and_links() {
                 .ok()
                 .filter(|tree| test_ids_in(tree).iter().any(|i| i == "s-shell-06"))
         })?;
-        // 2. The versions are shown, with the links of the project
+        // 2. The versions are shown, with the copyright
         let ids = test_ids_in(&tree);
         // Each id must be present in the About tree.
-        for id in ["s-about-version", "s-about-link-website"] {
+        for id in ["s-about-version", "s-about-copyright"] {
             assert!(ids.iter().any(|i| i == id), "{id} in {ids:?}");
         }
         Ok(())

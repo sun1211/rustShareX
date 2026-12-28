@@ -49,7 +49,7 @@ pub(crate) fn spawn(
     done: &'static str,
     work: impl FnOnce() -> Value + Send + 'static,
     failure: Value,
-) {
+) -> Result<(), CommandError> {
     ctx.request_job(JobSpec {
         pool: Pool::Io,
         key: None,
@@ -58,6 +58,8 @@ pub(crate) fn spawn(
         run: Box::new(move |_env| request(done, work())),
         failure: request(done, failure),
     });
+    // The windows show that the server is being asked
+    ctx.write::<UploadState, _>(|s| s.running += 1)
 }
 
 /// An account member.
@@ -134,8 +136,7 @@ macro_rules! account_step {
                     },
                     // A panicking flow ends as a failed step
                     json!({ "action": $action, "member": failed_member, "ok": false, "message": FAILED_MESSAGE }),
-                );
-                Ok(())
+                )
             }
         }
     };
@@ -229,6 +230,7 @@ impl Command for AccountDone {
             if p.action == "connect" && s.authorizing.as_deref() == Some(p.member.as_str()) {
                 s.authorizing = None;
             }
+            s.step_ended();
             s.done_seq += 1;
             s.account = Some(AccountOutcome {
                 seq: s.done_seq,
@@ -299,8 +301,7 @@ macro_rules! mega_step {
                         })
                     },
                     json!({ "action": $action, "ok": false, "needsCode": false, "message": FAILED_MESSAGE, "folders": 0, "items": [] }),
-                );
-                Ok(())
+                )
             }
         }
     };
@@ -377,6 +378,7 @@ impl Command for MegaDone {
         // A login stored the session in the document
         crate::bridge::push(ctx, &d)?;
         ctx.write::<UploadState, _>(|s| {
+            s.step_ended();
             s.mega = Some(MegaOutcome {
                 action: p.action,
                 ok: p.ok,

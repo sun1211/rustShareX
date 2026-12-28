@@ -14,6 +14,7 @@ use crate::viewport::{Size, is_smoothed};
 use egui::{ColorImage, TextureHandle, TextureOptions, Ui};
 use std::time::{Duration, Instant};
 use sx_editor_core::EditorEvent;
+use sx_shell::escape::{confirm_escape, is_escape_asked};
 use sx_shell::windows::{WindowContent, WindowCx};
 
 /// How the picture texture is sampled: smoothed while it is shrunk or near 100 %, crisp pixels when it is magnified.
@@ -223,7 +224,7 @@ impl EditorWindow {
     }
 
     /// Opens the emoji picker when the emoji tool asked for it.
-    fn drain_host_events(&mut self, cx: &mut WindowCx<'_>) {
+    fn drain_host_events(&mut self, ctx: &egui::Context, cx: &mut WindowCx<'_>) {
         let events = std::mem::take(&mut self.state.host_events);
         // Keep what this window does not handle for the next consumer
         for event in events {
@@ -233,9 +234,9 @@ impl EditorWindow {
             } else if matches!(event, EditorEvent::ImageRequested { .. }) {
                 self.request_image(cx);
             } else if let EditorEvent::TextCreationRequested { draft, point } = event {
-                self.open_text_creation(draft, point);
+                self.open_text_creation(ctx, draft, point);
             } else if let EditorEvent::EditAnnotation(annotation) = event {
-                self.open_text_edit(&annotation);
+                self.open_text_edit(ctx, &annotation);
             } else if let EditorEvent::ToolOptionsChanged(options) = event {
                 // The host saves the options the user just changed
                 if let Some(link) = self.link.as_ref() {
@@ -250,12 +251,23 @@ impl EditorWindow {
     /// Feeds this frame's input to the editor and sizes the viewport to the canvas.
     fn drive_input(&mut self, ui: &mut Ui, rect: egui::Rect, hovered: bool, cx: &mut WindowCx<'_>) {
         let now = ui.input(|i| i.time) * 1000.0;
-        let keys = !self.exit_dialog && !ui.ctx().egui_wants_keyboard_input();
+        // An open text input has every key, also in the frame in which it is still waiting for the focus
+        let keys = !self.exit_dialog
+            && !is_escape_asked(ui.ctx())
+            && self.inline.is_none()
+            && !ui.ctx().egui_wants_keyboard_input();
         let events = ui.input(|i| canvas_events(&i.events, rect, hovered, keys, now));
         let is_escape = |e: &CanvasEvent| matches!(e, CanvasEvent::KeyDown { code, mods } if code == "Escape" && *mods == Mods::default());
-        let mut leave = false;
-        // An Escape the editor did not use (no crop or text to cancel) leaves the editor
+        let (mut leave, mut ask) = (false, false);
+        // An Escape the editor did not use (no selection to clear) leaves the editor
         for event in &events {
+            // An open crop is cancelled only after the question
+            let ends_crop = is_escape(event) && self.state.core.has_crop();
+            ask |= ends_crop;
+            // The canvas does not see that key
+            if ends_crop {
+                continue;
+            }
             let used = self.state.handle(event, now);
             leave |= !used && is_escape(event);
             // A key the canvas did not use may be a window shortcut (copy, save, hide the toolbars)
@@ -263,9 +275,11 @@ impl EditorWindow {
                 self.window_key(code, *mods, cx);
             }
         }
-        // Escape asks when something is unsaved
-        if leave {
-            self.escape(cx);
+        // Escape always asks: unsaved changes have their own question, everything else the common one
+        ask |= leave && self.escape_asks_nothing();
+        // Yes cancels the crop, or leaves the editor
+        if confirm_escape(ui.ctx(), cx.theme, cx.i18n, ask) {
+            self.escape_confirmed(cx);
         }
         self.state.resize(Size {
             width: f64::from(rect.width()),
@@ -285,7 +299,25 @@ impl EditorWindow {
         }
     }
 
-    /// Escape leaves: at once, or after the confirmation when there are unsaved changes.
+    /// Opens the question about unsaved changes; true when there is nothing for it to ask.
+    fn escape_asks_nothing(&mut self) -> bool {
+        let step = self
+            .state
+            .session
+            .request_cancel(&self.state.core, self.show_exit_confirmation);
+        self.exit_dialog = step == CancelStep::AskExit;
+        !self.exit_dialog
+    }
+
+    /// The user confirmed Escape: an open crop ends, else the editor closes without the changes.
+    fn escape_confirmed(&mut self, cx: &mut WindowCx<'_>) {
+        // The crop is the current action while it is open
+        if !self.state.core.cancel_crop() {
+            self.leave(false, cx);
+        }
+    }
+
+    /// Cancel and Exit leave: at once, or after the confirmation when there are unsaved changes.
     pub(super) fn escape(&mut self, cx: &mut WindowCx<'_>) {
         // Cancel asks first only when something would be lost
         match self
@@ -376,8 +408,9 @@ impl WindowContent for EditorWindow {
         }
         self.apply(frame.actions, ui.ctx(), cx);
         self.apply_bars(frame.bar_actions, cx);
+        self.finish_text_of_other_tool(ui.ctx());
         self.show_inline_text(ui.ctx(), frame.canvas.as_ref().map(|(rect, _)| *rect));
-        self.drain_host_events(cx);
+        self.drain_host_events(ui.ctx(), cx);
         self.auto_copy_on_history();
         // Notices off: what this frame raised is not told
         self.drop_notice_when_off();

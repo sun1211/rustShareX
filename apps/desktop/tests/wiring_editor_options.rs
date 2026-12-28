@@ -1,9 +1,8 @@
-//! The Editor page's `ZoomToFitOnOpen` and `ShowNotifications` reach the editor: what the settings window writes into the
+//! The Editor page's `ShowNotifications` reaches the editor: what the settings window writes into the
 //! application document is what the editor window reads (FR-54, v4/03 A-11).
 //!
-//! Spec (`$TS` = commit `6f1119d1`): `editor-canvas.tsx:215` opens a picture fitted only with `ImageEditorOptions.ZoomToFitOnOpen`
-//! (the schema default is off: 100%, centred); `editor-session-window.tsx:102` `say` shows no notice with
-//! `ImageEditorOptions.ShowNotifications` off (the schema default is on). Both sit in `DefaultTaskSettings.ToolsSettings
+//! Spec (`$TS` = commit `6f1119d1`): `editor-session-window.tsx:102` `say` shows no notice with
+//! `ImageEditorOptions.ShowNotifications` off (the schema default is on). It sits in `DefaultTaskSettings.ToolsSettings
 //! .ImageEditorOptions` of the application document (`libs/config/src/generated.rs`).
 //! The tests run the real `compose`, `settings.load`, `settings.set` and the real editor options hook; only the OS is fake.
 //! Covers: [F-ED-01] [S-SET-01]
@@ -62,42 +61,36 @@ impl App {
         taken
     }
 
-    /// What the editor window reads: (zoom to fit on open, show notifications).
-    fn read(&self) -> (bool, bool) {
-        let settings = self.composed.editor.settings();
-        (settings.zoom_to_fit_on_open, settings.show_notifications)
+    /// What the editor window reads: show notifications.
+    fn read(&self) -> bool {
+        self.composed.editor.settings().show_notifications
     }
 }
 
-/// Spec: a fresh install opens at 100% and tells its notices (the schema defaults).
+/// Spec: a fresh install tells its notices (the schema default).
 #[test]
 fn a_fresh_install_has_the_schema_defaults() {
-    assert_eq!(fresh().read(), (false, true));
+    assert!(fresh().read());
 }
 
-/// Spec: both switches follow an edit of the document, in both directions.
+/// Spec: the switch follows an edit of the document, in both directions.
 #[test]
-fn the_switches_follow_an_edit_of_the_settings_document() {
+fn the_switch_follows_an_edit_of_the_settings_document() {
     let mut app = fresh();
-    // Each switch flipped away from its default, one after the other
-    assert!(app.set("ZoomToFitOnOpen", json!(true)));
-    assert_eq!(app.read(), (true, true));
+    // Off, then back to the default
     assert!(app.set("ShowNotifications", json!(false)));
-    assert_eq!(app.read(), (true, false));
-    // And back to the defaults
-    assert!(app.set("ZoomToFitOnOpen", json!(false)));
+    assert!(!app.read());
     assert!(app.set("ShowNotifications", json!(true)));
-    assert_eq!(app.read(), (false, true));
+    assert!(app.read());
 }
 
 /// Edge case (invalid input): a value of the wrong kind changes nothing the editor reads.
 #[test]
 fn a_value_of_the_wrong_kind_changes_nothing() {
     let mut app = fresh();
-    // The document may refuse the write or keep the text; either way the editor keeps its defaults
-    app.set("ZoomToFitOnOpen", json!("yes"));
+    // The document may refuse the write or keep the text; either way the editor keeps its default
     app.set("ShowNotifications", json!("no"));
-    assert_eq!(app.read(), (false, true));
+    assert!(app.read());
 }
 
 /// Spec (FR-01, B-6, `$TS` reads on the `changed` event): the hook looks at the document only when its revision changed. A value
@@ -109,20 +102,20 @@ fn the_hook_reads_the_document_only_when_its_revision_changed() {
     let hub = app.composed.editor.clone();
     // The hub is changed behind the hook's back, as a test of what the hook does at a revision it has already read
     let diverged = sx_feature_editor::hub::EditorSettings {
-        zoom_to_fit_on_open: true,
+        show_notifications: false,
         ..hub.settings()
     };
     hub.set_settings(diverged);
     // A frame with no edit: nothing to read, so the hub keeps what it has
     (app.hook)(&mut app.composed.dispatcher);
     assert!(
-        hub.settings().zoom_to_fit_on_open,
+        !hub.settings().show_notifications,
         "the hook read an unchanged document"
     );
     // An edit that gives the document the value it had: the revision moved, so the document is read and wins
-    assert!(app.set("ZoomToFitOnOpen", json!(false)));
+    assert!(app.set("ShowNotifications", json!(true)));
     assert!(
-        !hub.settings().zoom_to_fit_on_open,
+        hub.settings().show_notifications,
         "the hook missed a changed document"
     );
 }

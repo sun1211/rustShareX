@@ -82,6 +82,24 @@ impl Client {
         self.settle(Duration::from_secs(5))
     }
 
+    /// Presses Escape in `viewport` and answers Yes to the question it opens (owner review 2026-12-28 #6).
+    pub fn escape_and_confirm(&mut self, viewport: &str) -> Result<(), String> {
+        self.call("ui.key", json!({ "key": "Escape", "viewport": viewport }))?;
+        // Wait for the question, then answer it
+        crate::harness::wait_for(Duration::from_secs(5), "the question of Escape", || {
+            self.inspect(viewport).ok().filter(|tree| {
+                crate::screens::test_ids_in(tree)
+                    .iter()
+                    .any(|id| id == "s-escape-yes")
+            })
+        })?;
+        self.call(
+            "ui.clickId",
+            json!({ "id": "s-escape-yes", "viewport": viewport }),
+        )
+        .map(|_| ())
+    }
+
     /// Moves the pointer onto the widget with this accessibility id, then settles.
     pub fn hover_id(&mut self, id: &str) -> Result<(), String> {
         self.call("ui.hoverId", json!({ "id": id }))?;

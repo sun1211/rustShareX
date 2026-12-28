@@ -29,6 +29,8 @@ const TAMPERED: &str = "The update's signature could not be verified.";
 const DOWNLOAD_FAILED: &str = "The update could not be downloaded.";
 /// Shown when the feed job died.
 const CHECK_FAILED: &str = "The update check failed.";
+/// What a manual check says until its answer is there.
+const CHECKING: &str = "Checking for updates…";
 /// What a manual check that found nothing newer tells the user.
 const UP_TO_DATE: &str = "ShareX is up to date.";
 
@@ -228,6 +230,10 @@ impl Command for Check {
         // The dev button asks the dev feed whatever channel is chosen.
         let channel = p.channel.unwrap_or(s.channel);
         ask_feed(ctx, channel, "update.checked", p.manual)?;
+        // The answer can take a while: the user who asked sees that the check runs
+        if p.manual {
+            ctx.enqueue(request("notifications.show_tip", json!({ "text": CHECKING })));
+        }
         Ok(true)
     }
 }

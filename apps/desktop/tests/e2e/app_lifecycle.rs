@@ -2251,12 +2251,7 @@ fn the_overlay_and_the_toast_write_their_first_frame_marks() {
     .unwrap();
     // Escape closes the overlay after its input delay
     std::thread::sleep(Duration::from_millis(700));
-    app.client
-        .call(
-            "ui.key",
-            json!({ "key": "Escape", "viewport": "region-overlay-1" }),
-        )
-        .unwrap();
+    app.client.escape_and_confirm("region-overlay-1").unwrap();
     when_idle(&mut app.client).unwrap();
     // 3. A toast opens its window; its first drawn content is marked
     trigger_job(
@@ -2324,12 +2319,7 @@ fn a_region_capture_writes_the_six_capture_marks_in_order() {
     .unwrap();
     // Escape closes the overlay after its input delay
     std::thread::sleep(Duration::from_millis(700));
-    app.client
-        .call(
-            "ui.key",
-            json!({ "key": "Escape", "viewport": "region-overlay-1" }),
-        )
-        .unwrap();
+    app.client.escape_and_confirm("region-overlay-1").unwrap();
     when_idle(&mut app.client).unwrap();
     // 4. Each mark is written once for this capture, and the file lists them in this order
     let lines = perf_lines(&file);
@@ -2425,12 +2415,7 @@ fn a_hotkey_with_the_main_window_hidden_reaches_the_kernel_within_10_ms() {
     println!("hotkey_pressed to hotkey_received with the main window hidden: {hop:.1} ms");
     // Escape closes the overlay after its input delay
     std::thread::sleep(Duration::from_millis(700));
-    app.client
-        .call(
-            "ui.key",
-            json!({ "key": "Escape", "viewport": "region-overlay-1" }),
-        )
-        .unwrap();
+    app.client.escape_and_confirm("region-overlay-1").unwrap();
     app.close();
     let _ = std::fs::remove_file(&file);
     assert!(
@@ -2478,12 +2463,7 @@ fn region_capture_marks_with_a_slow_grab(layout: &str, name: &str) -> Vec<String
     let lines = perf_lines(&file);
     // Escape closes the overlay after its input delay
     std::thread::sleep(Duration::from_millis(700));
-    app.client
-        .call(
-            "ui.key",
-            json!({ "key": "Escape", "viewport": "region-overlay-1" }),
-        )
-        .unwrap();
+    app.client.escape_and_confirm("region-overlay-1").unwrap();
     app.close();
     let _ = std::fs::remove_file(&file);
     lines

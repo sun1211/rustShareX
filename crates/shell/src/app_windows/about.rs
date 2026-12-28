@@ -1,13 +1,12 @@
-//! The About window (S-SHELL-06): product name and version, the update panel, copyright, team and links.
+//! The About window (S-SHELL-06): product name and version, the update panel and the copyright (the team and the links of the
+//! original are left out: owner review 2026-12-28 #9).
 //!
 //! Original: `AboutForm`. Ported from: `$TS packages/ui-dom/src/app-windows/about.tsx`. Every `if` and `match` arm in
 //! a drawing function is one `render_*` call; the rules are in [`super::model`].
 
-use super::model::{
-    ABOUT_SECTIONS, AboutSection, AboutUpdateState, copyright_text, link_slug, to_about_update_state,
-};
+use super::model::{AboutUpdateState, copyright_text, to_about_update_state};
 use super::parts::{Glow, render_brand_ground, render_brand_mark, styled};
-use crate::host::{AboutLink, AppHost, AppInfo, os_label};
+use crate::host::{AppHost, AppInfo, os_label};
 use crate::intents::{Intent, Intents};
 use crate::windows::{WindowContent, WindowCx};
 use egui::{self, Color32, Ui, UiBuilder, accesskit};
@@ -20,15 +19,13 @@ use sx_kernel::i18n::I18n;
 use sx_ui_kit::a11y::{annotate, describe_ui, set_bounds, set_label};
 use sx_ui_kit::icons::{self, Icon};
 use sx_ui_kit::theme::Theme;
-use sx_ui_kit::widgets::{card, classic_scroll_area, progress_bar};
+use sx_ui_kit::widgets::{card, progress_bar};
 
-/// The width of the brand column on the left (`.sx-about-brand { width: 320px }`).
-const BRAND_WIDTH: f32 = 320.0;
-/// The padding of the brand column: 28 px at the sides, 36 px above and below.
+/// The padding of the brand area: 28 px at the sides, 36 px above and below.
 const BRAND_PAD: egui::Vec2 = egui::vec2(28.0, 36.0);
-/// The space between the blocks of the brand column (`gap: 14px`).
+/// The space between the blocks of the brand area (`gap: 14px`).
 const BRAND_GAP: f32 = 14.0;
-/// The glow of the brand column: `radial-gradient(120% 70% at 0% 0%, accent 24%, transparent 65%)`.
+/// The glow of the brand area: `radial-gradient(120% 70% at 0% 0%, accent 24%, transparent 65%)`.
 const BRAND_GLOW: Glow = Glow {
     radii: (1.2, 0.7),
     reach: 0.65,
@@ -48,21 +45,6 @@ const VERSIONS_TOP: f32 = 4.0;
 const VERSIONS_GAP: f32 = 10.0;
 /// The size and the line height of the small texts (`.small`: 12 / 16).
 const SMALL: (f32, f32) = (12.0, 16.0);
-/// The padding of the sections column: 32 px at the sides, 28 px above and below.
-const SECTIONS_PAD: egui::Margin = egui::Margin {
-    left: 32,
-    right: 32,
-    top: 28,
-    bottom: 28,
-};
-/// The space between sections (`.sx-about-sections { gap: 20px }`).
-const SECTIONS_GAP: f32 = 20.0;
-/// The space between a section's heading and its items (`.mb8`).
-const HEADING_GAP: f32 = 8.0;
-/// The space between team members: 24 px across, 6 px down (`.sx-about-team`).
-const TEAM_GAP: egui::Vec2 = egui::vec2(24.0, 6.0);
-/// The space between links (`.v.g6`).
-const LINKS_GAP: f32 = 6.0;
 /// The space between a link's icon, label and arrow (`.h.g10`).
 const LINK_GAP: f32 = 10.0;
 /// The width of the indeterminate bar while checking.
@@ -73,8 +55,6 @@ const BAR_WIDTH: f32 = 220.0;
 pub enum AboutAction {
     /// The "newer version" link: offer the update.
     OfferUpdate,
-    /// A link of the sections.
-    OpenLink(AboutLink),
 }
 
 /// What one frame of the window reads.
@@ -174,7 +154,7 @@ fn render_update_status(ui: &mut Ui, draw: &AboutDraw<'_>, icon: Icon, key: &str
 /// The link that offers the newer version, with its download glyph; reports a press.
 fn render_update_link(ui: &mut Ui, draw: &AboutDraw<'_>) -> Option<AboutAction> {
     let label = draw.i18n.tr("about-new-version");
-    let pressed = render_link_row(ui, draw, "s-about-update-link", Icon::Download, &label, false);
+    let pressed = render_link_row(ui, draw, "s-about-update-link", Icon::Download, &label);
     pressed.then_some(AboutAction::OfferUpdate)
 }
 
@@ -228,39 +208,12 @@ fn render_update_card(ui: &mut Ui, draw: &AboutDraw<'_>) -> Option<AboutAction> 
     shown.inner.0
 }
 
-/// The glyph of a link or team member (`LINK_ICONS`).
-fn get_link_icon(link: AboutLink) -> Icon {
-    // One glyph per link of the sections
-    match link {
-        AboutLink::Website => Icon::Globe,
-        AboutLink::Github => Icon::CodeXml,
-        AboutLink::Changelog => Icon::ScrollText,
-        AboutLink::Privacy => Icon::ShieldCheck,
-        AboutLink::Donate => Icon::Heart,
-        AboutLink::X => Icon::Share2,
-        AboutLink::Discord => Icon::MessageCircle,
-        AboutLink::Reddit => Icon::MessageSquare,
-        AboutLink::Jaex | AboutLink::McoreD => Icon::UserRound,
-    }
-}
-
-/// One row of a section: the glyph, the label in the link colour and, for a link, the "open" arrow; reports a press.
-fn render_link_row(
-    ui: &mut Ui,
-    draw: &AboutDraw<'_>,
-    id: &str,
-    icon: Icon,
-    label: &str,
-    arrow: bool,
-) -> bool {
+/// A link: the glyph and the label in the link colour; reports a press.
+fn render_link_row(ui: &mut Ui, draw: &AboutDraw<'_>, id: &str, icon: Icon, label: &str) -> bool {
     let p = draw.theme.palette();
     let row = render_text_row(ui, LINK_GAP, |ui| {
         icons::show(ui, icon, 16.0, p.text_tertiary);
         ui.add(egui::Label::new(styled(label, 13.0, 400, 18.0, 0.0, p.text_link)).selectable(false));
-        // The arrow marks a link that leaves the window
-        if arrow {
-            icons::show(ui, Icon::ExternalLink, 14.0, p.text_tertiary);
-        }
     });
     // The whole row is the target
     let response = ui.interact(row.response.rect, ui.make_persistent_id(id), egui::Sense::click());
@@ -269,76 +222,7 @@ fn render_link_row(
     response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
-/// One link of a section; reports a press.
-fn render_link(
-    ui: &mut Ui,
-    draw: &AboutDraw<'_>,
-    label: &str,
-    link: AboutLink,
-    arrow: bool,
-) -> Option<AboutAction> {
-    let id = format!("s-about-link-{}", link_slug(link));
-    let pressed = render_link_row(ui, draw, &id, get_link_icon(link), label, arrow);
-    pressed.then_some(AboutAction::OpenLink(link))
-}
-
-/// The heading of a section (`.heading`: 15 / 20, 600) and the space under it.
-fn render_section_heading(ui: &mut Ui, draw: &AboutDraw<'_>, section: &AboutSection) {
-    let key = format!("about-{}", section.id);
-    let text = draw.i18n.tr(&key);
-    let response = ui.add(
-        egui::Label::new(styled(&text, 15.0, 600, 20.0, -0.075, draw.theme.palette().text)).selectable(false),
-    );
-    // Tests and readers find the heading by its id
-    annotate(ui.ctx(), &response, &format!("s-about-heading-{}", section.id));
-    set_label(ui.ctx(), &response, &text);
-    ui.add_space(HEADING_GAP);
-}
-
-/// The team: members two to a row, 24 px apart across and 6 px down (`.grid.cols2.sx-about-team`), no arrow.
-fn render_team(ui: &mut Ui, draw: &AboutDraw<'_>, section: &AboutSection) -> Vec<AboutAction> {
-    ui.spacing_mut().item_spacing.y = TEAM_GAP.y;
-    // One row per two members
-    section
-        .items
-        .chunks(2)
-        .flat_map(|pair| {
-            render_text_row(ui, TEAM_GAP.x, |ui| {
-                pair.iter()
-                    .filter_map(|(label, link)| render_link(ui, draw, label, *link, false))
-                    .collect::<Vec<_>>()
-            })
-            .inner
-        })
-        .collect()
-}
-
-/// The links: one under the other (`.v.g6`), each with the arrow that marks a link leaving the window.
-fn render_links(ui: &mut Ui, draw: &AboutDraw<'_>, section: &AboutSection) -> Vec<AboutAction> {
-    ui.spacing_mut().item_spacing.y = LINKS_GAP;
-    section
-        .items
-        .iter()
-        .filter_map(|(label, link)| render_link(ui, draw, label, *link, true))
-        .collect()
-}
-
-/// A section: its heading and its items.
-fn render_section(ui: &mut Ui, draw: &AboutDraw<'_>, section: &AboutSection) -> Vec<AboutAction> {
-    // The heading and the items are set by their own spaces, not by the column's gap
-    ui.scope(|ui| {
-        ui.spacing_mut().item_spacing.y = 0.0;
-        render_section_heading(ui, draw, section);
-        // Members are told from links by the section's id
-        match section.id {
-            "team" => render_team(ui, draw, section),
-            _ => render_links(ui, draw, section),
-        }
-    })
-    .inner
-}
-
-/// The brand column: ground, mark, name with the versions, the update card and the copyright pinned to the bottom.
+/// The window's content: ground, mark, name with the versions, the update card and the copyright pinned to the bottom.
 fn render_brand(ui: &mut Ui, draw: &AboutDraw<'_>, rect: egui::Rect) -> Vec<AboutAction> {
     let p = draw.theme.palette();
     render_brand_ground(ui, draw.theme, rect, BRAND_GLOW);
@@ -376,42 +260,6 @@ fn render_brand(ui: &mut Ui, draw: &AboutDraw<'_>, rect: egui::Rect) -> Vec<Abou
     actions
 }
 
-/// The sections column: Team and Links one under the other, scrolling when the window is too short for them.
-fn render_sections(ui: &mut Ui, draw: &AboutDraw<'_>, rect: egui::Rect) -> Vec<AboutAction> {
-    let mut column = ui.new_child(UiBuilder::new().max_rect(rect));
-    classic_scroll_area(&mut column, draw.theme, rect.height(), |ui| {
-        egui::Frame::NONE
-            .inner_margin(SECTIONS_PAD)
-            .show(ui, |ui| {
-                // The sections are set apart by their own gap, not by egui's
-                ui.spacing_mut().item_spacing.y = 0.0;
-                // The sections fill the column's width, so the scroll bar sits at its edge
-                ui.set_width(ui.available_width());
-                let mut actions = Vec::new();
-                // One round per section, 20 px apart
-                for (index, section) in ABOUT_SECTIONS.iter().enumerate() {
-                    actions.extend(render_section(ui, draw, section));
-                    ui.add_space(get_gap_after(index, ABOUT_SECTIONS.len()));
-                }
-                actions
-            })
-            .inner
-    })
-}
-
-/// The space under the section at `index` of `count`: the sections' gap, none after the last.
-fn get_gap_after(index: usize, count: usize) -> f32 {
-    // The last section has nothing under it
-    if index + 1 < count { SECTIONS_GAP } else { 0.0 }
-}
-
-/// The two columns' rectangles: the brand column on the left (320 px), the sections on the rest.
-fn get_columns(window: egui::Rect) -> (egui::Rect, egui::Rect) {
-    let brand = egui::Rect::from_min_size(window.min, egui::vec2(BRAND_WIDTH, window.height()));
-    let sections = egui::Rect::from_min_max(egui::pos2(brand.right(), window.top()), window.max);
-    (brand, sections)
-}
-
 /// Draws the window and returns what the user did.
 pub fn show_about(ui: &mut Ui, draw: &AboutDraw<'_>) -> Vec<AboutAction> {
     describe_ui(
@@ -420,11 +268,7 @@ pub fn show_about(ui: &mut Ui, draw: &AboutDraw<'_>) -> Vec<AboutAction> {
         &draw.i18n.tr("about-title"),
         "s-shell-06",
     );
-    // The brand column, then the sections, each reporting what the user did
-    let (brand, sections) = get_columns(ui.max_rect());
-    let mut actions = render_brand(ui, draw, brand);
-    actions.extend(render_sections(ui, draw, sections));
-    actions
+    render_brand(ui, draw, ui.max_rect())
 }
 
 /// The window content registered for `ViewportKind::About`.
@@ -445,11 +289,10 @@ impl AboutWindow {
     }
 
     /// Does what an action asks for.
-    fn apply(&self, action: AboutAction, intents: &mut Intents) {
-        // The update link goes through the update feature, the sections through the host
+    fn apply(action: AboutAction, intents: &mut Intents) {
+        // The update link goes through the update feature
         match action {
             AboutAction::OfferUpdate => intents.push(run("update.offer_found")),
-            AboutAction::OpenLink(link) => self.host.open_link(link),
         }
     }
 }
@@ -475,7 +318,7 @@ impl WindowContent for AboutWindow {
         };
         // One round per action
         for action in show_about(ui, &draw) {
-            self.apply(action, cx.intents);
+            Self::apply(action, cx.intents);
         }
     }
 }

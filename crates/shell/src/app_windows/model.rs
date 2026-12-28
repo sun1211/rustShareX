@@ -3,7 +3,7 @@
 //! Original: `AboutForm` (update status), `StartScreenViewModel.RefreshStartWithWindows`. Ported from: `$TS`
 //! `app-windows/{about,start-screen}.tsx` (`copyrightText`, `toAboutUpdateState`, `getStartupRow`, `getHeroNote`).
 
-use crate::host::{AboutLink, HostOs, StartupState, os_label};
+use crate::host::{HostOs, StartupState, os_label};
 use sx_contracts::message::MessageArg;
 use sx_kernel::i18n::I18n;
 
@@ -31,53 +31,6 @@ pub fn to_about_update_state(status: Option<&str>) -> AboutUpdateState {
         Some("update-available") => AboutUpdateState::UpdateAvailable,
         Some("disabled") => AboutUpdateState::Disabled,
         Some(_) => AboutUpdateState::Failed,
-    }
-}
-
-/// A group of links.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AboutSection {
-    /// `team` or `links`.
-    pub id: &'static str,
-    /// The links with their visible text.
-    pub items: &'static [(&'static str, AboutLink)],
-}
-
-/// Team and link sections of the original (the Steam and Microsoft Store links are left out: plan D11).
-pub const ABOUT_SECTIONS: [AboutSection; 2] = [
-    AboutSection {
-        id: "team",
-        items: &[("Jaex", AboutLink::Jaex), ("McoreD", AboutLink::McoreD)],
-    },
-    AboutSection {
-        id: "links",
-        items: &[
-            ("Website", AboutLink::Website),
-            ("Project page", AboutLink::Github),
-            ("Changelog", AboutLink::Changelog),
-            ("Privacy policy", AboutLink::Privacy),
-            ("Donate", AboutLink::Donate),
-            ("X", AboutLink::X),
-            ("Discord", AboutLink::Discord),
-            ("Reddit", AboutLink::Reddit),
-        ],
-    },
-];
-
-/// The id word of a link (`website`), used in widget ids.
-pub fn link_slug(link: AboutLink) -> &'static str {
-    // One word per link
-    match link {
-        AboutLink::Website => "website",
-        AboutLink::Github => "github",
-        AboutLink::Changelog => "changelog",
-        AboutLink::Privacy => "privacy",
-        AboutLink::Donate => "donate",
-        AboutLink::X => "x",
-        AboutLink::Discord => "discord",
-        AboutLink::Reddit => "reddit",
-        AboutLink::Jaex => "jaex",
-        AboutLink::McoreD => "mcored",
     }
 }
 

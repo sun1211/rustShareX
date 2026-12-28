@@ -280,8 +280,7 @@ fn three_tabs_the_lists_hold_the_flags_of_this_run_without_the_two_that_open_win
         })?;
         assert!(ticked(&tree, "s-pipe-after-upload-copyurltoclipboard")?);
         assert!(!ticked(&tree, "s-pipe-after-upload-useurlshortener")?);
-        s.client
-            .call("ui.key", json!({ "viewport": "after-capture", "key": "Escape" }))?;
+        s.client.escape_and_confirm("after-capture")?;
         when_idle(&mut s.client)?;
         Ok(())
     })
@@ -343,8 +342,7 @@ fn the_name_field_is_pre_filled_without_extension_enter_continues_with_the_new_n
         // 3. Esc = Cancel: nothing new
         start_capture(&mut s.client, "ShowAfterCaptureWindow, SaveImageToFile")?;
         wait_for_dialog(&mut s.client, "after-capture", AFTER_CONTINUE)?;
-        s.client
-            .call("ui.key", json!({ "viewport": "after-capture", "key": "Escape" }))?;
+        s.client.escape_and_confirm("after-capture")?;
         when_idle(&mut s.client)?;
         assert_eq!(saved_names(&s.personal_folder), ["entered.png"]);
         Ok(())
@@ -463,8 +461,7 @@ fn every_control_has_a_role_and_a_name_tab_moves_through_them() {
         // The focused control is one of the window's own
         let own = sx_e2e_client::screens::test_ids_in(&s.client.inspect("after-capture")?);
         assert!(own.contains(&focused), "focus is on {focused}, not in {own:?}");
-        s.client
-            .call("ui.key", json!({ "viewport": "after-capture", "key": "Escape" }))?;
+        s.client.escape_and_confirm("after-capture")?;
         when_idle(&mut s.client)?;
         Ok(())
     })
@@ -804,7 +801,7 @@ fn esc_cancels_the_radios_form_one_named_group() {
         checks.eq("radio groups named Destination", groups.len(), 1);
         // 2. Esc cancels: nothing is uploaded, and the task is no longer waiting at the window (the case is named "Esc cancels", so
         //    a task still waiting at an open window is no cancel)
-        press_in(s, "before-upload", "Escape", &[])?;
+        s.client.escape_and_confirm("before-upload")?;
         when_idle(&mut s.client)?;
         checks.eq("uploads at the host", uploads_of(&s.server).len(), 0);
         checks.is(
@@ -1499,7 +1496,7 @@ fn the_destinations_tab_offers_the_configured_hosts_as_radios_the_custom_uploade
         )?;
         let before = capture_to_dialog(s, "before-upload", "s-pipe-before-upload")?;
         assert_eq!(radio_labels(&before), labels);
-        press_in(s, "before-upload", "Escape", &[])?;
+        s.client.escape_and_confirm("before-upload")?;
         when_idle(&mut s.client)?;
         assert_eq!(uploads_of(&s.server).len(), 0, "a cancelled window uploaded");
         // 3. Choosing Imgur sends this run's upload to Imgur's host, not to the custom one

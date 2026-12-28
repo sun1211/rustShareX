@@ -8,7 +8,7 @@ use super::clipboard_model::{Body, ClipboardState};
 use super::clipboard_render::{Draw as ClipboardDraw, show_clipboard};
 use super::inspect_model::InspectState;
 use super::inspect_render::{Draw as InspectDraw, show_inspect};
-use super::monitor_test_model::{IDLE, MonitorTestModel};
+use super::monitor_test_model::{IDLE, MonitorTestAction, MonitorTestModel};
 use super::monitor_test_render::{Draw as MonitorDraw, show_monitor_test};
 use super::network_model::NetworkState;
 use super::network_render::{Draw as NetworkDraw, show_network};
@@ -257,7 +257,15 @@ pub fn run_monitor_test_frame(
         state: model.state(),
         offset: model.offset(),
     };
+    // Esc is asked about first
     let actions = show_monitor_test(ui, &draw);
+    let actions = sx_shell::escape::ask_before_escape(
+        ui.ctx(),
+        look.theme,
+        look.i18n,
+        actions,
+        MonitorTestAction::Close,
+    );
     // Each action changes the test
     for action in actions {
         model.apply(action);

@@ -440,10 +440,9 @@ fn delete_tab_and_ctrl_h() {
     assert!(!toggled.toolbar_visible);
 }
 
-/// Covers: [F-RGN-09] Escape acts on key-up: first the selection, then the capture
+/// Covers: [F-RGN-09] Escape asks before it cancels, once per press, and a finished selection stays; a drag in progress just ends
 #[test]
-fn escape_acts_on_key_up() {
-    // Escape acts on key-up: key-down alone does nothing
+fn escape_asks_and_ends_a_drag() {
     let ctx = ctx_adjust();
     let selected = selected_state(&ctx);
     let (first, effects) = run_from(
@@ -454,12 +453,19 @@ fn escape_acts_on_key_up() {
         &ctx,
         Some(selected),
     );
-    assert_eq!(first.selection, None);
-    assert!(effects.is_empty());
-    assert_eq!(
-        run(&[key_at("Escape", Phase::Up, 1000.0, false, false)], &ctx).1,
-        vec![Effect::Cancel]
+    assert!(first.selection.is_some());
+    assert_eq!(effects, vec![Effect::AskCancel]);
+    // The button is still down: the drag ends and nothing is asked
+    let (dragged, effects) = run(
+        &[
+            down(100.0, 100.0),
+            mv(300.0, 300.0),
+            key_at("Escape", Phase::Down, 1000.0, false, false),
+        ],
+        &ctx,
     );
+    assert_eq!((dragged.selection, dragged.mode), (None, Mode::Idle));
+    assert!(effects.is_empty());
 }
 
 /// Covers: [F-RGN-08] [FS-05-12] arrow keys move the OS cursor by 1 px (Shift 10 px) when it can be warped

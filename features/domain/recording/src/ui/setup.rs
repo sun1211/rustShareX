@@ -5,12 +5,13 @@
 //! (source views, toggles, delay labels) is `sx_recording_model::setup_bar`; here is only the draft state and drawing.
 
 use super::render::{Look, render_line};
-use egui::{Key, RichText, Ui};
+use egui::{RichText, Ui};
 use sx_recording_model::devices::DeviceCatalog;
 use sx_recording_model::setup_bar::{
     START_DELAY_PRESETS, SetupCapture, SetupSourceKind, SetupSourceView, set_setup_device, setup_error,
     setup_source_view, start_delay_label, start_delay_tooltip, toggle_setup_source,
 };
+use sx_shell::escape::{confirm_escape, is_escape_pressed};
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{ICON_MD, ICON_SM};
 use sx_ui_kit::widgets::{
@@ -198,8 +199,9 @@ fn render_arrow(ui: &mut Ui, look: &Look<'_>, id: &str, label: &str) -> bool {
 
 /// The bar. Returns the answer in the frame the user pressed Record, Cancel or Escape.
 pub fn render_setup(ui: &mut Ui, look: &Look<'_>, state: &mut SetupState) -> Option<SetupAnswer> {
-    // Escape cancels like the Cancel button
-    let escape = ui.input(|i| i.key_pressed(Key::Escape)).then_some(false);
+    // Escape cancels like the Cancel button, after the question
+    let pressed = is_escape_pressed(ui.ctx());
+    let escape = confirm_escape(ui.ctx(), look.theme, look.i18n, pressed).then_some(false);
     let views = state.views();
     let error = setup_error(&views);
     let mut decision = None;

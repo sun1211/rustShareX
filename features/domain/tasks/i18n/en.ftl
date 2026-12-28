@@ -202,3 +202,7 @@ trust-validity = Valid
 trust-valid-range = { $from } to { $to }
 trust-cancel = Cancel upload
 trust-continue = Trust and continue
+tasks-not_available = This is not possible in the current state of the task.
+tasks-clipboard_empty = The clipboard has nothing to upload. Copy a picture, a file or some text first.
+tasks-folder_empty = The folder has no files to upload.
+tasks-url_invalid = This is not a link that can be used. It has to start with http:// or https://.

@@ -1335,3 +1335,25 @@ fn a_skipped_save_still_uploads_after_keeping_a_recovery_copy() {
         assert_eq!(r.file("/shots/shot.png"), b"old");
     }
 }
+
+/// Covers: [F-UP-02] owner review 2026-12-28 #14: an upload with nothing to upload is refused with a text of its own, which the user reads
+#[test]
+fn an_upload_without_anything_to_upload_says_what_is_missing() {
+    let (mut r, port, _up) = up_rig(F::empty(), base(), &[], true, |_, _| good("http://h/1"));
+    // (the job, its input, the message)
+    for (command, params, key) in [
+        ("tasks.job_clipboard", json!({}), "tasks.clipboard_empty"),
+        (
+            "tasks.job_folder",
+            json!({ "file": "/none" }),
+            "tasks.folder_empty",
+        ),
+    ] {
+        let refused = r.k.dispatch_as(Origin::Control, command, params).unwrap_err();
+        assert!(
+            matches!(&refused, sx_kernel::CommandError::Failed { key: k, .. } if k == key),
+            "{command}: {refused:?}"
+        );
+    }
+    assert!(port.log.lock().unwrap().uploads.is_empty());
+}

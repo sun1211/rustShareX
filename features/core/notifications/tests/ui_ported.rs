@@ -470,22 +470,42 @@ fn the_buttons_share_the_toast_width_so_each_ends_inside_it() {
     }
 }
 
-/// Covers: [UI-S-03-03][S-SHELL-08] a message of 300 characters stays on its one line and the card stays 400 x 68, a fixed size
-/// (the owner's rule; the harness insets the toast by 8 px, so its window is 416 x 84).
+/// Covers: [UI-S-03-03][S-SHELL-08] owner review 2026-12-28 #12: a message is drawn whole, on as many lines as it needs, and never ends in
+/// an ellipsis; the card keeps its width (the harness insets the toast by 8 px)
 #[test]
-fn a_long_message_stays_on_one_line_and_the_card_stays_400_by_68() {
+fn a_long_message_is_drawn_whole_on_more_lines() {
     let mut t = toast();
     t.title = "ShareX".into();
-    t.text = "word ".repeat(60);
+    // 60 words, then a path without a space that is wider than the card
+    t.text = format!("{}/{}", "word ".repeat(60), "folder".repeat(20));
     t.buttons.clear();
-    let h = harness_sized(rig(t), egui::vec2(416.0, 84.0));
-    // 1. The card is the size of the old picture
+    let whole = t.text.clone();
+    let h = harness_sized(rig(t), egui::vec2(416.0, 316.0));
     let card = h.get_by(|n| n.author_id() == Some("s-shell-08")).rect();
-    assert_eq!((card.width(), card.height()), (400.0, 68.0), "card {card:?}");
-    // 2. The text is one 18 px line that starts right of the tile and ends inside the 14 px padding
-    let text = h.get_by_label_contains("word word").rect();
+    assert_eq!(card.width(), 400.0, "card {card:?}");
+    // Every row of the drawn message, put together, is the message
+    let drawn: Vec<_> = h
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|s| {
+            // Only the message holds the words
+            let egui::Shape::Text(text) = &s.shape else {
+                return None;
+            };
+            text.galley.text().starts_with("word").then(|| text.clone())
+        })
+        .collect();
+    // The message is one text, not one per line
+    let [text] = drawn.as_slice() else {
+        panic!("one message was expected, got {}", drawn.len());
+    };
+    assert_eq!(text.galley.text(), whole);
+    assert!(!text.galley.elided, "the message was cut");
+    // It stays right of the tile and inside the padding of the card
+    let rect = text.visual_bounding_rect();
     assert!(
-        text.min.x >= card.min.x + 57.0 && text.max.x <= card.max.x - 14.0 && text.height() <= 18.0,
-        "text {text:?} in {card:?}"
+        rect.min.x >= card.min.x + 57.0 && rect.max.x <= card.max.x - 14.0 && rect.max.y <= card.max.y,
+        "text {rect:?} in {card:?}"
     );
 }

@@ -711,13 +711,13 @@ fn the_window_comes_back_even_when_the_capture_fails_and_a_permission_error_info
         (outcome.shot, outcome.error),
         (None, Some("error.capture.permission"))
     );
-    // Another failure is reported without a message.
+    // Another failure has its own message (it had none before the owner review of 2026-12-28, #14).
     let other = Rig::new(TWO, Opts::default());
     *other.spy.fail.lock().unwrap() = Fail::Other;
     let outcome = other.capture(CaptureKind::Fullscreen, &cfg(&[]));
     assert_eq!(
         (outcome.shot, outcome.error, other.messages()),
-        (None, Some("error.capture"), vec![])
+        (None, Some("error.capture"), vec![Message::CaptureFailed])
     );
 }
 
@@ -1030,4 +1030,45 @@ fn still_creates_the_task_when_the_window_inspector_fails() {
     // A region capture without window listing keeps the screenshot as drawn too.
     rig.pick(rect(10.0, 20.0, 100.0, 50.0));
     assert!(rig.capture(CaptureKind::Region, &cfg(&[])).shot.is_some());
+}
+
+/// Covers: [F-CAP-04] owner review 2026-12-28 #14: a capture that fails says so, whatever the reason
+#[test]
+fn a_capture_that_fails_without_a_permission_problem_tells_the_user() {
+    // The screen answers with a plain error, not with a refusal
+    let rig = Rig::new("single", Opts::default());
+    *rig.spy.fail.lock().unwrap() = Fail::Other;
+    let outcome = rig.capture(CaptureKind::Fullscreen, &cfg(&[]));
+    assert_eq!((outcome.shot, outcome.error), (None, Some("error.capture")));
+    assert_eq!(rig.messages(), [Message::CaptureFailed]);
+}
+
+/// Covers: [F-CAP-04][F-CAP-07] owner review 2026-12-28 #14: a capture with nothing to capture says why; one that the user cancels is
+/// silent, the user knows it
+#[test]
+fn a_capture_with_nothing_to_capture_says_why_and_a_cancelled_one_does_not() {
+    let far = json!({ "X": 90_000, "Y": 90_000, "Width": 10, "Height": 10 });
+    let stale = CaptureOptions {
+        monitor_index: Some(9),
+        ..CaptureOptions::default()
+    };
+    // (what was asked for, its settings, what the user is told)
+    for (kind, settings, told) in [
+        (CaptureKind::CustomRegion, cfg(&[]), Message::RegionNotSet),
+        (
+            CaptureKind::CustomRegion,
+            cfg(&[("CaptureSettings.CaptureCustomRegion", far)]),
+            Message::RegionNotSet,
+        ),
+        (CaptureKind::Monitor, cfg(&[]), Message::TargetGone),
+        (CaptureKind::Window, cfg(&[]), Message::TargetGone),
+    ] {
+        let rig = Rig::new("single", Opts::default());
+        assert!(rig.capture_with(kind, &settings, &stale).shot.is_none());
+        assert_eq!(rig.messages(), [told], "{kind:?}");
+    }
+    // The selector of the rig answers "cancelled" until a test gives it a selection
+    let rig = Rig::new("single", Opts::default());
+    assert!(rig.capture(CaptureKind::Region, &cfg(&[])).shot.is_none());
+    assert!(rig.messages().is_empty(), "{:?}", rig.messages());
 }

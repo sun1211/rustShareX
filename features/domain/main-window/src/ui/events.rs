@@ -10,7 +10,8 @@ use serde_json::{Value, json};
 use sx_contracts::jobs::JobKind;
 use sx_contracts::origin::Origin;
 use sx_menu_model::{
-    CatalogEntry, DebugCommand, ExtraTool, MenuAction, MenuNode, SettingsWindow, setting_writes,
+    CatalogEntry, DebugCommand, ExtraTool, MenuAction, MenuNode, SettingsWindow, destination_in_use,
+    setting_writes,
 };
 use sx_shell::intents::{Intent, Intents};
 use sx_shell::kinds::ViewportKind;
@@ -230,6 +231,13 @@ pub fn menu_intents_with(action: &MenuAction, settings: &Value, catalog: &[Catal
         intents.push(run_request(
             "settings.set",
             &json!({ "section": "application", "path": write.path, "value": write.value }),
+        ));
+    }
+    // A chosen destination that is not set up is told to the user now, not at the first upload
+    if let MenuAction::Destination { category, id } = action {
+        intents.push(run_request(
+            "upload.dest.check",
+            &json!({ "id": destination_in_use(settings, category, id) }),
         ));
     }
     intents

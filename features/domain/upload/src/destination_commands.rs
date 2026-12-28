@@ -6,15 +6,17 @@
 //! `destination-actions.ts` and `requestDestinationSettings`.
 
 use crate::account_commands::{deps, meta_job, spawn};
-use crate::accounts::FAILED_MESSAGE;
+use crate::accounts::{FAILED_MESSAGE, NO_KEY_MESSAGE};
 use crate::destination_actions::HostActions;
+use crate::engine::Setup;
 use crate::mega::Folder;
 use crate::state::{DestNav, DestOutcome, UploadDeps, UploadState};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use sx_kernel::message::message;
-use sx_kernel::{Command, CommandError, CommandMeta, Ctx, InstallError, Installer};
+use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
+use sx_uploaders::registry::uploader_meta;
 
 /// The destination actions, or the refusal of a build without the platform pieces.
 fn hosts(d: &UploadDeps) -> Result<Arc<HostActions>, CommandError> {
@@ -119,8 +121,7 @@ impl Command for Login {
             },
             // A panicking login ends as a failed step
             failure_json("login", &page),
-        );
-        Ok(())
+        )
     }
 }
 
@@ -149,8 +150,7 @@ impl Command for List {
             move || outcome_json("list", &p.page, &actions.list(&p.page, &p.parent_id)),
             // A panicking listing ends as a failed step
             failure_json("list", &page),
-        );
-        Ok(())
+        )
     }
 }
 
@@ -250,6 +250,7 @@ impl Command for Done {
         // A login or a listing stored its result in the document
         crate::bridge::push(ctx, &d)?;
         ctx.write::<UploadState, _>(|s| {
+            s.step_ended();
             s.done_seq += 1;
             s.dest = Some(DestOutcome {
                 seq: s.done_seq,
@@ -292,6 +293,54 @@ impl Command for Open {
     }
 }
 
+/// The destination to check.
+#[derive(Deserialize, Serialize)]
+pub struct CheckParams {
+    /// The destination (`kind:Name`).
+    pub id: String,
+}
+
+/// Tells the user when a chosen destination is not set up, or cannot work in this build: the check of an upload, before there is one.
+pub struct Check;
+
+impl Command for Check {
+    const ID: &'static str = "upload.dest.check";
+    type Params = CheckParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.upload.dest.check")
+    }
+
+    fn run(ctx: &mut Ctx, p: CheckParams) -> Result<(), CommandError> {
+        // An unknown id is a bad request, not a destination without settings
+        let Some(meta) = uploader_meta(&p.id) else {
+            return Err(CommandError::InvalidParams(format!("no destination `{}`", p.id)));
+        };
+        let d = deps(ctx)?;
+        // The settings feature's newer document comes first
+        crate::bridge::pull(ctx, &d);
+        // Two short texts: what is wrong, and what to do
+        let (title, text) = match d.config.setup_of(&p.id, d.services.as_deref()) {
+            // A destination that is ready needs no word
+            Setup::Ready => return Ok(()),
+            Setup::Missing => (
+                format!("{} is not set up", meta.label),
+                "Open Destination settings to set it up.".to_owned(),
+            ),
+            Setup::NoAppKey => (
+                format!("{} cannot be used yet", meta.label),
+                format!("{NO_KEY_MESSAGE} Choose another one."),
+            ),
+        };
+        ctx.enqueue(CommandRequest {
+            id: "notifications.show_tip".into(),
+            params: json!({ "title": title, "text": text }),
+        });
+        Ok(())
+    }
+}
+
 /// Registers the commands.
 pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     // One registration per command; any refusal stops the install
@@ -300,5 +349,6 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<Select>()?;
     ins.command::<Link>()?;
     ins.command::<Done>()?;
-    ins.command::<Open>()
+    ins.command::<Open>()?;
+    ins.command::<Check>()
 }

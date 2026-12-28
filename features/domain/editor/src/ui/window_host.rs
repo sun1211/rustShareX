@@ -105,8 +105,6 @@ impl EditorWindow {
         // The settings the host copied in rule the confirmation and the automatic actions
         self.settings = link.hub.settings();
         self.show_exit_confirmation = self.settings.show_exit_confirmation;
-        // A picture loaded from now on opens the way the settings say
-        self.state.zoom_to_fit_on_open = self.settings.zoom_to_fit_on_open;
         // The saved Quick crop option rules the crop tool
         if self.state.core.tool_options().quick_crop != self.settings.quick_crop {
             self.apply_quick_crop();
@@ -133,12 +131,9 @@ impl EditorWindow {
         self.state.core.set_tool_options(options);
     }
 
-    /// A document state that keeps the user's tool `options` and opens pictures the way the settings say (a new state starts
-    /// from the default, so the setting has to be applied to every one that is made).
+    /// A document state that keeps the user's tool `options`.
     fn fresh_state(&self, task: bool, options: sx_editor_core::ImageEditorOptions) -> EditorState {
-        let mut state = EditorState::with_options(self.mac, 1.0, task, options);
-        state.zoom_to_fit_on_open = self.settings.zoom_to_fit_on_open;
-        state
+        EditorState::with_options(self.mac, 1.0, task, options)
     }
 
     /// Starts the hub's front session when none is on screen.

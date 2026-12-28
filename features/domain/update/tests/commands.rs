@@ -335,3 +335,22 @@ fn install_dev_build_checks_the_dev_channel_whatever_channel_is_chosen() {
     r.answer(true);
     assert!(r.updater.apply_requested());
 }
+
+/// Covers: [F-UPD-01] owner review 2026-12-28 #14: a check the user asks for says that it runs, before the answer; an automatic one is silent
+#[test]
+fn a_manual_check_says_that_it_is_checking() {
+    let mut r = rig(UpdateCheck::UpToDate);
+    // (asked by the user, what is queued at once)
+    for (manual, queued) in [(true, 1), (false, 0)] {
+        let done =
+            r.k.dispatch_as(Origin::Ui, "update.check", json!({ "manual": manual }))
+                .unwrap();
+        let tips = done
+            .follow_ups
+            .iter()
+            .filter(|f| f.id == "notifications.show_tip")
+            .count();
+        assert_eq!(tips, queued, "manual: {manual}");
+        r.k.settle().unwrap();
+    }
+}

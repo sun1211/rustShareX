@@ -13,9 +13,11 @@ use sx_contracts::image::RgbaImage;
 use sx_feature_capture::overlay::hub::OverlayHub;
 use sx_feature_capture::overlay::options::RegionCaptureOptions;
 use sx_feature_capture::ports::{RegionSelector, SelectMode, SelectRequest};
-use sx_feature_capture::ui::overlay::{OverlayWindows, window_name};
+use sx_feature_capture::ui::overlay::{Look, OverlayWindows, window_name};
 use sx_geometry::Rect;
+use sx_kernel::i18n::I18n;
 use sx_platform::capture::CapturedFrame;
+use sx_ui_kit::theme::{Accent, Mode, Theme};
 
 /// The show and focus commands of one window, in the order the window system gets them.
 type Log = Arc<Mutex<Vec<ViewportCommand>>>;
@@ -90,6 +92,10 @@ fn the_overlay_asks_for_the_keyboard_after_its_window_is_shown() {
         }
     });
     let mut windows = OverlayWindows::new(Arc::clone(&hub), Box::new(|_| {}), Box::new(|| {}));
+    let look = Look {
+        theme: &Theme::new(Mode::Dark, Accent::default_accent()),
+        i18n: &I18n::new(),
+    };
     // 3. Four root passes: the first makes the window hidden, the later ones draw it
     for pass in 0..4 {
         let mut viewports = ViewportIdMap::default();
@@ -103,7 +109,7 @@ fn the_overlay_asks_for_the_keyboard_after_its_window_is_shown() {
             viewports,
             ..RawInput::default()
         };
-        let mut output = ctx.run_ui(input, |_| windows.show(&ctx));
+        let mut output = ctx.run_ui(input, |_| windows.show(&ctx, &look));
         output.textures_delta.clear();
         // What the root pass queued for the window comes after the window's own commands
         if let Some(of_window) = output.viewport_output.get(&id) {

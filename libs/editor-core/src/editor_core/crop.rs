@@ -45,9 +45,14 @@ impl EditorCore {
         true
     }
 
+    /// Whether a crop is drawn or waits for its confirmation.
+    pub fn has_crop(&self) -> bool {
+        self.crop_is_active || self.crop_region.is_some()
+    }
+
     /// Original: `CancelCrop`: false when there was nothing to cancel.
     pub fn cancel_crop(&mut self) -> bool {
-        let had = self.crop_is_active || self.crop_region.is_some();
+        let had = self.has_crop();
         self.crop_is_active = false;
         self.crop_region = None;
         // Report whether anything was open

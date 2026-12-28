@@ -200,7 +200,6 @@ set-c-t-useRandomImageEffect = Use random image effect
 set-c-t-useSquareMagnifier = Use square magnifier
 set-c-t-watchFolderEnabled = Watch folders and upload newly created files
 set-c-t-watchFolderList = Watch folders
-set-c-t-zoomToFitOnOpen = Zoom to fit on open
 set-card-t-actions = Actions
 set-card-t-adv-after-upload = After upload
 set-card-t-adv-capture = Capture

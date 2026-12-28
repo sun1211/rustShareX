@@ -80,7 +80,7 @@ fn render_page_area(ui: &mut Ui, draw: &Draw<'_>, local: &mut Local) -> Vec<Acti
     let mut actions = Vec::new();
     let page = local.page.clone();
     // The page's name over its cards, then the cards in the original's order
-    render_title(ui, draw, &page);
+    render_title(ui, draw, &page, local.busy);
     // Each card of the page
     for page_card in draw.cards {
         actions.extend(render_card(ui, draw, local, &page, page_card));
@@ -89,11 +89,28 @@ fn render_page_area(ui: &mut Ui, draw: &Draw<'_>, local: &mut Local) -> Vec<Acti
 }
 
 /// The title of a destination page: the service cloud and its name (`$TS` `getTitleIcon`: a "dot" page shows `cloud-cog`).
-fn render_title(ui: &mut Ui, draw: &Draw<'_>, page: &str) {
+fn render_title(ui: &mut Ui, draw: &Draw<'_>, page: &str, busy: bool) {
     // An unknown page id has no title
     for found in crate::pages::PAGES.iter().filter(|p| p.id == page) {
-        page_title(ui, draw.theme, Icon::CloudCog, found.title);
+        let title = page_title(ui, draw.theme, Icon::CloudCog, found.title);
+        // While the server is asked, the end of the title line says so
+        if busy {
+            render_busy(ui, draw, title.rect);
+        }
     }
+}
+
+/// A spinner and "Contacting the service…" at the right end of the title line; it takes no room, so nothing below it moves.
+fn render_busy(ui: &mut Ui, draw: &Draw<'_>, line: egui::Rect) {
+    // From the right end: the words, then the spinner before them
+    let layout = egui::Layout::right_to_left(egui::Align::Center);
+    let place = egui::UiBuilder::new().max_rect(line).layout(layout);
+    ui.scope_builder(place, |ui| {
+        let words = egui::RichText::new(draw.i18n.tr("dest-busy")).color(draw.theme.palette().text_secondary);
+        let text = ui.label(words);
+        sx_ui_kit::a11y::annotate(ui.ctx(), &text, &sx_ui_kit::a11y::make_id(&["dest", "busy"]));
+        ui.add(egui::Spinner::new().size(14.0));
+    });
 }
 
 /// One card: its heading and its controls.

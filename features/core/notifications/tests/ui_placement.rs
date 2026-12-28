@@ -220,6 +220,28 @@ fn the_window_is_the_card_and_grows_by_the_button_row_while_hovered() {
     assert_eq!(positions(&h), vec![egui::pos2(-90.0, 122.0)]);
 }
 
+/// Covers: [S-SHELL-08][FS-16-01] owner review 2026-12-28 #12: the window is as high as its message needs and a bottom placement keeps its
+/// margin; it stops at the 300 points of the original's `ToastWindowSize`, and a longer message scrolls inside
+#[test]
+fn the_window_is_as_high_as_its_message_and_at_most_300() {
+    let mut h = harness();
+    let mut shown = |text: String| {
+        let at =
+            positions_after_show_context(&mut h, "BottomRight", json!({ "title": "ShareX", "text": text }));
+        (at[0], sizes(&h)[0])
+    };
+    // 1. Three lines: two rows of 18 points more than the one-line card, and the bottom edge stays at 190
+    let (at, size) = shown("one\ntwo\nthree".to_owned());
+    assert_eq!(size, egui::vec2(400.0, 104.0));
+    assert_eq!(at.y + size.y, 190.0);
+    // 2. A message longer than any notice
+    let (_, size) = shown("word ".repeat(2000));
+    assert_eq!(size, egui::vec2(400.0, 300.0));
+    // 3. A short one is back at the size of the old picture
+    let (_, size) = shown("Done".to_owned());
+    assert_eq!(size, egui::vec2(400.0, 68.0));
+}
+
 /// A toast without a file has no executable button (`can_execute`), so hovering it adds no row: the window stays 400 x 68.
 #[test]
 fn a_toast_without_buttons_keeps_the_card_size_when_hovered() {
@@ -239,4 +261,13 @@ fn a_toast_without_buttons_keeps_the_card_size_when_hovered() {
         sizes(&h),
         positions(&h)
     );
+}
+
+/// Covers: [S-SHELL-08] owner review 2026-12-28 #1: the toast window is see-through, so only the bordered card with its round
+/// corners shows; an opaque window is a plain rectangle in the theme's background around the card, and stays while the card fades.
+#[test]
+fn the_toast_window_is_see_through_around_its_card() {
+    let builder = ToastWindow::default().configure(egui::ViewportBuilder::default());
+    // The shell paints no background, and the renderer clears to nothing, only for a window that asks for this
+    assert_eq!(builder.transparent, Some(true));
 }

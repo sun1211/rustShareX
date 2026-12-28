@@ -200,23 +200,18 @@ fn view_shortcuts() {
     assert!(state.viewport().zoom < 0.5);
 }
 
-/// Covers: [F-ED-01][S-SET-01] ZoomToFitOnOpen: on, a picture bigger than the view opens fitted; off, at 100% centred; a picture
-/// that fits opens at 100% either way
-/// Ported: `$TS` `editor-canvas.tsx` (`zoomToFitOnOpen ? fitViewport : actualSize`), whatever comes first, the picture or the size.
+/// Covers: [F-ED-01] owner review 2026-12-28 #4: every picture opens fitted and centred, whatever comes first, the picture or the
+/// size; a picture that fits opens at 100% (a fit never enlarges)
 #[test]
-fn the_open_zoom_follows_zoom_to_fit_on_open() {
-    // One row per (fit on open, picture size, size known before the picture) with the zoom it opens at (None: below 100%)
-    for (fit_on_open, (w, h), size_first, native) in [
-        (true, (1600, 1200), true, false),
-        (true, (1600, 1200), false, false),
-        (false, (1600, 1200), true, true),
-        (false, (1600, 1200), false, true),
-        (true, (400, 300), true, true),
-        (false, (400, 300), true, true),
-        (false, (400, 300), false, true),
+fn a_picture_opens_fitted_and_centred() {
+    // One row per (picture size, size known before the picture) with the zoom it opens at: 800 x 600 less the margin of 16
+    for ((w, h), size_first, zoom) in [
+        ((1600, 1200), true, 568.0 / 1200.0),
+        ((1600, 1200), false, 568.0 / 1200.0),
+        ((400, 300), true, 1.0),
+        ((400, 300), false, 1.0),
     ] {
         let mut state = EditorState::new(false, 1.0, false);
-        state.zoom_to_fit_on_open = fit_on_open;
         let view = Size {
             width: 800.0,
             height: 600.0,
@@ -230,14 +225,17 @@ fn the_open_zoom_follows_zoom_to_fit_on_open() {
             state.load_picture(picture);
             state.resize(view);
         }
-        let label = format!("fit_on_open={fit_on_open} {w}x{h} size_first={size_first}");
-        // 100% shows one pixel per pixel; a fit of 1600x1200 into 800x600 is below it
-        assert_eq!(state.viewport().zoom == 1.0, native, "{label}");
-        // 100% is centred: the picture's middle is the view's middle
-        if native {
-            let centred = (800.0 - f64::from(w)) / 2.0;
-            assert_eq!(state.viewport().offset_x, centred, "{label}");
-        }
+        let (label, at) = (format!("{w}x{h} size_first={size_first}"), state.viewport());
+        assert!((at.zoom - zoom).abs() < 1e-9, "{label}: zoom {}", at.zoom);
+        // The picture's middle is the view's middle
+        assert!(
+            (f64::from(w).mul_add(at.zoom / 2.0, at.offset_x) - 400.0).abs() < 1e-9,
+            "{label}"
+        );
+        assert!(
+            (f64::from(h).mul_add(at.zoom / 2.0, at.offset_y) - 300.0).abs() < 1e-9,
+            "{label}"
+        );
     }
 }
 
@@ -261,40 +259,44 @@ fn right_click_opens_the_menu_and_a_change_makes_the_document_dirty() {
     assert!(state.is_dirty());
 }
 
-/// Covers: [UI-S-09-19][S-ED-01] while the user has not zoomed or panned, a resized canvas re-centres the picture (`$TS`
-/// `editor-canvas.tsx:248`); after a zoom or pan it keeps its distance from the middle of the canvas, so a picture that was
-/// centred stays centred when the window is maximized or restored (owner request; flow X18). *Actual size* follows again.
+/// A way the user changes the view by hand.
+type ByHand = fn(&mut EditorState, Mods);
+
+/// Covers: [UI-S-09-19][S-ED-01] owner review 2026-12-28 #4: every new canvas size (resize, maximize, restore) fits and centres the
+/// picture again, also after the user zoomed, chose 100% or panned; without a new size the user's own view stays
 #[test]
-fn a_resized_canvas_keeps_the_picture_in_the_middle() {
-    let size = |width: f64, height: f64| sx_feature_editor::viewport::Size { width, height };
-    let mut state = sx_feature_editor::state::EditorState::new(false, 1.0, false);
-    state.resize(size(1000.0, 800.0));
-    state.load_picture(sx_raster::RgbaImage::new(400, 300, vec![255; 400 * 300 * 4]).unwrap());
-    // A smaller canvas: the picture stays at 100 % in the middle
-    state.resize(size(1000.0, 600.0));
-    let offset = |s: &sx_feature_editor::state::EditorState| (s.viewport().offset_x, s.viewport().offset_y);
-    assert_eq!(offset(&state), (300.0, 150.0));
-    // A zoom is the user's own view: the zoom stays and the picture stays in the middle of the new canvas
-    state.zoom_by(2.0);
-    state.resize(size(900.0, 500.0));
-    assert_eq!(state.viewport().zoom, 2.0);
-    assert_eq!(offset(&state), (50.0, -50.0));
-    // A picture panned 120 px right and 30 px down keeps that distance from the middle while the canvas grows and shrinks
-    state.handle(
-        &sx_feature_editor::state::CanvasEvent::KeyDown {
-            code: "Space".into(),
-            mods: NONE,
-        },
-        0.0,
-    );
-    press(&mut state, 100.0, 100.0, PointerButton::Left);
-    mv(&mut state, 220.0, 130.0);
-    release(&mut state, 220.0, 130.0, PointerButton::Left);
-    assert_eq!(offset(&state), (170.0, -20.0));
-    state.resize(size(1300.0, 700.0));
-    assert_eq!(offset(&state), (370.0, 80.0));
-    // Actual size is an automatic layout again
-    state.actual();
-    state.resize(size(1200.0, 700.0));
-    assert_eq!(offset(&state), (400.0, 200.0));
+fn every_new_canvas_size_fits_the_picture_again() {
+    let size = |width: f64, height: f64| Size { width, height };
+    let ctrl = Mods { ctrl: true, ..NONE };
+    // The ways the user changes the view by hand
+    let by_hand: [(&str, ByHand); 4] = [
+        ("zoom in", |s, _| s.zoom_by(2.0)),
+        ("a percent of the list", |s, _| s.zoom_to(3.0)),
+        ("100%", |s, ctrl| {
+            key(s, "Digit1", ctrl);
+        }),
+        ("a pan", |s, _| {
+            press(s, 100.0, 100.0, PointerButton::Middle);
+            mv(s, 220.0, 130.0);
+            release(s, 220.0, 130.0, PointerButton::Middle);
+        }),
+    ];
+    // Each way starts from a freshly opened picture
+    for (name, change) in by_hand {
+        let mut state = EditorState::new(false, 1.0, false);
+        state.resize(size(1000.0, 800.0));
+        state.load_picture(RgbaImage::new(1600, 1200, vec![255; 1600 * 1200 * 4]).unwrap());
+        change(&mut state, ctrl);
+        let own = state.viewport();
+        // The same size again is no resize: the view stays as the user set it
+        state.resize(size(1000.0, 800.0));
+        assert_eq!(state.viewport(), own, "{name}");
+        // Maximized, then restored: each time exactly what Zoom to Fit gives
+        for view in [size(1900.0, 1000.0), size(1000.0, 800.0)] {
+            state.resize(view);
+            let shown = state.viewport();
+            state.fit();
+            assert_eq!(shown, state.viewport(), "{name} at {view:?}");
+        }
+    }
 }

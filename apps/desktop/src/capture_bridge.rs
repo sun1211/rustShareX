@@ -160,6 +160,9 @@ pub fn toast_message(message: &Message) -> UiMessage {
     match message {
         Message::WindowNotFound => sx_kernel::error::capture_window_message(),
         Message::PermissionNeeded(_) => sx_kernel::error::capture_permission_message(),
+        Message::CaptureFailed => sx_kernel::error::capture_failed_message(),
+        Message::RegionNotSet => sx_kernel::error::capture_region_message(),
+        Message::TargetGone => sx_kernel::error::capture_target_message(),
     }
 }
 

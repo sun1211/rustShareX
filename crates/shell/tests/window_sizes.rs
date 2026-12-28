@@ -187,10 +187,10 @@ fn the_start_screen_opens_1000_by_720_with_minimum_840_by_580() {
     assert_window(ViewportKind::StartScreen, (1000, 720), (840, 580));
 }
 
-/// Covers: [S-SHELL-06][F-APP-01] 01-app-shell.md:158: about 920 × 540, min 650 × 500.
+/// Covers: [S-SHELL-06][F-APP-01] 01-app-shell.md:158: about 480 × 360, min 360 × 320.
 #[test]
-fn about_opens_920_by_540_with_minimum_650_by_500() {
-    assert_window(ViewportKind::About, (920, 540), (650, 500));
+fn about_opens_480_by_360_with_minimum_360_by_320() {
+    assert_window(ViewportKind::About, (480, 360), (360, 320));
 }
 
 /// Covers: [S-SHELL-07][F-APP-01] 01-app-shell.md:169: debug log 850 × 600, min 600 × 420.

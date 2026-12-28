@@ -788,3 +788,177 @@ fn a_capture_while_the_main_window_is_hidden_to_the_tray_saves_the_file_and_the_
     }
     assert!(problems.is_empty(), "{problems:#?}");
 }
+
+/// The middle of the node `id` of the main window, in points.
+fn middle_of(s: &mut Session, id: &str) -> Result<(f64, f64), String> {
+    let tree = s.client.inspect("main")?;
+    let node = node_in(&tree, id).ok_or_else(|| format!("no node {id}"))?;
+    let edge = |i: usize| node["bounds"][i].as_f64().unwrap_or(f64::NAN);
+    Ok((f64::midpoint(edge(0), edge(2)), f64::midpoint(edge(1), edge(3))))
+}
+
+/// One pointer event of the main window.
+fn pointer(s: &mut Session, action: &str, (x, y): (f64, f64)) -> Result<(), String> {
+    let params = json!({ "action": action, "x": x, "y": y, "viewport": "main" });
+    s.client.call("ui.pointer", params).map(|_| ())
+}
+
+/// Moves the pointer in a straight line from `from` to `to`, as a hand does.
+fn glide(s: &mut Session, from: (f64, f64), to: (f64, f64)) -> Result<(), String> {
+    // Twelve steps, so every row on the way is crossed
+    for step in 1..=12 {
+        let part = f64::from(step) / 12.0;
+        let at = (from.0 + (to.0 - from.0) * part, from.1 + (to.1 - from.1) * part);
+        pointer(s, "move", at)?;
+        // About the pace of a mouse
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    Ok(())
+}
+
+/// Covers: [S-SHELL-02][F-UI-06] owner review 2026-12-28 #10: every Destinations list is reached by a slanted mouse path, and the click
+/// saves the uploader under the pointer and no other
+#[test]
+fn a_mouse_path_across_the_menu_chooses_the_uploader_it_ends_on() {
+    run_test(
+        &APP,
+        &options(),
+        "shell_main_window",
+        "destinations by mouse",
+        |s| {
+            when_idle(&mut s.client)?;
+            // One uploader per list, some rows below the row that opens the list
+            for (kind, member, name) in [
+                ("image", "ImageDestination", "Chevereto"),
+                ("text", "TextDestination", "Hastebin"),
+                ("file", "FileDestination", "OwnCloud"),
+                ("shortener", "URLShortenerDestination", "VURL"),
+                ("sharing", "URLSharingServiceDestination", "LinkedIn"),
+            ] {
+                let personal = s.personal_folder.clone();
+                let saved = move || {
+                    let config = sx_e2e_client::harness::read_application_config(&personal).ok()??;
+                    Some(config["DefaultTaskSettings"].clone())
+                };
+                let before = saved().unwrap_or_default();
+                // 1. The menu opens by a click
+                let nav = middle_of(s, "s-main-nav-destinations")?;
+                pointer(s, "move", nav)?;
+                pointer(s, "down", nav)?;
+                pointer(s, "up", nav)?;
+                // 2. Straight to the list, over the navigation entries below
+                let list = middle_of(s, &format!("s-main-menu-destinations-{kind}"))?;
+                glide(s, nav, list)?;
+                // 3. The list opens once the pointer rests on its row, then straight to the uploader over the rows of the other lists
+                let uploader = format!("s-main-menu-destination-{kind}-{}", name.to_lowercase());
+                let row = wait_for(Duration::from_secs(5), &format!("the {kind} list"), || {
+                    middle_of(s, &uploader).ok()
+                })?;
+                glide(s, list, row)?;
+                pointer(s, "down", row)?;
+                pointer(s, "up", row)?;
+                // 4. That uploader is saved, and the other lists keep theirs
+                let now = wait_for(Duration::from_secs(10), &format!("{name} saved"), || {
+                    saved().filter(|c| c[member] == name)
+                })?;
+                // Every list but the chosen one, which has the new name
+                for other in [
+                    "ImageDestination",
+                    "TextDestination",
+                    "FileDestination",
+                    "URLShortenerDestination",
+                    "URLSharingServiceDestination",
+                ] {
+                    // A member that was not in the file yet has nothing to compare with
+                    if other != member && before[other].is_string() {
+                        assert_eq!(now[other], before[other], "{other} changed with {member}");
+                    }
+                }
+            }
+            Ok(())
+        },
+    )
+    .unwrap();
+}
+
+/// The toasts raised so far.
+fn tips_shown(s: &mut Session) -> Option<u64> {
+    let state = s.client.call("state.inspect", json!({})).ok()?;
+    state["slices"]
+        .as_object()?
+        .values()
+        .find_map(|slice| slice["shown"].as_u64())
+}
+
+/// Covers: [F-UI-06][F-UI-07] owner review 2026-12-28 #11: choosing an uploader that is not set up says so in a toast, from the main window
+/// and from the tray, also for the file host behind "File uploader"; an uploader that needs nothing raises no toast
+#[test]
+fn choosing_an_uploader_that_is_not_set_up_raises_a_toast() {
+    run_test(
+        &APP,
+        &options(),
+        "shell_main_window",
+        "destination not set up",
+        |s| {
+            when_idle(&mut s.client)?;
+            const NOT_SET_UP: (&str, &str) = ("is not set up", "Open Destination settings to set it up.");
+            const NO_KEY: (&str, &str) = (
+                "cannot be used yet",
+                "This build has no application key for this service yet. Choose another one.",
+            );
+            let says = |s: &mut Session, name: &str, (what, text): (&str, &str)| {
+                // Both lines as they are drawn: a line that was cut ends in "…" and does not match
+                let lines = [format!("{name} {what}"), text.to_owned()];
+                wait_for(
+                    Duration::from_secs(10),
+                    &format!("the toast about {name}"),
+                    || {
+                        let tree = s.client.inspect("toast").ok()?;
+                        let drawn = texts_in(&tree);
+                        (lines.iter().all(|l| drawn.contains(l)) && !drawn.iter().any(|t| t.ends_with('…')))
+                            .then_some(())
+                    },
+                )
+            };
+            let choose = |s: &mut Session, kind: &str, name: &str| -> Result<(), String> {
+                // The navigation entry, the list, then the uploader
+                for id in [
+                    "s-main-nav-destinations".to_owned(),
+                    format!("s-main-menu-destinations-{kind}"),
+                    format!("s-main-menu-destination-{kind}-{name}"),
+                ] {
+                    wait_for(Duration::from_secs(5), &id, || middle_of(s, &id).ok())?;
+                    s.client
+                        .call("ui.clickId", json!({ "id": id, "viewport": "main" }))?;
+                }
+                Ok(())
+            };
+            // 1. A host with its own settings
+            choose(s, "image", "chevereto")?;
+            says(s, "Chevereto", NOT_SET_UP)?;
+            // Imgur uploads without an account, but not without the key of the application
+            choose(s, "image", "imgur")?;
+            says(s, "Imgur", NO_KEY)?;
+            // 2. "File uploader": the toast names the host behind it
+            choose(s, "image", "fileuploader")?;
+            says(s, "Dropbox", NO_KEY)?;
+            // 3. The tray runs the same choice
+            s.client
+                .call("tray.pick", json!({ "id": "destination:shortener:YOURLS" }))?;
+            says(s, "yourls.org", NOT_SET_UP)?;
+            // 4. Paste2 needs no account: it is saved and no toast is raised
+            let before = tips_shown(s);
+            assert!(before.is_some_and(|count| count >= 4), "{before:?}");
+            choose(s, "text", "paste2")?;
+            let personal = s.personal_folder.clone();
+            wait_for(Duration::from_secs(10), "Paste2 saved", || {
+                let config = sx_e2e_client::harness::read_application_config(&personal).ok()??;
+                (config["DefaultTaskSettings"]["TextDestination"] == "Paste2").then_some(())
+            })?;
+            when_idle(&mut s.client)?;
+            assert_eq!(tips_shown(s), before);
+            Ok(())
+        },
+    )
+    .unwrap();
+}

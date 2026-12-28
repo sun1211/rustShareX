@@ -397,6 +397,12 @@ pub fn get_progress_fraction(value: f32) -> f32 {
     }
 }
 
+/// Brightness of a skeleton block at `time` seconds, 0.45 to 1.0: one slow breath every 1.6 s.
+pub fn get_skeleton_strength(time: f64) -> f32 {
+    let breath = (time / 1.6 * std::f64::consts::TAU).cos() as f32;
+    egui::lerp(0.45..=1.0, (breath + 1.0) / 2.0)
+}
+
 /// Position of the sliding segment of an indeterminate bar at `time` seconds: (start, end) in 0..=1.
 pub fn get_indeterminate_span(time: f64) -> (f32, f32) {
     // One sweep every 1.2s; the segment is 30% wide and clipped to the track

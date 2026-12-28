@@ -126,6 +126,8 @@ pub enum Effect {
         /// The window it came from.
         window_id: Option<String>,
     },
+    /// Ask whether to abort (Escape).
+    AskCancel,
     /// Abort.
     Cancel,
     /// Move the OS cursor.
@@ -744,17 +746,17 @@ fn reduce_key(
     ctrl: bool,
     ctx: &OverlayContext,
 ) -> Step {
-    // Escape acts on key-up: clear the selection first, then cancel the capture
+    // Escape acts on key-down: it ends a drag in progress, else it asks whether to cancel the capture
     if key == "Escape" {
-        // Only the release counts
-        if phase != Phase::Up {
+        // The release does nothing: the one that closed the question must not ask again
+        if phase != Phase::Down {
             return step(state.clone());
         }
-        // Escape first clears a selection and only cancels when none is left
-        return if state.selection.is_some() {
+        // No question while a mouse button is held; a finished selection stays until the user answers
+        return if state.mode != Mode::Idle {
             step(clear_selection(state))
         } else {
-            step_with(state.clone(), Effect::Cancel)
+            step_with(state.clone(), Effect::AskCancel)
         };
     }
     // Everything else acts on key-down
