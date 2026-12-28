@@ -93,8 +93,6 @@ pub struct EditorSettings {
     pub auto_copy_image_to_clipboard: bool,
     /// A crop region applies when the mouse is released; off, the crop bar asks.
     pub quick_crop: bool,
-    /// A picture opens fitted to the view; off, at 100% centred (`ImageEditorOptions.ZoomToFitOnOpen`).
-    pub zoom_to_fit_on_open: bool,
     /// The editor tells its notices (saved, copied, inserted…); off, it says nothing (`ImageEditorOptions.ShowNotifications`).
     pub show_notifications: bool,
 }
@@ -108,8 +106,6 @@ impl Default for EditorSettings {
             auto_close_editor_on_task: false,
             auto_copy_image_to_clipboard: false,
             quick_crop: true,
-            // The schema defaults: 100% on open, notices on
-            zoom_to_fit_on_open: false,
             show_notifications: true,
         }
     }

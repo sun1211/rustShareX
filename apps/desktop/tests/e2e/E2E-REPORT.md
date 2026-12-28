@@ -927,7 +927,7 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | tools without options show an empty bar the shadow toggle opens the shadow popup on right click | | | pass | not run | pass | 2026-12-26 |
 | window keys ctrl c copies ctrl s saves ctrl shift s saves as ctrl n new ctrl o open ctrl v pastes ctrl h toolbars ctrl p pin ctrl shift p print esc cl | | | pass | not run | pass | 2026-12-26 |
 | the show notifications setting decides whether the editor says it saved | F-ED-01, S-SET-01 | FR-54 A-11: with ShowNotifications off the editor shows no `Image saved to file` notice after Save; with it on (default) the notice is visible | pass | not run | pass | 2026-12-26 |
-| the zoom to fit on open setting decides how a picture opens | F-ED-01, S-SET-01 | FR-54 A-11: a picture larger than the window opens at 100% when ZoomToFitOnOpen is off (default) and fitted to the window when it is on | pass | not run | pass | 2026-12-26 |
+| a picture opens fitted and a resized window fits it again | F-ED-01 | owner review 2026-12-28 #4: opens exactly as Zoom to Fit; a new window size fits it again after a zoom by hand | pass | not run | not run | 2026-12-28 |
 
 ## editor-tools  (Rust: apps/desktop/tests/e2e/editor_tools.rs · card R6-07 · $TS: apps/desktop/e2e/editor-tools.test.ts)
 

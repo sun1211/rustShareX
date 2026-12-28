@@ -326,7 +326,6 @@ fn editor_settings(root: &serde_json::Value) -> sx_feature_editor::hub::EditorSe
         auto_close_editor_on_task: flag("AutoCloseEditorOnTask", defaults.auto_close_editor_on_task),
         auto_copy_image_to_clipboard: flag("AutoCopyImageToClipboard", defaults.auto_copy_image_to_clipboard),
         quick_crop: flag("QuickCrop", defaults.quick_crop),
-        zoom_to_fit_on_open: flag("ZoomToFitOnOpen", defaults.zoom_to_fit_on_open),
         show_notifications: flag("ShowNotifications", defaults.show_notifications),
     }
 }

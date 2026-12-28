@@ -22,7 +22,7 @@ fn state_with(w: u32, h: u32, quick_crop: bool) -> EditorState {
     });
     // A white picture shown at its real size
     state.load_picture(RgbaImage::new(w, h, vec![255; (w * h * 4) as usize]).unwrap());
-    state.actual();
+    state.zoom_to(1.0);
     state
 }
 
