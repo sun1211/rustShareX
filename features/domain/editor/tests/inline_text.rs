@@ -131,10 +131,10 @@ fn annotations(h: &mut Harness<'_, Rig>) -> Vec<Annotation> {
 /// The words of a text annotation.
 fn words(a: &Annotation) -> &str {
     // Only texts are looked at here
-    match &a.kind {
-        Kind::Text { text, .. } => text,
-        other => panic!("a text was expected, got {other:?}"),
-    }
+    let Kind::Text { text, .. } = &a.kind else {
+        panic!("a text was expected, got {:?}", a.kind);
+    };
+    text
 }
 
 /// Covers: [F-ED-08] owner review #2: after a real click the box stays open and takes the typed words
@@ -170,13 +170,10 @@ fn a_drag_draws_the_box_the_text_goes_into() {
 fn the_box_shows_while_it_is_drawn() {
     // The outline is a rectangle shape of the drawn size on the canvas
     let outline = |h: &Harness<'_, Rig>, want: egui::Rect| {
-        h.output().shapes.iter().any(|s| match &s.shape {
-            egui::Shape::Rect(r) => {
-                r.stroke.width > 0.0
-                    && (r.rect.min - want.min).length() <= 1.5
-                    && (r.rect.max - want.max).length() <= 1.5
-            }
-            _ => false,
+        h.output().shapes.iter().any(|s| {
+            matches!(&s.shape, egui::Shape::Rect(r) if r.stroke.width > 0.0
+                && (r.rect.min - want.min).length() <= 1.5
+                && (r.rect.max - want.max).length() <= 1.5)
         })
     };
     let mut h = editor(EditorTool::Text);
@@ -241,10 +238,10 @@ fn long_text_wraps_inside_the_drawn_box_and_the_finished_text_keeps_its_width() 
 /// The font size of a text annotation.
 fn font_size(a: &Annotation) -> f64 {
     // Only texts are looked at here
-    match &a.kind {
-        Kind::Text { font_size, .. } => *font_size,
-        other => panic!("a text was expected, got {other:?}"),
-    }
+    let Kind::Text { font_size, .. } = &a.kind else {
+        panic!("a text was expected, got {:?}", a.kind);
+    };
+    *font_size
 }
 
 /// Covers: [F-ED-25] owner review #2: a wrapped text that is edited again keeps the width of its box

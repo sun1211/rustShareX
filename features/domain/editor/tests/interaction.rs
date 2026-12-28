@@ -259,6 +259,9 @@ fn right_click_opens_the_menu_and_a_change_makes_the_document_dirty() {
     assert!(state.is_dirty());
 }
 
+/// A way the user changes the view by hand.
+type ByHand = fn(&mut EditorState, Mods);
+
 /// Covers: [UI-S-09-19][S-ED-01] owner review 2026-12-28 #4: every new canvas size (resize, maximize, restore) fits and centres the
 /// picture again, also after the user zoomed, chose 100% or panned; without a new size the user's own view stays
 #[test]
@@ -266,7 +269,7 @@ fn every_new_canvas_size_fits_the_picture_again() {
     let size = |width: f64, height: f64| Size { width, height };
     let ctrl = Mods { ctrl: true, ..NONE };
     // The ways the user changes the view by hand
-    let by_hand: [(&str, fn(&mut EditorState, Mods)); 4] = [
+    let by_hand: [(&str, ByHand); 4] = [
         ("zoom in", |s, _| s.zoom_by(2.0)),
         ("a percent of the list", |s, _| s.zoom_to(3.0)),
         ("100%", |s, ctrl| {

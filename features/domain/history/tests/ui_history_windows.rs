@@ -468,12 +468,12 @@ fn seed_picture(rig: &Rig, path: &str, (width, height): (u32, u32), colour: [u8;
 /// The picture drawn inside the preview card: its place on the screen.
 fn drawn_picture(h: &Harness<'_, Rig>) -> Option<egui::Rect> {
     let card = h.get_by(|n| n.author_id() == Some("s-hist-preview")).rect();
-    h.output().shapes.iter().find_map(|s| match &s.shape {
+    h.output().shapes.iter().find_map(|s| {
+        let egui::Shape::Rect(r) = &s.shape else {
+            return None;
+        };
         // A textured rectangle that is not a glyph of the icon atlas: the icons here are 36 px
-        egui::Shape::Rect(r) if r.brush.is_some() && card.contains_rect(r.rect) && r.rect.width() > 40.0 => {
-            Some(r.rect)
-        }
-        _ => None,
+        (r.brush.is_some() && card.contains_rect(r.rect) && r.rect.width() > 40.0).then_some(r.rect)
     })
 }
 
