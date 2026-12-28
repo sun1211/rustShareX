@@ -284,7 +284,7 @@ impl UploadPort for DesktopUploads {
             method: "GET".to_owned(),
             url: url.to_owned(),
             headers: Vec::new(),
-            body: Vec::new(),
+            body: Vec::new().into(),
             timeout_ms: None,
             follow_redirects: true,
         };

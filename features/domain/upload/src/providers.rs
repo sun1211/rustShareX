@@ -155,7 +155,7 @@ impl TokenCall {
                     // Bytes in memory
                     sx_http_codec::Body::Bytes(b) => b.clone(),
                     // Nothing to send
-                    sx_http_codec::Body::Empty => Vec::new(),
+                    sx_http_codec::Body::Empty => Vec::new().into(),
                 };
                 let options = sx_uploaders::request::RequestOptions {
                     body,

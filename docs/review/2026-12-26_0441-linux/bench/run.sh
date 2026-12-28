@@ -11,7 +11,7 @@ resource)
     # the project's own tool; linux-tools.py stands in for the macOS programs it calls
     tools="$PWD/target/linux-tools"; mkdir -p "$tools"
     for n in footprint physfoot ps lsof top sw_vers sysctl system_profiler lsappinfo inject axclose winlist; do
-        ln -sf "$PWD/docs/review/app-resource-linux/linux-tools.py" "$tools/$n"
+        ln -sf "$PWD/docs/review/2026-12-26_1101_app-resource-linux/linux-tools.py" "$tools/$n"
     done
     desktop "export PATH=$tools:\$PATH RR_TOOLS=$tools
         for s in size start-silent start-window wake-main idle-real idle-window hotkey-real peak-real soak-real; do

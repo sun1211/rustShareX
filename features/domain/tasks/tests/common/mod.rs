@@ -211,13 +211,23 @@ pub fn rig_adding(
     extra: impl FnOnce(&Tasks),
     add: impl FnOnce(KernelBuilder) -> KernelBuilder,
 ) -> Rig {
+    rig_on_clipboard(settings, extra, add, |recording| Arc::new(recording))
+}
+
+/// Like `rig_adding`, with `clipboard` choosing what the pipeline writes to; it gets the recording clipboard of the rig.
+pub fn rig_on_clipboard(
+    settings: PipelineSettings,
+    extra: impl FnOnce(&Tasks),
+    add: impl FnOnce(KernelBuilder) -> KernelBuilder,
+    system_clipboard: impl FnOnce(RecordingClipboard) -> Arc<dyn Clipboard>,
+) -> Rig {
     // Fake platform with in-memory file system, clipboard and launcher.
     let mut p = fake_platform();
     let fs = MemoryFileSystem::new();
     let clipboard = RecordingClipboard::new();
     let launcher = RecordingLauncher::new();
     p.fs = Arc::new(fs.clone());
-    p.clipboard = Arc::new(clipboard.clone());
+    p.clipboard = system_clipboard(clipboard.clone());
     p.launcher = Arc::new(launcher.clone());
     // The feature under test with the test hooks.
     let tasks = Tasks::new(&p, Arc::new(FakeClock::new(T0, 0)));

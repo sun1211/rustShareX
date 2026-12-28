@@ -97,7 +97,8 @@ pub fn create_shared_link(
             "{{\"shared_link\": {{\"access\": \"{}\"}}}}",
             access_level.to_lowercase()
         )
-        .into_bytes(),
+        .into_bytes()
+        .into(),
         headers: bearer_headers(info),
         ..RequestOptions::default()
     };

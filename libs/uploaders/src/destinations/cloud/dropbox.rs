@@ -86,7 +86,7 @@ fn call(
     payload: &Value,
 ) -> Result<Option<Value>, Cancelled> {
     let options = RequestOptions {
-        body: payload.to_string().into_bytes(),
+        body: payload.to_string().into_bytes().into(),
         content_type: "application/json".to_owned(),
         headers: bearer_headers(info),
         ..RequestOptions::default()
@@ -141,7 +141,7 @@ pub fn create_shareable_link(
     }
     let payload = json!({ "path": verify_path(path, ""), "settings": { "requested_visibility": "public" } });
     let options = RequestOptions {
-        body: payload.to_string().into_bytes(),
+        body: payload.to_string().into_bytes().into(),
         content_type: "application/json".to_owned(),
         headers: bearer_headers(info),
         ..RequestOptions::default()
@@ -283,7 +283,7 @@ pub fn current_account(requester: &Requester<'_>, info: &OAuth2Info) -> Result<O
     }
     // The API wants the JSON text "null" as the body
     let options = RequestOptions {
-        body: b"null".to_vec(),
+        body: b"null".to_vec().into(),
         content_type: "application/json".to_owned(),
         headers: bearer_headers(info),
         ..RequestOptions::default()
@@ -370,7 +370,7 @@ pub fn upload(env: &Env<'_>, file_name: &str, data: &[u8]) -> Uploaded {
     })
     .to_string();
     let options = RequestOptions {
-        body: data.to_vec(),
+        body: data.to_vec().into(),
         content_type: "application/octet-stream".to_owned(),
         args: vec![("arg".to_owned(), arg)],
         headers: bearer_headers(&info),

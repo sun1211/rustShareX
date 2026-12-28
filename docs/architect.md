@@ -959,10 +959,11 @@ Logging uses `tracing`; one redacting layer runs before every sink and keeps onl
 |---|---|
 | Idle cost | egui reactive repaint; hidden viewports never draw; no timers when nothing is scheduled |
 | Hotkey → overlay | Overlay viewports created at start, hidden; frames uploaded as textures; window detection data fetched in the same grab job |
-| Capture → clipboard | Crop and PNG encode on the CPU pool; clipboard write as an effect; no copy of full frames (blobs are `Arc`) |
+| Capture → clipboard | Crop and PNG encode on the CPU pool (Linux and Windows: the pixels go to the clipboard library, no PNG before it); clipboard write as an effect; no copy of full frames (blobs are `Arc`) |
 | Editor | Layered render cache: base image, finished annotations, active annotation; only the dirty rectangle re-renders; shadows/blur cached per annotation version (lessons of `$TS` issue 001) |
 | Large lists | Task list, history and image history draw only visible rows/tiles; thumbnails decoded by key, latest wins |
 | Memory over long runs | Blobs released when unreferenced; thumbnail cache bounded (named limit); overlay textures dropped after `OVERLAY_RELEASE_MS` idle (lesson of issue 005) |
+| Studio seeking | Decoded pictures are kept up to 64 MiB per video (`CACHE_BYTES`), the one not used for the longest time leaves first |
 | Start-up | Only core features work at start; history DB, update check, file types and cleanup are jobs or timers |
 
 **Budgets (plan v6 §1.2, confirmed by decision D2 of that plan; enforced by `cargo xtask resource --check` against `xtask/budgets/resource.toml`).**
@@ -1001,6 +1002,7 @@ listed with their commands. Budgets that are not resource gates keep their rows:
 | Memory 5 min after a 4K heavy session | ~1 GB before fix, ~440 MB after | < idle + 30 MB |
 | 4K region → clipboard | < 500 ms target | < 300 ms |
 | Editor pointer move, 4K, 50 annotations | 7–332 ms before fix | < 8 ms |
+| Peak memory of a 100 MiB upload | not measured; Rust before PLAN-001: 519 MiB (Linux), 505 MiB (macOS) | ≤ 260 MiB (`scripts/measure/upload-peak.py`) |
 | Installer size | Electron + Chromium | < 40 MB (FFmpeg downloaded separately) |
 
 **Resource budgets in CI (plan v6 card X1).** `xtask/budgets/resource.toml` has one row per gate of plan v6 §1.2, and each row carries a `scope`. The `resource` job of `.github/workflows/bench.yml` runs on a pull request that touches `crates/**` or `apps/**`, builds the release binary, runs the `size` and `idle-real` scenarios and then `cargo xtask resource --check --scope ci`. Only the rows of scope `ci` (footprints, wake-ups, frames, threads and the size ratchet `T4d`: numbers that do not depend on the speed of the machine) can fail the job; the three absolute size rows (`T4a`, `T4b-gzip`, `T4b-xz`) are `local` by the owner's decision of 2026-12-19, so that a binary that is still above its target does not turn every pull request red, and the size guard of the job is the ratchet, which is inactive until a person sets it; the rows of scope `local` (latency, CPU share, CPU time) only warn there and are judged by `cargo xtask resource --check` on the owner's machine, which enforces every row. A budget changes only in a commit that says why; the size ratchet moves down only (`--update-ratchet`, run by a person after accepting a build). **Quiet environment only (row N-27, owner answer S5 of 2026-12-19).** Every `cargo xtask resource` scenario except `size` (which reads a file) first reads `top` for 3 s and counts only when no other process uses more than 5 % of a CPU; otherwise it measures nothing, writes no results file, prints `NOT VERIFIED` with the busy processes and the command to run in a quiet environment, and exits with code 3 (a pass is 0, a broken gate is 1). The check runs once, before the first run of the scenario. A row without a measurement prints `skip … not measured` in `--check`.

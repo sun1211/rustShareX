@@ -92,7 +92,19 @@ unsafe impl GlobalAlloc for LargeAllocator {
             // SAFETY: the pair is the caller's, from `System`
             return unsafe { System.realloc(ptr, layout, new_size) };
         }
-        // At least one side is mapped (there is no `mremap` here): a new block, the bytes that fit, then the old block goes
+        #[cfg(target_os = "linux")]
+        // Both sides mapped: the kernel moves the pages, no byte is copied (only Linux has `mremap`)
+        if is_mapped(layout) && is_mapped(new_layout) {
+            // SAFETY: `ptr` and `layout.size()` are the address and length of a mapping `map` made; the caller gives up `ptr`
+            let moved = unsafe { libc::mremap(ptr.cast(), layout.size(), new_size, libc::MREMAP_MAYMOVE) };
+            // A refused move leaves the old block as it was, as `realloc` must
+            return if moved == libc::MAP_FAILED {
+                ptr::null_mut()
+            } else {
+                moved.cast()
+            };
+        }
+        // One side is mapped, or both where there is no `mremap`: a new block, the bytes that fit, then the old block goes
         // SAFETY: `new_layout` is valid and non-zero
         let moved = unsafe { self.alloc(new_layout) };
         // A failed allocation leaves the old block as it was, as `realloc` must

@@ -35,7 +35,7 @@ fn a_recorded_form_post_replays_and_leaves_nothing_unused() {
     let requester = Requester::new(&replay, zero);
     let options = RequestOptions {
         args: vec![("a".into(), "1".into()), ("b".into(), "2".into())],
-        body: b"a=1&b=x+y".to_vec(),
+        body: b"a=1&b=x+y".to_vec().into(),
         content_type: "application/x-www-form-urlencoded".into(),
         ..RequestOptions::default()
     };

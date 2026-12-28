@@ -178,7 +178,7 @@ impl UpdateSource for GithubFeed {
                 ("Accept".to_owned(), "application/vnd.github+json".to_owned()),
                 ("User-Agent".to_owned(), "ShareX".to_owned()),
             ],
-            body: Vec::new(),
+            body: Vec::new().into(),
             timeout_ms: Some(15_000),
             follow_redirects: true,
         };

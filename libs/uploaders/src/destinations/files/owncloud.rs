@@ -58,7 +58,7 @@ pub fn upload(env: &Env<'_>, file_name: &str, data: &[u8]) -> Uploaded {
         ("OCS-APIREQUEST".to_owned(), "true".to_owned()),
     ];
     let options = RequestOptions {
-        body: data.to_vec(),
+        body: data.to_vec().into(),
         content_type: get_mime_type(file_name).to_owned(),
         headers: headers.clone(),
         ..RequestOptions::default()

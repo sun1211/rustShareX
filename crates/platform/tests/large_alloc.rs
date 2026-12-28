@@ -134,6 +134,51 @@ fn realloc_keeps_the_bytes_across_the_threshold() {
     }
 }
 
+/// Covers: [L4-2] (PLAN-001 R6) a mapped block that grows and shrinks but stays mapped keeps every byte.
+#[test]
+fn realloc_keeps_the_bytes_of_a_mapped_block() {
+    let _lock = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut data: Vec<u8> = (0..2 * MIB).map(|i| (i % 251) as u8).collect();
+    // Up to a length that ends inside a page, then down; both sizes are above the threshold of 1 MiB
+    for target in [16 * MIB + 123, 3 * MIB] {
+        let kept = data.len().min(target);
+        let before: Vec<u8> = data[..kept].to_vec();
+        data.resize(target, 7);
+        data.shrink_to_fit();
+        assert_eq!(data.capacity(), target);
+        assert_eq!(
+            &data[..kept],
+            &before[..],
+            "the bytes changed when the block moved to {target}"
+        );
+    }
+}
+
+/// Minor page faults of this process: `minflt`, field 10 of `/proc/self/stat`.
+#[cfg(target_os = "linux")]
+fn minor_faults() -> u64 {
+    let text = std::fs::read_to_string("/proc/self/stat").unwrap();
+    // The name in field 2 may hold spaces: count from behind its `)`, where field 3 is the first word
+    let (_, rest) = text.rsplit_once(')').unwrap();
+    rest.split_whitespace().nth(7).unwrap().parse().unwrap()
+}
+
+/// Covers: [L4-2] (PLAN-001 R6) the kernel moves the pages of a big block that grows, nothing is copied.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_mapped_block_grows_without_a_copy() {
+    let _lock = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    let len = 64 * MIB + 123;
+    let mut block = vec![1_u8; len];
+    let before = minor_faults();
+    // To twice its size
+    block.reserve_exact(len);
+    let faults = minor_faults() - before;
+    // A copy touches every new page: 64 MiB are 16,384 pages of 4 KiB
+    assert!(faults < 1_000, "growing caused {faults} page faults");
+    assert_eq!((block[0], block[len - 1]), (1, 1));
+}
+
 /// Covers: [L4-3] a request aligned beyond the page size is not mapped (mmap cannot promise it) and still works.
 #[test]
 fn a_64_kib_aligned_request_still_works() {

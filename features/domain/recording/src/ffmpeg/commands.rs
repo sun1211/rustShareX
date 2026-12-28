@@ -530,7 +530,7 @@ impl Command for CheckUpdate {
                     method: "GET".to_owned(),
                     url: RELEASE_FEED_URL.to_owned(),
                     headers: vec![("Accept".to_owned(), "application/vnd.github+json".to_owned())],
-                    body: Vec::new(),
+                    body: Vec::new().into(),
                     timeout_ms: Some(30_000),
                     follow_redirects: true,
                 };

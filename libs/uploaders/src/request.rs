@@ -8,8 +8,8 @@
 //! ([`Cancelled`]). The wire is the [`Transport`] trait, which the platform `HttpClient` implements in the feature layer, so
 //! this crate stays free of the operating system.
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use sx_http_codec::content_types::get_mime_type;
 use sx_http_codec::multipart::{File, FileBody, Part, create_multipart};
@@ -168,8 +168,8 @@ pub struct RequestOptions {
     pub headers: Vec<(String, String)>,
     /// Cookies sent in one `Cookie` header, after a `Cookie` header given in `headers`.
     pub cookies: Vec<(String, String)>,
-    /// The body.
-    pub body: Vec<u8>,
+    /// The body; sending it copies no bytes.
+    pub body: Arc<Vec<u8>>,
     /// Sets `Content-Type` when not empty.
     pub content_type: String,
     /// Original: `allowNon2xxResponses`: a non-success status is returned, not turned into an error.
@@ -330,7 +330,7 @@ impl<'a> Requester<'a> {
         let body = if options.body.is_empty() {
             Body::Empty
         } else {
-            Body::Bytes(options.body.clone())
+            Body::Bytes(Arc::clone(&options.body))
         };
         let request = HttpRequest {
             method,
@@ -396,7 +396,7 @@ impl<'a> Requester<'a> {
         headers: &[(&str, &str)],
     ) -> Result<Option<String>, Cancelled> {
         let options = RequestOptions {
-            body: create_query_string(args, false).into_bytes(),
+            body: create_query_string(args, false).into_bytes().into(),
             content_type: CONTENT_TYPE_URL_ENCODED.to_owned(),
             headers: pairs(headers),
             ..RequestOptions::default()
@@ -425,7 +425,7 @@ impl<'a> Requester<'a> {
             .collect();
         let multipart = create_multipart(&parts, &create_boundary(&*self.random));
         let options = RequestOptions {
-            body: multipart.to_bytes().unwrap_or_default(),
+            body: multipart.to_bytes().unwrap_or_default().into(),
             content_type: multipart.content_type,
             headers: pairs(headers),
             ..RequestOptions::default()
@@ -448,12 +448,15 @@ impl<'a> Requester<'a> {
         // Related uploads and form uploads build different bodies
         let (body, content_type) = if let Some(related) = &file.related_data {
             // Related uploads send the metadata JSON first, then the file
-            let mut body = format!(
+            let head = format!(
                 "--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{related}\r\n--{boundary}\r\nContent-Type: {mime}\r\n\r\n"
-            )
-            .into_bytes();
+            );
+            let tail = format!("\r\n--{boundary}--\r\n");
+            // The full size at once, so that the buffer never grows
+            let mut body = Vec::with_capacity(head.len() + data.len() + tail.len());
+            body.extend_from_slice(head.as_bytes());
             body.extend_from_slice(data);
-            body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+            body.extend_from_slice(tail.as_bytes());
             let media = file.content_type.as_deref().unwrap_or("multipart/related");
             (body, format!("{media}; boundary={boundary}"))
         } else {
@@ -474,7 +477,10 @@ impl<'a> Requester<'a> {
                 name: file_form_name.to_owned(),
                 file_name: file_name.to_owned(),
                 content_type: mime.to_owned(),
-                body: FileBody::Bytes(data.to_vec()),
+                // Only its length: `fill` puts the bytes into the body, without a copy in between
+                body: FileBody::Stream {
+                    length: u64::try_from(data.len()).ok(),
+                },
             }));
             let multipart = create_multipart(&parts, &boundary);
             // A custom media type replaces `multipart/form-data` and keeps the boundary
@@ -482,10 +488,10 @@ impl<'a> Requester<'a> {
                 Some(media) => multipart.content_type.replace("multipart/form-data", media),
                 None => multipart.content_type.clone(),
             };
-            (multipart.to_bytes().unwrap_or_default(), content_type)
+            (multipart.fill(data), content_type)
         };
         let options = RequestOptions {
-            body,
+            body: body.into(),
             content_type,
             headers: file.headers.clone(),
             cookies: file.cookies.clone(),
@@ -539,7 +545,7 @@ impl<'a> Requester<'a> {
         let start = position as usize;
         let options = RequestOptions {
             args: file.args.clone(),
-            body: data[start..start + count as usize].to_vec(),
+            body: data[start..start + count as usize].to_vec().into(),
             content_type: get_mime_type(file_name).to_owned(),
             headers,
             cookies: file.cookies.clone(),

@@ -124,7 +124,7 @@ pub fn upload(env: &Env<'_>, file_name: &str, data: &[u8]) -> Uploaded {
                 "showMetadata": flag(config, "ImmichShowMetadata"),
             });
             let link_options = RequestOptions {
-                body: body.to_string().into_bytes(),
+                body: body.to_string().into_bytes().into(),
                 content_type: "application/json".to_owned(),
                 headers,
                 ..RequestOptions::default()

@@ -140,7 +140,7 @@ pub fn http_client(h: &dyn HttpClient, ok_url: &str, missing_url: &str, echo_url
     let post = HttpRequest {
         method: "POST".into(),
         url: echo_url.into(),
-        body: b"abcdef".to_vec(),
+        body: b"abcdef".to_vec().into(),
         ..HttpRequest::default()
     };
     h.request(

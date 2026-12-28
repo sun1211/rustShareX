@@ -77,7 +77,7 @@ fn call(
 /// A POST of a JSON body authorized by the account token.
 fn post_json(env: &Env<'_>, auth: &Value, path: &str, body: &Value) -> Result<B2Result<Value>, Cancelled> {
     let options = RequestOptions {
-        body: body.to_string().into_bytes(),
+        body: body.to_string().into_bytes().into(),
         content_type: JSON_TYPE.to_owned(),
         headers: vec![("Authorization".to_owned(), text_of(auth, "authorizationToken"))],
         allow_non_2xx: true,
@@ -242,7 +242,7 @@ pub fn upload(env: &Env<'_>, file_name: &str, data: &[u8]) -> Uploaded {
         let upload_url = url.clone().unwrap_or_default();
         // 5. The upload with the file's SHA-1 and its display name
         let request = RequestOptions {
-            body: data.to_vec(),
+            body: data.to_vec().into(),
             content_type: get_mime_type(&destination_path).to_owned(),
             allow_non_2xx: true,
             headers: vec![

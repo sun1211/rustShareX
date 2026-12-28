@@ -435,7 +435,7 @@ fn signed_headers_of(env: &Env<'_>, s: &Settings, call: &Call<'_>) -> Vec<(Strin
 fn send(env: &Env<'_>, s: &Settings, call: &Call<'_>) -> Result<Option<ResponseInfo>, Cancelled> {
     let options = RequestOptions {
         headers: signed_headers_of(env, s, call),
-        body: call.body.to_vec(),
+        body: call.body.to_vec().into(),
         content_type: call.content_type.to_owned(),
         ..RequestOptions::default()
     };

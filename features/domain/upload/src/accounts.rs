@@ -90,9 +90,9 @@ fn send_http(http: &Requester<'_>, request: &HttpRequest) -> Result<Option<Strin
     // One arm per case
     let body = match &request.body {
         // Bytes in memory
-        Body::Bytes(bytes) => bytes.clone(),
+        Body::Bytes(bytes) => Arc::clone(bytes),
         // Nothing to send
-        Body::Empty => Vec::new(),
+        Body::Empty => Arc::default(),
     };
     let options = RequestOptions {
         body,

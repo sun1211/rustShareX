@@ -193,7 +193,7 @@ pub fn upload(env: &Env<'_>, file_name: &str, data: &[u8]) -> Uploaded {
     ));
     // 4. Put Blob
     let request = RequestOptions {
-        body: data.to_vec(),
+        body: data.to_vec().into(),
         content_type: content_type.to_owned(),
         headers,
         ..RequestOptions::default()

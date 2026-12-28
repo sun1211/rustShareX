@@ -147,10 +147,13 @@ impl Composite {
     ) -> SyncOutcome {
         // Out of memory or a render error: show the bare picture rather than nothing
         let rendered = render_annotations(context, base, &list).unwrap_or_else(|_| base.clone());
+        let (width, height) = (rendered.width(), rendered.height());
         self.shown = Some(Shown {
-            pixels: rendered.data().to_vec(),
-            width: rendered.width(),
-            height: rendered.height(),
+            // The render owns its buffer, so it moves; only the bare picture after a failed render is copied, because the core
+            // still holds it
+            pixels: rendered.into_data(),
+            width,
+            height,
             base: identity,
             list,
         });

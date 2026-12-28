@@ -128,14 +128,14 @@ impl HttpClient for ReplayHttpClient {
         // Only compare the body when the exchange pins one.
         if let Some(want) = &exchange.body {
             // Report the first differing byte to locate the difference.
-            if *want != request.body {
+            if *want != *request.body {
                 return Err(PlatformError::Invalid(format!(
                     "body mismatch for {} {got_url}: expected {} bytes, got {} bytes (first difference at byte {})",
                     request.method,
                     want.len(),
                     request.body.len(),
                     want.iter()
-                        .zip(&request.body)
+                        .zip(request.body.iter())
                         .position(|(a, b)| a != b)
                         .unwrap_or(want.len().min(request.body.len()))
                 )));

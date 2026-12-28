@@ -178,7 +178,7 @@ fn send_textual(
         Body::Json | Body::Xml => {
             let data = with_templates(env, |e| request_data(item, input, e));
             let options = RequestOptions {
-                body: data.into_bytes(),
+                body: data.into_bytes().into(),
                 content_type: content_type(item).unwrap_or_default().to_owned(),
                 headers,
                 ..RequestOptions::default()
@@ -194,7 +194,7 @@ fn send_textual(
                 )));
             };
             let options = RequestOptions {
-                body: bytes.to_vec(),
+                body: bytes.to_vec().into(),
                 content_type: get_mime_type(input.file_name).to_owned(),
                 headers,
                 ..RequestOptions::default()
@@ -232,7 +232,7 @@ fn send_file_item(
             let url = with_templates(env, |e| request_url(item, input, e))?;
             let headers = with_templates(env, |e| request_headers(item, input, e))?.unwrap_or_default();
             let options = RequestOptions {
-                body: data.to_vec(),
+                body: data.to_vec().into(),
                 content_type: get_mime_type(input.file_name).to_owned(),
                 headers,
                 ..RequestOptions::default()
