@@ -1034,26 +1034,28 @@ pub struct PreviewSpec<'a> {
     pub row: Option<&'a RowDto>,
     /// The row's file is a picture that exists (so it has a preview).
     pub picture: bool,
+    /// The small copy of that picture, once it was made.
+    pub texture: Option<&'a egui::TextureHandle>,
 }
 
 /// What the preview card holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PreviewContent {
+#[derive(Clone, Copy)]
+enum PreviewContent<'a> {
     /// No row is selected.
     Nothing,
     /// The row has no picture to show.
     NoImage,
-    /// The picture of the row.
-    Picture,
+    /// The picture of the row; without a texture it is still being read.
+    Picture(Option<&'a egui::TextureHandle>),
 }
 
 /// What the card shows for this selection.
-fn get_preview_content(preview: &PreviewSpec<'_>) -> PreviewContent {
+fn get_preview_content<'a>(preview: &PreviewSpec<'a>) -> PreviewContent<'a> {
     // Nothing selected, a row without a picture, or a picture
     match (preview.row.is_some(), preview.picture) {
         (false, _) => PreviewContent::Nothing,
         (true, false) => PreviewContent::NoImage,
-        (true, true) => PreviewContent::Picture,
+        (true, true) => PreviewContent::Picture(preview.texture),
     }
 }
 
@@ -1161,7 +1163,7 @@ pub fn render_preview(ui: &mut Ui, draw: &Draw<'_>, preview: &PreviewSpec<'_>, h
 }
 
 /// Draws what the card holds; true when the picture was clicked.
-fn render_preview_content(ui: &mut Ui, draw: &Draw<'_>, card: Rect, content: PreviewContent) -> bool {
+fn render_preview_content(ui: &mut Ui, draw: &Draw<'_>, card: Rect, content: PreviewContent<'_>) -> bool {
     // One call per case
     match content {
         PreviewContent::Nothing => {
@@ -1170,7 +1172,7 @@ fn render_preview_content(ui: &mut Ui, draw: &Draw<'_>, card: Rect, content: Pre
         PreviewContent::NoImage => {
             render_preview_note(ui, draw, card, Icon::FileText, "hist.preview.noimage")
         }
-        PreviewContent::Picture => render_preview_picture(ui, draw, card),
+        PreviewContent::Picture(texture) => render_preview_picture(ui, draw, card, texture),
     }
 }
 
@@ -1201,12 +1203,33 @@ fn render_preview_note(ui: &mut Ui, draw: &Draw<'_>, card: Rect, icon: Icon, key
 }
 
 /// The picture frame of the preview; true when it was clicked.
-fn render_preview_picture(ui: &mut Ui, draw: &Draw<'_>, card: Rect) -> bool {
+fn render_preview_picture(
+    ui: &mut Ui,
+    draw: &Draw<'_>,
+    card: Rect,
+    texture: Option<&egui::TextureHandle>,
+) -> bool {
     let response = ui.interact(card, Id::unique("hist-preview-image"), Sense::click());
     let label = draw.i18n.tr("hist.preview.image");
     response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Image, true, &label));
     a11y::annotate(ui.ctx(), &response, &wid(&["preview", "image"]));
-    // The frame carries the picture glyph until the decoded thumbnail arrives with the image library
+    // The picture, or the picture glyph until it was read
+    match texture {
+        Some(texture) => render_fitted_picture(ui, card.shrink(1.0), texture),
+        None => render_picture_glyph(ui, draw, card),
+    }
+    response.clicked()
+}
+
+/// The whole picture in the middle of `area`, in its proportions and never enlarged (`object-fit: scale-down`).
+fn render_fitted_picture(ui: &Ui, area: Rect, texture: &egui::TextureHandle) {
+    let size = texture.size_vec2();
+    let scale = (area.width() / size.x).min(area.height() / size.y).min(1.0);
+    egui::Image::new(texture).paint_at(ui, Rect::from_center_size(area.center(), size * scale));
+}
+
+/// The picture glyph in the middle of the card.
+fn render_picture_glyph(ui: &Ui, draw: &Draw<'_>, card: Rect) {
     Icon::Image
         .image(EMPTY_GLYPH)
         .tint(draw.theme.palette().text_tertiary)
@@ -1214,7 +1237,6 @@ fn render_preview_picture(ui: &mut Ui, draw: &Draw<'_>, card: Rect) -> bool {
             ui,
             Rect::from_center_size(card.center(), Vec2::splat(EMPTY_GLYPH)),
         );
-    response.clicked()
 }
 
 /// How the tiles look: the settings of the image window.

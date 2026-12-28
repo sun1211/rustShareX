@@ -4,7 +4,7 @@
 use crate::model::RowDto;
 use serde::{Serialize, Serializer};
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use sx_platform::fs::FileSystem;
 use sx_platform::history_db::HistoryDb;
 use sx_platform::net::HttpClient;
@@ -27,6 +27,8 @@ pub struct HistoryDeps {
     pub clipboard: Arc<dyn sx_platform::clipboard::Clipboard>,
     /// The folder picker of the import overlay.
     pub dialogs: Arc<dyn sx_platform::dialogs::Dialogs>,
+    /// The preview the last job made, until `history.preview_ready` puts it into the state.
+    pub made_preview: Mutex<Option<Preview>>,
 }
 
 /// Holds [`HistoryDeps`] in a slice so a command can reach them (`Command::run` has no `self`). Never written.
@@ -47,6 +49,24 @@ pub enum ThumbStatus {
     Ready(u64),
     /// The file is missing or unreadable.
     Missing,
+}
+
+/// The small copy of the selected row's picture for the preview card.
+#[derive(Clone)]
+pub struct Preview {
+    /// The file it was made from.
+    pub path: String,
+    /// The picture; `None` when the file holds none that can be read.
+    pub picture: Option<Arc<sx_raster::RgbaImage>>,
+}
+
+impl std::fmt::Debug for Preview {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // The path and the pixels are the user's own
+        f.debug_struct("Preview")
+            .field("shows", &self.picture.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 /// What the history windows show and what the feature last did.
@@ -101,4 +121,7 @@ pub struct HistoryState {
     /// Thumbnail source status by file path.
     #[serde(skip)]
     pub thumbnails: BTreeMap<String, ThumbStatus>,
+    /// The picture of the preview card; one at a time.
+    #[serde(skip)]
+    pub preview: Option<Preview>,
 }

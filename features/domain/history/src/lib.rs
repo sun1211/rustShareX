@@ -19,7 +19,7 @@ pub const HISTORY_EN: &str = include_str!("../i18n/en.ftl");
 
 pub use state::{HistoryDeps, HistoryEnv, HistoryState};
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use sx_contracts::events::app::ShellJob;
 use sx_contracts::jobs::JobKind;
 use sx_kernel::{CommandRequest, Feature, FeatureKind, InstallError, Installer};
@@ -41,6 +41,7 @@ impl History {
                 launcher: Arc::clone(&platform.launcher),
                 clipboard: Arc::clone(&platform.clipboard),
                 dialogs: Arc::clone(&platform.dialogs),
+                made_preview: Mutex::default(),
             }),
         }
     }
@@ -55,6 +56,7 @@ impl History {
                 launcher: Arc::clone(&platform.launcher),
                 clipboard: Arc::clone(&platform.clipboard),
                 dialogs: Arc::clone(&platform.dialogs),
+                made_preview: Mutex::default(),
             }),
         }
     }

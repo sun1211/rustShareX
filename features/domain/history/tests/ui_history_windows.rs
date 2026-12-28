@@ -82,6 +82,8 @@ struct Rig {
     launcher: RecordingLauncher,
     /// The history database the kernel writes to, kept to read back what a prompt saved.
     db: Arc<dyn HistoryDb>,
+    /// The files the rows point at; none exists until a test writes it.
+    fs: Arc<dyn sx_platform::fs::FileSystem>,
     copied: Vec<String>,
     theme: Theme,
     i18n: I18n,
@@ -138,6 +140,7 @@ impl Rig {
             p.history.add(&row).unwrap();
         }
         let db = Arc::clone(&p.history);
+        let fs = Arc::clone(&p.fs);
         let k = TestKernel::with(KernelBuilder::new().add(Settings(config)).add(History::new(&p)))
             .platform(p)
             .start()
@@ -157,6 +160,7 @@ impl Rig {
             k,
             launcher,
             db,
+            fs,
             copied: Vec::new(),
             theme: Theme::new(Mode::Dark, Accent::default_accent()),
             i18n,
@@ -447,4 +451,93 @@ fn remembered_search_text_comes_back() {
     };
     let h = harness_of(Rig::with_config(false, config));
     assert_eq!(rows(&h), 1);
+}
+
+/// Writes a picture of one colour to `path`.
+fn seed_picture(rig: &Rig, path: &str, (width, height): (u32, u32), colour: [u8; 4]) {
+    let image = sx_raster::RgbaImage::new(width, height, colour.repeat((width * height) as usize)).unwrap();
+    let png = sx_codecs::encode_png(&image, &sx_codecs::PngOptions::default())
+        .unwrap()
+        .bytes
+        .unwrap();
+    rig.fs
+        .write_atomic(std::path::Path::new(path), &png, false)
+        .unwrap();
+}
+
+/// The picture drawn inside the preview card: its place on the screen.
+fn drawn_picture(h: &Harness<'_, Rig>) -> Option<egui::Rect> {
+    let card = h.get_by(|n| n.author_id() == Some("s-hist-preview")).rect();
+    h.output().shapes.iter().find_map(|s| match &s.shape {
+        // A textured rectangle that is not a glyph of the icon atlas: the icons here are 36 px
+        egui::Shape::Rect(r) if r.brush.is_some() && card.contains_rect(r.rect) && r.rect.width() > 40.0 => {
+            Some(r.rect)
+        }
+        _ => None,
+    })
+}
+
+/// Covers: [F-HIST-03][S-HIST-01] owner review 2026-12-28 #7: selecting a row shows its picture, whole, in its proportions and in
+/// the middle of the card; the next selection shows the next picture
+#[test]
+fn selecting_a_row_shows_its_picture() {
+    let rig = Rig::new(false);
+    seed_picture(&rig, "/pics/alpha.png", (400, 200), [255, 0, 0, 255]);
+    seed_picture(&rig, "/pics/beta.png", (1000, 3000), [0, 0, 255, 255]);
+    let mut h = harness_of(rig);
+    let card = h.get_by(|n| n.author_id() == Some("s-hist-preview")).rect();
+    // The rows are sorted newest first; both pictures are looked at by their name
+    for (name, ratio, colour) in [
+        ("alpha.png", 2.0, [255, 0, 0, 255]),
+        ("beta.png", 1.0 / 3.0, [0, 0, 255, 255]),
+    ] {
+        let row = (0..3)
+            .map(|i| format!("s-hist-row-{i}"))
+            .find(|id| {
+                let row = h.get_by(|n| n.author_id() == Some(id.as_str())).rect();
+                h.query_all_by_label_contains(name)
+                    .any(|n| row.contains(n.rect().center()))
+            })
+            .unwrap();
+        click(&mut h, &row);
+        let shown = drawn_picture(&h).unwrap_or_else(|| panic!("no picture is drawn for {name}"));
+        assert!(
+            (shown.width() / shown.height() - ratio).abs() < 0.02,
+            "{name}: {shown:?}"
+        );
+        assert!(
+            (shown.center() - card.center()).length() < 1.0,
+            "{name}: {shown:?} in {card:?}"
+        );
+        // It is the picture of this row, and a small one
+        let state = h
+            .state()
+            .k
+            .view()
+            .get::<sx_feature_history::HistoryState>()
+            .unwrap()
+            .clone();
+        let picture = state.preview.unwrap().picture.unwrap();
+        assert_eq!(picture.data()[..4], colour, "{name}");
+        assert!(picture.width().max(picture.height()) <= 1024);
+    }
+}
+
+/// Covers: [F-HIST-03][S-HIST-01] a file that is no picture inside says "No image preview" instead of an endless frame
+#[test]
+fn a_broken_picture_has_no_preview() {
+    let rig = Rig::new(false);
+    // Every picture row is broken, so whichever row is first shows the same
+    for path in ["/pics/alpha.png", "/pics/beta.png"] {
+        rig.fs
+            .write_atomic(std::path::Path::new(path), b"not a picture", false)
+            .unwrap();
+    }
+    let mut h = harness_of(rig);
+    // Each row in turn: the text row and the broken pictures all say so
+    for i in 0..3 {
+        click(&mut h, &format!("s-hist-row-{i}"));
+        assert!(h.query_by_label("No image preview").is_some(), "row {i}");
+        assert!(drawn_picture(&h).is_none(), "row {i}");
+    }
 }

@@ -21,11 +21,12 @@ use super::render::{
 };
 use crate::commands::query::QueryParams;
 use crate::model::{ImagePaging, RowDto};
-use crate::state::{HistoryState, ThumbStatus};
+use crate::state::{HistoryState, Preview, ThumbStatus};
 use egui::{Key, Pos2, Rect, Ui, UiBuilder, Vec2, ViewportCommand};
 use serde_json::json;
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
+use std::sync::Arc;
 use sx_contracts::origin::Origin;
 use sx_contracts::shared::app_config_view::AppConfigView;
 use sx_history_format::image_history_visible_count;
@@ -63,6 +64,55 @@ struct Snapshot {
     op: Option<String>,
     /// Which thumbnail sources were checked, by file path.
     thumbs: BTreeMap<String, ThumbStatus>,
+    /// The picture of the preview card, once it was made.
+    preview: Option<Preview>,
+}
+
+/// The picture of the preview card on the graphics card.
+struct PreviewTexture {
+    made_from: Arc<sx_raster::RgbaImage>,
+    texture: egui::TextureHandle,
+}
+
+/// The picture of the preview card: what was asked for and what is shown.
+#[derive(Default)]
+struct PreviewCard {
+    /// The file the picture was asked for, and the stored rows' change counter at that moment.
+    asked: Option<(String, u64)>,
+    /// The picture shown now.
+    texture: Option<PreviewTexture>,
+}
+
+impl PreviewCard {
+    /// Asks for the picture of `path` when the card does not wait for it already, and gives a new answer to the graphics card.
+    fn follow(&mut self, ctx: &egui::Context, path: &str, snap: &Snapshot, cx: &mut WindowCx<'_>) {
+        // A stored change can mean a changed file, so it is read again then
+        let wanted = (path.to_owned(), snap.changes);
+        if self.asked.as_ref() != Some(&wanted) {
+            self.asked = Some(wanted);
+            cx.intents.push(run("history.preview", json!({ "path": path })));
+        }
+        let made = snap.preview.as_ref().filter(|p| p.path == path);
+        // Nothing yet, or no picture in the file
+        let Some(picture) = made.and_then(|p| p.picture.as_ref()) else {
+            self.texture = None;
+            return;
+        };
+        // The same picture keeps its texture
+        if self
+            .texture
+            .as_ref()
+            .is_some_and(|t| Arc::ptr_eq(&t.made_from, picture))
+        {
+            return;
+        }
+        let size = [picture.width() as usize, picture.height() as usize];
+        let pixels = egui::ColorImage::from_rgba_unmultiplied(size, picture.data());
+        self.texture = Some(PreviewTexture {
+            made_from: Arc::clone(picture),
+            texture: ctx.load_texture("hist-preview", pixels, egui::TextureOptions::LINEAR),
+        });
+    }
 }
 
 /// What the body of the window draws this frame.
@@ -214,6 +264,8 @@ struct Core {
     paging_base: Option<(Filters, Option<PagingKey>)>,
     /// Files whose thumbnail source was asked for already.
     thumbs_asked: HashSet<String>,
+    /// The picture of the preview card.
+    preview: PreviewCard,
     seen_seq: Cell<u64>,
     was_closed: Cell<bool>,
     /// The window was closed (or asked to close): its content starts again when it opens.
@@ -242,6 +294,7 @@ impl Core {
             pages: 1,
             paging_base: None,
             thumbs_asked: HashSet::new(),
+            preview: PreviewCard::default(),
             seen_seq: Cell::new(0),
             was_closed: Cell::new(true),
             fresh: Cell::new(false),
@@ -267,6 +320,7 @@ impl Core {
         self.import = None;
         self.edit = None;
         self.asked = None;
+        self.preview = PreviewCard::default();
     }
 
     /// The store's wish for this window: each open or close request is followed once.
@@ -305,6 +359,7 @@ impl Core {
             browsed: state.as_ref().and_then(|s| s.browsed_folder.clone()),
             op: state.as_ref().and_then(|s| s.last_op.clone()),
             thumbs: state.as_ref().map(|s| s.thumbnails.clone()).unwrap_or_default(),
+            preview: state.as_ref().and_then(|s| s.preview.clone()),
             statistics: state.and_then(|s| s.statistics.clone()),
         }
     }
@@ -890,10 +945,22 @@ impl Core {
                 .get(&row.item.file_path)
                 .map(|t| matches!(t, ThumbStatus::Missing))
         };
-        let preview = PreviewSpec {
-            picture: preview_row
+        let picture_path = preview_row
+            .as_ref()
+            .filter(|r| is_picture(r) && missing(r) == Some(false))
+            .map(|r| r.item.file_path.as_str());
+        // The image window has no preview card
+        if let Some(path) = picture_path.filter(|_| !image) {
+            self.preview.follow(ui.ctx(), path, snap, cx);
+        }
+        let unreadable = |path: &str| {
+            snap.preview
                 .as_ref()
-                .is_some_and(|r| is_picture(r) && missing(r) == Some(false)),
+                .is_some_and(|p| p.path == path && p.picture.is_none())
+        };
+        let preview = PreviewSpec {
+            picture: picture_path.is_some_and(|path| !unreadable(path)),
+            texture: self.preview.texture.as_ref().map(|t| &t.texture),
             row: preview_row.as_ref(),
         };
         let pane = Pane {
@@ -936,6 +1003,7 @@ impl Core {
         let none = PreviewSpec {
             row: None,
             picture: false,
+            texture: None,
         };
         // The list and the side column exist even without rows, and the filter panel stays reachable
         let (table, side) = get_panes(ui.available_rect_before_wrap());
