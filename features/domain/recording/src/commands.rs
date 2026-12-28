@@ -9,7 +9,8 @@
 
 use crate::ffmpeg::state::{FfmpegDeps, FfmpegSettings};
 use crate::recorder::{
-    Listener, NotStarted, Note, Outcome, PickedSource, Recorder, RecorderConfig, RecorderHost, StartMethod,
+    Listener, NotStarted, Note, Outcome, PickedSource, Recorder, RecorderConfig, RecorderHost, Sound,
+    StartMethod,
 };
 use crate::settings::{RecordingSettings, setup_capture};
 use crate::studio::StudioServices;
@@ -29,7 +30,9 @@ use sx_geometry::{Physical, Rect};
 use sx_kernel::inbox::{InboxItem, InboxSender};
 use sx_kernel::jobs::{JobSpec, Pool};
 use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
+use sx_recording_model::extras::{ExtrasSettings, LeftOut, build_recording_extras, left_out};
 use sx_recording_model::plan::RecordingOutput;
+use sx_recording_model::setup_bar::SetupCapture;
 use sx_recording_model::state_machine::{RecorderState, is_recording_active};
 use sx_studio_model::{SessionManifest, SourceName};
 
@@ -313,6 +316,37 @@ impl RecordingDeps {
         ))
     }
 
+    /// The sound a recording that is not of the Studio gets: what the settings ask for, as far as there are devices.
+    fn sound(&self, output: RecordingOutput, wanted: &SetupCapture, ffmpeg: Option<&str>) -> Sound {
+        // An animated picture has no sound, and without a wanted sound no device is asked for
+        if output != RecordingOutput::Video || !(wanted.system_audio || wanted.microphone) {
+            return Sound::default();
+        }
+        let devices = self.catalog(ffmpeg);
+        let wanted = ExtrasSettings {
+            camera: false,
+            ..ExtrasSettings::from(wanted)
+        };
+        let missing = left_out(&wanted, devices.as_ref());
+        // Only the chosen device is recorded: another microphone could be in another room
+        let found = ExtrasSettings {
+            system_audio: wanted.system_audio && !missing.system_audio,
+            microphone: wanted.microphone && !missing.microphone,
+            ..wanted
+        };
+        Sound {
+            recorded: LeftOut {
+                system_audio: found.system_audio,
+                microphone: found.microphone,
+                ..LeftOut::default()
+            },
+            inputs: build_recording_extras(&found, devices.as_ref(), self.ffmpeg.os, false)
+                .map(|extras| extras.audio)
+                .unwrap_or_default(),
+            left_out: missing,
+        }
+    }
+
     /// Runs one recording to its end on the calling thread.
     fn record(
         &self,
@@ -321,11 +355,15 @@ impl RecordingDeps {
         config: &RecorderConfig,
         (settings, hides_pill): (&Value, bool),
     ) -> Outcome {
-        // Only the Studio has more to record than the screen
-        let Some(studio) = self.studio.as_ref().filter(|_| output == RecordingOutput::Studio) else {
-            return self.recorder.start(method, output, config);
-        };
         let wanted = setup_capture(settings);
+        // Only the Studio has more to record than the screen and its sound
+        let Some(studio) = self.studio.as_ref().filter(|_| output == RecordingOutput::Studio) else {
+            let config = RecorderConfig {
+                sound: self.sound(output, &wanted, config.ffmpeg.as_deref()),
+                ..config.clone()
+            };
+            return self.recorder.start(method, output, &config);
+        };
         // The devices are only asked for when one is wanted
         let devices = (wanted.system_audio || wanted.microphone || wanted.camera)
             .then(|| self.catalog(config.ffmpeg.as_deref()))
@@ -404,6 +442,7 @@ impl RecordingDeps {
             platform: self.ffmpeg.os,
             output_path: self.output_path().to_string_lossy().into_owned(),
             confirm_abort: ctx_settings.confirm_abort,
+            sound: Sound::default(),
             encoders: None,
             after_capture_window: ctx_settings.after_capture_window,
             client_area: ctx_settings.client_area,
@@ -563,7 +602,7 @@ pub struct LeftOutParams {
     pill_shows: bool,
 }
 
-/// Tells the user what a Studio recording goes on without. One toast with a line per source, because a second toast would
+/// Tells the user what a recording goes on without. One toast with a line per source, because a second toast would
 /// replace the first.
 pub struct LeftOutTip;
 

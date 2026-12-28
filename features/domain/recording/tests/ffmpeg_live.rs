@@ -176,6 +176,7 @@ fn live_config(program: String, template: &str, out: &str, name: &str) -> Record
         platform: Os::Macos,
         output_path: format!("{out}/{name}.mp4"),
         confirm_abort: false,
+        sound: sx_feature_recording::recorder::Sound::default(),
         after_capture_window: false,
         client_area: false,
         encoders: None,

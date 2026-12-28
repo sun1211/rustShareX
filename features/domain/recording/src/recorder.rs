@@ -20,8 +20,11 @@ use sx_contracts::os::Os;
 use sx_cursor_telemetry::{from_lines, telemetry_path, to_json};
 use sx_ffmpeg::FfmpegOptions;
 use sx_ffmpeg::custom::{CustomCommandValues, build_custom_command_args};
+use sx_ffmpeg::mix::ExtraAudioInput;
 use sx_ffmpeg::parse::parse_input_start;
-use sx_ffmpeg::recording::{CaptureRect, PlatformSources, RecordingArgsInput, build_recording_args};
+use sx_ffmpeg::recording::{
+    CaptureRect, PlatformSources, RecordingArgsInput, RecordingExtras, build_recording_args,
+};
 use sx_ffmpeg::studio::{
     FirstFrame, ScreenInput, StudioArgsInput, studio_args, studio_concat_args, studio_system_args,
 };
@@ -243,6 +246,17 @@ fn hardware_substituted(config: &RecorderConfig, options: &FfmpegOptions) -> boo
         && hardware_encoders(config.platform).contains(&options.video_codec.as_str())
 }
 
+/// The sound a video recording has besides the capture's own.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sound {
+    /// The devices FFmpeg records, in mix order.
+    pub inputs: Vec<ExtraAudioInput>,
+    /// The sounds `inputs` stands for.
+    pub recorded: LeftOut,
+    /// The sounds that were asked for but have no device.
+    pub left_out: LeftOut,
+}
+
 /// The settings one recording reads.
 #[derive(Clone, Debug)]
 pub struct RecorderConfig {
@@ -258,6 +272,8 @@ pub struct RecorderConfig {
     pub output_path: String,
     /// `ScreenRecordAskConfirmationOnAbort`.
     pub confirm_abort: bool,
+    /// The microphone and the sound of the computer; a Studio recording has its own.
+    pub sound: Sound,
     /// The encoders FFmpeg lists (`-encoders`), for the hardware choice; `None` = unknown.
     pub encoders: Option<HashSet<String>>,
     /// Show the after-capture window.
@@ -519,7 +535,7 @@ impl Recorder {
         options: &FfmpegOptions,
         path: &str,
         (studio, lead): (Option<&StudioRun>, f64),
-        screen: Option<&ScreenInput>,
+        (screen, sound): (Option<&ScreenInput>, &Sound),
     ) -> Option<Vec<String>> {
         let plan = &prepared.plan;
         // The region as it is now: a move while waiting or paused changed it
@@ -562,7 +578,10 @@ impl Recorder {
                 x11_display: self.host.x11_display(),
                 ..PlatformSources::default()
             }),
-            extras: None,
+            extras: (!sound.inputs.is_empty()).then(|| RecordingExtras {
+                audio: sound.inputs.clone(),
+                camera: None,
+            }),
         };
         // The Studio records the same screen into other files
         match studio {
@@ -733,6 +752,7 @@ impl Recorder {
     ) -> Outcome {
         let plan = &prepared.plan;
         let mut options = plan.options.clone();
+        let mut sound = config.sound.clone();
         let mut segments: Vec<String> = Vec::new();
         let mut index: u32 = 0;
         let mut recorded = Duration::ZERO;
@@ -784,7 +804,8 @@ impl Recorder {
             let screen = feed.as_ref().map(ScreenFeed::input);
             let parts = (studio.as_ref(), lead);
             // No usable source cannot be recorded
-            let Some(args) = self.segment_args(config, prepared, &options, &path, parts, screen) else {
+            let Some(args) = self.segment_args(config, prepared, &options, &path, parts, (screen, &sound))
+            else {
                 // Nothing to record fails the run
                 return self.finish_failed(&segments, "There is nothing to record.");
             };
@@ -835,6 +856,11 @@ impl Recorder {
                 None => watch(&mut |_: &FirstFrame| {
                     let mut s = self.lock();
                     Self::go(&mut s, RecorderEvent::Started);
+                    // Said once the recording runs, so that nobody talks into a microphone that is not recorded
+                    let missing = std::mem::take(&mut sound.left_out);
+                    if missing.any() {
+                        Self::tell(&s, Note::LeftOut(missing));
+                    }
                 }),
             };
             // The Studio needs the exact length of the segment
@@ -900,6 +926,20 @@ impl Recorder {
                     if failed && segments.is_empty() && hardware_substituted(config, &options) {
                         self.discard(&segments, &path, studio);
                         options.video_codec = config.options.video_codec.clone();
+                        retry = true;
+                        let mut s = self.lock();
+                        Self::go(&mut s, RecorderEvent::Restart);
+                        // The same segment is recorded again
+                        continue;
+                    }
+                    // A sound that cannot be recorded (no permission, a device in use) does not cost the video, once
+                    if failed && segments.is_empty() && !sound.inputs.is_empty() {
+                        self.discard(&segments, &path, studio);
+                        tracing::warn!("recording again without sound: FFmpeg could not record it");
+                        sound = Sound {
+                            left_out: sound.recorded,
+                            ..Sound::default()
+                        };
                         retry = true;
                         let mut s = self.lock();
                         Self::go(&mut s, RecorderEvent::Restart);

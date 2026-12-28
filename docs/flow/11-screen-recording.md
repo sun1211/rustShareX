@@ -198,6 +198,10 @@ source per OS (P6-06a; Windows WASAPI loopback helper piping PCM into FFmpeg, ma
 Linux PulseAudio/PipeWire `.monitor` source) so the default stays "system audio on" where the OS allows it; where it
 does not (macOS 12), the toggle is disabled with a hint.
 
+In the Rust app a video recording that is not of the Studio mixes the chosen microphone and the chosen (or first) system-audio
+device into its file. A chosen device that is gone, or a sound FFmpeg cannot open, is left out with a message and the video
+goes on. The macOS and Windows sound of the computer without a loopback device is only recorded by the Studio.
+
 ## 5. Controls during recording
 
 | Control | Window button | Job | Behaviour |

@@ -250,6 +250,7 @@ fn config(platform: Os, codec: &str, require_hardware: bool, encoders: Option<&[
         platform,
         output_path: OUT.to_owned(),
         confirm_abort: false,
+        sound: sx_feature_recording::recorder::Sound::default(),
         after_capture_window: false,
         client_area: false,
         encoders: encoders.map(|list| list.iter().map(|e| (*e).to_owned()).collect()),

@@ -412,6 +412,7 @@ impl Rig {
             platform: Os::Linux,
             output_path: "/out/rec.mp4".into(),
             confirm_abort: false,
+            sound: sx_feature_recording::recorder::Sound::default(),
             after_capture_window: true,
             client_area: false,
             encoders: None,
