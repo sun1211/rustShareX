@@ -159,8 +159,24 @@ fn render_canvas(ui: &mut Ui, draw: &Draw<'_>, frame: &mut Frame) {
         label: &draw.i18n.tr("editor-canvas"),
     };
     let out = image_canvas(ui, draw.theme, "editor-canvas", &spec);
+    render_text_box(ui, draw, out.rect);
     render_menu(draw, &out.response, frame);
     frame.canvas = Some((out.rect, out.response));
+}
+
+/// The outline of the box that is being drawn with the Text tool.
+fn render_text_box(ui: &Ui, draw: &Draw<'_>, canvas: Rect) {
+    // Only while the drag lasts; the text input takes over on the release
+    let Some(corners) = draw.view.text_box else {
+        return;
+    };
+    let [a, b] = corners.map(|(x, y)| canvas.min + Vec2::new(x as f32, y as f32));
+    ui.painter_at(canvas).rect_stroke(
+        Rect::from_two_pos(a, b),
+        0.0,
+        egui::Stroke::new(1.0, draw.theme.accent.start),
+        egui::StrokeKind::Inside,
+    );
 }
 
 /// The context menu of the canvas; a pick becomes an action.

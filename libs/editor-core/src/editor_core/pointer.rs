@@ -250,9 +250,16 @@ impl EditorCore {
                 self.invalidate();
             }
             EditorTool::Text => {
-                // The host shows an editor and calls commit_text_creation
-                let draft = self.create_text_draft(point);
-                self.emit(EditorEvent::TextCreationRequested { draft, point });
+                // The drag draws the box of the text; the release asks the host for its words
+                self.interaction = Interaction::Draw {
+                    annotation: self.create_text_draft(point),
+                    start: point,
+                    last: point,
+                    ctrl_held: ctrl,
+                    moving_shape: false,
+                    cut_out_vertical: None,
+                };
+                self.invalidate();
             }
             tool => {
                 // A cursor without pixels, or a tool with no annotation, starts nothing
@@ -806,6 +813,22 @@ impl EditorCore {
             }
             self.invalidate();
             return; // A cut-out never becomes an annotation
+        }
+        // A text is asked for: the host shows an input in the drawn box and calls commit_text_creation
+        if matches!(annotation.kind, Kind::Text { .. }) {
+            let bounds = get_bounds(&annotation, None);
+            // A click, or a hand that shook a little: no box, the text starts at the press
+            if bounds_width(&bounds) < MIN_SHAPE_SIZE || bounds_height(&bounds) < MIN_SHAPE_SIZE {
+                annotation.start_point = start;
+                annotation.end_point = start;
+            }
+            let point = annotation.start_point;
+            self.emit(EditorEvent::TextCreationRequested {
+                draft: annotation,
+                point,
+            });
+            self.invalidate();
+            return; // It becomes an annotation when its words are there
         }
         // Size based tools discard a tiny drag (the smart eraser measures its own box)
         if is_size_based_tool(self.tool) {

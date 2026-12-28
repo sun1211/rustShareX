@@ -223,7 +223,7 @@ impl EditorWindow {
     }
 
     /// Opens the emoji picker when the emoji tool asked for it.
-    fn drain_host_events(&mut self, cx: &mut WindowCx<'_>) {
+    fn drain_host_events(&mut self, ctx: &egui::Context, cx: &mut WindowCx<'_>) {
         let events = std::mem::take(&mut self.state.host_events);
         // Keep what this window does not handle for the next consumer
         for event in events {
@@ -233,9 +233,9 @@ impl EditorWindow {
             } else if matches!(event, EditorEvent::ImageRequested { .. }) {
                 self.request_image(cx);
             } else if let EditorEvent::TextCreationRequested { draft, point } = event {
-                self.open_text_creation(draft, point);
+                self.open_text_creation(ctx, draft, point);
             } else if let EditorEvent::EditAnnotation(annotation) = event {
-                self.open_text_edit(&annotation);
+                self.open_text_edit(ctx, &annotation);
             } else if let EditorEvent::ToolOptionsChanged(options) = event {
                 // The host saves the options the user just changed
                 if let Some(link) = self.link.as_ref() {
@@ -250,7 +250,8 @@ impl EditorWindow {
     /// Feeds this frame's input to the editor and sizes the viewport to the canvas.
     fn drive_input(&mut self, ui: &mut Ui, rect: egui::Rect, hovered: bool, cx: &mut WindowCx<'_>) {
         let now = ui.input(|i| i.time) * 1000.0;
-        let keys = !self.exit_dialog && !ui.ctx().egui_wants_keyboard_input();
+        // An open text input has every key, also in the frame in which it is still waiting for the focus
+        let keys = !self.exit_dialog && self.inline.is_none() && !ui.ctx().egui_wants_keyboard_input();
         let events = ui.input(|i| canvas_events(&i.events, rect, hovered, keys, now));
         let is_escape = |e: &CanvasEvent| matches!(e, CanvasEvent::KeyDown { code, mods } if code == "Escape" && *mods == Mods::default());
         let mut leave = false;
@@ -377,7 +378,7 @@ impl WindowContent for EditorWindow {
         self.apply(frame.actions, ui.ctx(), cx);
         self.apply_bars(frame.bar_actions, cx);
         self.show_inline_text(ui.ctx(), frame.canvas.as_ref().map(|(rect, _)| *rect));
-        self.drain_host_events(cx);
+        self.drain_host_events(ui.ctx(), cx);
         self.auto_copy_on_history();
         // Notices off: what this frame raised is not told
         self.drop_notice_when_off();

@@ -4,8 +4,15 @@
 
 use super::window::EditorWindow;
 use crate::text_measure::{TextStyle, measure_text_box};
-use egui::{Context, Id, Key, Modifiers, Pos2};
-use sx_annotations::{Annotation, Kind, Pt, text_origin_of};
+use egui::{Context, Id, Key, Modifiers, Pos2, Vec2};
+use sx_annotations::{
+    Annotation, BALLOON_TEXT_PADDING, Kind, Pt, bounds_height, bounds_width, get_bounds, layout_text, pt,
+    text_inset, text_origin_of,
+};
+use sx_editor_core::EditorTool;
+
+/// A box opened by a click is at least this many font sizes wide, also at the right edge of the picture.
+const CLICK_WIDTH_EM: f64 = 8.0;
 
 /// What the box will do with its text.
 pub(super) enum Target {
@@ -22,6 +29,16 @@ pub(super) struct InlineEdit {
     /// Where the glyphs start, in image pixels.
     pub(super) origin: Pt,
     pub(super) style: TextStyle,
+    /// The tool the box was opened with: choosing another one finishes the text.
+    tool: EditorTool,
+    /// The width the text wraps at, in image pixels.
+    wrap: f64,
+    /// The finished text keeps the width of `wrap` (a drawn box); otherwise it is as wide as its longest line.
+    keeps_width: bool,
+    /// The space between the edge of the box and its text, in image pixels.
+    inset: f64,
+    /// The least height of the text area, in image pixels (the drawn box).
+    height: f64,
     /// The box has not taken the keyboard yet.
     pub(super) fresh: bool,
 }
@@ -83,45 +100,115 @@ fn style_of(annotation: &Annotation) -> Option<(TextStyle, String)> {
     }
 }
 
-/// Gives the fresh box the keyboard once.
+/// Gives the fresh box the keyboard, until the button of the press that opened it is up: egui counts that release as a click
+/// elsewhere and would take the keyboard away again.
 fn take_focus(response: &egui::Response, edit: &mut InlineEdit) {
     response.request_focus();
-    edit.fresh = false;
+    edit.fresh = response
+        .ctx
+        .input(|i| i.pointer.any_down() || i.pointer.any_released());
+}
+
+/// The width and height a drawn or existing box leaves for its text.
+fn inner_size(annotation: &Annotation, inset: f64) -> (f64, f64) {
+    let bounds = get_bounds(annotation, None);
+    (
+        inset.mul_add(-2.0, bounds_width(&bounds)),
+        inset.mul_add(-2.0, bounds_height(&bounds)),
+    )
+}
+
+/// The font the finished text is drawn with; `None` when the system has no face for it.
+fn drawn_font(style: &TextStyle) -> Option<sx_raster::Font> {
+    let face = sx_raster::Typeface::from_system(&style.font_family, style.bold, style.italic)?;
+    sx_raster::Font::new(&face, style.font_size.max(1.0)).ok()
 }
 
 impl EditorWindow {
-    /// Opens the box for a new text the Text tool asked for.
-    pub(super) fn open_text_creation(&mut self, draft: Annotation, point: Pt) {
+    /// Opens the box for a new text the Text tool asked for: in the drawn box, or from a clicked point to the picture's right edge.
+    pub(super) fn open_text_creation(&mut self, ctx: &Context, mut draft: Annotation, point: Pt) {
         // A draft without a font cannot be typed into
         let Some((style, _)) = style_of(&draft) else {
             return;
         };
+        // A text that is still open is kept, not replaced
+        self.commit_inline(ctx);
+        let inset = text_inset(draft.stroke_width);
+        let keeps_width = draft.end_point != draft.start_point;
+        // The text of a drawn box starts inside its padding, that of a click at the click
+        let (origin, width, height) = if keeps_width {
+            let (width, height) = inner_size(&draft, inset);
+            (
+                text_origin_of(&draft),
+                width.max(style.font_size),
+                height.max(0.0),
+            )
+        } else {
+            let to_edge = f64::from(self.state.core.canvas_size().0) - point.x - inset;
+            (point, to_edge.max(style.font_size * CLICK_WIDTH_EM), 0.0)
+        };
+        // The core puts the finished box around the point where the glyphs start
+        draft.start_point = pt(origin.x, origin.y);
         self.inline = Some(InlineEdit {
             target: Target::Create(Box::new(draft)),
             text: String::new(),
-            origin: point,
+            origin,
+            tool: self.state.core.active_tool(),
+            wrap: width,
+            keeps_width,
+            inset,
+            height,
             style,
             fresh: true,
         });
     }
 
     /// Opens the box on the words of an existing annotation.
-    pub(super) fn open_text_edit(&mut self, annotation: &Annotation) {
+    pub(super) fn open_text_edit(&mut self, ctx: &Context, annotation: &Annotation) {
         // Only text-like annotations are edited this way
         let Some((style, text)) = style_of(annotation) else {
             return;
         };
+        // A text that is still open is kept, not replaced
+        self.commit_inline(ctx);
+        let balloon = matches!(annotation.kind, Kind::SpeechBalloon { .. });
+        let inset = if balloon {
+            BALLOON_TEXT_PADDING
+        } else {
+            text_inset(annotation.stroke_width)
+        };
+        let origin = text_origin_of(annotation);
+        let inner = inner_size(annotation, inset).0;
+        // A box that is not exactly as wide as its longest line was given its width by the user, so it keeps it
+        let natural = Self::measure(ctx, &text, &style, None).0;
+        let keeps_width = balloon || (inner - natural).abs() > 1.0;
+        let to_edge = f64::from(self.state.core.canvas_size().0) - origin.x - inset;
+        let width = if keeps_width {
+            inner
+        } else {
+            to_edge.max(natural).max(style.font_size * CLICK_WIDTH_EM)
+        };
         self.inline = Some(InlineEdit {
             target: Target::Edit(annotation.id.clone()),
             text,
-            origin: text_origin_of(annotation),
+            origin,
+            tool: self.state.core.active_tool(),
+            wrap: width.max(style.font_size),
+            keeps_width,
+            inset,
+            height: 0.0,
             style,
             fresh: true,
         });
     }
 
-    /// Measures the text in the face the box shows it in.
-    fn measure(ctx: &Context, text: &str, style: &TextStyle) -> (f64, f64) {
+    /// Measures the text, wrapped at `wrap`, in the font the finished text is drawn with.
+    fn measure(ctx: &Context, text: &str, style: &TextStyle, wrap: Option<f64>) -> (f64, f64) {
+        // The renderer breaks the lines the same way, so the box holds exactly what is drawn
+        if let Some(font) = drawn_font(style) {
+            let layout = layout_text(text, &font, wrap.unwrap_or(0.0));
+            return (layout.width.ceil(), layout.height.ceil());
+        }
         // egui lays out each line in the box's own face so the commit size matches what was shown
         let measure = |line: &str, _font: &str| {
             let font = egui::FontId::proportional(style.font_size as f32);
@@ -131,7 +218,7 @@ impl EditorWindow {
                     .x
             }))
         };
-        measure_text_box(text, style, &measure, None)
+        measure_text_box(text, style, &measure, wrap)
     }
 
     /// Writes the typed text into the core and closes the box.
@@ -140,7 +227,14 @@ impl EditorWindow {
         let Some(edit) = self.inline.take() else {
             return;
         };
-        let size = Self::measure(ctx, &edit.text, &edit.style);
+        let (natural, height) = Self::measure(
+            ctx,
+            sx_annotations::finished_text(&edit.text),
+            &edit.style,
+            Some(edit.wrap),
+        );
+        // A drawn box keeps its width, any other text is as wide as its longest line; both are as tall as their lines
+        let size = (if edit.keeps_width { edit.wrap } else { natural }, height);
         // One commit per target
         match &edit.target {
             Target::Create(draft) => {
@@ -160,32 +254,39 @@ impl EditorWindow {
         };
         let view = self.state.viewport();
         let zoom = view.zoom as f32;
-        let pos = Pos2::new(
-            canvas.min.x + (edit.origin.x as f32).mul_add(zoom, view.offset_x as f32),
-            canvas.min.y + (edit.origin.y as f32).mul_add(zoom, view.offset_y as f32),
+        // The input covers the whole box: the padding of the finished text is its margin
+        let (inset, origin) = (edit.inset as f32 * zoom, edit.origin);
+        let text_at = Vec2::new(
+            (origin.x as f32).mul_add(zoom, view.offset_x as f32),
+            (origin.y as f32).mul_add(zoom, view.offset_y as f32),
         );
+        let pos: Pos2 = canvas.min + text_at - Vec2::splat(inset);
         let id = Id::unique("inline-text");
         let size = edit.style.font_size as f32 * zoom;
+        let area = Vec2::new(edit.wrap as f32, edit.height as f32) * zoom;
         let mut finish = false;
         egui::Area::new(Id::unique("inline-text-area"))
             .order(egui::Order::Foreground)
             .fixed_pos(pos)
+            .constrain(false)
             .show(ctx, |ui| {
                 let response = ui.add(
                     egui::TextEdit::multiline(&mut edit.text)
                         .id(id)
                         .font(egui::FontId::proportional(size))
-                        .desired_width(120.0)
+                        .margin(Vec2::splat(inset))
+                        .min_size(area + Vec2::splat(2.0 * inset))
+                        .desired_width(area.x)
                         .desired_rows(1),
                 );
                 // The e2e driver finds the box by this id
                 sx_ui_kit::a11y::annotate(ui.ctx(), &response, "inline-text");
-                // The first frame takes the keyboard so typing goes straight in
+                // Losing focus (a click elsewhere) finishes the text
+                finish |= response.lost_focus() && !edit.fresh;
+                // A box that just opened takes the keyboard so typing goes straight in
                 if edit.fresh {
                     take_focus(&response, edit);
                 }
-                // Losing focus (a click elsewhere) finishes the text
-                finish |= response.lost_focus();
             });
         // Ctrl+Enter or Escape finishes the text as well
         finish |= ctx.input_mut(|i| {
