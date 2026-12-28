@@ -149,20 +149,44 @@ pub struct RunAll {
     pub changed: bool,
     /// Programs that ran.
     pub ran: usize,
+    /// Programs that are missing or could not be started.
+    pub failed: usize,
     /// Inputs that could not be deleted (the new file is kept either way).
     pub delete_failures: usize,
 }
+
+/// What the user is told about a run that did nothing, by the key of its outcome; `None` for one that ran.
+pub fn refusal_text(outcome: &str) -> Option<&'static str> {
+    // One text per reason
+    match outcome {
+        "skipped_no_program" | "skipped_missing" => Some(PROGRAM_MISSING),
+        "skipped_filtered" => Some("This action is not set up for files of this type."),
+        "start_failed" => Some("The program of this action could not be started."),
+        _ => None,
+    }
+}
+
+/// What the user is told when a program is not there.
+const PROGRAM_MISSING: &str = "The program of this action was not found. Check it in Task settings.";
 
 /// Runs every active program in order; each sees the previous result.
 pub fn run_all(env: &RunEnv<'_>, programs: &[ExternalProgram], file_path: &str) -> RunAll {
     // The start file as the programs will see it (quotes dropped); a bad one runs nothing.
     let start = clean_input(file_path).unwrap_or_else(|| file_path.to_owned());
     let mut current = start.clone();
-    let (mut ran, mut delete_failures) = (0, 0);
+    let (mut ran, mut failed, mut delete_failures) = (0, 0, 0);
     // Active programs run in the order of the list.
     for program in programs.iter().filter(|p| p.is_active) {
         // Skipped or failed: the pipeline continues with the file it has.
-        let RunOutcome::Ran(result) = run_program(env, program, &current) else {
+        let outcome = run_program(env, program, &current);
+        // A program left out for the file's type is as the user set it up; one that cannot run is counted
+        let broken = matches!(
+            outcome,
+            RunOutcome::StartFailed | RunOutcome::Skipped(SkipReason::NoProgram | SkipReason::ProgramMissing)
+        );
+        failed += usize::from(broken);
+        // Only a program that ran changes the file
+        let RunOutcome::Ran(result) = outcome else {
             continue;
         };
         ran += 1;
@@ -178,6 +202,7 @@ pub fn run_all(env: &RunEnv<'_>, programs: &[ExternalProgram], file_path: &str) 
         changed: current != start,
         file_path: current,
         ran,
+        failed,
         delete_failures,
     }
 }

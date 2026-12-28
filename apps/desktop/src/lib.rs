@@ -43,6 +43,7 @@ pub mod startup;
 pub mod studio_host;
 pub mod studio_questions;
 pub mod task_lists;
+pub mod telling_launcher;
 pub mod tip_sink;
 pub mod tool_options;
 pub mod toolbar_host;

@@ -220,6 +220,13 @@ pub fn compose_in(
     let clock = Arc::new(SystemClock);
     // One tray state, shared by the platform bundle and the host that draws the icon
     let tray = NativeTray::new();
+    // One late-bound inbox sender for the app: the toolbar's jobs and the tools' messages post through it once the shell exists
+    let late = Arc::new(crate::toolbar_host::LateSender::default());
+    // Whatever cannot be opened is told, whoever asked for it
+    platform.launcher = Arc::new(crate::telling_launcher::TellingLauncher::new(
+        Arc::clone(&platform.launcher),
+        Arc::clone(&late),
+    ));
     platform.tray = Arc::new(tray.clone());
     // Every capture reaches the screen through this capturer, so it writes `grab_started` and `grab_done` (card P-05)
     platform.capturer =
@@ -317,8 +324,6 @@ pub fn compose_in(
     let region: Arc<dyn sx_feature_tools_data::ocr::real::RegionPng> = Arc::new(
         crate::region_source::DesktopRegion::new(&platform, Arc::clone(&overlay)),
     );
-    // One late-bound inbox sender for the app: the toolbar's jobs and the tools' messages post through it once the shell exists
-    let late = Arc::new(crate::toolbar_host::LateSender::default());
     // What the OCR, data and screen tools say to the user becomes a toast
     let tips = Arc::new(crate::tip_sink::TipSink::new(Arc::clone(&late)));
     let say = |tips: &Arc<crate::tip_sink::TipSink>| {
@@ -357,6 +362,7 @@ pub fn compose_in(
                     Arc::clone(&platform.fs),
                     Arc::clone(&platform.process),
                     &tasks.pipeline(),
+                    say(&tips),
                 )
                 // Recognize text, Analyze image and Scan QR code run through the same hosts as the Tools menu
                 .with_tools(crate::image_host::AfterCaptureTools {

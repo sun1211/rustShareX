@@ -171,6 +171,21 @@ pub fn capture_permission_message() -> Message {
     message("error.capture.permission")
 }
 
+/// The message of a capture that failed for a reason the user cannot name.
+pub fn capture_failed_message() -> Message {
+    message("error.capture")
+}
+
+/// The message of a custom region capture without a usable region.
+pub fn capture_region_message() -> Message {
+    message("error.capture.region")
+}
+
+/// The message of a capture whose window or monitor is gone.
+pub fn capture_target_message() -> Message {
+    message("error.capture.target")
+}
+
 /// The message of a window capture whose window was not found.
 pub fn capture_window_message() -> Message {
     message("error.capture.window")

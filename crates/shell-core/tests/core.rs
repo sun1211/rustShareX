@@ -11,6 +11,7 @@ use std::time::Duration;
 use sx_contracts::origin::Origin;
 use sx_kernel::dispatcher::Request;
 use sx_kernel::i18n::I18n;
+use sx_kernel::inbox::InboxItem;
 use sx_kernel::jobs::{JobSpec, Pool};
 use sx_kernel::scheduler::{Clock, FakeClock};
 use sx_kernel::{
@@ -81,7 +82,48 @@ impl Command for JobDone {
     }
 }
 
-/// The feature holding the counter and the two commands.
+/// Refuses: what a tool does that cannot work on this machine.
+struct Refuse;
+
+impl Command for Refuse {
+    const ID: &'static str = "test.refuse";
+    type Params = ();
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.test.refuse")
+    }
+
+    fn run(_ctx: &mut Ctx, _: ()) -> Result<(), CommandError> {
+        Err(CommandError::Failed {
+            key: "error.capture".to_owned(),
+            detail: String::new(),
+        })
+    }
+}
+
+/// Works itself and leaves the real work to [`Refuse`], as `jobs.run` does with the job of a menu row.
+struct Forward;
+
+impl Command for Forward {
+    const ID: &'static str = "test.forward";
+    type Params = ();
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.test.forward")
+    }
+
+    fn run(ctx: &mut Ctx, _: ()) -> Result<(), CommandError> {
+        ctx.enqueue(CommandRequest {
+            id: "test.refuse".into(),
+            params: serde_json::Value::Null,
+        });
+        Ok(())
+    }
+}
+
+/// The feature holding the counter and the commands.
 struct JobFeature;
 
 impl Feature for JobFeature {
@@ -101,7 +143,9 @@ impl Feature for JobFeature {
         // The slice, then its commands
         ins.slice(true, Outcome::default())?;
         ins.command::<StartJob>()?;
-        ins.command::<JobDone>()
+        ins.command::<JobDone>()?;
+        ins.command::<Refuse>()?;
+        ins.command::<Forward>()
     }
 }
 
@@ -243,4 +287,51 @@ fn a_task_that_finishes_with_the_ui_down_queues_one_toast_request() {
     );
     core.logic(&mut ui);
     assert!(core.take_requests().is_empty());
+}
+
+/// The keys of the toasts on screen.
+fn toast_keys(core: &ShellCore) -> Vec<String> {
+    core.toasts()
+        .items()
+        .iter()
+        .map(|t| t.message.key.clone())
+        .collect()
+}
+
+/// Covers: [F-TASK-12] owner review 2026-12-28 #14: a menu row runs its job behind another command; a job that fails there is told
+/// like one that fails at once.
+#[test]
+fn a_click_whose_work_fails_behind_another_command_is_told() {
+    // The click itself works; the command it queued is the one that fails
+    let mut core = core(FakeClock::new());
+    let mut ui = NoUi::default();
+    core.push_intent(Intent::Run(Request::new("test.forward", Origin::Ui)));
+    core.logic(&mut ui);
+    assert_eq!(toast_keys(&core), ["error.capture"]);
+}
+
+/// Covers: [F-TASK-12] owner review 2026-12-28 #14: a hotkey and a finished job reach the shell through its inbox; what fails there is
+/// told too. A timer repeats by itself, so its failures stay in the log.
+#[test]
+fn what_fails_after_a_hotkey_or_a_job_is_told_and_a_timer_is_not() {
+    // One arm per way in: (who asked, the command, what the user reads)
+    for (origin, command, told) in [
+        (Origin::Hotkey, "test.forward", vec!["error.capture"]),
+        (Origin::Launch, "test.refuse", vec!["error.capture"]),
+        (Origin::Job, "test.refuse", vec!["error.capture"]),
+        (Origin::Timer, "test.refuse", vec![]),
+    ] {
+        let mut core = core(FakeClock::new());
+        let mut ui = NoUi::default();
+        core.sender().post(InboxItem {
+            request: CommandRequest {
+                id: command.into(),
+                params: serde_json::Value::Null,
+            },
+            origin,
+            stamp: None,
+        });
+        core.logic(&mut ui);
+        assert_eq!(toast_keys(&core), told, "{origin:?}");
+    }
 }

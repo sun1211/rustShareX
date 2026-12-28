@@ -1071,6 +1071,14 @@ impl Command for Restart {
 /// Stops the running recording and keeps the file.
 pub struct Stop;
 
+/// The refusal of a command that needs a running recording.
+fn not_recording() -> CommandError {
+    CommandError::Disabled(sx_contracts::message::Message {
+        key: "recorder.not_recording".to_owned(),
+        args: Vec::new(),
+    })
+}
+
 impl Command for Stop {
     const ID: &'static str = "recording.stop";
     type Params = NoParams;
@@ -1081,7 +1089,12 @@ impl Command for Stop {
     }
 
     fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
-        ctx.read::<RecordingEnv>()?.0.recorder.stop();
+        let recorder = Arc::clone(&ctx.read::<RecordingEnv>()?.0.recorder);
+        // Nothing to stop: the hotkey says so
+        if recorder.state() == RecorderState::Idle {
+            return Err(not_recording());
+        }
+        recorder.stop();
         Ok(())
     }
 }
@@ -1100,6 +1113,10 @@ impl Command for Pause {
 
     fn run(ctx: &mut Ctx, _p: NoParams) -> Result<(), CommandError> {
         let recorder = Arc::clone(&ctx.read::<RecordingEnv>()?.0.recorder);
+        // Nothing to pause: the hotkey says so
+        if recorder.state() == RecorderState::Idle {
+            return Err(not_recording());
+        }
         // One hotkey does both: a paused recording resumes, a recording one pauses
         if recorder.state() == RecorderState::Paused {
             recorder.resume();

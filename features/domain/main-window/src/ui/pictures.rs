@@ -124,6 +124,11 @@ impl Pictures {
         None
     }
 
+    /// Whether the picture at `path` is being read right now.
+    pub fn is_loading(&self, path: &str) -> bool {
+        matches!(self.slots.get(path), Some(Slot::Loading))
+    }
+
     /// Starts a worker that reads, decodes and scales the picture, then wakes the UI.
     fn start(&mut self, ctx: &Context, path: &str, size: (usize, usize)) {
         // Without a reader there is nothing to load
@@ -132,6 +137,7 @@ impl Pictures {
         };
         self.slots.insert(path.to_owned(), Slot::Loading);
         self.in_flight += 1;
+        let key = path.to_owned();
         let (sender, waker, path) = (self.sender.clone(), UiWaker::from_context(ctx), path.to_owned());
         // The work runs off the UI thread so a big picture never stalls a frame
         let spawned = std::thread::Builder::new()
@@ -144,8 +150,14 @@ impl Pictures {
             });
         // A thread the OS refused leaves the glyph on the tile
         if spawned.is_err() {
-            self.in_flight = self.in_flight.saturating_sub(1);
+            self.give_up(key);
         }
+    }
+
+    /// Nobody will answer for this picture, so its tile must not look as if it still loads.
+    fn give_up(&mut self, path: String) {
+        self.in_flight = self.in_flight.saturating_sub(1);
+        self.slots.insert(path, Slot::Failed);
     }
 
     /// Drops every texture; a tile near the screen loads its picture again when the window opens. A failed picture stays
@@ -235,4 +247,38 @@ fn block(index: usize, source: usize, target: usize) -> (usize, usize) {
     let start = index * source / target;
     let end = ((index + 1) * source / target).max(start + 1).min(source);
     (start.min(source.saturating_sub(1)), end)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// Covers: [S-SHELL-01] owner review 2026-12-28 #14: a tile knows that its picture is being read, and that it could not be read
+    #[test]
+    fn a_picture_is_loading_until_its_answer_is_there() {
+        let ctx = Context::default();
+        let mut pictures = Pictures::default();
+        let (go, wait) = channel::<()>();
+        let wait = std::sync::Mutex::new(wait);
+        // The file answers only when the test lets it, and it is no picture
+        pictures.set_reader(std::sync::Arc::new(move |_: &str| {
+            wait.lock().unwrap().recv().ok();
+            Some(vec![0])
+        }));
+        assert!(!pictures.is_loading("/a.png"));
+        assert!(pictures.texture(&ctx, "/a.png", (10, 10), true).is_none());
+        assert!(pictures.is_loading("/a.png"));
+        go.send(()).unwrap();
+        // The worker answers on its own thread
+        for _ in 0..200 {
+            pictures.poll(&ctx);
+            // The answer is in
+            if !pictures.is_loading("/a.png") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(!pictures.is_loading("/a.png"));
+    }
 }

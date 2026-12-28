@@ -951,3 +951,25 @@ fn the_revision_rises_with_each_load_and_each_applied_application_edit_only() {
     r.load();
     assert!(r.docs().revision > loaded + 2, "a reload must raise the revision");
 }
+
+/// Covers: [F-SET-10] owner review 2026-12-28 #14: settings that cannot be saved are told once, not at every save until the disk is well
+#[test]
+fn a_failed_save_tells_the_user_once() {
+    let mut r = Rig::new();
+    r.put(APP, &tray_off());
+    r.load();
+    // (the disk refuses the file, tips asked for)
+    for (broken, tips) in [(true, 1), (true, 0), (false, 0), (true, 1)] {
+        r.flaky.fail_rename.store(broken, Ordering::SeqCst);
+        let done =
+            r.k.dispatch_as(Origin::Ui, "settings.save", json!({"kind": "application"}))
+                .unwrap();
+        let told = done
+            .follow_ups
+            .iter()
+            .filter(|f| f.id == "notifications.show_tip")
+            .count();
+        assert_eq!(told, tips, "broken: {broken}");
+        r.k.settle().unwrap();
+    }
+}

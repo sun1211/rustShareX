@@ -79,6 +79,15 @@ pub struct UploadState {
     pub authorizing: Option<String>,
     /// Counts the account and destination steps that ended, so a window notices each one (and any edit they made).
     pub done_seq: u64,
+    /// Steps that talk to a server right now: sign-ins, listings and tests.
+    pub running: usize,
+}
+
+impl UploadState {
+    /// One step that talked to a server ended.
+    pub(crate) fn step_ended(&mut self) {
+        self.running = self.running.saturating_sub(1);
+    }
 }
 
 /// How the last destination page step ended (login, list or pick).

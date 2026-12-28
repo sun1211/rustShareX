@@ -372,3 +372,22 @@ fn a_file_that_keeps_growing_is_given_up() {
     assert!(r.uploads().is_empty());
     assert_eq!(r.state().dropped, 1);
 }
+
+/// Covers: [F-WF-05] owner review 2026-12-28 #14: a new file that could not be read or moved is told; one that already exists in the
+/// screenshots folder stays silent, as the option means it
+#[test]
+fn a_watched_file_that_is_not_uploaded_tells_the_user() {
+    let mut r = Rig::new();
+    // (how the wait ended, a tip)
+    for (outcome, told) in [("gaveUp", true), ("failed", true), ("skipped", false)] {
+        let done =
+            r.k.dispatch_as(
+                Origin::Job,
+                "watch_folders.ready",
+                json!({ "generation": r.state().generation, "owner": { "kind": "default" }, "path": "/watch/a.png", "outcome": outcome }),
+            )
+            .unwrap();
+        let tip = done.follow_ups.iter().any(|f| f.id == "notifications.show_tip");
+        assert_eq!(tip, told, "{outcome}");
+    }
+}

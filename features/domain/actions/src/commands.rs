@@ -215,6 +215,13 @@ impl Command for Finished {
     }
 
     fn run(ctx: &mut Ctx, p: FinishedParams) -> Result<(), CommandError> {
+        // The user started the program: a run that did nothing says why
+        if let Some(text) = run::refusal_text(&p.outcome) {
+            ctx.enqueue(CommandRequest {
+                id: "notifications.show_tip".into(),
+                params: json!({ "text": text }),
+            });
+        }
         // Keep the run's result for whoever continues the pipeline.
         ctx.write::<ActionsState, _>(|s| {
             s.revision += 1;

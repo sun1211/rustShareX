@@ -113,3 +113,4 @@ wf-task-toast-PinToScreen = Pin to screen
 wf-task-approve-title = Run this program?
 wf-task-approve-message = This change adds or changes programs that will be run on your captures:
 wf-task-approve-allow = Allow
+workflow-not-found = No workflow with this name was found.

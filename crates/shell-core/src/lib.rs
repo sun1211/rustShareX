@@ -28,12 +28,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 use sx_contracts::message::Message;
+use sx_contracts::origin::Origin;
 use sx_kernel::i18n::I18n;
 use sx_kernel::inbox::{InboxSender, Waker};
 use sx_kernel::jobs::PoolError;
 use sx_kernel::runtime::{Runtime, RuntimeConfig};
 use sx_kernel::scheduler::Clock;
-use sx_kernel::{CommandError, Dispatcher, ReadView, Request};
+use sx_kernel::{CommandError, Dispatch, Dispatcher, ReadView, Request};
 use toasts::{ToastQueue, toast_for_error};
 pub use viewports::Viewports;
 
@@ -333,12 +334,12 @@ impl ShellCore {
         }
     }
 
-    /// Runs a request; a missing confirmation becomes a prompt, any other failure a toast.
+    /// Runs a request; a missing confirmation becomes a prompt, any other failure a toast, also one of the commands it queued.
     fn run_request(&mut self, request: Request) {
         let now = self.clock.now();
         // The outcome decides between the prompt and the toast
         match self.dispatcher.dispatch(request.clone()) {
-            Ok(_) => {}
+            Ok(done) => self.toast_follow_ups(&done, now),
             Err(CommandError::NeedsForce) => self.ask_force(request),
             Err(error) => self.toast_error(&error, now),
         }
@@ -360,6 +361,35 @@ impl ShellCore {
     fn toast_error(&mut self, error: &CommandError, now: Duration) {
         if let Some((message, kind)) = toast_for_error(error) {
             self.toasts.push(message, kind, now);
+        }
+    }
+
+    /// Shows a toast for each command queued by a finished request that failed (a menu row runs its job this way).
+    fn toast_follow_ups(&mut self, done: &Dispatch, now: Duration) {
+        // An event handler reacts to something else; its failure is no answer to what the user did
+        for follow_up in done.follow_ups.iter().filter(|f| f.origin != Origin::Event) {
+            // A follow-up that worked has nothing to say
+            if let Err(error) = &follow_up.result {
+                self.toast_error(error, now);
+            }
+        }
+    }
+
+    /// Runs what other threads posted (hotkeys, launches, finished jobs) and shows a toast for what failed.
+    fn pump_inbox(&mut self) {
+        let now = self.clock.now();
+        // A timer repeats by itself and nobody waits for it: its failures stay in the log
+        for item in self
+            .dispatcher
+            .pump(PUMP_BATCH)
+            .into_iter()
+            .filter(|item| item.origin != Origin::Timer)
+        {
+            // The command itself, or one that it queued
+            match &item.result {
+                Ok(done) => self.toast_follow_ups(done, now),
+                Err(error) => self.toast_error(error, now),
+            }
         }
     }
 
@@ -449,7 +479,7 @@ impl ShellCore {
     pub fn logic(&mut self, ui: &mut dyn UiSide) {
         self.frames.fetch_add(1, Ordering::SeqCst);
         // Everything other threads posted since the last frame
-        self.dispatcher.pump(PUMP_BATCH);
+        self.pump_inbox();
         self.collect_shortcuts(ui);
         // Apply what the last draw and the shortcuts asked for
         for intent in self.intents.drain() {

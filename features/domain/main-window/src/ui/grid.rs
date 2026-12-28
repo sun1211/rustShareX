@@ -20,7 +20,7 @@ use egui::{
 use sx_ui_kit::a11y;
 use sx_ui_kit::icons::Icon;
 use sx_ui_kit::theme::generated::{RADIUS_MD, SPACE_4, SPACE_8, SPACE_12};
-use sx_ui_kit::widgets::{empty_block, heading_block, kbd, progress_bar, virtual_list};
+use sx_ui_kit::widgets::{empty_block, heading_block, kbd, progress_bar, skeleton_at, virtual_list};
 
 /// Gap between tiles (`.sx-grid { gap: 12px }`).
 const GAP: f32 = 12.0;
@@ -319,10 +319,16 @@ fn render_tile_picture(
     ui.painter()
         .rect_filled(area, get_picture_corners(d), d.theme.palette().bg_inset);
     let texture = tile_texture(ui.ctx(), d, state, view, index, kind);
+    let loading = view
+        .tile
+        .file_path
+        .as_deref()
+        .is_some_and(|path| state.pictures.is_loading(path));
     // One call per branch
-    match texture {
-        Some((id, size)) => render_loaded_picture(ui, view, area, id, size),
-        None => render_glyph(ui, d, area, kind),
+    match (texture, loading) {
+        (Some((id, size)), _) => render_loaded_picture(ui, view, area, id, size),
+        (None, true) => skeleton_at(ui, d.theme, area, get_picture_corners(d)),
+        (None, false) => render_glyph(ui, d, area, kind),
     }
 }
 

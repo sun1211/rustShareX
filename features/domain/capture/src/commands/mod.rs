@@ -13,6 +13,7 @@ use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, Install
 
 use crate::flow::ERROR_CAPTURE;
 use crate::model::{CaptureKind, CaptureOptions};
+use crate::ports::Message;
 use crate::settings::CaptureSettings;
 use crate::state::{CaptureEnv, CaptureState};
 
@@ -394,6 +395,7 @@ impl Command for CaptureFailed {
     fn run(ctx: &mut Ctx, p: PendingParams) -> Result<(), CommandError> {
         // Whatever the job left behind is dropped.
         take(ctx, p.capture)?;
+        ctx.read::<CaptureEnv>()?.0.flow.tell(Message::CaptureFailed);
         ctx.write::<CaptureState, _>(|s| {
             s.in_flight = s.in_flight.saturating_sub(1);
             s.failed = s.failed.saturating_add(1);

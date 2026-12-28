@@ -121,8 +121,7 @@ impl Command for Login {
             },
             // A panicking login ends as a failed step
             failure_json("login", &page),
-        );
-        Ok(())
+        )
     }
 }
 
@@ -151,8 +150,7 @@ impl Command for List {
             move || outcome_json("list", &p.page, &actions.list(&p.page, &p.parent_id)),
             // A panicking listing ends as a failed step
             failure_json("list", &page),
-        );
-        Ok(())
+        )
     }
 }
 
@@ -252,6 +250,7 @@ impl Command for Done {
         // A login or a listing stored its result in the document
         crate::bridge::push(ctx, &d)?;
         ctx.write::<UploadState, _>(|s| {
+            s.step_ended();
             s.done_seq += 1;
             s.dest = Some(DestOutcome {
                 seq: s.done_seq,

@@ -886,3 +886,17 @@ fn a_screen_recording_records_the_microphone_of_the_settings() {
     // An animated picture carries no sound
     assert!(!capture_args("recording.gif", on).contains("Desk Mic"));
 }
+
+/// Covers: [F-REC-08] owner review 2026-12-28 #14: the stop and pause hotkeys say that nothing is being recorded instead of doing nothing
+#[test]
+fn stop_and_pause_without_a_recording_are_refused_with_a_reason() {
+    let mut r = rig(region(), true);
+    // Neither has anything to act on
+    for command in ["recording.stop", "recording.pause"] {
+        let refused = r.k.dispatch_as(Origin::Ui, command, json!({})).unwrap_err();
+        assert!(
+            matches!(&refused, sx_kernel::CommandError::Disabled(m) if m.key == "recorder.not_recording"),
+            "{command}: {refused:?}"
+        );
+    }
+}

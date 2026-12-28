@@ -16,6 +16,8 @@ use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx};
 
 /// Translation key shown when a run ended because a shot failed.
 pub const CAPTURE_ERROR: &str = "error.capture";
+/// What the user is told when a failed shot ended the run.
+const RUN_ENDED: &str = "Auto capture stopped because the screen could not be captured.";
 
 /// The timer of the next shot.
 fn tick_key() -> TimerKey {
@@ -290,6 +292,12 @@ impl Command for ShotDone {
         // A failed shot ends the run and says why (the original's loop ends on an exception).
         if !p.ok {
             let error = p.error.unwrap_or_else(|| CAPTURE_ERROR.to_owned());
+            // The user expects more pictures, so the end of the run is told
+            ctx.enqueue(CommandRequest {
+                id: "notifications.show_tip".into(),
+                params: json!({ "text": RUN_ENDED }),
+            });
+            // The timers stop and the window comes back
             return end_run(ctx, Some(&error));
         }
         // The repeat time is read again so a change while running applies from the next shot.

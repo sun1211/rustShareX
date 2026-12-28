@@ -381,6 +381,13 @@ pub(crate) fn save_kinds(
     if let Some((detail, _)) = &failure {
         tracing::warn!(detail = %redact(detail), "settings save failed");
     }
+    // The first failure is told; the saves after it stay quiet until one works again
+    if !ok && ctx.read::<SettingsState>()?.last_error.is_none() {
+        ctx.enqueue(CommandRequest {
+            id: "notifications.show_tip".into(),
+            params: json!({ "text": SAVE_FAILED }),
+        });
+    }
     let count = saved.len() as u64;
     ctx.write::<SettingsState, _>(|s| {
         s.saves += count;
@@ -389,6 +396,9 @@ pub(crate) fn save_kinds(
     })?;
     Ok(SaveOutput { ok, saved, hint })
 }
+
+/// What the user is told when the settings could not be written.
+const SAVE_FAILED: &str = "The settings could not be saved. Check that the ShareX folder can be written and that the disk is not full.";
 
 /// Params of `settings.save`.
 #[derive(Deserialize, Serialize)]

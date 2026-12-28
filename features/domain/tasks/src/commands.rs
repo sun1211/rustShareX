@@ -74,6 +74,14 @@ pub(crate) fn deps(ctx: &Ctx) -> Result<Arc<TasksDeps>, CommandError> {
     Ok(Arc::clone(&ctx.read::<TasksEnv>()?.0))
 }
 
+/// The refusal of an upload without anything to upload; the user reads the text of `key`.
+fn nothing_to_upload(key: &str) -> CommandError {
+    CommandError::Failed {
+        key: key.to_owned(),
+        detail: String::new(),
+    }
+}
+
 /// Turns a queue refusal into a command error.
 fn refuse(e: QueueError) -> CommandError {
     match e {
@@ -761,7 +769,7 @@ fn upload_folder(
     let files = files_below(d, Path::new(folder));
     // A folder without files has nothing to upload
     if files.is_empty() {
-        return Err(CommandError::InvalidParams("the folder has no files".to_owned()));
+        return Err(nothing_to_upload("tasks.folder_empty"));
     }
     upload_files(ctx, &files, run)
 }
@@ -860,7 +868,7 @@ command!(
         };
         // Only a web or FTP address can be shortened
         if !sx_name_pattern::is_supported_input_url(url.trim()) {
-            return Err(CommandError::InvalidParams("not a supported URL".to_owned()));
+            return Err(nothing_to_upload("tasks.url_invalid"));
         }
         ctx.enqueue(CommandRequest {
             id: "tasks.add".into(),
@@ -895,7 +903,7 @@ command!(
         };
         // Only a web or FTP address can be downloaded
         if !sx_name_pattern::is_supported_input_url(url.trim()) {
-            return Err(CommandError::InvalidParams("not a supported URL".to_owned()));
+            return Err(nothing_to_upload("tasks.url_invalid"));
         }
         // The upload step downloads the URL and sends the file
         ctx.enqueue(CommandRequest {
@@ -988,10 +996,12 @@ command!(
         match snapshot(&d) {
             ClipboardSnapshot::Image { .. } => {
                 // The pixels go to the pipeline's slot; the task encodes and uploads them
-                let png =
-                    d.clipboard.read_image().ok().flatten().ok_or_else(|| {
-                        CommandError::InvalidParams("the clipboard has no picture".to_owned())
-                    })?;
+                let png = d
+                    .clipboard
+                    .read_image()
+                    .ok()
+                    .flatten()
+                    .ok_or_else(|| nothing_to_upload("tasks.clipboard_empty"))?;
                 let image = sx_codecs::decode_image_raw(&png.bytes)
                     .map_err(|e| CommandError::InvalidParams(format!("{e:?}")))?;
                 // The picture runs the after-capture tasks of the job only when `ProcessImagesDuringClipboardUpload` is on;
@@ -1057,9 +1067,7 @@ command!(
             }
             ClipboardSnapshot::Empty => {
                 // Nothing to upload
-                return Err(CommandError::InvalidParams(
-                    "the clipboard has nothing to upload".to_owned(),
-                ));
+                return Err(nothing_to_upload("tasks.clipboard_empty"));
             }
         }
         Ok(())
@@ -1792,6 +1800,21 @@ fn act(
 /// Runs an action on the selection.
 pub struct Action;
 
+/// What the user is told when an action has nothing to work on.
+const NOT_APPLICABLE_TIP: &str = "This does not work for this item. Its file may have been moved or deleted.";
+
+/// Tells the user that an action did nothing because it does not apply; `done` is passed on.
+fn tell_refused(ctx: &mut Ctx, done: ActionOutput) -> ActionOutput {
+    // A question answered with No, or no selection, needs no word
+    if done.reason.as_deref() == Some("not-applicable") {
+        ctx.enqueue(CommandRequest {
+            id: "notifications.show_tip".into(),
+            params: json!({ "text": NOT_APPLICABLE_TIP }),
+        });
+    }
+    done
+}
+
 impl Command for Action {
     const ID: &'static str = "tasks.action";
     type Params = ActionParams;
@@ -1837,9 +1860,13 @@ impl Command for Action {
             }
             // The thumbnail clicks that open the viewer also need the order the window shows the tasks in
             thumbnail_click::DEFAULT | thumbnail_click::VIEW_IMAGE => {
-                Ok(thumbnail_click::run(ctx, &d, &p.action, (&recs, &p.order)))
+                let done = thumbnail_click::run(ctx, &d, &p.action, (&recs, &p.order));
+                Ok(tell_refused(ctx, done))
             }
-            other => Ok(act(ctx, &d, other, &recs, p.confirmed)),
+            other => {
+                let done = act(ctx, &d, other, &recs, p.confirmed);
+                Ok(tell_refused(ctx, done))
+            }
         }
     }
 }

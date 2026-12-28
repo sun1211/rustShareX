@@ -32,11 +32,51 @@ fn rig() -> Rig {
         ..ProcessRule::default()
     });
     let actions = Actions::new(&p, Os::Linux, vec![PathBuf::from("/usr/bin")]);
-    let k = TestKernel::with(KernelBuilder::new().add(actions))
+    let k = TestKernel::with(KernelBuilder::new().add(TipProbe).add(actions))
         .platform(p)
         .start()
         .unwrap();
     Rig { k, mem, runner }
+}
+
+/// The text of the last tip a run asked for; the program's start clears it.
+#[derive(Clone, Default, serde::Serialize)]
+struct Said(Option<String>);
+
+/// Stands in for the notifications feature.
+struct TipProbe;
+
+/// `notifications.show_tip` of the probe.
+struct ShowTip;
+
+impl sx_kernel::Command for ShowTip {
+    const ID: &'static str = "notifications.show_tip";
+    type Params = Value;
+    type Output = ();
+
+    fn metadata() -> sx_kernel::CommandMeta {
+        sx_kernel::CommandMeta::new("cmd.probe.tip")
+    }
+
+    fn run(ctx: &mut sx_kernel::Ctx, p: Value) -> Result<(), CommandError> {
+        ctx.write::<Said, _>(|s| s.0 = p["text"].as_str().map(str::to_owned))
+    }
+}
+
+impl sx_kernel::Feature for TipProbe {
+    fn id(&self) -> &'static str {
+        "tip-probe"
+    }
+    fn kind(&self) -> sx_kernel::FeatureKind {
+        sx_kernel::FeatureKind::Core
+    }
+    fn requires(&self) -> &'static [&'static str] {
+        &[]
+    }
+    fn install(&self, ins: &mut sx_kernel::Installer) -> Result<(), sx_kernel::InstallError> {
+        ins.slice(true, Said::default())?;
+        ins.command::<ShowTip>()
+    }
 }
 
 /// Test helper to create files through the trait.
@@ -230,4 +270,39 @@ fn only_the_ui_and_control_can_answer_and_only_jobs_can_complete() {
     );
     assert!(matches!(forged, Err(CommandError::Forbidden(_))));
     assert_eq!(r.state().last_path, None);
+}
+
+/// Covers: [F-TASK-20] owner review 2026-12-28 #14: a program the user runs from the menu of an item says why it did nothing; one that
+/// ran does not
+#[test]
+fn a_program_that_cannot_run_tells_the_user_why() {
+    let mut r = rig();
+    r.mem.write_atomic_for_test("/s/a.png");
+    let mut missing = program("%input", None, false);
+    missing["Path"] = json!("/bin/gone");
+    let mut filtered = program("%input", None, false);
+    filtered["Extensions"] = json!("txt");
+    // (the program, what the user reads); the one that works comes first, nothing was said before it
+    for (program, told) in [
+        (program("%input", None, false), None),
+        (
+            missing,
+            Some("The program of this action was not found. Check it in Task settings."),
+        ),
+        (
+            filtered,
+            Some("This action is not set up for files of this type."),
+        ),
+    ] {
+        r.k.dispatch_as(
+            Origin::Ui,
+            "actions.run",
+            json!({ "program": program, "input": "/s/a.png" }),
+        )
+        .unwrap();
+        r.k.settle().unwrap();
+        // The text of the toast, when one was asked for
+        let said = r.k.view().get::<Said>().unwrap().0.clone();
+        assert_eq!(said.as_deref(), told, "{program}");
+    }
 }

@@ -225,3 +225,5 @@ cu-result-link = URL
 cu-result-text = Response text
 cu-result-copy = Copy URL
 cu-result-open = Open URL
+upload-no_accounts = Accounts cannot be connected in this build.
+dest-busy = Contacting the service…

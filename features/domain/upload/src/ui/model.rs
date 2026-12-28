@@ -140,4 +140,6 @@ pub struct Local {
     pub notes: HashMap<String, String>,
     /// The MEGA two-factor code typed so far while the prompt is open.
     pub two_factor: Option<String>,
+    /// A sign-in, a listing or a test talks to its server.
+    pub busy: bool,
 }

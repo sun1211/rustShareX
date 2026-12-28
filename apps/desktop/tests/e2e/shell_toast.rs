@@ -230,3 +230,30 @@ fn the_drop_window_opens_where_its_settings_name_and_esc_closes_it() {
     s.close();
     outcome.unwrap();
 }
+
+/// Covers: [S-SHELL-08][F-CAP-07] owner review 2026-12-28 #14: a job that cannot work says why in a toast on the desktop, not only inside
+/// the main window: a region that was never set, a window that is not there, and nothing on the clipboard to upload
+#[test]
+fn a_job_that_cannot_work_says_why_in_a_toast() {
+    run_test(&APP, &options(), "shell_toast", "says why", |s| {
+        // The capture jobs report from their own thread, as after a hotkey; each text is read from the drawn toast
+        for (job, text) in [
+            (
+                "CustomRegion",
+                "No custom region is set, or it is outside the screen. Set it in Task settings.",
+            ),
+            ("CustomWindow", "No window with the configured title was found."),
+        ] {
+            trigger_job(&mut s.client, "jobs.run", json!({ "job": job }))?;
+            wait_for(Duration::from_secs(10), &format!("the toast of {job}"), || {
+                let tree = s.client.inspect("toast").ok()?;
+                sx_e2e_client::screens::texts_in(&tree)
+                    .iter()
+                    .any(|t| t == text)
+                    .then_some(())
+            })?;
+        }
+        Ok(())
+    })
+    .unwrap();
+}

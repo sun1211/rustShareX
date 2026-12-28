@@ -370,6 +370,7 @@ impl WindowContent for DestinationSettingsWindow {
             cards: &self.cards,
             preview: &cached.preview,
         };
+        self.local.busy = cx.view.get::<UploadState>().is_some_and(|s| s.running > 0);
         let actions = show_destinations(ui, &draw, &mut self.local);
         self.apply(actions, cx);
     }
