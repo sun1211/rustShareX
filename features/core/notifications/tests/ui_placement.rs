@@ -240,3 +240,12 @@ fn a_toast_without_buttons_keeps_the_card_size_when_hovered() {
         positions(&h)
     );
 }
+
+/// Covers: [S-SHELL-08] owner review 2026-12-28 #1: the toast window is see-through, so only the bordered card with its round
+/// corners shows; an opaque window is a plain rectangle in the theme's background around the card, and stays while the card fades.
+#[test]
+fn the_toast_window_is_see_through_around_its_card() {
+    let builder = ToastWindow::default().configure(egui::ViewportBuilder::default());
+    // The shell paints no background, and the renderer clears to nothing, only for a window that asks for this
+    assert_eq!(builder.transparent, Some(true));
+}

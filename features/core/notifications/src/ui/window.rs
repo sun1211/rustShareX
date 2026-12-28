@@ -133,6 +133,7 @@ impl WindowContent for ToastWindow {
 
     /// The window `$TS` `notifications.ts:25` opens: no frame (a title bar would also make the OS keep the window below
     /// the menu bar, so a top placement would miss its place), fixed size, above other windows, no taskbar entry, no shadow.
+    /// It is see-through, so only the card with its round corners shows and nothing opaque stays behind it while it fades.
     fn configure(&self, builder: egui::ViewportBuilder) -> egui::ViewportBuilder {
         builder
             .with_decorations(false)
@@ -140,5 +141,6 @@ impl WindowContent for ToastWindow {
             .with_always_on_top()
             .with_taskbar(false)
             .with_has_shadow(false)
+            .with_transparent(true)
     }
 }
