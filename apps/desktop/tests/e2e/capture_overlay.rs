@@ -595,7 +595,9 @@ fn delete_clears_and_escape_asks_before_it_cancels() {
         })?;
         wait_for(Duration::from_secs(5), "the question gone", || {
             let tree = s.client.inspect(&window("2")).ok()?;
-            let asked = sx_e2e_client::screens::test_ids_in(&tree).iter().any(|id| id == "s-escape");
+            let asked = sx_e2e_client::screens::test_ids_in(&tree)
+                .iter()
+                .any(|id| id == "s-escape");
             (!asked).then_some(())
         })?;
         assert_eq!(field(s, "2", "selection"), kept);

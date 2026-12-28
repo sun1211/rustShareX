@@ -216,7 +216,7 @@ live in `crates/e2e-client` (one module per `$TS` support file).
 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
-| about opens from the navigation with the versions and links | S-SHELL-06 S-SHELL-07 S-SHELL-05 | About opens from the navigation with the versions and links | pass | not run | pass | 2026-12-26 |
+| about opens from the navigation with the versions and the copyright | S-SHELL-06 S-SHELL-07 S-SHELL-05 | About opens from the navigation with the versions and the copyright | pass | not run | pass | 2026-12-26 |
 | debug show debug log opens the log a secret written to the log is redacted | S-SHELL-06 S-SHELL-07 S-SHELL-05 | Ignored: needs a control hook that writes a line to the app log (`app.log.write`): B-19 follow-up | not run | not run | not run | |
 | f app 09 fs 01 11 the start screen opens while showstartscreen is on get started closes it for good | F-APP-09 FS-01-11 | the start screen opens while ShowStartScreen is on; Get started closes it for good | pass | not run | pass | 2026-12-26 |
 
@@ -1565,10 +1565,8 @@ Flake fixed (macOS, 2026-11-27): with more than one test thread the first tests 
 | Test | Ids | Expectation | macOS | Windows | Linux | Last run |
 |---|---|---|---|---|---|---|
 | s new 02 o1 s new 02 c01 s new 02 p1 permission ffmpeg and hotkey rows open system settings opens the pane | S-NEW-02, F-NEW-02 | Settings > Checklist lists screen recording, accessibility, input monitoring (fake permissions); Open System Settings records the `x-apple.systempreferences:` ScreenCapture URL on the launcher fake (macOS only) | pass | not run | pass | 2026-12-26 |
-| s shell 06 a1 every link is a named button reachable with tab | S-SHELL-06 | Every About link is a named button; Tab reaches them | pass | not run | pass | 2026-12-26 |
-| s shell 06 c02 s shell 06 c04 team and links sections each link goes to its page | S-SHELL-06 | Website link reaches the launcher as a URL (skipped in `$TS`; run here because the launcher recorder exists) | pass | not run | pass | 2026-12-26 |
 | s shell 06 c03 the update panel ends in one of the designed states with its text | S-SHELL-06 | The probe ends in the status line or the update link, with text (real network in the e2e build until R10) | pass | not run | pass | 2026-12-26 |
-| s shell 06 o1 s shell 06 w1 s shell 06 c01 opens from the navigation brand panel with version and copyright | S-SHELL-06 | About opens from the navigation: version, commit, platform and copyright. The window is 520×420, not the `$TS` 920×540 (deviation, see handoff R5-15) | pass | not run | pass | 2026-12-26 |
+| s shell 06 o1 s shell 06 w1 s shell 06 c01 opens from the navigation brand panel with version and copyright | S-SHELL-06 | About opens from the navigation: version, commit, platform and copyright. No team and no links (owner review 2026-12-28 #9) | pass | not run | pass | 2026-12-26 |
 | s shell 07 a1 esc on the confirmation cancels without uploading | S-SHELL-07 | Upload asks first; Esc cancels the confirmation and nothing is uploaded | pass | not run | pass | 2026-12-26 |
 | s shell 07 c01 s shell 07 c02 loaded components appends the runtime versions copy all puts the whole log on the clipboard | S-SHELL-07 | Loaded components appends the build line; Copy all puts the whole log on the platform clipboard | pass | not run | pass | 2026-12-26 |
 | s shell 07 c03 s shell 07 c06 open log file opens the log the startup path link reveals the app | S-SHELL-07 | Open log file opens the Logs folder; the startup path link reveals the app (launcher fake) | pass | not run | pass | 2026-12-26 |

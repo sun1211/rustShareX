@@ -155,9 +155,10 @@ Entry format: **Original** (files) · **Opens from** · **Window** (size, min si
 ## S-SHELL-06 · About
 
 - **Original:** `$ORIG/ShareX/Presentation/About/*`, `EasterEggs/ShareXClicker/*` · catalog [`AboutWindow`](../catalog/AboutWindow.md)
-- **Window:** "ShareX - About", 920 × 540 (min 650 × 500), centered.
-- **Layout:** left brand panel (logo, "ShareX", product name + version, build badge "Steam build"/"Microsoft Store build", update panel, copyright "Copyright © 2007–2026 ShareX Team") · right scrolling sections.
-- **Controls:** update status ("Checking for updates…", "Update check failed.", "ShareX is up to date.", link "A newer version of ShareX is available" → update dialog) with progress bar · sections **Team** (names with links) and **Links** (Website, Project page, Changelog, Privacy policy, Donate).
+- **Window:** "ShareX - About", 480 × 360 (min 360 × 320), centered. (Original: 920 × 540, min 650 × 500, with the Team and
+  Links sections on the right; owner review 2026-12-28 #9 left them out.)
+- **Layout:** one panel (logo, "ShareX", product name + version, build badge "Steam build"/"Microsoft Store build", update panel, copyright "Copyright © 2007–2026 ShareX Team").
+- **Controls:** update status ("Checking for updates…", "Update check failed.", "ShareX is up to date.", link "A newer version of ShareX is available" → update dialog) with progress bar.
 - **Easter egg:** clicking the logo starts "ShareX Clicker" (particle overlay, click game) — out of scope by decision D11.
 - **Links:** F-UI-17 · P3-23.
 

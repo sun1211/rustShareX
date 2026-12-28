@@ -90,7 +90,7 @@ window_kinds! {
     TaskSettings => ("task-settings", "s-set-02", Normal, 950, 720, min 950, 600),
     HotkeySettings => ("hotkey-settings", "s-set-03", Normal, 680, 600, min 620, 480),
     Onboarding => ("onboarding", "s-new-01", Normal, 640, 560),
-    About => ("about", "s-shell-06", Tool, 920, 540, min 650, 500),
+    About => ("about", "s-shell-06", Tool, 480, 360, min 360, 320),
     DebugLog => ("debug-log", "s-shell-07", Tool, 850, 600, min 600, 420),
     StartScreen => ("start-screen", "s-shell-05", Normal, 1000, 720, min 840, 580),
     Editor => ("editor", "s-ed-01", Normal, 1200, 800),

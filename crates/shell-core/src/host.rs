@@ -58,31 +58,6 @@ pub enum StartupState {
     Unknown,
 }
 
-/// A link of the About window.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AboutLink {
-    /// The website.
-    Website,
-    /// The project page.
-    Github,
-    /// The changelog.
-    Changelog,
-    /// The privacy policy.
-    Privacy,
-    /// Donations.
-    Donate,
-    /// The X profile.
-    X,
-    /// The Discord server.
-    Discord,
-    /// The subreddit.
-    Reddit,
-    /// Jaex's page.
-    Jaex,
-    /// McoreD's page.
-    McoreD,
-}
-
 /// The application's side of the app windows.
 pub trait AppHost: Send + Sync {
     /// Version, commit and system.
@@ -95,8 +70,6 @@ pub trait AppHost: Send + Sync {
     fn startup(&self) -> StartupState;
     /// Switches the startup integration.
     fn set_startup(&self, on: bool);
-    /// Opens a page of the About window in the browser.
-    fn open_link(&self, link: AboutLink);
     /// Opens the log file.
     fn open_log_file(&self);
     /// Opens the folder the application runs from.

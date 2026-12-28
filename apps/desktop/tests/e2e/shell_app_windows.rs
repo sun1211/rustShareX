@@ -131,7 +131,7 @@ fn open_debug_log(s: &mut Session) -> Result<Value, String> {
     drawn(s, "debug-log", "s-shell-07")
 }
 
-/// Covers: [S-SHELL-06][F-UI-04][F-UI-17][F-UI-07] opens from the navigation, brand panel with version and copyright (the 920 × 540 size of `$TS` is 520 × 420 here)
+/// Covers: [S-SHELL-06][F-UI-04][F-UI-17][F-UI-07] opens from the navigation, brand panel with version and copyright (480 × 360: only general information)
 #[test]
 fn s_shell_06_o1_s_shell_06_w1_s_shell_06_c01_opens_from_the_navigation_brand_panel_with_version_and_copyright()
  {
@@ -149,6 +149,8 @@ fn s_shell_06_o1_s_shell_06_w1_s_shell_06_c01_opens_from_the_navigation_brand_pa
         ] {
             assert!(ids.iter().any(|i| i == id), "{id} in {ids:?}");
         }
+        // The team and the links are gone (owner review 2026-12-28 #9)
+        assert!(!ids.iter().any(|i| i.starts_with("s-about-link-")), "{ids:?}");
         // 3. The copyright line names the current year
         assert!(
             texts_in(&tree).iter().any(|t| t.contains('©')),
@@ -176,48 +178,6 @@ fn s_shell_06_c03_the_update_panel_ends_in_one_of_the_designed_states_with_its_t
             })
         })?;
         assert!(!texts_in(&tree).is_empty());
-        Ok(())
-    })
-    .unwrap();
-}
-
-/// Covers: [S-SHELL-06][F-UI-04][F-UI-17][F-UI-07] Team and Links sections; each link goes to its page (skipped in `$TS` too; run here because the launcher recorder exists)
-#[test]
-fn s_shell_06_c02_s_shell_06_c04_team_and_links_sections_each_link_goes_to_its_page() {
-    run_test(&APP, &options(), "shell_app_windows", "about_links", |s| {
-        let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-        open_about(s)?;
-        // 1. The website link reaches the launcher as a URL
-        click(s, "about", "s-about-link-website")?;
-        let calls = wait_for(Duration::from_secs(10), "the launcher call", || {
-            shell_log(&mut s.client).ok().filter(|c| !c.is_empty())
-        })?;
-        assert_eq!(calls[0].kind, "url");
-        assert!(calls[0].target.starts_with("https://"), "{calls:?}");
-        Ok(())
-    })
-    .unwrap();
-}
-
-/// Covers: [S-SHELL-06][F-UI-04][F-UI-17][F-UI-07] every link is a named button (the Tab order is covered by the unit test)
-#[test]
-fn s_shell_06_a1_every_link_is_a_named_button_reachable_with_tab() {
-    run_test(&APP, &options(), "shell_app_windows", "about_names", |s| {
-        let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-        let tree = open_about(s)?;
-        let links: Vec<String> = test_ids_in(&tree)
-            .into_iter()
-            .filter(|id| id.starts_with("s-about-link-"))
-            .collect();
-        // Ten links are drawn, each with a button node that has a text
-        assert!(links.len() >= 8, "{links:?}");
-        // Each link node has a non-empty name
-        for id in &links {
-            let named = tree["nodes"].as_array().unwrap().iter().any(|n| {
-                n["id"].as_str() == Some(id.as_str()) && n["label"].as_str().is_some_and(|l| !l.is_empty())
-            });
-            assert!(named, "{id} has no name");
-        }
         Ok(())
     })
     .unwrap();

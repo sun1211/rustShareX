@@ -3,7 +3,7 @@
 
 use egui::Key;
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 use sx_kernel::i18n::I18n;
 use sx_shell::escape::{confirm_escape, is_escape_asked, is_escape_pressed};
 use sx_ui_kit::theme::{Accent, Mode, Theme};

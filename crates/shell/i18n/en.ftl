@@ -4,7 +4,7 @@
 # dynamic: dialog.error.
 # The confirmation of a forced command is asked for by `sx-shell-core` through `NEEDS_FORCE_KEY`.
 # dynamic: dialog.needsForce.
-# The About and start screen texts are chosen at run time from their section and state tables.
+# The About and start screen texts are chosen at run time from their state tables.
 # dynamic: about.
 # dynamic: dialog.trust.
 # dynamic: start.
@@ -75,8 +75,6 @@ about-checking-label = Checking for updates
 about-update-failed = Update check failed.
 about-up-to-date = ShareX is up to date.
 about-new-version = A newer version of ShareX is available
-about-team = Team
-about-links = Links
 start-version = ShareX 21
 start-welcome = Welcome to ShareX
 start-tagline = Capture, edit and share anything your way.
