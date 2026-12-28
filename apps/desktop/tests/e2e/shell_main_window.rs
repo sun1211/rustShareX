@@ -901,12 +901,14 @@ fn choosing_an_uploader_that_is_not_set_up_raises_a_toast() {
         "destination not set up",
         |s| {
             when_idle(&mut s.client)?;
-            let says = |s: &mut Session, name: &str| {
+            const NOT_SET_UP: (&str, &str) = ("is not set up", "Open Destination settings to set it up.");
+            const NO_KEY: (&str, &str) = (
+                "cannot be used yet",
+                "This build has no application key for this service yet. Choose another one.",
+            );
+            let says = |s: &mut Session, name: &str, (what, text): (&str, &str)| {
                 // Both lines as they are drawn: a line that was cut ends in "…" and does not match
-                let lines = [
-                    format!("{name} is not set up"),
-                    "Open Destination settings to set it up.".to_owned(),
-                ];
+                let lines = [format!("{name} {what}"), text.to_owned()];
                 wait_for(
                     Duration::from_secs(10),
                     &format!("the toast about {name}"),
@@ -933,17 +935,20 @@ fn choosing_an_uploader_that_is_not_set_up_raises_a_toast() {
             };
             // 1. A host with its own settings
             choose(s, "image", "chevereto")?;
-            says(s, "Chevereto")?;
+            says(s, "Chevereto", NOT_SET_UP)?;
+            // Imgur uploads without an account, but not without the key of the application
+            choose(s, "image", "imgur")?;
+            says(s, "Imgur", NO_KEY)?;
             // 2. "File uploader": the toast names the host behind it
             choose(s, "image", "fileuploader")?;
-            says(s, "Dropbox")?;
+            says(s, "Dropbox", NO_KEY)?;
             // 3. The tray runs the same choice
             s.client
                 .call("tray.pick", json!({ "id": "destination:shortener:YOURLS" }))?;
-            says(s, "yourls.org")?;
+            says(s, "yourls.org", NOT_SET_UP)?;
             // 4. Paste2 needs no account: it is saved and no toast is raised
             let before = tips_shown(s);
-            assert!(before.is_some_and(|count| count >= 3), "{before:?}");
+            assert!(before.is_some_and(|count| count >= 4), "{before:?}");
             choose(s, "text", "paste2")?;
             let personal = s.personal_folder.clone();
             wait_for(Duration::from_secs(10), "Paste2 saved", || {

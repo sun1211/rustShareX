@@ -243,3 +243,62 @@ fn choosing_a_destination_that_is_not_set_up_tells_the_user() {
     );
     assert_eq!(tips(&k).len(), 1);
 }
+
+/// Covers: [F-UI-06][F-DST-001] owner review 2026-12-28 #13: this build ships no application keys, so a service that needs one cannot work
+/// whatever the user sets up; the toast says that, also for Imgur, whose anonymous upload counts as set up. A key of the user's own ends it
+#[test]
+fn choosing_a_service_without_an_application_key_says_it_cannot_be_used() {
+    let p = fake_platform();
+    let store = Arc::new(MemoryStore::new(
+        sx_config::default_value("UploadersConfig").unwrap(),
+    ));
+    let feature =
+        Upload::with_store(store.clone(), Arc::new(FakeClock::new(1, 0)), "21.0.0").with_platform(&p);
+    let mut k = TestKernel::with(KernelBuilder::new().add(feature).add(TipProbe))
+        .platform(p)
+        .start()
+        .unwrap();
+    // The toast a choice raises, `None` for none
+    let mut tip = |id: &str| {
+        let before = k.view().get::<Tips>().unwrap().texts.len();
+        ui(&mut k, "upload.dest.check", json!({ "id": id }));
+        k.view().get::<Tips>().unwrap().texts.get(before).cloned()
+    };
+    // 1. The key is part of an anonymous upload, of a sign-in or of a login
+    for (id, label) in [
+        ("image:Imgur", "Imgur"),
+        ("text:Pastebin", "Pastebin"),
+        ("file:SendSpace", "SendSpace"),
+        ("file:Dropbox", "Dropbox"),
+        ("image:Flickr", "Flickr"),
+        ("shortener:BITLY", "bit.ly"),
+        ("image:ImageShack", "ImageShack"),
+        ("file:MediaFire", "MediaFire"),
+    ] {
+        assert_eq!(
+            tip(id),
+            Some(format!(
+                "{label} cannot be used yet: This build has no application key for this service yet. Choose another one."
+            )),
+            "{id}"
+        );
+    }
+    // 2. Paste.ee takes a key of the user, so it is only not set up
+    assert_eq!(
+        tip("text:Paste_ee"),
+        Some("Paste.ee is not set up: Open Destination settings to set it up.".to_owned())
+    );
+    // 3. A client id in the settings file stands in for the missing key: Imgur works, Dropbox still needs its sign-in
+    let mut doc = sx_feature_upload::UploadersStore::get(&*store);
+    let own = sx_sharex_json::read_json(r#"{"Client_ID":"own","Client_Secret":"s"}"#).unwrap();
+    // Both accounts get the same made-up client
+    for member in ["ImgurOAuth2Info", "DropboxOAuth2Info"] {
+        doc.as_object_mut().unwrap().insert(member, own.clone());
+    }
+    sx_feature_upload::UploadersStore::replace(&*store, doc);
+    assert_eq!(tip("image:Imgur"), None);
+    assert_eq!(
+        tip("file:Dropbox"),
+        Some("Dropbox is not set up: Open Destination settings to set it up.".to_owned())
+    );
+}

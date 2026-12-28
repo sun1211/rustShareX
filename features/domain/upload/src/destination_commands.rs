@@ -6,8 +6,9 @@
 //! `destination-actions.ts` and `requestDestinationSettings`.
 
 use crate::account_commands::{deps, meta_job, spawn};
-use crate::accounts::FAILED_MESSAGE;
+use crate::accounts::{FAILED_MESSAGE, NO_KEY_MESSAGE};
 use crate::destination_actions::HostActions;
+use crate::engine::Setup;
 use crate::mega::Folder;
 use crate::state::{DestNav, DestOutcome, UploadDeps, UploadState};
 use serde::{Deserialize, Serialize};
@@ -300,7 +301,7 @@ pub struct CheckParams {
     pub id: String,
 }
 
-/// Tells the user when a chosen destination is not set up: the check of an upload, before there is one.
+/// Tells the user when a chosen destination is not set up, or cannot work in this build: the check of an upload, before there is one.
 pub struct Check;
 
 impl Command for Check {
@@ -320,17 +321,22 @@ impl Command for Check {
         let d = deps(ctx)?;
         // The settings feature's newer document comes first
         crate::bridge::pull(ctx, &d);
-        // A destination that is ready needs no word
-        if d.config.is_ready(&p.id) {
-            return Ok(());
-        }
-        // Two short lines: the toast cuts a longer one, and the way to fix it would be the part that is lost
+        // Two short texts: what is wrong, and what to do
+        let (title, text) = match d.config.setup_of(&p.id, d.services.as_deref()) {
+            // A destination that is ready needs no word
+            Setup::Ready => return Ok(()),
+            Setup::Missing => (
+                format!("{} is not set up", meta.label),
+                "Open Destination settings to set it up.".to_owned(),
+            ),
+            Setup::NoAppKey => (
+                format!("{} cannot be used yet", meta.label),
+                format!("{NO_KEY_MESSAGE} Choose another one."),
+            ),
+        };
         ctx.enqueue(CommandRequest {
             id: "notifications.show_tip".into(),
-            params: json!({
-                "title": format!("{} is not set up", meta.label),
-                "text": "Open Destination settings to set it up.",
-            }),
+            params: json!({ "title": title, "text": text }),
         });
         Ok(())
     }
