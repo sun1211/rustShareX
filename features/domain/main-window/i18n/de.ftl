@@ -109,7 +109,6 @@ menu-destinations-file = Dateiuploader
 menu-destinations-image = Bilduploader
 menu-destinations-sharing = URL-Freigabedienst
 menu-destinations-shortener = URL-Kürzer
-menu-destinations-text = Textuploader
 menu-disableHotkeys = Tastenkürzel deaktivieren
 menu-exit = Beenden
 menu-hotkey-settings = Hotkey-Einstellungen...
