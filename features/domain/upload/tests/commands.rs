@@ -148,3 +148,98 @@ fn a_page_is_ready_once_its_destination_validates_the_document() {
     // A page whose destination is not registered stays not ready
     assert_eq!(after["$status"]["imgur"], json!(false));
 }
+
+/// What `notifications.show_tip` received, as `title: text` (the notifications feature is not part of this kernel).
+#[derive(Clone, Default, serde::Serialize)]
+struct Tips {
+    texts: Vec<String>,
+}
+
+/// Stands in for the notifications feature's `notifications.show_tip`.
+struct TipProbe;
+
+impl sx_kernel::Command for TipProbe {
+    const ID: &'static str = "notifications.show_tip";
+    type Params = Value;
+    type Output = ();
+    fn metadata() -> sx_kernel::CommandMeta {
+        sx_kernel::CommandMeta {
+            origins: &Origin::ALL,
+            ..sx_kernel::CommandMeta::new("cmd.notifications.show_tip")
+        }
+    }
+    fn run(ctx: &mut sx_kernel::Ctx, p: Value) -> Result<(), sx_kernel::CommandError> {
+        ctx.write::<Tips, _>(|t| {
+            t.texts.push(format!(
+                "{}: {}",
+                p["title"].as_str().unwrap_or_default(),
+                p["text"].as_str().unwrap_or_default()
+            ))
+        })
+    }
+}
+
+impl sx_kernel::Feature for TipProbe {
+    fn id(&self) -> &'static str {
+        "tip-probe"
+    }
+    fn kind(&self) -> sx_kernel::FeatureKind {
+        sx_kernel::FeatureKind::Domain
+    }
+    fn requires(&self) -> &'static [&'static str] {
+        &[]
+    }
+    fn install(&self, ins: &mut sx_kernel::Installer) -> Result<(), sx_kernel::InstallError> {
+        ins.slice(true, Tips::default())?;
+        ins.command::<Self>()
+    }
+}
+
+/// Covers: [F-UI-06][F-DST-001] owner review 2026-12-28 #11: choosing a destination that is not set up tells the user in one toast; one
+/// that is set up, or needs nothing, says nothing
+#[test]
+fn choosing_a_destination_that_is_not_set_up_tells_the_user() {
+    let p = fake_platform();
+    let store = Arc::new(MemoryStore::new(
+        sx_config::default_value("UploadersConfig").unwrap(),
+    ));
+    // The real destinations answer whether they are set up
+    let feature =
+        Upload::with_store(store.clone(), Arc::new(FakeClock::new(1, 0)), "21.0.0").with_platform(&p);
+    let mut k = TestKernel::with(KernelBuilder::new().add(feature).add(TipProbe))
+        .platform(p)
+        .start()
+        .unwrap();
+    let tips = |k: &TestKernel| k.view().get::<Tips>().unwrap().texts.clone();
+    // 1. Chevereto has no address and no key yet
+    ui(&mut k, "upload.dest.check", json!({ "id": "image:Chevereto" }));
+    assert_eq!(
+        tips(&k),
+        ["Chevereto is not set up: Open Destination settings to set it up."]
+    );
+    // 2. With both it is set up: nothing more is said
+    ui(
+        &mut k,
+        "upload.config.set",
+        json!({ "path": "CheveretoUploader.UploadURL", "value": "https://x.test/api/1/upload" }),
+    );
+    ui(
+        &mut k,
+        "upload.config.set",
+        json!({ "path": "CheveretoUploader.APIKey", "value": "k" }),
+    );
+    ui(&mut k, "upload.dest.check", json!({ "id": "image:Chevereto" }));
+    // 3. Paste2 needs no account
+    ui(&mut k, "upload.dest.check", json!({ "id": "text:Paste2" }));
+    assert_eq!(tips(&k).len(), 1);
+    // 4. An id that is no destination is refused, not reported to the user as one that is not set up
+    assert!(
+        k.dispatch_as(
+            Origin::Ui,
+            "upload.dest.check",
+            json!({ "id": "image:NoSuchHost" })
+        )
+        .is_err()
+    );
+    assert_eq!(tips(&k).len(), 1);
+}

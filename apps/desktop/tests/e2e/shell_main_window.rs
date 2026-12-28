@@ -880,3 +880,80 @@ fn a_mouse_path_across_the_menu_chooses_the_uploader_it_ends_on() {
     )
     .unwrap();
 }
+
+/// The toasts raised so far.
+fn tips_shown(s: &mut Session) -> Option<u64> {
+    let state = s.client.call("state.inspect", json!({})).ok()?;
+    state["slices"]
+        .as_object()?
+        .values()
+        .find_map(|slice| slice["shown"].as_u64())
+}
+
+/// Covers: [F-UI-06][F-UI-07] owner review 2026-12-28 #11: choosing an uploader that is not set up says so in a toast, from the main window
+/// and from the tray, also for the file host behind "File uploader"; an uploader that needs nothing raises no toast
+#[test]
+fn choosing_an_uploader_that_is_not_set_up_raises_a_toast() {
+    run_test(
+        &APP,
+        &options(),
+        "shell_main_window",
+        "destination not set up",
+        |s| {
+            when_idle(&mut s.client)?;
+            let says = |s: &mut Session, name: &str| {
+                // Both lines as they are drawn: a line that was cut ends in "…" and does not match
+                let lines = [
+                    format!("{name} is not set up"),
+                    "Open Destination settings to set it up.".to_owned(),
+                ];
+                wait_for(
+                    Duration::from_secs(10),
+                    &format!("the toast about {name}"),
+                    || {
+                        let tree = s.client.inspect("toast").ok()?;
+                        let drawn = texts_in(&tree);
+                        (lines.iter().all(|l| drawn.contains(l)) && !drawn.iter().any(|t| t.ends_with('…')))
+                            .then_some(())
+                    },
+                )
+            };
+            let choose = |s: &mut Session, kind: &str, name: &str| -> Result<(), String> {
+                // The navigation entry, the list, then the uploader
+                for id in [
+                    "s-main-nav-destinations".to_owned(),
+                    format!("s-main-menu-destinations-{kind}"),
+                    format!("s-main-menu-destination-{kind}-{name}"),
+                ] {
+                    wait_for(Duration::from_secs(5), &id, || middle_of(s, &id).ok())?;
+                    s.client
+                        .call("ui.clickId", json!({ "id": id, "viewport": "main" }))?;
+                }
+                Ok(())
+            };
+            // 1. A host with its own settings
+            choose(s, "image", "chevereto")?;
+            says(s, "Chevereto")?;
+            // 2. "File uploader": the toast names the host behind it
+            choose(s, "image", "fileuploader")?;
+            says(s, "Dropbox")?;
+            // 3. The tray runs the same choice
+            s.client
+                .call("tray.pick", json!({ "id": "destination:shortener:YOURLS" }))?;
+            says(s, "yourls.org")?;
+            // 4. Paste2 needs no account: it is saved and no toast is raised
+            let before = tips_shown(s);
+            assert!(before.is_some_and(|count| count >= 3), "{before:?}");
+            choose(s, "text", "paste2")?;
+            let personal = s.personal_folder.clone();
+            wait_for(Duration::from_secs(10), "Paste2 saved", || {
+                let config = sx_e2e_client::harness::read_application_config(&personal).ok()??;
+                (config["DefaultTaskSettings"]["TextDestination"] == "Paste2").then_some(())
+            })?;
+            when_idle(&mut s.client)?;
+            assert_eq!(tips_shown(s), before);
+            Ok(())
+        },
+    )
+    .unwrap();
+}

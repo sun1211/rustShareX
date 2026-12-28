@@ -460,6 +460,11 @@ impl UploaderConfig {
         Value::Object(out)
     }
 
+    /// Whether the destination `id` (`kind:Name`) has what it needs in the stored settings.
+    pub fn is_ready(&self, id: &str) -> bool {
+        (self.is_configured)(id, &self.store.get())
+    }
+
     /// Writes a field of a destination page.
     pub fn set(&self, path: &str, value: &Value) -> Result<(), Refusal> {
         // 1. Only fields of a destination page are writable

@@ -14,7 +14,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use sx_kernel::message::message;
-use sx_kernel::{Command, CommandError, CommandMeta, Ctx, InstallError, Installer};
+use sx_kernel::{Command, CommandError, CommandMeta, CommandRequest, Ctx, InstallError, Installer};
+use sx_uploaders::registry::uploader_meta;
 
 /// The destination actions, or the refusal of a build without the platform pieces.
 fn hosts(d: &UploadDeps) -> Result<Arc<HostActions>, CommandError> {
@@ -292,6 +293,49 @@ impl Command for Open {
     }
 }
 
+/// The destination to check.
+#[derive(Deserialize, Serialize)]
+pub struct CheckParams {
+    /// The destination (`kind:Name`).
+    pub id: String,
+}
+
+/// Tells the user when a chosen destination is not set up: the check of an upload, before there is one.
+pub struct Check;
+
+impl Command for Check {
+    const ID: &'static str = "upload.dest.check";
+    type Params = CheckParams;
+    type Output = ();
+
+    fn metadata() -> CommandMeta {
+        CommandMeta::new("cmd.upload.dest.check")
+    }
+
+    fn run(ctx: &mut Ctx, p: CheckParams) -> Result<(), CommandError> {
+        // An unknown id is a bad request, not a destination without settings
+        let Some(meta) = uploader_meta(&p.id) else {
+            return Err(CommandError::InvalidParams(format!("no destination `{}`", p.id)));
+        };
+        let d = deps(ctx)?;
+        // The settings feature's newer document comes first
+        crate::bridge::pull(ctx, &d);
+        // A destination that is ready needs no word
+        if d.config.is_ready(&p.id) {
+            return Ok(());
+        }
+        // Two short lines: the toast cuts a longer one, and the way to fix it would be the part that is lost
+        ctx.enqueue(CommandRequest {
+            id: "notifications.show_tip".into(),
+            params: json!({
+                "title": format!("{} is not set up", meta.label),
+                "text": "Open Destination settings to set it up.",
+            }),
+        });
+        Ok(())
+    }
+}
+
 /// Registers the commands.
 pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     // One registration per command; any refusal stops the install
@@ -300,5 +344,6 @@ pub fn install(ins: &mut Installer) -> Result<(), InstallError> {
     ins.command::<Select>()?;
     ins.command::<Link>()?;
     ins.command::<Done>()?;
-    ins.command::<Open>()
+    ins.command::<Open>()?;
+    ins.command::<Check>()
 }

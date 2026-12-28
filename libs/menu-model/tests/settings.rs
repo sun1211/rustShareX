@@ -8,7 +8,7 @@ use sx_contracts::flags::{AfterCaptureTasks, AfterUploadTasks};
 use sx_contracts::jobs::JobKind;
 use sx_menu_model::{
     CatalogEntry, DestinationKind, MenuAction, MenuContext, Platform, ToolId, apply_settings,
-    build_tray_menu, pick_menu_settings, setting_writes,
+    build_tray_menu, destination_in_use, pick_menu_settings, setting_writes,
 };
 
 /// The catalog of two text uploaders.
@@ -71,6 +71,26 @@ fn a_destination_of_the_catalog_is_stored_and_an_unknown_one_is_ignored() {
     // A name the catalog lacks, or a category nobody has, changes nothing
     assert!(setting_writes(&choose("text", "NoSuchHost"), &settings, &catalog()).is_empty());
     assert!(setting_writes(&choose("nope", "Gist"), &settings, &catalog()).is_empty());
+}
+
+/// Covers: [F-UI-06] owner review 2026-12-28 #11: "File uploader" is no host of its own, so the host that gets the uploads is the file
+/// destination of images or of text
+#[test]
+fn the_host_behind_file_uploader_is_the_file_destination_of_its_kind() {
+    let application = json!({ "DefaultTaskSettings": {
+        "ImageFileDestination": "Box", "TextFileDestination": "Mega", "FileDestination": "OwnCloud"
+    } });
+    // The menus read the copied members only, so the two must be among them
+    let settings = pick_menu_settings(&application);
+    assert_eq!(destination_in_use(&settings, "image", "FileUploader"), "file:Box");
+    assert_eq!(destination_in_use(&settings, "text", "FileUploader"), "file:Mega");
+    // Every other choice is the host itself
+    assert_eq!(destination_in_use(&settings, "image", "Imgur"), "image:Imgur");
+    // Without a stored name it is the original's default
+    assert_eq!(
+        destination_in_use(&json!({}), "image", "FileUploader"),
+        "file:Dropbox"
+    );
 }
 
 /// Covers: [F-UI-08] the cursor shows by default so the first toggle hides it; hiding a tool adds its original id

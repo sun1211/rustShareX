@@ -32,6 +32,7 @@ cmd-upload-dest-select = Pick an album or device
 cmd-upload-dest-link = Open a link of a destination page
 cmd-upload-dest-done = A destination page step ended
 cmd-upload-dest-open = Open the destination settings
+cmd-upload-dest-check = Check that a destination is set up
 
 # Destination settings window (S-DEST-01)
 dest-nav = Destinations

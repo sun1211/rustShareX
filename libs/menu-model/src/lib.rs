@@ -31,7 +31,9 @@ pub use model::{
     CaptureWindow, DebugCommand, DestinationItem, DestinationList, DisabledReason, ExternalLink, LabelArgs,
     MenuAction, MenuContext, MenuItem, MenuNode, Monitor, SettingsWindow, Submenu, WorkflowEntry,
 };
-pub use settings::{MENU_SETTING_KEYS, SettingWrite, apply_settings, pick_menu_settings, setting_writes};
+pub use settings::{
+    MENU_SETTING_KEYS, SettingWrite, apply_settings, destination_in_use, pick_menu_settings, setting_writes,
+};
 pub use toolbar::{
     QUICK_TASK_CAPTURE_CHOICES, QuickTask, ToolbarChoice, add_toolbar_job, build_quick_task,
     is_toolbar_separator, job_title, move_quick_task, move_toolbar_job, quick_task_label,

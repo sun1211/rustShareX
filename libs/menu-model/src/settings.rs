@@ -47,6 +47,18 @@ const DESTINATION_KEYS: [(DestinationKind, &str); 5] = [
     (DestinationKind::Sharing, "URLSharingServiceDestination"),
 ];
 
+/// The choice that sends images or text to a file host instead of a host of their own.
+const FILE_UPLOADER: &str = "FileUploader";
+
+/// The file destination behind [`FILE_UPLOADER`], by menu category.
+const FILE_DESTINATION_KEYS: [(DestinationKind, &str); 2] = [
+    (DestinationKind::Image, "ImageFileDestination"),
+    (DestinationKind::Text, "TextFileDestination"),
+];
+
+/// The file destination of a document that names none (the original's default).
+const DEFAULT_FILE_DESTINATION: &str = "Dropbox";
+
 /// A setting a menu entry changes: the dotted path in the application document and its new value.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SettingWrite {
@@ -71,7 +83,8 @@ pub fn pick_menu_settings(application: &Value) -> Value {
         let mut picked = Map::new();
         let plain = ["AfterCaptureJob", "AfterUploadJob"]
             .into_iter()
-            .chain(DESTINATION_KEYS.iter().map(|(_, key)| *key));
+            .chain(DESTINATION_KEYS.iter().map(|(_, key)| *key))
+            .chain(FILE_DESTINATION_KEYS.iter().map(|(_, key)| *key));
         // Each flag string and destination name
         for key in plain {
             // A member the document lacks keeps its default in the reader
@@ -344,6 +357,24 @@ pub fn setting_writes(action: &MenuAction, settings: &Value, catalog: &[CatalogE
         | MenuAction::OpenTool { .. }
         | MenuAction::Exit => Vec::new(),
     }
+}
+
+/// The host (`kind:Name`) that gets the uploads when `id` is chosen in the menu category `category`: the choice itself, or the
+/// file destination behind "File uploader".
+pub fn destination_in_use(settings: &Value, category: &str, id: &str) -> String {
+    let behind = FILE_DESTINATION_KEYS
+        .iter()
+        .find(|(kind, _)| kind.name() == category && id == FILE_UPLOADER);
+    // Every other choice is a host of its own
+    let Some((_, key)) = behind else {
+        return format!("{category}:{id}");
+    };
+    let name = default_text(settings, key);
+    // A document without the member uses the default
+    if name.is_empty() {
+        return format!("file:{DEFAULT_FILE_DESTINATION}");
+    }
+    format!("file:{name}")
 }
 
 /// The write of a destination choice: the member of the category, only when the catalog knows the name.
